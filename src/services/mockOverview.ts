@@ -33,26 +33,55 @@ export function buildQueue(store: MockStore): OperationalQueueItem[] {
   for (const a of store.approvals.filter((x) => x.status === "pending")) {
     const run = runById.get(a.run_id);
     items.push({
-      id: `approval:${a.id}`, kind: "approval", ref_id: a.id, run_id: a.run_id, workflow_code: a.workflow_code,
-      title: a.title, detail: a.reason, mode: run?.mode ?? "shadow", run_status: run?.status ?? "waiting_approval",
-      amount_decimal: a.amount_decimal, due_at: a.sla_due_at,
-      sla_near: Date.parse(a.sla_due_at) - ref <= SLA_NEAR_MINUTES * 60000, revision: a.revision,
+      id: `approval:${a.id}`,
+      kind: "approval",
+      ref_id: a.id,
+      run_id: a.run_id,
+      workflow_code: a.workflow_code,
+      title: a.title,
+      detail: a.reason,
+      mode: run?.mode ?? a.mode ?? "shadow",
+      run_status: run?.status ?? "waiting_approval",
+      amount_decimal: a.amount_decimal,
+      due_at: a.sla_due_at,
+      sla_near: Date.parse(a.sla_due_at) - ref <= SLA_NEAR_MINUTES * 60000,
+      revision: a.revision,
     });
   }
   for (const q of store.quarantine.filter((x) => x.status === "open")) {
     const run = runById.get(q.run_id);
     items.push({
-      id: `quarantine:${q.id}`, kind: "quarantine", ref_id: q.id, run_id: q.run_id, workflow_code: q.workflow_code,
-      title: q.title, detail: q.reason, mode: run?.mode ?? "shadow", run_status: run?.status ?? "succeeded",
-      amount_decimal: q.amount_decimal, due_at: null, sla_near: false, revision: q.revision,
+      id: `quarantine:${q.id}`,
+      kind: "quarantine",
+      ref_id: q.id,
+      run_id: q.run_id,
+      workflow_code: q.workflow_code,
+      title: q.title,
+      detail: q.reason,
+      mode: run?.mode ?? "shadow",
+      run_status: run?.status ?? "succeeded",
+      amount_decimal: q.amount_decimal,
+      due_at: null,
+      sla_near: false,
+      revision: q.revision,
     });
   }
   for (const r of store.runs.filter((x) => x.status === "requires_reconciliation")) {
+    const extOp = store.external_ops.find((op) => op.run_id === r.id);
     items.push({
-      id: `reconciliation:${r.id}`, kind: "reconciliation", ref_id: r.id, run_id: r.id, workflow_code: r.workflow_code,
+      id: `reconciliation:${r.id}`,
+      kind: "reconciliation",
+      ref_id: extOp?.id ?? r.id,
+      run_id: r.id,
+      workflow_code: r.workflow_code,
       title: `Efeito externo incerto — ${r.reference}`,
-      detail: "Escrita no sistema externo sem confirmação; verifique antes de repetir.",
-      mode: r.mode, run_status: r.status, amount_decimal: r.amount_decimal, due_at: null, sla_near: false, revision: 0,
+      detail: extOp?.failure_reason ?? "Escrita no sistema externo sem confirmação; verifique antes de repetir.",
+      mode: r.mode,
+      run_status: r.status,
+      amount_decimal: r.amount_decimal,
+      due_at: null,
+      sla_near: false,
+      revision: extOp?.revision ?? 0,
     });
   }
   const order = { reconciliation: 0, approval: 1, quarantine: 2 } as const;

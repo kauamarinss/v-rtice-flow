@@ -43,7 +43,7 @@ function RunsPage() {
             options={[
               { value: "all", label: "Todas" },
               { value: "simulation", label: "Simulação" },
-              { value: "shadow", label: "Sombra" },
+              { value: "shadow", label: "Modo sombra" },
               { value: "production", label: "Produção" },
             ]}
           />

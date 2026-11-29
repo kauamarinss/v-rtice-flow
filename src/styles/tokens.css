@@ -310,6 +310,7 @@ button, input, select, textarea {
     --vt-glass-toolbar-bg: #FFFFFF;
     --vt-glass-popover-bg: #FFFFFF;
     --vt-glass-scrim-bg: rgba(34, 35, 33, 0.45);
+    --vt-glass-blur-scrim: none;
     --vt-color-chart-tooltip: #222321;
   }
   .vt-glass-nav,

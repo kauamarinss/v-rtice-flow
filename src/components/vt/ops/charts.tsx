@@ -1,4 +1,5 @@
 import { Area, CartesianGrid, ComposedChart, Line, Pie, PieChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { largestRemainderPercentages } from "@/lib/format";
 import type { OperationsOverview } from "@/types/verticeApi";
 
 const C = {
@@ -80,6 +81,7 @@ const DONUT = ["var(--vt-color-chart-primary)", "var(--vt-color-chart-secondary)
 
 export function DepartmentDonut({ data }: { data: OperationsOverview["by_department"] }) {
   const total = data.reduce((a, d) => a + d.count, 0);
+  const percentages = largestRemainderPercentages(data.map((d) => d.count));
   return (
     <div className="flex flex-col items-center gap-4">
       <div className="relative h-[170px] w-[170px]">
@@ -101,7 +103,7 @@ export function DepartmentDonut({ data }: { data: OperationsOverview["by_departm
           <li key={d.department} className="flex items-center gap-2">
             <span className="size-2.5 rounded-full" style={{ background: DONUT[i] }} />
             <span className="flex-1">{d.label}</span>
-            <span className="vt-num text-vt-muted-text">{total ? Math.round((d.count / total) * 100) : 0}%</span>
+            <span className="vt-num text-vt-muted-text">{percentages[i] ?? 0}%</span>
           </li>
         ))}
       </ul>

@@ -1,4 +1,12 @@
-import type { Approval, GraphEdge, GraphNode, QuarantineRecord, RunDetail, WorkflowDetail } from "@/types/verticeApi";
+import type {
+  Approval,
+  ExternalOp,
+  GraphEdge,
+  GraphNode,
+  QuarantineRecord,
+  RunDetail,
+  WorkflowDetail,
+} from "@/types/verticeApi";
 
 const n = (
   id: string,
@@ -23,6 +31,7 @@ export interface MockStore {
   runs: RunDetail[];
   approvals: Approval[];
   quarantine: QuarantineRecord[];
+  external_ops: ExternalOp[];
   /** Instante de referência dos dados demonstrativos (ISO). */
   reference_at: string;
   /** Eventos compactos: [minutos desde epoch, departamento 0..3, desfecho 0=sucesso 1=falha 2=intervenção] */
@@ -46,8 +55,8 @@ export function createActivity(referenceAt: string): [number, number, number][] 
     const h = (d.getUTCHours() + 21) % 24; // horário de Brasília
     const weekend = [0, 6].includes(d.getUTCDay());
     const growth = 0.75 + 0.25 * ((m - (end - 86400)) / 86400 + 1);
-    const n = Math.round(rnd() * 5 * hourWeight(h) * (weekend ? 0.35 : 1) * growth);
-    for (let i = 0; i < n; i++) {
+    const count = Math.round(rnd() * 5 * hourWeight(h) * (weekend ? 0.35 : 1) * growth);
+    for (let i = 0; i < count; i++) {
       const r = rnd();
       const dept = r < 0.45 ? 0 : r < 0.72 ? 1 : r < 0.9 ? 2 : 3;
       const o = rnd();
@@ -73,9 +82,9 @@ export function createSeedStore(): MockStore {
     node_count: 0,
     graph: {
       nodes: [
-        n("src_nfe_xml", "source", "XML da NFe", 0, 0, "Captura do XML autorizado pela SEFAZ (chave de 44 dígitos)."),
-        n("src_po_erp", "source", "Pedido de Compra no ERP", 0, 120, "Leitura do pedido aprovado e condições comerciais."),
-        n("src_dock_wms", "source", "Conferência Física na Doca/WMS", 0, 240, "Quantidades efetivamente recebidas e avarias."),
+        n("src_nfe_xml", "source", "XML da NFe", 0, 0, "Captura do XML autorizado pela SEFAZ (chave de 44 dígitos).", { step_key: "parse_nfe" }),
+        n("src_po_erp", "source", "Pedido de Compra no ERP", 0, 120, "Leitura do pedido aprovado e condições comerciais.", { step_key: "fetch_po" }),
+        n("src_dock_wms", "source", "Conferência Física na Doca/WMS", 0, 240, "Quantidades efetivamente recebidas e avarias.", { step_key: "fetch_receipt" }),
         n("normalize", "deterministic", "Normalizar e casar itens", 260, 120, "Correlaciona NCM, SKU, quantidades e preços unitários."),
         n("match_engine", "deterministic", "Motor 3-Way Match", 520, 120, "Aplica tolerâncias de preço (±0,5%) e quantidade (±1 un).", { price_tolerance_bp: 50, qty_tolerance_units: 1 }),
         n("ai_divergence", "ai_agent", "Analista de divergências (IA)", 780, 200, "Classifica a divergência e sugere glosa ou liberação."),
@@ -153,6 +162,7 @@ export function createSeedStore(): MockStore {
     finished_at: string | null,
     amount_decimal: string | null,
     reference: string,
+    idempotency_key = `idem_${id}`,
   ): RunDetail => ({
     id,
     workflow_id: wf.id,
@@ -164,7 +174,7 @@ export function createSeedStore(): MockStore {
     finished_at,
     amount_decimal,
     reference,
-    idempotency_key: `idem_${id}`,
+    idempotency_key,
     steps: wf.graph.nodes.slice(0, 5).map((node, i) => ({
       node_id: node.id,
       label: node.label,
@@ -175,14 +185,26 @@ export function createSeedStore(): MockStore {
   });
 
   const runs: RunDetail[] = [
+    run("run_1043", auto02, "shadow", "waiting_approval", "2026-11-29T14:18:00Z", null, "264500.00", "Ciclo Curva A · CD-01"),
     run("run_1042", auto01, "shadow", "waiting_approval", "2026-11-29T13:02:00Z", null, "48230.75", "NFe 35261108…0412"),
     run("run_1041", auto01, "shadow", "succeeded", "2026-11-29T12:40:00Z", "2026-11-29T12:41:10Z", "12873.40", "NFe 35261108…0398"),
-    run("run_1040", auto01, "production", "requires_reconciliation", "2026-11-29T11:15:00Z", null, "9120.00", "NFe 35261108…0377"),
+    run(
+      "run_1040",
+      auto01,
+      "production",
+      "requires_reconciliation",
+      "2026-11-29T11:15:00Z",
+      null,
+      "9120.00",
+      "NFe 35261108…0377",
+      "idem_run_1040_sap_miro_0377",
+    ),
     run("run_1039", auto02, "simulation", "running", "2026-11-29T14:55:00Z", null, "231400.00", "Ciclo semanal 48"),
     run("run_1038", auto01, "shadow", "failed", "2026-11-28T17:20:00Z", "2026-11-28T17:20:44Z", "3310.90", "NFe 35261108…0351"),
     run("run_1037", auto01, "shadow", "expired", "2026-11-27T09:00:00Z", "2026-11-28T09:00:00Z", "18750.00", "NFe 35261108…0322"),
   ];
 
+  // Soma exata de apr_501: 120*18450 (2_214_000) + 850*1985 (1_687_250) + 45*20485 (921_825) = 4_823_075 centavos ("48230.75")
   const approvals: Approval[] = [
     {
       id: "apr_501",
@@ -191,10 +213,262 @@ export function createSeedStore(): MockStore {
       title: "Divergência de preço unitário — Fornecedor Atlas Embalagens",
       reason: "Preço na NFe 1,8% acima do pedido em 3 itens (tolerância 0,5%).",
       status: "pending",
+      mode: "shadow",
+      target_system: "SAP S/4HANA · MM/FI (Contas a Pagar)",
+      expected_preview_sha256: "9f4c8e2a1b7d03f6c5a8192e4d7b60c1f8a3e5d2b9c4071a6e8f2d3c5b7a9014",
+      suggested_total_cents: 4_823_075,
+      approved_total_cents: 4_823_075,
       amount_decimal: "48230.75",
       requested_at: "2026-11-29T13:04:00Z",
       sla_due_at: "2026-11-30T13:04:00Z",
       revision: 1,
+      items: [
+        {
+          id: "itm_501_1",
+          sku: "SKU-EMB-4410",
+          description: "Bobina Filme Stretch Cast 500mm × 25µm",
+          unit: "RL",
+          suggested_qty: 120,
+          approved_qty: 120,
+          approved_qty_decimal: "120",
+          unit_price_cents: 18_450,
+          selected: true,
+          evidence: {
+            kind: "three_way_match",
+            divergence_summary:
+              "Preço unitário faturado na NFe (R$ 184,50) está +1,93% acima do Pedido de Compra (R$ 181,00), superando a tolerância de ±0,5%. Conferência física na Doca 2 confirmou 120 rolos íntegros.",
+            nfe_xml: {
+              access_key: "35261108441200000192550010000804121749203814",
+              invoice_number: "NFe 080.412 · Série 1",
+              ncm: "3920.10.99",
+              billed_qty: 120,
+              unit_price_cents: 18_450,
+              issued_at: "2026-11-29T08:15:00Z",
+            },
+            purchase_order: {
+              po_number: "PO-4500198420",
+              buyer: "Mariana Costa (Suprimentos Indiretos)",
+              ordered_qty: 120,
+              contracted_price_cents: 18_100,
+              tolerance_rule: "Preço ±0,5% · Quantidade ±1 RL",
+            },
+            dock_receipt: {
+              receipt_id: "WMS-REC-99214",
+              dock: "Doca 02 · CD Jundiaí",
+              inspector: "Carlos Eduardo Silva",
+              received_qty: 120,
+              damaged_qty: 0,
+              received_at: "2026-11-29T12:48:00Z",
+            },
+          },
+        },
+        {
+          id: "itm_501_2",
+          sku: "SKU-CXA-2090",
+          description: "Caixa Papelão Ondulado Parede Dupla BC 60×40×40",
+          unit: "UN",
+          suggested_qty: 850,
+          approved_qty: 850,
+          approved_qty_decimal: "850",
+          unit_price_cents: 1_985,
+          selected: true,
+          evidence: {
+            kind: "three_way_match",
+            divergence_summary:
+              "Preço unitário na NFe (R$ 19,85) está +1,79% acima da tabela do pedido (R$ 19,50) por reajuste de celulose não aditado no ERP. Recebimento físico integral de 850 unidades sem avarias.",
+            nfe_xml: {
+              access_key: "35261108441200000192550010000804121749203814",
+              invoice_number: "NFe 080.412 · Série 1",
+              ncm: "4819.10.00",
+              billed_qty: 850,
+              unit_price_cents: 1_985,
+              issued_at: "2026-11-29T08:15:00Z",
+            },
+            purchase_order: {
+              po_number: "PO-4500198420",
+              buyer: "Mariana Costa (Suprimentos Indiretos)",
+              ordered_qty: 850,
+              contracted_price_cents: 1_950,
+              tolerance_rule: "Preço ±0,5% · Quantidade ±1 UN",
+            },
+            dock_receipt: {
+              receipt_id: "WMS-REC-99214",
+              dock: "Doca 02 · CD Jundiaí",
+              inspector: "Carlos Eduardo Silva",
+              received_qty: 850,
+              damaged_qty: 0,
+              received_at: "2026-11-29T12:48:00Z",
+            },
+          },
+        },
+        {
+          id: "itm_501_3",
+          sku: "SKU-FIT-1105",
+          description: "Fita Arquear PET Recartilhada 16mm × 0,8mm",
+          unit: "RL",
+          suggested_qty: 45,
+          approved_qty: 45,
+          approved_qty_decimal: "45",
+          unit_price_cents: 20_485,
+          selected: true,
+          evidence: {
+            kind: "three_way_match",
+            divergence_summary:
+              "Preço na NFe (R$ 204,85) apresenta variação de +1,66% frente ao pedido (R$ 201,50). Lote físico conferido integralmente na Doca 02 (45 rolos).",
+            nfe_xml: {
+              access_key: "35261108441200000192550010000804121749203814",
+              invoice_number: "NFe 080.412 · Série 1",
+              ncm: "3920.62.99",
+              billed_qty: 45,
+              unit_price_cents: 20_485,
+              issued_at: "2026-11-29T08:15:00Z",
+            },
+            purchase_order: {
+              po_number: "PO-4500198420",
+              buyer: "Mariana Costa (Suprimentos Indiretos)",
+              ordered_qty: 45,
+              contracted_price_cents: 20_150,
+              tolerance_rule: "Preço ±0,5% · Quantidade ±1 RL",
+            },
+            dock_receipt: {
+              receipt_id: "WMS-REC-99214",
+              dock: "Doca 02 · CD Jundiaí",
+              inspector: "Carlos Eduardo Silva",
+              received_qty: 45,
+              damaged_qty: 0,
+              received_at: "2026-11-29T12:48:00Z",
+            },
+          },
+        },
+      ],
+    },
+    // Soma exata de apr_502: 20*845000 (16_900_000) + 150*43000 (6_450_000) + 25*124000 (3_100_000) = 26_450_000 centavos ("264500.00")
+    {
+      id: "apr_502",
+      run_id: "run_1043",
+      workflow_code: "AUTO-02",
+      title: "Reposição Curva A acima do teto orçamentário — CD-01",
+      reason: "Lote sugerido (R$ 264.500,00) excede em 5,8% a trava de R$ 250.000,00 por risco de ruptura em 4 dias.",
+      status: "pending",
+      mode: "shadow",
+      target_system: "SAP S/4HANA · Compras (Pedido Automático ME21N)",
+      expected_preview_sha256: "3a7e19c4d802f51b64e9a2c7018f3d5b92c4e60a1d8f7b3e5c9024a6f1d8b37e",
+      suggested_total_cents: 26_450_000,
+      approved_total_cents: 26_450_000,
+      amount_decimal: "264500.00",
+      requested_at: "2026-11-29T14:20:00Z",
+      sla_due_at: "2026-11-30T10:00:00Z",
+      revision: 1,
+      items: [
+        {
+          id: "itm_502_1",
+          sku: "SKU-RES-8801",
+          description: "Resina Polipropileno Homopolímero H503 (Big Bag 1.000kg)",
+          unit: "BB",
+          suggested_qty: 20,
+          approved_qty: 20,
+          approved_qty_decimal: "20",
+          unit_price_cents: 845_000,
+          selected: true,
+          evidence: {
+            kind: "stock_turnover",
+            divergence_summary:
+              "Cobertura física atual caiu para 3,5 dias frente ao lead time de 7 dias do fornecedor. Giro acelerou +22% nos últimos 30 dias pela linha de extrusão 04.",
+            wms_position: {
+              warehouse: "CD-01 · Silo Químico Jundiaí",
+              free_stock_qty: 7,
+              in_transit_qty: 0,
+              safety_stock_qty: 12,
+              coverage_days_decimal: "3.5",
+            },
+            turnover_history: {
+              abc_class: "A",
+              avg_daily_consumption: 2,
+              consumed_30d: 62,
+              consumed_60d: 114,
+              consumed_90d: 168,
+            },
+            replenishment_policy: {
+              supplier_name: "Braskem Petroquímica S.A.",
+              lead_time_days: 7,
+              min_lot_qty: 10,
+              budget_cap_cents: 25_000_000,
+            },
+          },
+        },
+        {
+          id: "itm_502_2",
+          sku: "SKU-PIG-3020",
+          description: "Masterbatch Branco Dióxido de Titânio 70% (Saco 25kg)",
+          unit: "SC",
+          suggested_qty: 150,
+          approved_qty: 150,
+          approved_qty_decimal: "150",
+          unit_price_cents: 43_000,
+          selected: true,
+          evidence: {
+            kind: "stock_turnover",
+            divergence_summary:
+              "Estoque livre abaixo do estoque de segurança (45 SC vs. 80 SC). Reposição de 150 sacos recompõe 15 dias de cobertura operacional.",
+            wms_position: {
+              warehouse: "CD-01 · Porta-Paletes P03",
+              free_stock_qty: 45,
+              in_transit_qty: 20,
+              safety_stock_qty: 80,
+              coverage_days_decimal: "4.5",
+            },
+            turnover_history: {
+              abc_class: "A",
+              avg_daily_consumption: 10,
+              consumed_30d: 310,
+              consumed_60d: 595,
+              consumed_90d: 880,
+            },
+            replenishment_policy: {
+              supplier_name: "Cromex Masterbatches Ltda.",
+              lead_time_days: 5,
+              min_lot_qty: 50,
+              budget_cap_cents: 25_000_000,
+            },
+          },
+        },
+        {
+          id: "itm_502_3",
+          sku: "SKU-ADT-1190",
+          description: "Aditivo Antioxidante Primário Irganox 1010 (Tambor 50kg)",
+          unit: "TB",
+          suggested_qty: 25,
+          approved_qty: 25,
+          approved_qty_decimal: "25",
+          unit_price_cents: 124_000,
+          selected: true,
+          evidence: {
+            kind: "stock_turnover",
+            divergence_summary:
+              "Item crítico de formulação sem substituto homologado; cobertura de 5 dias com lead time de 6 dias.",
+            wms_position: {
+              warehouse: "CD-01 · Câmara Climatizada C01",
+              free_stock_qty: 10,
+              in_transit_qty: 0,
+              safety_stock_qty: 15,
+              coverage_days_decimal: "5.0",
+            },
+            turnover_history: {
+              abc_class: "A",
+              avg_daily_consumption: 2,
+              consumed_30d: 58,
+              consumed_60d: 116,
+              consumed_90d: 175,
+            },
+            replenishment_policy: {
+              supplier_name: "BASF Químicos Industriais",
+              lead_time_days: 6,
+              min_lot_qty: 5,
+              budget_cap_cents: 25_000_000,
+            },
+          },
+        },
+      ],
     },
     {
       id: "apr_500",
@@ -203,23 +477,91 @@ export function createSeedStore(): MockStore {
       title: "Quantidade recebida menor que a faturada — Doca 3",
       reason: "Conferência registrou 46 de 50 caixas.",
       status: "expired",
+      mode: "shadow",
+      target_system: "SAP S/4HANA · MM/FI (Contas a Pagar)",
+      expected_preview_sha256: "7b2109e4c5a38d16f0e49b2c71a83d5e60f29c4b8a17d3e509c6f2a4b8d1e305",
+      suggested_total_cents: 1_875_000,
+      approved_total_cents: 0,
       amount_decimal: "18750.00",
       requested_at: "2026-11-27T09:01:00Z",
       sla_due_at: "2026-11-28T09:01:00Z",
       revision: 2,
+      items: [],
     },
   ];
 
+  // Soma exata de qtn_301: 312_050 + 184_960 + 145_000 = 642_010 centavos ("6420.10")
   const quarantine: QuarantineRecord[] = [
     {
       id: "qtn_301",
       run_id: "run_1041",
       workflow_code: "AUTO-01",
-      title: "XML com CNPJ do destinatário divergente",
-      reason: "CNPJ da NFe não corresponde à filial do pedido; registro isolado antes do lançamento.",
+      title: "Registros retidos na porta quarantined — Lote NFe 0398",
+      reason: "3 de 48 linhas apresentaram anomalias cadastrais/fiscais e foram isoladas sem interromper as 45 linhas válidas.",
+      target_system: "SAP S/4HANA · Entrada Fiscal (MIRO / J1B1N)",
+      total_rows_ingested: 48,
+      valid_rows_forwarded: 45,
       amount_decimal: "6420.10",
       detected_at: "2026-11-29T12:41:00Z",
       status: "open",
+      revision: 1,
+      rows: [
+        {
+          id: "qrow_301_1",
+          line_number: 14,
+          source_ref: "NFe 35261108…0398 · Item 04",
+          sku: "SKU-PAL-0912",
+          field: "emit.CNPJ",
+          raw_value: "14.892.301/0001-79",
+          expected_rule: "Módulo 11 SEFAZ (DV esperado: 42)",
+          error_code: "INVALID_CNPJ_DV",
+          reason: "CNPJ com dígito verificador inválido",
+          amount_cents: 312_050,
+        },
+        {
+          id: "qrow_301_2",
+          line_number: 29,
+          source_ref: "NFe 35261108…0398 · Item 11",
+          sku: "SKU-ETI-3304",
+          field: "prod.uCom",
+          raw_value: "(vazio)",
+          expected_rule: "Unidade comercial tabelada (UN, CX, RL, KG)",
+          error_code: "UNDEFINED_UNIT",
+          reason: "Unidade indefinida",
+          amount_cents: 184_960,
+        },
+        {
+          id: "qrow_301_3",
+          line_number: 41,
+          source_ref: "NFe 35261108…0398 · Item 19",
+          sku: "SKU-CANT-0210",
+          field: "dest.CNPJ",
+          raw_value: "08.441.200/0004-19",
+          expected_rule: "Filial do pedido PO-4500198390 (08.441.200/0002-57)",
+          error_code: "DEST_CNPJ_MISMATCH",
+          reason: "CNPJ do destinatário divergente da filial do pedido",
+          amount_cents: 145_000,
+        },
+      ],
+    },
+  ];
+
+  const external_ops: ExternalOp[] = [
+    {
+      id: "ext_901",
+      run_id: "run_1040",
+      workflow_code: "AUTO-01",
+      target_system: "SAP S/4HANA · BAPI_INCOMINGINVOICE_CREATE (MIRO)",
+      operation_label: "Escrituração e bloqueio financeiro da NFe 35261108…0377",
+      idempotency_key: "idem_run_1040_sap_miro_0377",
+      amount_cents: 912_000,
+      status: "uncertain",
+      failure_reason:
+        "Timeout de leitura HTTP 504 após envio do payload ao gateway RFC/OData (30.000 ms). Confirmação de commit não recebida — risco de duplicidade financeira se reexecutado às cegas.",
+      dispatched_at: "2026-11-29T11:15:28Z",
+      remote_ref: null,
+      last_verification: null,
+      audit_log: [],
       revision: 1,
     },
   ];
@@ -230,6 +572,7 @@ export function createSeedStore(): MockStore {
     runs,
     approvals,
     quarantine,
+    external_ops,
     reference_at: DEMO_REFERENCE_AT,
     activity: createActivity(DEMO_REFERENCE_AT),
   };

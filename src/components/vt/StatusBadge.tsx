@@ -39,7 +39,7 @@ export const RUN_STATUS: Record<RunStatus, Spec> = {
 
 export const RUN_MODE: Record<RunMode, Spec> = {
   simulation: { label: "Simulação", icon: FlaskConical, tone: "draft" },
-  shadow: { label: "Sombra", icon: CircleDashed, tone: "shadow" },
+  shadow: { label: "Modo sombra", icon: CircleDashed, tone: "shadow" },
   production: { label: "Produção", icon: Rocket, tone: "success" },
 };
 

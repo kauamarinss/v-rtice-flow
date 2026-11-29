@@ -133,3 +133,64 @@
   background: var(--vt-glass-scrim-bg);
   backdrop-filter: var(--vt-glass-blur-scrim);
 }
+
+@keyframes vt-scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes vt-scrim-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes vt-drawer-in {
+  from { transform: translate3d(100%, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes vt-drawer-out {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(100%, 0, 0); }
+}
+
+@keyframes vt-modal-in {
+  from { transform: translate3d(0, 8px, 0) scale(0.96); opacity: 0; }
+  to { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+}
+
+@keyframes vt-modal-out {
+  from { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+  to { transform: translate3d(0, 8px, 0) scale(0.96); opacity: 0; }
+}
+
+@layer components {
+  .vt-scrim-motion[data-state="open"] {
+    animation: vt-scrim-in 240ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+
+  .vt-scrim-motion[data-state="closed"] {
+    animation: vt-scrim-out 180ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+
+  .vt-drawer-panel[data-state="open"] {
+    animation: vt-drawer-in 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+
+  .vt-drawer-panel[data-state="closed"] {
+    animation: vt-drawer-out 220ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+
+  .vt-modal-panel[data-state="open"] {
+    animation: vt-modal-in 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+
+  .vt-modal-panel[data-state="closed"] {
+    animation: vt-modal-out 200ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+
+  .vt-reduce-transparency .vt-scrim {
+    background: rgba(34, 35, 33, 0.45);
+    backdrop-filter: none;
+  }
+}

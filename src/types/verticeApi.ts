@@ -1,7 +1,7 @@
 /**
  * Contratos tipados Vértice ↔ FastAPI (v2.1.1).
  * Regras: dinheiro em centavos inteiros (`*_cents`) ou string decimal (`*_decimal`), nunca float;
- * controle otimista de rascunho sempre via `expected_revision`.
+ * controle otimista sempre via `expected_revision`.
  */
 
 export type WorkflowStatus = "draft_only" | "shadow" | "published" | "archived";
@@ -34,6 +34,9 @@ export type NodeKind =
 
 /** ISO-8601 UTC string */
 export type IsoDateTime = string;
+
+/** String decimal exata (ex.: "120", "120.00", "48230.75"), nunca float. */
+export type DecimalString = string;
 
 export interface GraphNode {
   id: string;
@@ -133,6 +136,77 @@ export interface RunDetail extends RunSummary {
   idempotency_key: string;
 }
 
+export interface ThreeWayMatchEvidence {
+  kind: "three_way_match";
+  divergence_summary: string;
+  nfe_xml: {
+    access_key: string;
+    invoice_number: string;
+    ncm: string;
+    billed_qty: number;
+    unit_price_cents: number;
+    issued_at: IsoDateTime;
+  };
+  purchase_order: {
+    po_number: string;
+    buyer: string;
+    ordered_qty: number;
+    contracted_price_cents: number;
+    tolerance_rule: string;
+  };
+  dock_receipt: {
+    receipt_id: string;
+    dock: string;
+    inspector: string;
+    received_qty: number;
+    damaged_qty: number;
+    received_at: IsoDateTime;
+  };
+}
+
+export interface StockTurnoverEvidence {
+  kind: "stock_turnover";
+  divergence_summary: string;
+  wms_position: {
+    warehouse: string;
+    free_stock_qty: number;
+    in_transit_qty: number;
+    safety_stock_qty: number;
+    /** Dias de cobertura como string decimal exata (ex.: "3.5"), sem float */
+    coverage_days_decimal: DecimalString;
+  };
+  turnover_history: {
+    abc_class: "A" | "B" | "C";
+    avg_daily_consumption: number;
+    consumed_30d: number;
+    consumed_60d: number;
+    consumed_90d: number;
+  };
+  replenishment_policy: {
+    supplier_name: string;
+    lead_time_days: number;
+    min_lot_qty: number;
+    budget_cap_cents: number;
+  };
+}
+
+export type ApprovalItemEvidence = ThreeWayMatchEvidence | StockTurnoverEvidence;
+
+export interface ApprovalBatchItem {
+  id: string;
+  sku: string;
+  description: string;
+  unit: string;
+  suggested_qty: number;
+  approved_qty: number;
+  /** Quantidade aprovada como string decimal exata (sem float) */
+  approved_qty_decimal: DecimalString;
+  /** Preço unitário em centavos inteiros exatos */
+  unit_price_cents: number;
+  selected: boolean;
+  evidence: ApprovalItemEvidence;
+}
+
 export interface Approval {
   id: string;
   run_id: string;
@@ -140,16 +214,33 @@ export interface Approval {
   title: string;
   reason: string;
   status: ApprovalStatus;
-  amount_decimal: string | null;
+  mode: RunMode;
+  target_system: string;
+  expected_preview_sha256: string;
+  /** Soma sugerida em centavos inteiros exatos */
+  suggested_total_cents: number;
+  /** Soma aprovada em centavos inteiros exatos */
+  approved_total_cents: number;
+  amount_decimal: DecimalString | null;
   requested_at: IsoDateTime;
   sla_due_at: IsoDateTime;
   revision: number;
+  items: ApprovalBatchItem[];
+  justification?: string;
+  decision_comment?: string;
+  decision_idempotency_key?: string;
+  decided_at?: IsoDateTime;
 }
 
 export interface DecideApprovalRequest {
+  idempotency_key: string;
+  expected_preview_sha256: string;
   decision: "approved" | "rejected";
-  comment?: string;
-  expected_revision: number;
+  selected_item_ids?: string[];
+  /** Mapa `item_id -> quantidade aprovada` como string decimal exata (sem float). */
+  item_overrides?: Record<string, DecimalString>;
+  justification?: string;
+  expected_revision?: number;
 }
 
 export interface StartRunRequest {
@@ -160,6 +251,47 @@ export interface StartRunRequest {
 export interface ReconcileRequest {
   action: ReconcileAction;
   note?: string;
+  remote_ref?: string;
+}
+
+export interface RemoteVerificationResult {
+  checked_at: IsoDateTime;
+  remote_found: boolean;
+  remote_status: string;
+  suggested_remote_ref: string | null;
+  summary: string;
+}
+
+export interface ReconcileAuditEntry {
+  at: IsoDateTime;
+  action: ReconcileAction;
+  note?: string;
+  remote_ref?: string;
+}
+
+export interface ExternalOp {
+  id: string;
+  run_id: string;
+  workflow_code: string;
+  target_system: string;
+  operation_label: string;
+  idempotency_key: string;
+  /** Valor em centavos inteiros exatos */
+  amount_cents: number | null;
+  status: "uncertain" | "committed" | "retry_authorized" | "aborted";
+  failure_reason: string;
+  dispatched_at: IsoDateTime;
+  remote_ref: string | null;
+  last_verification: RemoteVerificationResult | null;
+  audit_log: ReconcileAuditEntry[];
+  revision: number;
+}
+
+export interface ReconcileExternalOpRequest {
+  action: ReconcileAction;
+  note?: string;
+  remote_ref?: string;
+  expected_revision?: number;
 }
 
 export type ApiErrorCode =
@@ -189,20 +321,41 @@ export type OverviewPeriod = "today" | "7d" | "30d";
 export type Department = "financeiro_fiscal" | "compras" | "operacoes" | "comercial";
 export type QueueKind = "approval" | "quarantine" | "reconciliation";
 
+export interface QuarantineRow {
+  id: string;
+  line_number: number;
+  source_ref: string;
+  sku: string;
+  field: string;
+  raw_value: string;
+  expected_rule: string;
+  error_code: string;
+  reason: string;
+  /** Impacto da linha retida em centavos inteiros exatos */
+  amount_cents: number;
+}
+
 export interface QuarantineRecord {
   id: string;
   run_id: string;
   workflow_code: string;
   title: string;
   reason: string;
+  target_system: string;
+  total_rows_ingested: number;
+  valid_rows_forwarded: number;
+  rows: QuarantineRow[];
   amount_decimal: string | null;
   detected_at: IsoDateTime;
   status: "open" | "released" | "discarded";
   revision: number;
+  discard_justification?: string;
+  resolved_at?: IsoDateTime;
 }
 
 export interface ResolveQuarantineRequest {
   action: "release" | "discard";
+  justification?: string;
   expected_revision: number;
 }
 
@@ -222,7 +375,13 @@ export interface OperationalQueueItem {
   revision: number;
 }
 
-export interface SeriesPoint { label: string; current_runs: number; previous_runs: number; current_interventions: number; previous_interventions: number }
+export interface SeriesPoint {
+  label: string;
+  current_runs: number;
+  previous_runs: number;
+  current_interventions: number;
+  previous_interventions: number;
+}
 
 export interface OperationsOverview {
   period: OverviewPeriod;
@@ -250,8 +409,12 @@ export interface IVerticeApiClient {
   getRun(id: string): Promise<RunDetail>;
   startRun(req: StartRunRequest): Promise<RunDetail>;
   reconcileRun(id: string, req: ReconcileRequest): Promise<RunDetail>;
+  getExternalOp(idOrRunId: string): Promise<ExternalOp>;
+  reconcileExternalOp(idOrRunId: string, req: ReconcileExternalOpRequest): Promise<ExternalOp>;
   listApprovals(status?: ApprovalStatus): Promise<Approval[]>;
+  getApproval(id: string): Promise<Approval>;
   decideApproval(id: string, req: DecideApprovalRequest): Promise<Approval>;
+  getQuarantine(id: string): Promise<QuarantineRecord>;
   resolveQuarantine(id: string, req: ResolveQuarantineRequest): Promise<QuarantineRecord>;
   getOperationsOverview(period: OverviewPeriod): Promise<OperationsOverview>;
 }

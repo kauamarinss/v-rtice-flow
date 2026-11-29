@@ -1,8 +1,9 @@
 import { Link, useRouterState } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { Command as CommandIcon, FlaskConical, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { isMockMode } from "@/services/apiClient";
+import { getApiClient, isMockMode } from "@/services/apiClient";
 import { Switch } from "@/components/ui/switch";
 import { CommandPalette } from "./CommandPalette";
 import { NAV_ITEMS } from "./nav";
@@ -52,6 +53,25 @@ function FloatingSidebar() {
   const { sidebarCollapsed: c, toggleSidebar, reduceTransparency, setReduceTransparency } = usePreferences();
   const path = useRouterState({ select: (s) => s.location.pathname });
 
+  const { data: overview } = useQuery({
+    queryKey: ["overview", "7d"],
+    queryFn: () => getApiClient().getOperationsOverview("7d"),
+  });
+  const { data: runs = [] } = useQuery({
+    queryKey: ["runs", "all"],
+    queryFn: () => getApiClient().listRuns({}),
+  });
+
+  const inboxPending = overview?.human_pending.value ?? 0;
+  const runsAttention = runs.filter(
+    (r) => r.status === "waiting_approval" || r.status === "requires_reconciliation",
+  ).length;
+
+  const badgeByRoute: Partial<Record<(typeof NAV_ITEMS)[number]["to"], number>> = {
+    "/inbox": inboxPending,
+    "/runs": runsAttention,
+  };
+
   return (
     <aside
       aria-label="Navegação principal"
@@ -73,23 +93,47 @@ function FloatingSidebar() {
       <nav className="mt-5 flex flex-1 flex-col gap-1">
         {NAV_ITEMS.map((item) => {
           const active = path === item.to || path.startsWith(`${item.to}/`);
+          const badgeCount = badgeByRoute[item.to] ?? 0;
           return (
             <Link
               key={item.to}
               to={item.to}
-              title={c ? item.label : undefined}
+              title={c ? (badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label) : undefined}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "relative flex h-10 items-center gap-3 rounded-control text-sm font-medium transition-colors duration-150 active:scale-[0.985]",
                 c ? "justify-center" : "px-3",
                 active
-                  ? "bg-vt-orange-mist text-vt-orange-deep font-semibold"
+                  ? "bg-vt-orange-mist font-semibold text-vt-orange-deep"
                   : "text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite",
               )}
             >
-              {active && <span aria-hidden className="absolute -left-3 top-2 bottom-2 w-[3px] rounded-r-full bg-vt-orange-deep" />}
+              {active && <span aria-hidden className="absolute -left-3 bottom-2 top-2 w-[3px] rounded-r-full bg-vt-orange-deep" />}
               <item.icon aria-hidden className="size-[18px] shrink-0" />
               {!c && <span className="truncate">{item.label}</span>}
+              {badgeCount > 0 && !c && (
+                <span
+                  data-testid={`sidebar-badge-${item.to.slice(1)}`}
+                  aria-label={`${badgeCount} pendência(s)`}
+                  className={cn(
+                    "vt-num ml-auto rounded-pill px-2 py-0.5 text-[11px] font-semibold",
+                    active
+                      ? "bg-vt-orange-deep text-vt-on-accent"
+                      : "border border-vt-border-subtle bg-vt-surface text-vt-graphite",
+                  )}
+                >
+                  {badgeCount}
+                </span>
+              )}
+              {badgeCount > 0 && c && (
+                <span
+                  data-testid={`sidebar-badge-${item.to.slice(1)}`}
+                  aria-label={`${badgeCount} pendência(s)`}
+                  className="vt-num absolute right-1 top-1 min-w-[16px] rounded-pill bg-vt-orange-deep px-1 text-center text-[10px] font-semibold leading-4 text-vt-on-accent"
+                >
+                  {badgeCount}
+                </span>
+              )}
             </Link>
           );
         })}
