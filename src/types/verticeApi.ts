@@ -126,13 +126,46 @@ export interface ValidationReport {
   checked_at: IsoDateTime;
 }
 
+/** Valor JSON serializável estritamente tipado (zero any). */
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue };
+
+export type StepAuditKind = "approval" | "quarantine" | "reconciliation" | "system";
+
+export interface StepAuditNote {
+  at: IsoDateTime;
+  kind: StepAuditKind;
+  actor: string;
+  summary: string;
+  remote_ref?: string;
+  justification?: string;
+}
+
 export interface RunStep {
   node_id: string;
   label: string;
+  node_kind?: NodeKind;
   status: RunStatus;
   started_at: IsoDateTime | null;
   finished_at: IsoDateTime | null;
+  /** Duração exata da etapa em milissegundos inteiros (sem float). */
+  duration_ms?: number | null;
   output_summary?: string;
+  /** Indica se a etapa possui porta `quarantined` ativa ou reteve linhas. */
+  quarantine_port?: boolean;
+  quarantined_rows_count?: number;
+  /** Chave de idempotência associada a efeitos externos ou alçadas nesta etapa. */
+  idempotency_key?: string | null;
+  /** Payloads demonstrativos serializáveis para o Inspetor de Payload & Evidência. */
+  input_payload?: Record<string, JsonValue>;
+  output_payload?: Record<string, JsonValue>;
+  /** Trilha de auditoria específica da etapa (justificativas, notas de reconciliação, remote_ref). */
+  audit_notes?: StepAuditNote[];
 }
 
 export interface RunSummary {
@@ -140,13 +173,25 @@ export interface RunSummary {
   workflow_id: string;
   workflow_code: string;
   workflow_name: string;
+  /** Versão executada da automação (ex.: "v1.7-sombra", "v3.2", "r3 · rascunho"). */
+  workflow_version?: string;
   mode: RunMode;
   status: RunStatus;
   started_at: IsoDateTime;
   finished_at: IsoDateTime | null;
+  /** Duração total da execução em milissegundos inteiros (sem float). */
+  duration_ms?: number | null;
+  /** Custo de IA simulado em centavos inteiros exatos (sem float). */
+  estimated_ai_cost_cents?: number;
   /** Valor monetário envolvido (string decimal, ex.: "12873.40") */
   amount_decimal: string | null;
   reference: string;
+  /** Resumo dinâmico de pendência/impacto derivado do store. */
+  pending_summary?: string | null;
+  /** Sinalizadores dinâmicos de pendências abertas vinculadas a esta execução. */
+  has_pending_approval?: boolean;
+  has_open_quarantine?: boolean;
+  has_uncertain_external_op?: boolean;
 }
 
 export interface RunDetail extends RunSummary {
@@ -453,6 +498,7 @@ export interface IVerticeApiClient {
   listApprovals(status?: ApprovalStatus): Promise<Approval[]>;
   getApproval(id: string): Promise<Approval>;
   decideApproval(id: string, req: DecideApprovalRequest): Promise<Approval>;
+  listQuarantines(runId?: string): Promise<QuarantineRecord[]>;
   getQuarantine(id: string): Promise<QuarantineRecord>;
   resolveQuarantine(id: string, req: ResolveQuarantineRequest): Promise<QuarantineRecord>;
   getOperationsOverview(period: OverviewPeriod): Promise<OperationsOverview>;

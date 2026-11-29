@@ -370,96 +370,112 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
     <div className="space-y-4">
       {/* 1. Barra Superior do Editor (100% Opaca — OpaqueSurface) */}
       <OpaqueSurface data-testid="editor-top-bar" className="p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
-            <Link
-              to="/flows"
-              className="inline-flex h-9 items-center gap-1.5 rounded-control border border-vt-border bg-vt-surface-subtle px-3 text-xs font-semibold text-vt-graphite transition-colors hover:bg-vt-surface-hover"
-            >
-              <ArrowLeft aria-hidden className="size-3.5" />
-              Automações
-            </Link>
+        <div className="flex flex-col gap-3">
+          {/* Linha superior: navegação de retorno, metadados/status e botões de ação */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to="/flows"
+                className="inline-flex h-9 items-center gap-1.5 rounded-control border border-vt-border bg-vt-surface-subtle px-3 text-xs font-semibold text-vt-graphite transition-colors hover:bg-vt-surface-hover"
+              >
+                <ArrowLeft aria-hidden className="size-3.5" />
+                Automações
+              </Link>
 
-            <div className="min-w-[240px] flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-xs font-semibold text-vt-graphite">
-                  {savedSnapshot.code}
-                </span>
-                <StatusBadge kind="workflow" value={savedSnapshot.status} />
+              <span className="font-mono text-xs font-semibold text-vt-graphite">
+                {savedSnapshot.code}
+              </span>
+              <StatusBadge kind="workflow" value={savedSnapshot.status} />
+              <span
+                data-testid="editor-revision-badge"
+                className="vt-num rounded-pill border border-vt-border bg-vt-surface-subtle px-2 py-0.5 font-mono text-[11px] font-semibold text-vt-muted-text"
+              >
+                {savedSnapshot.active_version ? `${savedSnapshot.active_version} · ` : ""}r
+                {baseRevision}
+              </span>
+              <span className="rounded-pill bg-vt-surface-hover px-2 py-0.5 text-[11px] font-medium text-vt-muted-text">
+                {DEPARTMENT_LABELS[savedSnapshot.department]}
+              </span>
+              {hasUnsavedChanges && (
                 <span
-                  data-testid="editor-revision-badge"
-                  className="vt-num rounded-pill border border-vt-border bg-vt-surface-subtle px-2 py-0.5 font-mono text-[11px] font-semibold text-vt-muted-text"
+                  data-testid="unsaved-changes-badge"
+                  className="inline-flex items-center gap-1 rounded-pill bg-vt-warning-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-warning"
                 >
-                  {savedSnapshot.active_version ? `${savedSnapshot.active_version} · ` : ""}r
-                  {baseRevision}
+                  <span aria-hidden className="size-1.5 rounded-full bg-vt-warning" />
+                  Alterações não salvas
                 </span>
-                <span className="rounded-pill bg-vt-surface-hover px-2 py-0.5 text-[11px] font-medium text-vt-muted-text">
-                  {DEPARTMENT_LABELS[savedSnapshot.department]}
-                </span>
-                {hasUnsavedChanges && (
-                  <span
-                    data-testid="unsaved-changes-badge"
-                    className="inline-flex items-center gap-1 rounded-pill bg-vt-warning-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-warning"
-                  >
-                    <span aria-hidden className="size-1.5 rounded-full bg-vt-warning" />
-                    Alterações não salvas
-                  </span>
-                )}
-              </div>
+              )}
+            </div>
 
-              <input
-                type="text"
-                aria-label="Nome da automação"
-                value={draftName}
-                onChange={(e) => setDraftName(e.target.value)}
-                className="mt-1.5 w-full rounded-[10px] border border-transparent bg-transparent px-1.5 py-0.5 font-brand text-[20px] font-bold leading-snug tracking-h2 text-vt-graphite transition-colors hover:border-vt-border focus:border-vt-border-control focus:bg-vt-surface"
-              />
+            {/* Ações do topo — único CTA primário #B84A1A é "Alterar estágio / Publicar" */}
+            <div className="flex flex-wrap items-center gap-2">
+              <VtButton
+                variant="secondary"
+                size="sm"
+                onClick={() => validateMutation.mutate()}
+                disabled={validateMutation.isPending}
+              >
+                <ShieldCheck aria-hidden className="size-4" />
+                Validar fluxo
+              </VtButton>
+
+              <VtButton
+                variant="secondary"
+                size="sm"
+                onClick={() => simulateMutation.mutate()}
+                disabled={simulateMutation.isPending || draftGraph.nodes.length === 0}
+              >
+                <Play aria-hidden className="size-4" />
+                Simular execução
+              </VtButton>
+
+              <VtButton
+                variant="secondary"
+                size="sm"
+                onClick={() => saveDraftMutation.mutate()}
+                disabled={saveDraftMutation.isPending || !hasUnsavedChanges}
+              >
+                <Save aria-hidden className="size-4" />
+                Salvar rascunho
+              </VtButton>
+
+              <VtButton
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setStageError(null);
+                  setStageModalOpen(true);
+                }}
+              >
+                <Rocket aria-hidden className="size-4" />
+                Alterar estágio / Publicar
+              </VtButton>
             </div>
           </div>
 
-          {/* Ações do topo — único CTA primário #B84A1A é "Alterar estágio / Publicar" */}
-          <div className="flex flex-wrap items-center gap-2">
-            <VtButton
-              variant="secondary"
-              size="sm"
-              onClick={() => validateMutation.mutate()}
-              disabled={validateMutation.isPending}
-            >
-              <ShieldCheck aria-hidden className="size-4" />
-              Validar fluxo
-            </VtButton>
-
-            <VtButton
-              variant="secondary"
-              size="sm"
-              onClick={() => simulateMutation.mutate()}
-              disabled={simulateMutation.isPending || draftGraph.nodes.length === 0}
-            >
-              <Play aria-hidden className="size-4" />
-              Simular execução
-            </VtButton>
-
-            <VtButton
-              variant="secondary"
-              size="sm"
-              onClick={() => saveDraftMutation.mutate()}
-              disabled={saveDraftMutation.isPending || !hasUnsavedChanges}
-            >
-              <Save aria-hidden className="size-4" />
-              Salvar rascunho
-            </VtButton>
-
-            <VtButton
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                setStageError(null);
-                setStageModalOpen(true);
-              }}
-            >
-              <Rocket aria-hidden className="size-4" />
-              Alterar estágio / Publicar
-            </VtButton>
+          {/* Linha dedicada em largura total para o nome completo da automação (sem corte horizontal) */}
+          <div className="border-t border-vt-border-subtle pt-2.5">
+            <div className="grid">
+              <span
+                aria-hidden="true"
+                className="invisible col-start-1 row-start-1 whitespace-pre-wrap break-words rounded-[10px] border border-transparent px-1.5 py-0.5 font-brand text-[20px] font-bold leading-snug tracking-h2"
+              >
+                {`${draftName || " "} `}
+              </span>
+              <textarea
+                rows={1}
+                aria-label="Nome da automação"
+                value={draftName}
+                onChange={(e) => setDraftName(e.target.value.replace(/\r?\n/g, " "))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    e.currentTarget.blur();
+                  }
+                }}
+                className="col-start-1 row-start-1 w-full resize-none overflow-hidden rounded-[10px] border border-transparent bg-transparent px-1.5 py-0.5 font-brand text-[20px] font-bold leading-snug tracking-h2 text-vt-graphite transition-colors hover:border-vt-border focus:border-vt-border-control focus:bg-vt-surface"
+              />
+            </div>
           </div>
         </div>
       </OpaqueSurface>

@@ -166,8 +166,13 @@ function nextRunId(store: MockStore): string {
   return `run_${maxId + 1}`;
 }
 
-function traceSimulatedPath(graph: WorkflowGraph, startedAt: string): RunStep[] {
-  if (graph.nodes.length === 0) return [];
+function traceSimulatedPath(
+  graph: WorkflowGraph,
+  startedAt: string,
+  workflowCode: string,
+  runId: string,
+): { steps: RunStep[]; totalDurationMs: number; aiStepCount: number } {
+  if (graph.nodes.length === 0) return { steps: [], totalDurationMs: 0, aiStepCount: 0 };
   const nodeMap = new Map(graph.nodes.map((n) => [n.id, n]));
   const sources = graph.nodes.filter((n) => n.kind === "source");
   const startNodes = sources.length > 0 ? sources : [graph.nodes[0]!];
@@ -211,13 +216,34 @@ function traceSimulatedPath(graph: WorkflowGraph, startedAt: string): RunStep[] 
     if (nodeMap.get(currentId)?.kind === "terminal") break;
   }
 
-  return orderedIds.map((nodeId) => {
+  const baseMs = Date.parse(startedAt);
+  let cursorMs = 0;
+  let aiStepCount = 0;
+
+  const durationByKind: Record<WorkflowGraph["nodes"][number]["kind"], number> = {
+    source: 340,
+    deterministic: 210,
+    ai_agent: 1_480,
+    decision: 45,
+    approval: 180,
+    action: 260,
+    terminal: 120,
+  };
+
+  const steps: RunStep[] = orderedIds.map((nodeId, idx) => {
     const node = nodeMap.get(nodeId)!;
+    if (node.kind === "ai_agent") aiStepCount += 1;
+    const stepDuration = durationByKind[node.kind] + idx * 25;
+    const stepStartedAt = new Date(baseMs + cursorMs).toISOString();
+    const stepFinishedAt = new Date(baseMs + cursorMs + stepDuration).toISOString();
+    cursorMs += stepDuration + 60;
+
     const stepKey = typeof node.config["step_key"] === "string" ? ` (${node.config["step_key"]})` : "";
-    const quarantineTag =
-      node.config["failure_mode"] === "quarantine" || node.config["quarantine_port"] === true
-        ? " · 0 linhas retidas na porta quarantined"
-        : "";
+    const hasQuarantinePort =
+      node.config["failure_mode"] === "quarantine" || node.config["quarantine_port"] === true;
+    const quarantineTag = hasQuarantinePort ? " · 0 linhas retidas na porta quarantined" : "";
+    const connector =
+      typeof node.config["connector"] === "string" ? node.config["connector"] : "Motor Vértice";
     const summaryByKind: Record<typeof node.kind, string> = {
       source: `Leitura demonstrativa concluída${stepKey}${quarantineTag} (simulação local)`,
       deterministic: `Regra determinística avaliada${quarantineTag} (simulação local)`,
@@ -228,15 +254,84 @@ function traceSimulatedPath(graph: WorkflowGraph, startedAt: string): RunStep[] 
       terminal: "Desfecho alcançado em simulação local sem impacto em produção",
     };
 
+    const stepIdemKey =
+      node.kind === "approval" || node.kind === "action" || node.kind === "terminal"
+        ? `idem_${runId}_${node.id}`
+        : null;
+
     return {
       node_id: node.id,
       label: node.label,
+      node_kind: node.kind,
       status: "succeeded",
-      started_at: startedAt,
-      finished_at: startedAt,
+      started_at: stepStartedAt,
+      finished_at: stepFinishedAt,
+      duration_ms: stepDuration,
       output_summary: summaryByKind[node.kind],
+      quarantine_port: hasQuarantinePort,
+      ...(hasQuarantinePort ? { quarantined_rows_count: 0 } : {}),
+      ...(stepIdemKey ? { idempotency_key: stepIdemKey } : {}),
+      input_payload: {
+        workflow_code: workflowCode,
+        node_id: node.id,
+        node_kind: node.kind,
+        connector,
+        mode: "simulation",
+      },
+      output_payload: {
+        status: "succeeded",
+        external_write_executed: false,
+        quarantined_rows: 0,
+        mock_prototype: true,
+      },
+      audit_notes: [
+        {
+          at: stepFinishedAt,
+          kind: "system",
+          actor: "Simulador Local Vértice",
+          summary: "Etapa percorrida em Modo Protótipo (Mocks Locais) sem efeitos externos.",
+        },
+      ],
     };
   });
+
+  return { steps, totalDurationMs: cursorMs, aiStepCount };
+}
+
+function deriveRunGovernanceFields(
+  store: MockStore,
+  run: RunDetail,
+): Pick<
+  RunSummary,
+  "pending_summary" | "has_pending_approval" | "has_open_quarantine" | "has_uncertain_external_op"
+> {
+  const pendingApproval = store.approvals.find(
+    (a) => a.run_id === run.id && a.status === "pending",
+  );
+  const openQuarantine = store.quarantine.find(
+    (q) => q.run_id === run.id && q.status === "open",
+  );
+  const uncertainOp = store.external_ops.find(
+    (op) => op.run_id === run.id && op.status === "uncertain",
+  );
+
+  const notes: string[] = [];
+  if (uncertainOp || run.status === "requires_reconciliation") {
+    notes.push("Reconciliação pendente (Zero Retry Cego)");
+  }
+  if (pendingApproval) {
+    notes.push(`Aprovação pendente (${pendingApproval.items.length} itens)`);
+  }
+  if (openQuarantine) {
+    notes.push(`${openQuarantine.rows.length} linha(s) em quarentena`);
+  }
+
+  return {
+    pending_summary: notes.length > 0 ? notes.join(" · ") : null,
+    has_pending_approval: Boolean(pendingApproval),
+    has_open_quarantine: Boolean(openQuarantine),
+    has_uncertain_external_op: Boolean(uncertainOp || run.status === "requires_reconciliation"),
+  };
 }
 
 function toSummary(w: WorkflowDetail): WorkflowSummary {
@@ -251,9 +346,12 @@ function toSummary(w: WorkflowDetail): WorkflowSummary {
   } = synced;
   return rest;
 }
-function toRunSummary(r: RunDetail): RunSummary {
+function toRunSummary(r: RunDetail, store: MockStore): RunSummary {
   const { steps: _s, idempotency_key: _i, ...rest } = r;
-  return rest;
+  return {
+    ...rest,
+    ...deriveRunGovernanceFields(store, r),
+  };
 }
 
 function isStoreSchemaCurrent(parsed: Partial<MockStore> | null | undefined): parsed is MockStore {
@@ -289,6 +387,17 @@ function isStoreSchemaCurrent(parsed: Partial<MockStore> | null | undefined): pa
     return false;
   }
   if (!parsed.quarantine.every((q) => Array.isArray(q.rows) && typeof q.total_rows_ingested === "number")) {
+    return false;
+  }
+  if (
+    !Array.isArray(parsed.runs) ||
+    !parsed.runs.every(
+      (r) =>
+        typeof r.workflow_version === "string" &&
+        Array.isArray(r.steps) &&
+        r.steps.every((s) => typeof s.node_kind === "string"),
+    )
+  ) {
     return false;
   }
   return true;
@@ -600,21 +709,26 @@ export class MockVerticeApiClient implements IVerticeApiClient {
 
   async listRuns(filter: RunFilter = {}) {
     await this.tick();
-    return this.load()
-      .runs.filter(
+    const store = this.load();
+    return store.runs
+      .filter(
         (r) =>
           (!filter.workflow_id || r.workflow_id === filter.workflow_id) &&
           (!filter.status || r.status === filter.status) &&
           (!filter.mode || r.mode === filter.mode),
       )
-      .map(toRunSummary);
+      .map((r) => toRunSummary(r, store));
   }
 
   async getRun(id: string) {
     await this.tick();
-    const run = this.load().runs.find((r) => r.id === id);
+    const store = this.load();
+    const run = store.runs.find((r) => r.id === id);
     if (!run) throw new VerticeApiError("NOT_FOUND", 404, `Execução ${id} não encontrada.`);
-    return clone(run);
+    return {
+      ...clone(run),
+      ...deriveRunGovernanceFields(store, run),
+    };
   }
 
   async startRun(req: StartRunRequest) {
@@ -636,12 +750,19 @@ export class MockVerticeApiClient implements IVerticeApiClient {
 
     const now = new Date().toISOString();
     const id = nextRunId(store);
-    const simulatedSteps = req.mode === "simulation" ? traceSimulatedPath(graphForRun, now) : [];
+    const traced =
+      req.mode === "simulation"
+        ? traceSimulatedPath(graphForRun, now, wf.code, id)
+        : { steps: [], totalDurationMs: 0, aiStepCount: 0 };
     const simAmountCents =
       req.mode === "simulation"
         ? wf.budget_cap_cents !== null
           ? Math.min(wf.budget_cap_cents, 1_845_000)
           : 1_287_340
+        : null;
+    const finishedAt =
+      req.mode === "simulation"
+        ? new Date(Date.parse(now) + traced.totalDurationMs).toISOString()
         : null;
 
     const run: RunDetail = {
@@ -649,10 +770,13 @@ export class MockVerticeApiClient implements IVerticeApiClient {
       workflow_id: wf.id,
       workflow_code: wf.code,
       workflow_name: wf.name,
+      workflow_version: wf.active_version ? `${wf.active_version} · r${wf.revision}` : `r${wf.revision} · rascunho`,
       mode: req.mode,
       status: req.mode === "simulation" ? "succeeded" : "queued",
       started_at: now,
-      finished_at: req.mode === "simulation" ? now : null,
+      finished_at: finishedAt,
+      duration_ms: req.mode === "simulation" ? traced.totalDurationMs : null,
+      estimated_ai_cost_cents: traced.aiStepCount * 38,
       amount_decimal: simAmountCents !== null ? centsToDecimal(simAmountCents) : null,
       reference:
         req.reference?.trim() ||
@@ -660,11 +784,14 @@ export class MockVerticeApiClient implements IVerticeApiClient {
           ? `Simulação no editor (r${wf.revision} · Mocks Locais)`
           : "Execução manual"),
       idempotency_key: `idem_${id}`,
-      steps: simulatedSteps,
+      steps: traced.steps,
     };
     store.runs.unshift(run);
     this.save(store);
-    return clone(run);
+    return {
+      ...clone(run),
+      ...deriveRunGovernanceFields(store, run),
+    };
   }
 
   async getExternalOp(idOrRunId: string): Promise<ExternalOp> {
@@ -715,6 +842,18 @@ export class MockVerticeApiClient implements IVerticeApiClient {
           ...(note ? { note } : {}),
         });
         op.revision += 1;
+        for (const step of run.steps) {
+          if (step.status === "requires_reconciliation") {
+            step.audit_notes ??= [];
+            step.audit_notes.push({
+              at: now,
+              kind: "reconciliation",
+              actor: "Operador (Reconciliação)",
+              summary: "Consulta remota simulada executada (verify_remote) — nenhum registro encontrado no mock local.",
+              ...(note ? { justification: note } : {}),
+            });
+          }
+        }
         break;
       }
       case "mark_already_committed": {
@@ -743,11 +882,28 @@ export class MockVerticeApiClient implements IVerticeApiClient {
         op.revision += 1;
         run.status = "succeeded";
         run.finished_at = now;
+        run.duration_ms = Math.max(0, Date.parse(now) - Date.parse(run.started_at));
         for (const step of run.steps) {
           if (step.status === "requires_reconciliation") {
             step.status = "succeeded";
             step.finished_at = now;
             step.output_summary = `Reconciliado (simulação local) com referência remota ${remoteRef}`;
+            step.output_payload = {
+              ...(step.output_payload ?? {}),
+              reconcile_action: "mark_already_committed",
+              remote_ref: remoteRef,
+              effect_state: "committed",
+              mock_prototype: true,
+            };
+            step.audit_notes ??= [];
+            step.audit_notes.push({
+              at: now,
+              kind: "reconciliation",
+              actor: "Operador (Reconciliação)",
+              summary: `Operação marcada como já efetivada (remote_ref: ${remoteRef}).`,
+              remote_ref: remoteRef,
+              justification: note,
+            });
           }
         }
         break;
@@ -769,10 +925,26 @@ export class MockVerticeApiClient implements IVerticeApiClient {
         op.revision += 1;
         run.status = "queued";
         run.finished_at = null;
+        run.duration_ms = null;
         for (const step of run.steps) {
           if (step.status === "requires_reconciliation") {
             step.status = "queued";
             step.output_summary = "1 única tentativa autorizada sob a mesma chave de idempotência (simulação local)";
+            step.output_payload = {
+              ...(step.output_payload ?? {}),
+              reconcile_action: "authorize_single_retry",
+              effect_state: "retry_authorized",
+              idempotency_key: op.idempotency_key,
+              mock_prototype: true,
+            };
+            step.audit_notes ??= [];
+            step.audit_notes.push({
+              at: now,
+              kind: "reconciliation",
+              actor: "Operador (Reconciliação)",
+              summary: "Autorizada 1 única tentativa controlada sob a mesma chave de idempotência.",
+              justification: note,
+            });
           }
         }
         break;
@@ -794,11 +966,26 @@ export class MockVerticeApiClient implements IVerticeApiClient {
         op.revision += 1;
         run.status = "cancelled";
         run.finished_at = now;
+        run.duration_ms = Math.max(0, Date.parse(now) - Date.parse(run.started_at));
         for (const step of run.steps) {
           if (step.status === "requires_reconciliation") {
             step.status = "cancelled";
             step.finished_at = now;
             step.output_summary = "Operação abortada por decisão auditada (simulação local)";
+            step.output_payload = {
+              ...(step.output_payload ?? {}),
+              reconcile_action: "abort",
+              effect_state: "aborted",
+              mock_prototype: true,
+            };
+            step.audit_notes ??= [];
+            step.audit_notes.push({
+              at: now,
+              kind: "reconciliation",
+              actor: "Operador (Reconciliação)",
+              summary: "Operação externa abortada definitivamente sem reenvio.",
+              justification: note,
+            });
           }
         }
         break;
@@ -1012,6 +1199,7 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     if (run && run.status === "waiting_approval") {
       run.status = req.decision === "approved" ? "succeeded" : "cancelled";
       run.finished_at = now;
+      run.duration_ms = Math.max(0, Date.parse(now) - Date.parse(run.started_at));
       if (req.decision === "approved") {
         run.amount_decimal = centsToDecimal(approvedTotalCents);
       }
@@ -1019,16 +1207,43 @@ export class MockVerticeApiClient implements IVerticeApiClient {
         if (step.status === "waiting_approval") {
           step.status = run.status;
           step.finished_at = now;
+          step.duration_ms = step.started_at ? Math.max(0, Date.parse(now) - Date.parse(step.started_at)) : null;
+          step.idempotency_key = idempotencyKey;
           step.output_summary =
             req.decision === "approved"
               ? `Lote aprovado (${centsToDecimal(approvedTotalCents)} BRL · simulação local)`
               : "Lote rejeitado pela alçada (simulação local)";
+          step.output_payload = {
+            ...(step.output_payload ?? {}),
+            approval_id: apr.id,
+            decision: req.decision,
+            approved_total_cents: approvedTotalCents,
+            selected_items: nextItems.filter((it) => it.selected).length,
+            decision_idempotency_key: idempotencyKey,
+            mock_prototype: true,
+          };
+          step.audit_notes ??= [];
+          step.audit_notes.push({
+            at: now,
+            kind: "approval",
+            actor: "Alçada Aprovadora",
+            summary:
+              req.decision === "approved"
+                ? `Lote ${apr.id} aprovado (${nextItems.filter((it) => it.selected).length} de ${nextItems.length} itens · ${centsToDecimal(approvedTotalCents)} BRL).`
+                : `Lote ${apr.id} rejeitado integralmente.`,
+            ...(justification ? { justification } : {}),
+          });
         }
       }
     }
 
     this.save(store);
     return clone(apr);
+  }
+
+  async listQuarantines(runId?: string): Promise<QuarantineRecord[]> {
+    await this.tick();
+    return clone(this.load().quarantine.filter((q) => !runId || q.run_id === runId));
   }
 
   async getQuarantine(id: string): Promise<QuarantineRecord> {
@@ -1056,10 +1271,38 @@ export class MockVerticeApiClient implements IVerticeApiClient {
       );
     }
 
+    const now = new Date().toISOString();
     q.status = req.action === "release" ? "released" : "discarded";
     q.revision += 1;
-    q.resolved_at = new Date().toISOString();
+    q.resolved_at = now;
     if (justification) q.discard_justification = justification;
+
+    const linkedRun = store.runs.find((r) => r.id === q.run_id);
+    if (linkedRun) {
+      const qStep =
+        linkedRun.steps.find((s) => (s.quarantined_rows_count ?? 0) > 0) ??
+        linkedRun.steps.find((s) => s.quarantine_port);
+      if (qStep) {
+        qStep.output_payload = {
+          ...(qStep.output_payload ?? {}),
+          quarantine_id: q.id,
+          quarantine_resolution: q.status,
+          mock_prototype: true,
+        };
+        qStep.audit_notes ??= [];
+        qStep.audit_notes.push({
+          at: now,
+          kind: "quarantine",
+          actor: "Operador (Quarentena)",
+          summary:
+            req.action === "discard"
+              ? `Lote em quarentena ${q.id} (${q.rows.length} linhas) descartado justificadamente.`
+              : `Lote em quarentena ${q.id} liberado para reprocessamento.`,
+          ...(justification ? { justification } : {}),
+        });
+      }
+    }
+
     this.save(store);
     return clone(q);
   }

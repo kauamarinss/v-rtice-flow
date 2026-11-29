@@ -1,22 +1,55 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { Activity } from "lucide-react";
-import { getApiClient } from "@/services/apiClient";
-import { OpaqueSurface, SegmentedControl } from "@/components/vt/surfaces";
+import { useMemo, useState } from "react";
+import {
+  Activity,
+  ArrowUpRight,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  CircleDashed,
+  ClipboardCheck,
+  FlaskConical,
+  Hourglass,
+  Layers,
+  Rocket,
+  RotateCcw,
+  Scale,
+  Search,
+  ShieldAlert,
+  X,
+} from "lucide-react";
+import { getApiClient, isMockMode } from "@/services/apiClient";
+import {
+  GlassPopover,
+  OpaqueSurface,
+  SegmentedControl,
+  VtButton,
+} from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { EmptyState } from "@/components/vt/EmptyState";
-import { PageHeader } from "@/components/vt/PageHeader";
-import { formatDateTime, formatDecimalBRL } from "@/lib/format";
-import type { RunMode } from "@/types/verticeApi";
+import { formatDateTime, formatDecimalBRL, formatDurationMs, formatTenths } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import {
+  RUN_MODE_FILTER_LABELS,
+  computeRunsMetrics,
+  matchesRunSearch,
+  matchesRunStatusFilter,
+  type RunModeFilter,
+  type RunStatusFilter,
+} from "@/components/vt/runs/runUtils";
+import type { RunMode, RunSummary } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/runs/")({
   head: () => ({
     meta: [
       { title: "Execuções — Vértice" },
-      { name: "description", content: "Histórico de execuções em simulação, sombra e produção." },
+      { name: "description", content: "Histórico e monitoramento de execuções em simulação, modo sombra e produção." },
       { property: "og:title", content: "Execuções — Vértice" },
-      { property: "og:description", content: "Histórico de execuções em simulação, sombra e produção." },
+      {
+        property: "og:description",
+        content: "Histórico e monitoramento de execuções em simulação, modo sombra e produção.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -24,66 +57,503 @@ export const Route = createFileRoute("/runs/")({
   component: RunsPage,
 });
 
-function RunsPage() {
-  const [mode, setMode] = useState<"all" | RunMode>("all");
-  const { data = [], isLoading } = useQuery({
-    queryKey: ["runs", mode],
-    queryFn: () => getApiClient().listRuns(mode === "all" ? {} : { mode }),
+const nf = new Intl.NumberFormat("pt-BR");
+const RUN_MODE_ORDER: readonly RunMode[] = ["production", "shadow", "simulation"];
+
+export function RunsPage() {
+  const navigate = useNavigate();
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<RunStatusFilter>("all");
+  const [modeFilter, setModeFilter] = useState<RunModeFilter>("all");
+  const [modePopoverOpen, setModePopoverOpen] = useState(false);
+
+  const { data: runs = [], isLoading } = useQuery({
+    queryKey: ["runs", "all"],
+    queryFn: () => getApiClient().listRuns({}),
   });
+
+  const metrics = useMemo(() => computeRunsMetrics(runs), [runs]);
+
+  const statusCounts = useMemo(() => {
+    const base = runs.filter(
+      (r) => (modeFilter === "all" || r.mode === modeFilter) && matchesRunSearch(r, searchQuery),
+    );
+    return {
+      all: base.length,
+      waiting_action: base.filter((r) => matchesRunStatusFilter(r, "waiting_action")).length,
+      reconciliation: base.filter((r) => matchesRunStatusFilter(r, "reconciliation")).length,
+      succeeded: base.filter((r) => matchesRunStatusFilter(r, "succeeded")).length,
+      failed_other: base.filter((r) => matchesRunStatusFilter(r, "failed_other")).length,
+    };
+  }, [runs, modeFilter, searchQuery]);
+
+  const modeCounts = useMemo(() => {
+    const base = runs.filter(
+      (r) => matchesRunStatusFilter(r, statusFilter) && matchesRunSearch(r, searchQuery),
+    );
+    return {
+      all: base.length,
+      production: base.filter((r) => r.mode === "production").length,
+      shadow: base.filter((r) => r.mode === "shadow").length,
+      simulation: base.filter((r) => r.mode === "simulation").length,
+    };
+  }, [runs, statusFilter, searchQuery]);
+
+  const filteredRuns = useMemo(
+    () =>
+      runs.filter(
+        (r) =>
+          (modeFilter === "all" || r.mode === modeFilter) &&
+          matchesRunStatusFilter(r, statusFilter) &&
+          matchesRunSearch(r, searchQuery),
+      ),
+    [runs, modeFilter, statusFilter, searchQuery],
+  );
+
+  const hasActiveFilters =
+    searchQuery.trim() !== "" || statusFilter !== "all" || modeFilter !== "all";
+
+  const clearFilters = () => {
+    setSearchQuery("");
+    setStatusFilter("all");
+    setModeFilter("all");
+  };
+
+  const inspectRun = (runId: string) => {
+    void navigate({ to: "/runs/$id", params: { id: runId } });
+  };
+
   return (
-    <>
-      <PageHeader
-        title="Execuções"
-        description="Acompanhe cada execução e seus desfechos."
-        actions={
+    <div className="space-y-6">
+      {/* Cabeçalho com selo explícito UI-HONESTY-01 */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[32px] font-bold leading-tight tracking-h1 text-vt-graphite">
+            Execuções
+          </h1>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-vt-muted-text">
+            <span>Histórico operacional, simulações do editor e trilha auditável de governança.</span>
+            {isMockMode && (
+              <span
+                data-testid="runs-prototype-badge"
+                className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-warning"
+              >
+                <FlaskConical aria-hidden className="size-3" />
+                Modo Protótipo (Mocks Locais)
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Resumo compacto em 4 cards 100% opacos (#FFFFFF, .vt-num, zero float) */}
+      <section
+        aria-label="Resumo operacional das execuções"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        <OpaqueSurface data-testid="runs-kpi-total" className="flex flex-col justify-between gap-2.5 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
+              Total de execuções
+            </p>
+            <Activity aria-hidden className="size-4 text-vt-muted-text" />
+          </div>
+          <div>
+            <p className="vt-num text-[30px] font-semibold leading-none text-vt-graphite">
+              {nf.format(metrics.total)}
+            </p>
+            <p className="vt-num mt-1.5 text-xs text-vt-muted-text">
+              {metrics.byMode.production} prod · {metrics.byMode.shadow} sombra ·{" "}
+              {metrics.byMode.simulation} simulação
+            </p>
+          </div>
+        </OpaqueSurface>
+
+        <OpaqueSurface data-testid="runs-kpi-active" className="flex flex-col justify-between gap-2.5 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
+              Em andamento / Aguardando ação
+            </p>
+            <Hourglass aria-hidden className="size-4 text-vt-warning" />
+          </div>
+          <div>
+            <p className="vt-num text-[30px] font-semibold leading-none text-vt-graphite">
+              {nf.format(metrics.inProgressOrWaiting)}
+            </p>
+            <p className="vt-num mt-1.5 text-xs text-vt-muted-text">
+              {metrics.waitingApproval} aprovação · {metrics.runningOrQueued} em curso ·{" "}
+              {metrics.reconciliation} reconciliação
+            </p>
+          </div>
+        </OpaqueSurface>
+
+        <OpaqueSurface
+          data-testid="runs-kpi-reconciliation"
+          className={cn(
+            "flex flex-col justify-between gap-2.5 p-5",
+            metrics.reconciliation > 0 && "border-vt-reconciliation/25",
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
+              Requer reconciliação
+            </p>
+            <Scale
+              aria-hidden
+              className={cn(
+                "size-4",
+                metrics.reconciliation > 0 ? "text-vt-reconciliation" : "text-vt-muted-text",
+              )}
+            />
+          </div>
+          <div>
+            <p
+              className={cn(
+                "vt-num text-[30px] font-semibold leading-none",
+                metrics.reconciliation > 0 ? "text-vt-reconciliation" : "text-vt-graphite",
+              )}
+            >
+              {nf.format(metrics.reconciliation)}
+            </p>
+            <p className="mt-1.5 text-xs text-vt-muted-text">
+              {metrics.reconciliation > 0
+                ? "Somente produção · Política Zero Retry Cego"
+                : "Nenhum efeito externo incerto aberto"}
+            </p>
+          </div>
+        </OpaqueSurface>
+
+        <OpaqueSurface data-testid="runs-kpi-completion" className="flex flex-col justify-between gap-2.5 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
+              Taxa de conclusão
+            </p>
+            <CheckCircle2 aria-hidden className="size-4 text-vt-success" />
+          </div>
+          <div>
+            <p className="vt-num text-[30px] font-semibold leading-none text-vt-graphite">
+              {metrics.completionRateTenths !== null
+                ? `${formatTenths(metrics.completionRateTenths)}%`
+                : "—"}
+            </p>
+            <p className="vt-num mt-1.5 text-xs text-vt-muted-text">
+              {nf.format(metrics.succeeded)} de {nf.format(metrics.total)} execuções concluídas
+            </p>
+          </div>
+        </OpaqueSurface>
+      </section>
+
+      {/* Barra de filtros: Busca + Modo (GlassPopover) + Status operacional (SegmentedControl) */}
+      <section aria-label="Filtros de execuções" className="space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-[260px] flex-1 sm:max-w-lg">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(ev) => setSearchQuery(ev.target.value)}
+              aria-label="Buscar execuções"
+              placeholder="Buscar por ID (run_1042), automação (AUTO-01), NFe ou fornecedor…"
+              className="h-10 w-full rounded-control border border-vt-border-control bg-vt-surface pl-10 pr-9 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Limpar termo de busca"
+                className="absolute right-2.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite"
+              >
+                <X aria-hidden className="size-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Filtro de modo em GlassPopover (respeita .vt-reduce-transparency) */}
+          <GlassPopover
+            open={modePopoverOpen}
+            onOpenChange={setModePopoverOpen}
+            align="start"
+            ariaLabel="Filtrar por modo de execução"
+            className="w-[248px]"
+            trigger={
+              <VtButton
+                variant="secondary"
+                aria-label="Filtrar por modo de execução"
+                className={cn(
+                  modeFilter !== "all" && "border-vt-orange-deep bg-vt-orange-mist/40",
+                )}
+              >
+                <Layers
+                  aria-hidden
+                  className={cn(
+                    "size-4",
+                    modeFilter !== "all" ? "text-vt-orange-deep" : "text-vt-muted-text",
+                  )}
+                />
+                <span>{RUN_MODE_FILTER_LABELS[modeFilter]}</span>
+                <ChevronDown aria-hidden className="size-4 text-vt-muted-text" />
+              </VtButton>
+            }
+          >
+            <div role="menu" aria-label="Modos de execução" className="flex flex-col gap-0.5">
+              <ModeMenuItem
+                label={RUN_MODE_FILTER_LABELS.all}
+                count={modeCounts.all}
+                selected={modeFilter === "all"}
+                onSelect={() => {
+                  setModeFilter("all");
+                  setModePopoverOpen(false);
+                }}
+              />
+              <div className="my-1 h-px bg-vt-border-subtle" />
+              {RUN_MODE_ORDER.map((m) => (
+                <ModeMenuItem
+                  key={m}
+                  mode={m}
+                  label={RUN_MODE_FILTER_LABELS[m]}
+                  count={modeCounts[m]}
+                  selected={modeFilter === m}
+                  onSelect={() => {
+                    setModeFilter(m);
+                    setModePopoverOpen(false);
+                  }}
+                />
+              ))}
+            </div>
+          </GlassPopover>
+
+          {hasActiveFilters && (
+            <VtButton variant="ghost" size="sm" onClick={clearFilters}>
+              <RotateCcw aria-hidden className="size-3.5" />
+              Limpar filtros
+            </VtButton>
+          )}
+        </div>
+
+        <div className="max-w-full overflow-x-auto">
           <SegmentedControl
-            ariaLabel="Filtrar por modo"
-            value={mode}
-            onChange={setMode}
+            ariaLabel="Filtrar por status operacional"
+            value={statusFilter}
+            onChange={setStatusFilter}
             options={[
-              { value: "all", label: "Todas" },
-              { value: "simulation", label: "Simulação" },
-              { value: "shadow", label: "Modo sombra" },
-              { value: "production", label: "Produção" },
+              { value: "all", label: "Todas", badge: statusCounts.all },
+              { value: "waiting_action", label: "Aguardando ação", badge: statusCounts.waiting_action },
+              { value: "reconciliation", label: "Reconciliação", badge: statusCounts.reconciliation },
+              { value: "succeeded", label: "Concluídas", badge: statusCounts.succeeded },
+              { value: "failed_other", label: "Falhas/Outras", badge: statusCounts.failed_other },
             ]}
           />
-        }
-      />
-      <OpaqueSurface variant="table">
+        </div>
+      </section>
+
+      {/* Tabela corporativa 100% opaca (#FFFFFF, zero vidro fosco atrás da tabela) */}
+      <OpaqueSurface variant="table" data-testid="runs-table-surface">
         {isLoading ? (
-          <p className="p-6 text-sm text-vt-muted-text">Carregando…</p>
-        ) : data.length === 0 ? (
-          <EmptyState icon={Activity} title="Nenhuma execução neste modo" />
+          <p className="p-6 text-sm text-vt-muted-text">Carregando histórico de execuções…</p>
+        ) : filteredRuns.length === 0 ? (
+          <EmptyState
+            icon={Activity}
+            title="Nenhuma execução encontrada"
+            description={
+              hasActiveFilters
+                ? "Nenhuma execução corresponde à combinação atual de busca, status operacional e modo."
+                : "Simule uma automação no editor ou dispare uma execução para acompanhar aqui."
+            }
+            action={
+              hasActiveFilters ? (
+                <VtButton variant="secondary" size="sm" onClick={clearFilters}>
+                  Limpar filtros
+                </VtButton>
+              ) : undefined
+            }
+          />
         ) : (
-          <table className="w-full text-sm">
-            <thead className="bg-vt-surface-subtle text-left text-xs uppercase tracking-caps text-vt-muted-text">
-              <tr>
-                <th className="px-6 py-3 font-semibold">Execução</th>
-                <th className="px-4 py-3 font-semibold">Fluxo</th>
-                <th className="px-4 py-3 font-semibold">Modo</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 text-right font-semibold">Valor</th>
-                <th className="px-6 py-3 text-right font-semibold">Início</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-vt-border-subtle">
-              {data.map((r) => (
-                <tr key={r.id} className="hover:bg-vt-surface-subtle">
-                  <td className="px-6 py-4">
-                    <Link to="/runs/$id" params={{ id: r.id }} className="font-mono text-xs font-medium hover:text-vt-orange-deep">{r.id}</Link>
-                    <p className="text-xs text-vt-muted-text">{r.reference}</p>
-                  </td>
-                  <td className="px-4 py-4 font-mono text-xs">{r.workflow_code}</td>
-                  <td className="px-4 py-4"><StatusBadge kind="mode" value={r.mode} /></td>
-                  <td className="px-4 py-4"><StatusBadge kind="run" value={r.status} /></td>
-                  <td className="vt-num px-4 py-4 text-right">{formatDecimalBRL(r.amount_decimal)}</td>
-                  <td className="vt-num px-6 py-4 text-right text-vt-muted-text">{formatDateTime(r.started_at)}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1040px] text-sm">
+              <thead className="bg-vt-surface-subtle text-left text-xs uppercase tracking-caps text-vt-muted-text">
+                <tr>
+                  <th className="px-6 py-3 font-semibold">Execução</th>
+                  <th className="px-4 py-3 font-semibold">Automação & Versão</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold">Modo</th>
+                  <th className="px-4 py-3 font-semibold">Início / Duração</th>
+                  <th className="px-4 py-3 text-right font-semibold">Impacto / Pendência</th>
+                  <th className="px-6 py-3 text-right font-semibold">Ação</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-vt-border-subtle bg-vt-surface">
+                {filteredRuns.map((run) => (
+                  <RunRow key={run.id} run={run} onInspect={() => inspectRun(run.id)} />
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </OpaqueSurface>
-    </>
+    </div>
+  );
+}
+
+function ModeMenuItem({
+  mode,
+  label,
+  count,
+  selected,
+  onSelect,
+}: {
+  mode?: RunMode;
+  label: string;
+  count: number;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const Icon =
+    mode === "production"
+      ? Rocket
+      : mode === "shadow"
+        ? CircleDashed
+        : mode === "simulation"
+          ? FlaskConical
+          : Layers;
+
+  return (
+    <button
+      type="button"
+      role="menuitemradio"
+      aria-checked={selected}
+      onClick={onSelect}
+      className={cn(
+        "flex w-full items-center justify-between gap-2 rounded-control px-3 py-2 text-left text-[13px] transition-colors duration-150",
+        selected
+          ? "bg-vt-orange-mist font-semibold text-vt-orange-deep"
+          : "font-medium text-vt-graphite hover:bg-vt-surface-hover",
+      )}
+    >
+      <span className="inline-flex min-w-0 items-center gap-2">
+        <Icon
+          aria-hidden
+          className={cn(
+            "size-3.5 shrink-0",
+            selected ? "text-vt-orange-deep" : "text-vt-muted-text",
+          )}
+        />
+        <span className="truncate">{label}</span>
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          className={cn(
+            "vt-num rounded-pill px-1.5 py-0.5 text-[11px]",
+            selected
+              ? "bg-vt-surface text-vt-orange-deep"
+              : "bg-vt-surface-hover text-vt-muted-text",
+          )}
+        >
+          {count}
+        </span>
+        {selected && <Check aria-hidden className="size-3.5 shrink-0 text-vt-orange-deep" />}
+      </span>
+    </button>
+  );
+}
+
+function RunRow({ run, onInspect }: { run: RunSummary; onInspect: () => void }) {
+  return (
+    <tr
+      data-testid={`run-row-${run.id}`}
+      onClick={onInspect}
+      className="cursor-pointer bg-vt-surface transition-colors hover:bg-vt-surface-subtle/75"
+    >
+      <td className="px-6 py-4 align-top">
+        <Link
+          to="/runs/$id"
+          params={{ id: run.id }}
+          onClick={(ev) => ev.stopPropagation()}
+          className="font-mono text-xs font-semibold text-vt-graphite hover:text-vt-orange-deep"
+        >
+          {run.id}
+        </Link>
+        <p className="mt-0.5 max-w-[240px] truncate text-xs text-vt-muted-text" title={run.reference}>
+          {run.reference}
+        </p>
+      </td>
+
+      <td className="px-4 py-4 align-top">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-mono text-xs font-semibold text-vt-graphite">
+            {run.workflow_code}
+          </span>
+          {run.workflow_version && (
+            <span className="vt-num rounded-pill border border-vt-border-subtle bg-vt-surface-subtle px-2 py-0.5 font-mono text-[10px] font-semibold text-vt-muted-text">
+              {run.workflow_version}
+            </span>
+          )}
+        </div>
+        <p className="mt-0.5 max-w-[300px] truncate text-xs text-vt-muted-text" title={run.workflow_name}>
+          {run.workflow_name}
+        </p>
+      </td>
+
+      <td className="px-4 py-4 align-top">
+        <StatusBadge kind="run" value={run.status} />
+      </td>
+
+      <td className="px-4 py-4 align-top">
+        <StatusBadge kind="mode" value={run.mode} />
+      </td>
+
+      <td className="vt-num px-4 py-4 align-top">
+        <p className="text-xs font-medium text-vt-graphite">{formatDateTime(run.started_at)}</p>
+        <p className="mt-0.5 text-[11px] text-vt-muted-text">
+          {formatDurationMs(run.duration_ms, run.finished_at ? "—" : "Em curso")}
+        </p>
+      </td>
+
+      <td className="px-4 py-4 text-right align-top">
+        <p className="vt-num text-sm font-semibold text-vt-graphite">
+          {formatDecimalBRL(run.amount_decimal)}
+        </p>
+        {run.pending_summary ? (
+          <p
+            className={cn(
+              "mt-0.5 inline-flex items-center justify-end gap-1 text-[11px] font-semibold",
+              run.has_uncertain_external_op
+                ? "text-vt-reconciliation"
+                : run.has_pending_approval
+                  ? "text-vt-warning"
+                  : "text-vt-warning",
+            )}
+          >
+            {run.has_uncertain_external_op ? (
+              <Scale aria-hidden className="size-3 shrink-0" />
+            ) : run.has_pending_approval ? (
+              <ClipboardCheck aria-hidden className="size-3 shrink-0" />
+            ) : (
+              <ShieldAlert aria-hidden className="size-3 shrink-0" />
+            )}
+            <span>{run.pending_summary}</span>
+          </p>
+        ) : (
+          <p className="mt-0.5 text-[11px] text-vt-muted-text">Sem pendências abertas</p>
+        )}
+      </td>
+
+      <td className="whitespace-nowrap px-6 py-4 text-right align-top">
+        <VtButton
+          size="sm"
+          variant="secondary"
+          onClick={(ev) => {
+            ev.stopPropagation();
+            onInspect();
+          }}
+        >
+          Inspecionar
+          <ArrowUpRight aria-hidden className="size-3.5" />
+        </VtButton>
+      </td>
+    </tr>
   );
 }

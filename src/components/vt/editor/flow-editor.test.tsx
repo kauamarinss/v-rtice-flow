@@ -97,6 +97,11 @@ describe("Editor Visual de Fluxos Híbridos (/flows/:id) e Sidebar expandida", (
   it("displays AUTO-01 with its 3 real sources (parse_nfe, fetch_po, fetch_receipt), 4 terminal branches and quarantine ports", async () => {
     renderEditorRoute("wf_auto_01");
 
+    const nameField = await screen.findByLabelText("Nome da automação");
+    expect(nameField).toHaveValue("Auditoria 3-Way Match NFe × Pedido × Recebimento Físico");
+    expect(nameField.tagName).toBe("TEXTAREA");
+    expect(nameField.className).not.toContain("truncate");
+
     const canvas = await screen.findByTestId("hybrid-graph-canvas");
     expect(within(canvas).getByTestId("graph-node-src_nfe_xml")).toHaveTextContent("parse_nfe");
     expect(within(canvas).getByTestId("graph-node-src_po_erp")).toHaveTextContent("fetch_po");

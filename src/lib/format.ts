@@ -266,3 +266,35 @@ const dt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "sh
 export function formatDateTime(iso: string | null): string {
   return iso ? dt.format(new Date(iso)) : "—";
 }
+
+/** Calcula taxa de conclusão em décimos inteiros (ex.: 857 = 85,7%) usando aritmética BigInt sem float. */
+export function computeCompletionRateTenths(succeeded: number, total: number): number | null {
+  const safeTotal = Math.max(0, Math.trunc(total));
+  if (safeTotal === 0) return null;
+  const safeSucceeded = Math.max(0, Math.min(safeTotal, Math.trunc(succeeded)));
+  return Number((BigInt(safeSucceeded) * 1000n + BigInt(safeTotal) / 2n) / BigInt(safeTotal));
+}
+
+/** Formata duração em milissegundos inteiros em pt-BR sem aritmética de float. */
+export function formatDurationMs(durationMs: number | null | undefined, fallback = "Em curso"): string {
+  if (durationMs === null || durationMs === undefined || !Number.isFinite(durationMs) || durationMs < 0) {
+    return fallback;
+  }
+  const ms = Math.trunc(durationMs);
+  if (ms < 1000) {
+    return `${intFmt.format(ms)} ms`;
+  }
+  if (ms < 60_000) {
+    const tenthsOfSecond = Math.trunc((ms + 50) / 100);
+    return `${formatTenths(tenthsOfSecond)} s`;
+  }
+  const totalSeconds = Math.trunc(ms / 1000);
+  if (totalSeconds < 3600) {
+    const minutes = Math.trunc(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${minutes} min ${String(seconds).padStart(2, "0")} s`;
+  }
+  const hours = Math.trunc(totalSeconds / 3600);
+  const minutes = Math.trunc((totalSeconds % 3600) / 60);
+  return `${hours} h ${String(minutes).padStart(2, "0")} min`;
+}

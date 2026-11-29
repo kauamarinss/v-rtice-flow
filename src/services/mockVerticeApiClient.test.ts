@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { MOCK_STORE_KEY, MockVerticeApiClient } from "./mockVerticeApiClient";
+import { computeCompletionRateTenths, formatDurationMs, formatTenths } from "@/lib/format";
+import { buildAuditableRunExportReport } from "@/components/vt/runs/runUtils";
 import { VerticeApiError } from "@/types/verticeApi";
 
 describe("MockVerticeApiClient", () => {
@@ -508,5 +510,93 @@ describe("Editor /flows/:id (LV-05): transições de estágio, validação mock_
 
     const fetchedDetail = await reloaded.getRun(sim.id);
     expect(fetchedDetail.steps).toHaveLength(sim.steps.length);
+  });
+});
+
+describe("Execuções /runs e /runs/:id (Etapa 6): trilha auditável, quarentena, reconciliação e exportação JSON", () => {
+  let api: MockVerticeApiClient;
+  beforeEach(() => {
+    api = new MockVerticeApiClient(0);
+    api.resetStore();
+  });
+
+  it("enriches listRuns with workflow_version, dynamic pending flags and persists step audit_notes on governed decisions", async () => {
+    const runs = await api.listRuns();
+    const r1042 = runs.find((r) => r.id === "run_1042");
+    const r1041 = runs.find((r) => r.id === "run_1041");
+    const r1040 = runs.find((r) => r.id === "run_1040");
+
+    expect(r1042?.workflow_version).toBe("v1.7-sombra");
+    expect(r1042?.has_pending_approval).toBe(true);
+    expect(r1041?.has_open_quarantine).toBe(true);
+    expect(r1040?.has_uncertain_external_op).toBe(true);
+
+    const quarantines1041 = await api.listQuarantines("run_1041");
+    expect(quarantines1041).toHaveLength(1);
+    expect(quarantines1041[0]?.id).toBe("qtn_301");
+
+    // Resolve quarantine on run_1041 and verify step audit note persists across reload
+    await api.resolveQuarantine("qtn_301", {
+      action: "discard",
+      justification: "Itens cadastrados incorretamente pelo fornecedor; aguardando NFe complementar.",
+      expected_revision: 1,
+    });
+
+    // Reconcile ext_901 on run_1040 and verify remote_ref + note appear in step audit_notes
+    await api.reconcileExternalOp("ext_901", {
+      action: "mark_already_committed",
+      remote_ref: "SAP-MIRO-9004412",
+      note: "Confirmado lançamento na transação MIR4 pela controladoria.",
+    });
+
+    // Reload from localStorage (F5)
+    const reloaded = new MockVerticeApiClient(0);
+    const updated1041 = await reloaded.getRun("run_1041");
+    expect(updated1041.has_open_quarantine).toBe(false);
+    const normalizeStep = updated1041.steps.find((s) => s.node_id === "normalize");
+    expect(
+      normalizeStep?.audit_notes?.some(
+        (n) => n.kind === "quarantine" && n.justification?.includes("NFe complementar"),
+      ),
+    ).toBe(true);
+
+    const updated1040 = await reloaded.getRun("run_1040");
+    expect(updated1040.status).toBe("succeeded");
+    expect(updated1040.has_uncertain_external_op).toBe(false);
+    const terminalStep = updated1040.steps.find((s) => s.node_id === "t_clean_match");
+    expect(
+      terminalStep?.audit_notes?.some(
+        (n) => n.kind === "reconciliation" && n.remote_ref === "SAP-MIRO-9004412",
+      ),
+    ).toBe(true);
+  });
+
+  it("computes completion rate and formats duration without float drift and builds auditable JSON export with mock_prototype: true", async () => {
+    // 1 of 7 -> 14.3% (143 tenths), 2 of 8 -> 25.0% (250 tenths)
+    expect(computeCompletionRateTenths(0, 0)).toBeNull();
+    expect(computeCompletionRateTenths(1, 7)).toBe(143);
+    expect(formatTenths(143)).toBe("14,3");
+    expect(computeCompletionRateTenths(2, 8)).toBe(250);
+    expect(formatDurationMs(420)).toBe("420 ms");
+    expect(formatDurationMs(2_310)).toBe("2,3 s");
+    expect(formatDurationMs(70_000)).toBe("1 min 10 s");
+    expect(formatDurationMs(86_400_000)).toBe("24 h 00 min");
+    expect(formatDurationMs(null)).toBe("Em curso");
+
+    const run = await api.getRun("run_1040");
+    const extOp = await api.getExternalOp("run_1040");
+    const report = buildAuditableRunExportReport({
+      run,
+      approvals: [],
+      quarantines: [],
+      externalOp: extOp,
+      isMockMode: true,
+    });
+
+    expect(report.mock_prototype).toBe(true);
+    expect(report.run.id).toBe("run_1040");
+    expect(report.steps.length).toBeGreaterThanOrEqual(6);
+    expect(report.decisions.external_op?.id).toBe("ext_901");
+    expect(report.honesty_notice).toContain("Modo Protótipo (Mocks Locais)");
   });
 });

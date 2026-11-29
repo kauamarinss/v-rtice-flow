@@ -420,55 +420,543 @@ export function createSeedStore(): MockStore {
     },
   });
 
-  const run = (
-    id: string,
+  const addMs = (iso: string, offsetMs: number): string =>
+    new Date(Date.parse(iso) + offsetMs).toISOString();
+
+  interface SeedStepOverride {
+    status?: RunDetail["status"];
+    duration_ms?: number | null;
+    output_summary?: string;
+    quarantined_rows_count?: number;
+    idempotency_key?: string | null;
+    input_payload?: Record<string, import("@/types/verticeApi").JsonValue>;
+    output_payload?: Record<string, import("@/types/verticeApi").JsonValue>;
+    audit_notes?: import("@/types/verticeApi").StepAuditNote[];
+  }
+
+  const buildSeedSteps = (
     wf: WorkflowDetail,
+    nodeIds: string[],
+    runStartedAt: string,
     mode: RunDetail["mode"],
-    status: RunDetail["status"],
-    started_at: string,
-    finished_at: string | null,
-    amount_decimal: string | null,
     reference: string,
-    idempotency_key = `idem_${id}`,
-  ): RunDetail => ({
-    id,
-    workflow_id: wf.id,
-    workflow_code: wf.code,
-    workflow_name: wf.name,
-    mode,
-    status,
-    started_at,
-    finished_at,
-    amount_decimal,
-    reference,
-    idempotency_key,
-    steps: wf.graph.nodes.slice(0, 5).map((node, i) => ({
-      node_id: node.id,
-      label: node.label,
-      status: i < 4 ? "succeeded" : status,
-      started_at,
-      finished_at: i < 4 ? started_at : finished_at,
-    })),
-  });
+    overrides: Record<string, SeedStepOverride> = {},
+  ): import("@/types/verticeApi").RunStep[] => {
+    const nodeMap = new Map(wf.graph.nodes.map((node) => [node.id, node]));
+    let cursorMs = 0;
+
+    return nodeIds.map((nodeId, idx) => {
+      const node = nodeMap.get(nodeId);
+      const ov = overrides[nodeId];
+      const kind = node?.kind ?? "deterministic";
+      const stepStatus = ov?.status ?? "succeeded";
+      const hasQuarantinePort =
+        node?.config["failure_mode"] === "quarantine" || node?.config["quarantine_port"] === true;
+      const defaultDurationByKind: Record<GraphNode["kind"], number> = {
+        source: 420 + idx * 65,
+        deterministic: 260 + idx * 35,
+        ai_agent: 1_940,
+        decision: 55,
+        approval: 0,
+        action: 810,
+        terminal: 320,
+      };
+      const stepStartedAt = addMs(runStartedAt, cursorMs);
+      const isOngoing =
+        stepStatus === "running" ||
+        stepStatus === "queued" ||
+        stepStatus === "waiting_approval" ||
+        stepStatus === "requires_reconciliation";
+      const durationMs =
+        ov?.duration_ms !== undefined
+          ? ov.duration_ms
+          : isOngoing
+            ? null
+            : defaultDurationByKind[kind];
+      const stepFinishedAt = durationMs !== null ? addMs(stepStartedAt, durationMs) : null;
+      if (durationMs !== null) {
+        cursorMs += durationMs + 120;
+      }
+
+      const connector =
+        typeof node?.config["connector"] === "string"
+          ? node.config["connector"]
+          : "Motor Vértice";
+      const stepKey =
+        typeof node?.config["step_key"] === "string" ? node.config["step_key"] : nodeId;
+
+      return {
+        node_id: nodeId,
+        label: node?.label ?? nodeId,
+        node_kind: kind,
+        status: stepStatus,
+        started_at: stepStartedAt,
+        finished_at: stepFinishedAt,
+        duration_ms: durationMs,
+        output_summary:
+          ov?.output_summary ??
+          (kind === "ai_agent"
+            ? "Parecer estruturado gerado pelo agente demonstrativo (sem chamada a LLM externo)."
+            : kind === "source"
+              ? `Leitura concluída via ${connector} (${stepKey}).`
+              : `Etapa executada via ${connector}.`),
+        quarantine_port: hasQuarantinePort,
+        ...(hasQuarantinePort ? { quarantined_rows_count: ov?.quarantined_rows_count ?? 0 } : {}),
+        ...(ov?.idempotency_key !== undefined ? { idempotency_key: ov.idempotency_key } : {}),
+        input_payload: ov?.input_payload ?? {
+          workflow_code: wf.code,
+          node_id: nodeId,
+          step_key: stepKey,
+          mode,
+          reference,
+          connector,
+        },
+        output_payload: ov?.output_payload ?? {
+          status: stepStatus,
+          mode_guard:
+            mode === "shadow"
+              ? "shadow_write_blocked"
+              : mode === "simulation"
+                ? "simulation_local_only"
+                : "production_governed",
+          quarantined_rows: hasQuarantinePort ? (ov?.quarantined_rows_count ?? 0) : 0,
+          mock_prototype: true,
+        },
+        audit_notes: ov?.audit_notes ?? [],
+      };
+    });
+  };
 
   const runs: RunDetail[] = [
-    run("run_1043", auto02, "shadow", "waiting_approval", "2026-11-29T14:18:00Z", null, "264500.00", "Ciclo Curva A · CD-01"),
-    run("run_1042", auto01, "shadow", "waiting_approval", "2026-11-29T13:02:00Z", null, "48230.75", "NFe 35261108…0412"),
-    run("run_1041", auto01, "shadow", "succeeded", "2026-11-29T12:40:00Z", "2026-11-29T12:41:10Z", "12873.40", "NFe 35261108…0398"),
-    run(
-      "run_1040",
-      auto01,
-      "production",
-      "requires_reconciliation",
-      "2026-11-29T11:15:00Z",
-      null,
-      "9120.00",
-      "NFe 35261108…0377",
-      "idem_run_1040_sap_miro_0377",
-    ),
-    run("run_1039", auto02, "simulation", "running", "2026-11-29T14:55:00Z", null, "231400.00", "Ciclo semanal 48"),
-    run("run_1038", auto01, "shadow", "failed", "2026-11-28T17:20:00Z", "2026-11-28T17:20:44Z", "3310.90", "NFe 35261108…0351"),
-    run("run_1037", auto01, "shadow", "expired", "2026-11-27T09:00:00Z", "2026-11-28T09:00:00Z", "18750.00", "NFe 35261108…0322"),
+    {
+      id: "run_1043",
+      workflow_id: auto02.id,
+      workflow_code: auto02.code,
+      workflow_name: auto02.name,
+      workflow_version: "r3 · rascunho",
+      mode: "shadow",
+      status: "waiting_approval",
+      started_at: "2026-11-29T14:18:00Z",
+      finished_at: null,
+      duration_ms: null,
+      estimated_ai_cost_cents: 42,
+      amount_decimal: "264500.00",
+      reference: "Ciclo Curva A · CD-01 · Braskem / Cromex / BASF",
+      idempotency_key: "idem_run_1043",
+      steps: buildSeedSteps(
+        auto02,
+        ["src_stock", "src_sales", "abc_filter", "ai_forecast", "build_po", "budget_lock", "approval_budget"],
+        "2026-11-29T14:18:00Z",
+        "shadow",
+        "Ciclo Curva A · CD-01",
+        {
+          abc_filter: {
+            output_summary: "3 SKUs Curva A classificados · 0 linhas retidas na porta quarantined.",
+            output_payload: { skus_curva_a: 3, quarantined_rows: 0, warehouse: "CD-01" },
+          },
+          ai_forecast: {
+            duration_ms: 2_180,
+            output_summary:
+              "Risco de ruptura identificado em 3,5 a 5,0 dias para 3 insumos críticos (simulação local).",
+            output_payload: {
+              agent_model: "vertice-mock-forecast-v2",
+              critical_skus: ["SKU-RES-8801", "SKU-PIG-3020", "SKU-ADT-1190"],
+              min_coverage_days_decimal: "3.5",
+              mock_prototype: true,
+            },
+          },
+          budget_lock: {
+            output_summary:
+              "Lote sugerido (R$ 264.500,00) excede o teto orçamentário de R$ 250.000,00 (+5,8%) → encaminhado para alçada.",
+            output_payload: {
+              branch: "acima_do_teto",
+              suggested_total_cents: 26_450_000,
+              budget_cap_cents: 25_000_000,
+            },
+          },
+          approval_budget: {
+            status: "waiting_approval",
+            duration_ms: null,
+            idempotency_key: "idem_apr_502_r1",
+            output_summary:
+              "Aguardando decisão da gerência de compras (apr_502 · SLA até 30/11 07:00 BRT).",
+            output_payload: {
+              approval_id: "apr_502",
+              status: "pending",
+              target_system: "SAP S/4HANA · Compras (ME21N)",
+              shadow_write_blocked: true,
+            },
+            audit_notes: [
+              {
+                at: "2026-11-29T14:20:00Z",
+                kind: "approval",
+                actor: "Motor de Alçadas Vértice",
+                summary: "Prévia de lote apr_502 aberta para revisão gerencial (3 itens Curva A).",
+              },
+            ],
+          },
+        },
+      ),
+    },
+    {
+      id: "run_1042",
+      workflow_id: auto01.id,
+      workflow_code: auto01.code,
+      workflow_name: auto01.name,
+      workflow_version: "v1.7-sombra",
+      mode: "shadow",
+      status: "waiting_approval",
+      started_at: "2026-11-29T13:02:00Z",
+      finished_at: null,
+      duration_ms: null,
+      estimated_ai_cost_cents: 38,
+      amount_decimal: "48230.75",
+      reference: "NFe 35261108…0412 · Atlas Embalagens",
+      idempotency_key: "idem_run_1042",
+      steps: buildSeedSteps(
+        auto01,
+        [
+          "src_nfe_xml",
+          "src_po_erp",
+          "src_dock_wms",
+          "normalize",
+          "match_engine",
+          "decision_match",
+          "ai_divergence",
+          "approval_ap",
+        ],
+        "2026-11-29T13:02:00Z",
+        "shadow",
+        "NFe 35261108…0412 · Atlas Embalagens",
+        {
+          src_nfe_xml: {
+            output_summary: "XML autorizado SEFAZ (chave …0412) lido com 3 itens · 0 linhas em quarentena.",
+            output_payload: {
+              step_key: "parse_nfe",
+              access_key: "35261108441200000192550010000804121749203814",
+              invoice_number: "080.412",
+              items_count: 3,
+              total_cents: 4_823_075,
+            },
+          },
+          src_po_erp: {
+            output_summary: "Pedido PO-4500198420 recuperado no SAP S/4HANA MM.",
+            output_payload: {
+              step_key: "fetch_po",
+              po_number: "PO-4500198420",
+              buyer: "Mariana Costa",
+              contracted_total_cents: 4_735_250,
+            },
+          },
+          src_dock_wms: {
+            output_summary: "Conferência física WMS-REC-99214 confirmou 100% das quantidades sem avarias.",
+            output_payload: {
+              step_key: "fetch_receipt",
+              receipt_id: "WMS-REC-99214",
+              dock: "Doca 02 · CD Jundiaí",
+              damaged_qty: 0,
+            },
+          },
+          match_engine: {
+            output_summary:
+              "Divergência de preço +1,8% acima da tolerância contratual (±0,5%) em 3 itens.",
+            output_payload: {
+              price_tolerance_bp: 50,
+              max_variance_bp: 193,
+              divergent_items: 3,
+              quarantined_rows: 0,
+            },
+          },
+          decision_match: {
+            output_summary: "Rota selecionada: com_divergencia → Analista de divergências (IA).",
+            output_payload: { branch: "com_divergencia", divergent_items: 3 },
+          },
+          ai_divergence: {
+            duration_ms: 2_310,
+            output_summary:
+              "Agente classificou reajuste de tabela não aditado e preparou evidência 3-Way Match para alçada (simulação local).",
+            output_payload: {
+              agent_model: "vertice-mock-fiscal-analyst",
+              classification: "reajuste_nao_aditado",
+              recommended_action: "review_partial_or_approve_with_note",
+              grounded_sources: ["parse_nfe", "fetch_po", "fetch_receipt"],
+              mock_prototype: true,
+            },
+          },
+          approval_ap: {
+            status: "waiting_approval",
+            duration_ms: null,
+            idempotency_key: "idem_apr_501_r1",
+            output_summary:
+              "Aguardando aprovação do comprador (apr_501 · SLA 24h · escrita bloqueada pelo Modo sombra).",
+            output_payload: {
+              approval_id: "apr_501",
+              status: "pending",
+              expected_preview_sha256:
+                "9f4c8e2a1b7d03f6c5a8192e4d7b60c1f8a3e5d2b9c4071a6e8f2d3c5b7a9014",
+              shadow_write_blocked: true,
+            },
+            audit_notes: [
+              {
+                at: "2026-11-29T13:04:00Z",
+                kind: "approval",
+                actor: "Motor de Alçadas Vértice",
+                summary: "Lote apr_501 enfileirado para revisão da alçada de compras/contas a pagar.",
+              },
+            ],
+          },
+        },
+      ),
+    },
+    {
+      id: "run_1041",
+      workflow_id: auto01.id,
+      workflow_code: auto01.code,
+      workflow_name: auto01.name,
+      workflow_version: "v1.7-sombra",
+      mode: "shadow",
+      status: "succeeded",
+      started_at: "2026-11-29T12:40:00Z",
+      finished_at: "2026-11-29T12:41:10Z",
+      duration_ms: 70_000,
+      estimated_ai_cost_cents: 0,
+      amount_decimal: "12873.40",
+      reference: "NFe 35261108…0398 · Embalagens Vale",
+      idempotency_key: "idem_run_1041",
+      steps: buildSeedSteps(
+        auto01,
+        ["src_nfe_xml", "src_po_erp", "src_dock_wms", "normalize", "match_engine", "decision_match", "t_clean_match"],
+        "2026-11-29T12:40:00Z",
+        "shadow",
+        "NFe 35261108…0398 · Embalagens Vale",
+        {
+          normalize: {
+            duration_ms: 940,
+            quarantined_rows_count: 3,
+            output_summary:
+              "45 de 48 linhas válidas encaminhadas; 3 linhas isoladas na porta quarantined (qtn_301).",
+            output_payload: {
+              total_rows_ingested: 48,
+              valid_rows_forwarded: 45,
+              quarantined_rows_count: 3,
+              quarantine_id: "qtn_301",
+              error_codes: ["INVALID_CNPJ_DV", "UNDEFINED_UNIT", "DEST_CNPJ_MISMATCH"],
+            },
+            audit_notes: [
+              {
+                at: "2026-11-29T12:41:00Z",
+                kind: "quarantine",
+                actor: "Porta quarantined · Motor Fiscal",
+                summary:
+                  "3 linhas com anomalias cadastrais foram isoladas em qtn_301 sem interromper o fluxo das 45 linhas válidas.",
+              },
+            ],
+          },
+          decision_match: {
+            output_summary: "45 itens válidos dentro da tolerância → Match limpo.",
+            output_payload: { branch: "sem_divergencia", matched_rows: 45 },
+          },
+          t_clean_match: {
+            idempotency_key: "idem_run_1041_shadow_miro",
+            output_summary:
+              "Match limpo concluído em Modo sombra — escrita externa no SAP MIRO bloqueada fisicamente.",
+            output_payload: {
+              outcome: "clean_match_shadow_recorded",
+              external_write_executed: false,
+              shadow_guard: true,
+            },
+          },
+        },
+      ),
+    },
+    {
+      id: "run_1040",
+      workflow_id: auto01.id,
+      workflow_code: auto01.code,
+      workflow_name: auto01.name,
+      workflow_version: "v1.6",
+      mode: "production",
+      status: "requires_reconciliation",
+      started_at: "2026-11-29T11:15:00Z",
+      finished_at: null,
+      duration_ms: null,
+      estimated_ai_cost_cents: 0,
+      amount_decimal: "9120.00",
+      reference: "NFe 35261108…0377 · Metalúrgica Paulista",
+      idempotency_key: "idem_run_1040_sap_miro_0377",
+      steps: buildSeedSteps(
+        auto01,
+        ["src_nfe_xml", "src_po_erp", "src_dock_wms", "normalize", "match_engine", "decision_match", "t_clean_match"],
+        "2026-11-29T11:15:00Z",
+        "production",
+        "NFe 35261108…0377 · Metalúrgica Paulista",
+        {
+          decision_match: {
+            output_summary: "Todos os itens conferidos dentro da tolerância → lançar no ERP.",
+            output_payload: { branch: "sem_divergencia", amount_cents: 912_000 },
+          },
+          t_clean_match: {
+            status: "requires_reconciliation",
+            duration_ms: 30_000,
+            idempotency_key: "idem_run_1040_sap_miro_0377",
+            output_summary:
+              "HTTP 504 após envio ao SAP S/4HANA (MIRO) — confirmação incerta. Retry cego bloqueado; requer reconciliação humana.",
+            input_payload: {
+              target_system: "SAP S/4HANA · BAPI_INCOMINGINVOICE_CREATE (MIRO)",
+              idempotency_key: "idem_run_1040_sap_miro_0377",
+              invoice_ref: "NFe 35261108…0377",
+              amount_cents: 912_000,
+            },
+            output_payload: {
+              external_op_id: "ext_901",
+              http_status: 504,
+              effect_state: "uncertain",
+              blind_retry_policy: "blocked",
+            },
+            audit_notes: [
+              {
+                at: "2026-11-29T11:15:28Z",
+                kind: "reconciliation",
+                actor: "Guarda de Idempotência Vértice",
+                summary:
+                  "Timeout de 30.000 ms sem confirmação de commit remoto. Operação ext_901 travada em requires_reconciliation.",
+              },
+            ],
+          },
+        },
+      ),
+    },
+    {
+      id: "run_1039",
+      workflow_id: auto02.id,
+      workflow_code: auto02.code,
+      workflow_name: auto02.name,
+      workflow_version: "r3 · rascunho",
+      mode: "simulation",
+      status: "running",
+      started_at: "2026-11-29T14:55:00Z",
+      finished_at: null,
+      duration_ms: null,
+      estimated_ai_cost_cents: 38,
+      amount_decimal: "231400.00",
+      reference: "Ciclo semanal 48 · Curva A",
+      idempotency_key: "idem_run_1039",
+      steps: buildSeedSteps(
+        auto02,
+        ["src_stock", "src_sales", "abc_filter", "ai_forecast"],
+        "2026-11-29T14:55:00Z",
+        "simulation",
+        "Ciclo semanal 48 · Curva A",
+        {
+          ai_forecast: {
+            status: "running",
+            duration_ms: null,
+            output_summary: "Projetando dias de cobertura em massa demonstrativa (simulação local)…",
+            output_payload: { state: "running", processed_skus: 18, total_skus: 24, mock_prototype: true },
+          },
+        },
+      ),
+    },
+    {
+      id: "run_1038",
+      workflow_id: auto01.id,
+      workflow_code: auto01.code,
+      workflow_name: auto01.name,
+      workflow_version: "v1.7-sombra",
+      mode: "shadow",
+      status: "failed",
+      started_at: "2026-11-28T17:20:00Z",
+      finished_at: "2026-11-28T17:20:44Z",
+      duration_ms: 44_000,
+      estimated_ai_cost_cents: 0,
+      amount_decimal: "3310.90",
+      reference: "NFe 35261108…0351 · Distribuidora Horizonte",
+      idempotency_key: "idem_run_1038",
+      steps: buildSeedSteps(
+        auto01,
+        ["src_nfe_xml", "src_po_erp", "src_dock_wms"],
+        "2026-11-28T17:20:00Z",
+        "shadow",
+        "NFe 35261108…0351 · Distribuidora Horizonte",
+        {
+          src_dock_wms: {
+            status: "failed",
+            duration_ms: 42_500,
+            output_summary:
+              "Falha de leitura na etapa fetch_receipt (WMS Doca 04 indisponível após 1 tentativa).",
+            output_payload: {
+              error_code: "WMS_CONNECTION_TIMEOUT",
+              attempts: 2,
+              external_write_executed: false,
+            },
+            audit_notes: [
+              {
+                at: "2026-11-28T17:20:44Z",
+                kind: "system",
+                actor: "Executor Vértice",
+                summary: "Execução encerrada com falha controlada na etapa de leitura antes de qualquer efeito externo.",
+              },
+            ],
+          },
+        },
+      ),
+    },
+    {
+      id: "run_1037",
+      workflow_id: auto01.id,
+      workflow_code: auto01.code,
+      workflow_name: auto01.name,
+      workflow_version: "v1.7-sombra",
+      mode: "shadow",
+      status: "expired",
+      started_at: "2026-11-27T09:00:00Z",
+      finished_at: "2026-11-28T09:00:00Z",
+      duration_ms: 86_400_000,
+      estimated_ai_cost_cents: 38,
+      amount_decimal: "18750.00",
+      reference: "NFe 35261108…0322 · Suprimentos Sul",
+      idempotency_key: "idem_run_1037",
+      steps: buildSeedSteps(
+        auto01,
+        [
+          "src_nfe_xml",
+          "src_po_erp",
+          "src_dock_wms",
+          "normalize",
+          "match_engine",
+          "decision_match",
+          "ai_divergence",
+          "approval_ap",
+          "t_sla_escalation",
+        ],
+        "2026-11-27T09:00:00Z",
+        "shadow",
+        "NFe 35261108…0322 · Suprimentos Sul",
+        {
+          approval_ap: {
+            status: "expired",
+            duration_ms: 86_390_000,
+            idempotency_key: "idem_apr_500_r2",
+            output_summary: "Prazo SLA de 24h expirado sem decisão (apr_500).",
+            output_payload: { approval_id: "apr_500", status: "expired", sla_hours: 24 },
+            audit_notes: [
+              {
+                at: "2026-11-28T09:01:00Z",
+                kind: "approval",
+                actor: "Monitor de SLA Vértice",
+                summary: "Alçada apr_500 expirou após 24h úteis e acionou o ramo de escalonamento.",
+              },
+            ],
+          },
+          t_sla_escalation: {
+            status: "expired",
+            duration_ms: 210,
+            output_summary: "Escalonamento por SLA expirado registrado para a controladoria.",
+            output_payload: { branch: "expired", escalated_to: "Controladoria — Contas a Pagar" },
+          },
+        },
+      ),
+    },
   ];
 
   // Soma exata de apr_501: 120*18450 (2_214_000) + 850*1985 (1_687_250) + 45*20485 (921_825) = 4_823_075 centavos ("48230.75")
