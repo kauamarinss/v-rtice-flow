@@ -170,7 +170,7 @@
   --vt-press-scale: 0.985;
 
   /* 10. Dimensões Estruturais de Layout e Gráficos */
-  --vt-layout-sidebar: 240px;
+  --vt-layout-sidebar: 256px;
   --vt-layout-sidebar-collapsed: 68px;
   --vt-layout-sidebar-gap: 12px;
   --vt-layout-header: 60px;

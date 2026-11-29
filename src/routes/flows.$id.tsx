@@ -1,129 +1,557 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   Bot,
-  CircleDot,
+  CheckCircle2,
   Cog,
-  Flag,
+  ExternalLink,
   FlaskConical,
-  GitBranch,
+  Play,
+  RefreshCw,
+  Rocket,
+  Save,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
-  UserCheck,
-  Workflow,
-  Zap,
-  type LucideIcon,
+  X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
-import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
+import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
-import { EmptyState } from "@/components/vt/EmptyState";
 import { DEPARTMENT_LABELS, formatCentsBRL } from "@/lib/format";
-import type { NodeKind } from "@/types/verticeApi";
-import { cn } from "@/lib/utils";
+import {
+  VerticeApiError,
+  type GraphNode,
+  type RunDetail,
+  type ValidationReport,
+  type WorkflowDetail,
+  type WorkflowGraph,
+  type WorkflowStatus,
+} from "@/types/verticeApi";
+import { HybridGraphCanvas } from "@/components/vt/editor/HybridGraphCanvas";
+import { NodeInspectorPanel } from "@/components/vt/editor/NodeInspectorPanel";
+import { AssistantPanel } from "@/components/vt/editor/AssistantPanel";
+import { StageTransitionModal } from "@/components/vt/editor/StageTransitionModal";
+import {
+  cloneGraph,
+  createNewNodeAndEdge,
+  diffWorkflowToPatchOps,
+  graphsEqual,
+  type AssistantProposal,
+} from "@/components/vt/editor/graphUtils";
 
 export const Route = createFileRoute("/flows/$id")({
   head: () => ({
     meta: [
-      { title: "Detalhe da automação — Vértice" },
-      { name: "description", content: "Etapas, ramificações e pré-checagem da automação." },
-      { property: "og:title", content: "Detalhe da automação — Vértice" },
-      { property: "og:description", content: "Etapas, ramificações e pré-checagem da automação." },
+      { title: "Editor de Fluxo Híbrido — Vértice" },
+      {
+        name: "description",
+        content: "Editor visual de automações híbridas com pré-checagem, simulação e governança.",
+      },
+      { property: "og:title", content: "Editor de Fluxo Híbrido — Vértice" },
+      {
+        property: "og:description",
+        content: "Editor visual de automações híbridas com pré-checagem, simulação e governança.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: FlowDetail,
+  component: FlowEditorRoute,
 });
 
-const KIND: Record<NodeKind, { label: string; icon: LucideIcon; cls: string }> = {
-  source: { label: "Entrada", icon: CircleDot, cls: "text-vt-info bg-vt-info-bg" },
-  deterministic: { label: "Determinística", icon: Cog, cls: "text-vt-muted-text bg-vt-surface-hover" },
-  ai_agent: { label: "Agente de IA", icon: Bot, cls: "text-vt-ai bg-vt-ai-bg" },
-  decision: { label: "Decisão", icon: GitBranch, cls: "text-vt-graphite bg-vt-surface-hover" },
-  approval: { label: "Aprovação", icon: UserCheck, cls: "text-vt-warning bg-vt-warning-bg" },
-  action: { label: "Ação externa", icon: Zap, cls: "text-vt-orange-deep bg-vt-orange-mist" },
-  terminal: { label: "Desfecho", icon: Flag, cls: "text-vt-success bg-vt-success-bg" },
-};
-
-function FlowDetail() {
+function FlowEditorRoute() {
   const { id } = Route.useParams();
-  const { data: wf, isLoading, error } = useQuery({
-    queryKey: ["workflow", id],
-    queryFn: () => getApiClient().getWorkflow(id),
-  });
-  const validate = useMutation({ mutationFn: () => getApiClient().validateWorkflow(id) });
+  return <FlowEditorPage workflowId={id} />;
+}
 
-  if (isLoading) return <p className="text-sm text-vt-muted-text">Carregando…</p>;
-  if (error || !wf) return <p className="text-sm text-vt-danger">Fluxo não encontrado.</p>;
+export function FlowEditorPage({ workflowId }: { workflowId: string }) {
+  const qc = useQueryClient();
+
+  const {
+    data: fetchedWorkflow,
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: ["workflow", workflowId],
+    queryFn: () => getApiClient().getWorkflow(workflowId),
+  });
+
+  const [savedSnapshot, setSavedSnapshot] = useState<WorkflowDetail | null>(null);
+  const [draftName, setDraftName] = useState("");
+  const [draftDescription, setDraftDescription] = useState("");
+  const [draftGraph, setDraftGraph] = useState<WorkflowGraph>({ nodes: [], edges: [] });
+  const [baseRevision, setBaseRevision] = useState<number>(1);
+
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [rightTab, setRightTab] = useState<"inspector" | "assistant">("inspector");
+  const [stageModalOpen, setStageModalOpen] = useState(false);
+  const [stageError, setStageError] = useState<string | null>(null);
+  const [conflictMessage, setConflictMessage] = useState<string | null>(null);
+  const [validationReport, setValidationReport] = useState<ValidationReport | null>(null);
+  const [simulatedRun, setSimulatedRun] = useState<RunDetail | null>(null);
+  const [fitRequestKey, setFitRequestKey] = useState(0);
+  const [isReloadingLatest, setIsReloadingLatest] = useState(false);
+
+  const hydratedWorkflowIdRef = useRef<string | null>(null);
+
+  const hydrateFromWorkflow = useCallback((wf: WorkflowDetail, chooseInitialTab = false) => {
+    setSavedSnapshot(wf);
+    setDraftName(wf.name);
+    setDraftDescription(wf.description);
+    setDraftGraph(cloneGraph(wf.graph));
+    setBaseRevision(wf.revision);
+    setConflictMessage(null);
+    setFitRequestKey((k) => k + 1);
+    if (chooseInitialTab) {
+      const shouldOpenAssistant =
+        wf.created_from === "blank_assistant" ||
+        Boolean(wf.assistant_starter_prompt) ||
+        wf.graph.nodes.length === 0;
+      setRightTab(shouldOpenAssistant ? "assistant" : "inspector");
+      setSelectedNodeId(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!fetchedWorkflow) return;
+    if (hydratedWorkflowIdRef.current !== fetchedWorkflow.id) {
+      hydratedWorkflowIdRef.current = fetchedWorkflow.id;
+      hydrateFromWorkflow(fetchedWorkflow, true);
+      setValidationReport(null);
+      setSimulatedRun(null);
+    }
+  }, [fetchedWorkflow, hydrateFromWorkflow]);
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (!savedSnapshot) return false;
+    return (
+      draftName !== savedSnapshot.name ||
+      draftDescription !== savedSnapshot.description ||
+      !graphsEqual(draftGraph, savedSnapshot.graph)
+    );
+  }, [savedSnapshot, draftName, draftDescription, draftGraph]);
+
+  const selectedNode = useMemo(
+    () => draftGraph.nodes.find((n) => n.id === selectedNodeId) ?? null,
+    [draftGraph.nodes, selectedNodeId],
+  );
+
+  const simulatedNodeIds = useMemo(
+    () => (simulatedRun ? simulatedRun.steps.map((s) => s.node_id) : []),
+    [simulatedRun],
+  );
+
+  const draftCounts = useMemo(() => {
+    const total = draftGraph.nodes.length;
+    const ai = draftGraph.nodes.filter((n) => n.kind === "ai_agent").length;
+    return { total, ai, deterministic: total - ai };
+  }, [draftGraph.nodes]);
+
+  const validateMutation = useMutation({
+    mutationFn: () => getApiClient().validateWorkflow(workflowId, draftGraph),
+    onSuccess: (report) => {
+      setValidationReport(report);
+      if (report.valid) {
+        toast.success("Pré-checagem estrutural concluída sem erros bloqueantes (simulação local).");
+      } else {
+        toast.warning(
+          `Pré-checagem encontrou ${report.issues.filter((i) => i.severity === "error").length} erro(s) estrutural(is).`,
+        );
+      }
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Falha ao executar pré-checagem.");
+    },
+  });
+
+  const simulateMutation = useMutation({
+    mutationFn: () =>
+      getApiClient().startRun({
+        workflow_id: workflowId,
+        mode: "simulation",
+        draft_graph: draftGraph,
+        reference: `Simulação no editor (r${baseRevision} · Mocks Locais)`,
+      }),
+    onSuccess: (run) => {
+      setSimulatedRun(run);
+      void qc.invalidateQueries({ queryKey: ["runs"] });
+      void qc.invalidateQueries({ queryKey: ["overview"] });
+      toast.success(
+        `Simulação ${run.id} concluída (${run.steps.length} etapas) e gravada em /runs.`,
+      );
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Não foi possível simular a execução.");
+    },
+  });
+
+  const saveDraftMutation = useMutation({
+    mutationFn: async () => {
+      if (!savedSnapshot) throw new Error("Fluxo ainda não carregado.");
+      const ops = diffWorkflowToPatchOps(savedSnapshot, draftName.trim() || savedSnapshot.name, draftDescription, draftGraph);
+      return getApiClient().patchWorkflowDraft(workflowId, {
+        expected_revision: baseRevision,
+        ops,
+      });
+    },
+    onSuccess: (updated) => {
+      qc.setQueryData(["workflow", workflowId], updated);
+      void qc.invalidateQueries({ queryKey: ["workflows"] });
+      void qc.invalidateQueries({ queryKey: ["overview"] });
+      hydrateFromWorkflow(updated, false);
+      setStageError(null);
+      toast.success(`Rascunho salvo com sucesso (revisão r${updated.revision}).`);
+    },
+    onError: (err: unknown) => {
+      if (err instanceof VerticeApiError && err.code === "REVISION_CONFLICT") {
+        setConflictMessage(err.message);
+        toast.error("Conflito de revisão (409 REVISION_CONFLICT).");
+        return;
+      }
+      toast.error(err instanceof Error ? err.message : "Erro ao salvar rascunho.");
+    },
+  });
+
+  const transitionStageMutation = useMutation({
+    mutationFn: ({ targetStatus, note }: { targetStatus: WorkflowStatus; note: string }) =>
+      getApiClient().transitionWorkflowStatus(workflowId, {
+        target_status: targetStatus,
+        expected_revision: baseRevision,
+        ...(note ? { note } : {}),
+      }),
+    onSuccess: (updated) => {
+      qc.setQueryData(["workflow", workflowId], updated);
+      void qc.invalidateQueries({ queryKey: ["workflows"] });
+      void qc.invalidateQueries({ queryKey: ["overview"] });
+      hydrateFromWorkflow(updated, false);
+      setStageError(null);
+      setStageModalOpen(false);
+      toast.success(`Estágio atualizado para ${updated.status} (r${updated.revision}).`);
+    },
+    onError: (err: unknown) => {
+      if (err instanceof VerticeApiError && err.code === "REVISION_CONFLICT") {
+        setStageModalOpen(false);
+        setConflictMessage(err.message);
+        toast.error("Conflito de revisão (409 REVISION_CONFLICT) ao alterar estágio.");
+        return;
+      }
+      const message = err instanceof Error ? err.message : "Não foi possível alterar o estágio.";
+      setStageError(message);
+    },
+  });
+
+  const handleReloadLatest = async () => {
+    setIsReloadingLatest(true);
+    try {
+      const fresh = await getApiClient().getWorkflow(workflowId);
+      qc.setQueryData(["workflow", workflowId], fresh);
+      hydrateFromWorkflow(fresh, false);
+      setValidationReport(null);
+      setSimulatedRun(null);
+      setSelectedNodeId(null);
+      toast.success(`Revisão mais recente (r${fresh.revision}) recarregada.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao recarregar revisão.");
+    } finally {
+      setIsReloadingLatest(false);
+    }
+  };
+
+  const handleSelectNode = (nodeId: string | null) => {
+    setSelectedNodeId(nodeId);
+    if (nodeId) {
+      setRightTab("inspector");
+    }
+  };
+
+  const handleMoveNode = (nodeId: string, pos: { x: number; y: number }) => {
+    setDraftGraph((prev) => ({
+      ...prev,
+      nodes: prev.nodes.map((n) => (n.id === nodeId ? { ...n, position: pos } : n)),
+    }));
+  };
+
+  const handleAddNode = (kind: "deterministic" | "ai_agent" | "approval") => {
+    const { node, edge } = createNewNodeAndEdge(kind, draftGraph, selectedNodeId);
+    setDraftGraph((prev) => ({
+      nodes: [...prev.nodes, node],
+      edges: edge ? [...prev.edges, edge] : prev.edges,
+    }));
+    setSelectedNodeId(node.id);
+    setRightTab("inspector");
+    setSimulatedRun(null);
+  };
+
+  const handleUpdateNode = (nodeId: string, updater: (prev: GraphNode) => GraphNode) => {
+    setDraftGraph((prev) => ({
+      ...prev,
+      nodes: prev.nodes.map((n) => (n.id === nodeId ? updater(n) : n)),
+    }));
+  };
+
+  const handleRemoveNode = (nodeId: string) => {
+    setDraftGraph((prev) => ({
+      nodes: prev.nodes.filter((n) => n.id !== nodeId),
+      edges: prev.edges.filter((e) => e.source !== nodeId && e.target !== nodeId),
+    }));
+    if (selectedNodeId === nodeId) setSelectedNodeId(null);
+    setSimulatedRun(null);
+  };
+
+  const handleAddEdge = (sourceId: string, targetId: string, condition?: string) => {
+    const id = `${sourceId}__${targetId}`;
+    setDraftGraph((prev) => {
+      if (prev.edges.some((e) => e.source === sourceId && e.target === targetId)) {
+        return prev;
+      }
+      return {
+        ...prev,
+        edges: [
+          ...prev.edges,
+          { id, source: sourceId, target: targetId, ...(condition ? { condition } : {}) },
+        ],
+      };
+    });
+  };
+
+  const handleRemoveEdge = (edgeId: string) => {
+    setDraftGraph((prev) => ({
+      ...prev,
+      edges: prev.edges.filter((e) => e.id !== edgeId),
+    }));
+  };
+
+  const handleApplyAssistantProposal = (proposal: AssistantProposal) => {
+    setDraftGraph((prev) => {
+      if (proposal.mode === "replace" || prev.nodes.length === 0) {
+        return {
+          nodes: proposal.nodes,
+          edges: proposal.edges,
+        };
+      }
+      const existingNodeIds = new Set(prev.nodes.map((n) => n.id));
+      const existingEdgeIds = new Set(prev.edges.map((e) => e.id));
+      return {
+        nodes: [...prev.nodes, ...proposal.nodes.filter((n) => !existingNodeIds.has(n.id))],
+        edges: [...prev.edges, ...proposal.edges.filter((e) => !existingEdgeIds.has(e.id))],
+      };
+    });
+    setSimulatedRun(null);
+    setFitRequestKey((k) => k + 1);
+    toast.success(
+      `${proposal.nodes.length} etapa(s) aplicadas no rascunho. Salve para registrar a nova revisão.`,
+    );
+  };
+
+  if (isLoading && !savedSnapshot) {
+    return <p className="text-sm text-vt-muted-text">Carregando editor de fluxo…</p>;
+  }
+
+  if (error || !savedSnapshot) {
+    return (
+      <OpaqueSurface>
+        <p className="text-sm font-medium text-vt-danger">Fluxo não encontrado.</p>
+        <Link
+          to="/flows"
+          className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-vt-orange-deep hover:underline"
+        >
+          <ArrowLeft className="size-4" /> Voltar para Automações
+        </Link>
+      </OpaqueSurface>
+    );
+  }
 
   return (
-    <>
-      <Link
-        to="/flows"
-        className="mb-4 inline-flex items-center gap-1.5 text-sm text-vt-muted-text hover:text-vt-graphite"
-      >
-        <ArrowLeft className="size-4" /> Automações
-      </Link>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div className="max-w-3xl">
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs text-vt-muted-text">
-              {wf.code} · {wf.active_version ? `${wf.active_version} · ` : ""}r{wf.revision}
-            </span>
-            <StatusBadge kind="workflow" value={wf.status} />
-            <span className="rounded-pill bg-vt-surface-hover px-2.5 py-0.5 text-xs font-medium text-vt-graphite">
-              {DEPARTMENT_LABELS[wf.department]}
-            </span>
-          </div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-h1">{wf.name}</h1>
-          <p className="mt-1 text-sm text-vt-muted-text">{wf.description}</p>
-        </div>
-        <VtButton variant="primary" onClick={() => validate.mutate()} disabled={validate.isPending}>
-          <ShieldCheck className="size-4" /> Pré-checar estrutura
-        </VtButton>
-      </div>
+    <div className="space-y-4">
+      {/* 1. Barra Superior do Editor (100% Opaca — OpaqueSurface) */}
+      <OpaqueSurface data-testid="editor-top-bar" className="p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+            <Link
+              to="/flows"
+              className="inline-flex h-9 items-center gap-1.5 rounded-control border border-vt-border bg-vt-surface-subtle px-3 text-xs font-semibold text-vt-graphite transition-colors hover:bg-vt-surface-hover"
+            >
+              <ArrowLeft aria-hidden className="size-3.5" />
+              Automações
+            </Link>
 
-      {wf.assistant_starter_prompt && (
-        <OpaqueSurface className="mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-vt-ai">
-              <Sparkles aria-hidden className="size-3.5" />
-              Briefing inicial — Assistente Vértice
-            </span>
-            {isMockMode && (
-              <span className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2 py-0.5 text-[11px] font-semibold text-vt-warning">
-                <FlaskConical aria-hidden className="size-3" />
-                Simulação visual de interface
-              </span>
-            )}
+            <div className="min-w-[240px] flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs font-semibold text-vt-graphite">
+                  {savedSnapshot.code}
+                </span>
+                <StatusBadge kind="workflow" value={savedSnapshot.status} />
+                <span
+                  data-testid="editor-revision-badge"
+                  className="vt-num rounded-pill border border-vt-border bg-vt-surface-subtle px-2 py-0.5 font-mono text-[11px] font-semibold text-vt-muted-text"
+                >
+                  {savedSnapshot.active_version ? `${savedSnapshot.active_version} · ` : ""}r
+                  {baseRevision}
+                </span>
+                <span className="rounded-pill bg-vt-surface-hover px-2 py-0.5 text-[11px] font-medium text-vt-muted-text">
+                  {DEPARTMENT_LABELS[savedSnapshot.department]}
+                </span>
+                {hasUnsavedChanges && (
+                  <span
+                    data-testid="unsaved-changes-badge"
+                    className="inline-flex items-center gap-1 rounded-pill bg-vt-warning-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-warning"
+                  >
+                    <span aria-hidden className="size-1.5 rounded-full bg-vt-warning" />
+                    Alterações não salvas
+                  </span>
+                )}
+              </div>
+
+              <input
+                type="text"
+                aria-label="Nome da automação"
+                value={draftName}
+                onChange={(e) => setDraftName(e.target.value)}
+                className="mt-1.5 w-full rounded-[10px] border border-transparent bg-transparent px-1.5 py-0.5 font-brand text-[20px] font-bold leading-snug tracking-h2 text-vt-graphite transition-colors hover:border-vt-border focus:border-vt-border-control focus:bg-vt-surface"
+              />
+            </div>
           </div>
-          <p className="mt-2 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3.5 text-sm text-vt-graphite">
-            “{wf.assistant_starter_prompt}”
-          </p>
+
+          {/* Ações do topo — único CTA primário #B84A1A é "Alterar estágio / Publicar" */}
+          <div className="flex flex-wrap items-center gap-2">
+            <VtButton
+              variant="secondary"
+              size="sm"
+              onClick={() => validateMutation.mutate()}
+              disabled={validateMutation.isPending}
+            >
+              <ShieldCheck aria-hidden className="size-4" />
+              Validar fluxo
+            </VtButton>
+
+            <VtButton
+              variant="secondary"
+              size="sm"
+              onClick={() => simulateMutation.mutate()}
+              disabled={simulateMutation.isPending || draftGraph.nodes.length === 0}
+            >
+              <Play aria-hidden className="size-4" />
+              Simular execução
+            </VtButton>
+
+            <VtButton
+              variant="secondary"
+              size="sm"
+              onClick={() => saveDraftMutation.mutate()}
+              disabled={saveDraftMutation.isPending || !hasUnsavedChanges}
+            >
+              <Save aria-hidden className="size-4" />
+              Salvar rascunho
+            </VtButton>
+
+            <VtButton
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setStageError(null);
+                setStageModalOpen(true);
+              }}
+            >
+              <Rocket aria-hidden className="size-4" />
+              Alterar estágio / Publicar
+            </VtButton>
+          </div>
+        </div>
+      </OpaqueSurface>
+
+      {/* Banner de conflito otimista 409 REVISION_CONFLICT */}
+      {conflictMessage && (
+        <OpaqueSurface
+          role="alert"
+          data-testid="revision-conflict-banner"
+          className="border-vt-danger/40 bg-vt-danger-bg p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5 text-vt-danger">
+              <AlertTriangle aria-hidden className="mt-0.5 size-5 shrink-0" />
+              <div>
+                <p className="text-xs font-bold uppercase tracking-caps">
+                  Conflito de revisão (409 REVISION_CONFLICT)
+                </p>
+                <p className="mt-0.5 text-sm text-vt-graphite">
+                  {conflictMessage} Outra sessão atualizou este fluxo antes do seu salvamento.
+                </p>
+              </div>
+            </div>
+            <VtButton
+              size="sm"
+              variant="secondary"
+              onClick={() => void handleReloadLatest()}
+              disabled={isReloadingLatest}
+            >
+              <RefreshCw aria-hidden className="size-3.5" />
+              Recarregar revisão mais recente
+            </VtButton>
+          </div>
         </OpaqueSurface>
       )}
 
-      {validate.data && (
-        <OpaqueSurface className="mb-6">
-          <p className="text-xs font-semibold uppercase tracking-caps text-vt-warning">
-            Pré-checagem estrutural simulada no cliente
-          </p>
-          <p className="mt-1 text-sm text-vt-graphite">
-            {validate.data.valid
-              ? "Nenhum erro estrutural encontrado"
-              : "Foram encontrados erros estruturais"}{" "}
-            · {validate.data.issues.length} apontamento(s). Isto não substitui a validação do servidor.
-          </p>
-          {validate.data.issues.length > 0 && (
-            <ul className="mt-3 space-y-1 text-sm">
-              {validate.data.issues.map((i, k) => (
-                <li
-                  key={k}
-                  className={i.severity === "error" ? "text-vt-danger" : "text-vt-warning"}
-                >
-                  • {i.message}
+      {/* Relatório da Pré-checagem Estrutural Local (UI-HONESTY-01) */}
+      {validationReport && (
+        <OpaqueSurface data-testid="validation-report-panel" className="p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-warning">
+                  <FlaskConical aria-hidden className="size-3" />
+                  Pré-checagem estrutural simulada no cliente — validação oficial ocorre no servidor
+                </span>
+                <code className="font-mono text-[11px] text-vt-muted-text">
+                  source: {validationReport.validation_source}
+                </code>
+              </div>
+              <p className="text-sm font-semibold text-vt-graphite">
+                {validationReport.valid
+                  ? "Estrutura consistente na pré-checagem local"
+                  : "Foram encontrados erros estruturais bloqueantes"}{" "}
+                ·{" "}
+                <span className="vt-num font-normal text-vt-muted-text">
+                  {validationReport.issues.length} apontamento(s)
+                </span>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setValidationReport(null)}
+              aria-label="Fechar relatório de validação"
+              className="rounded-md p-1 text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+
+          {validationReport.issues.length > 0 && (
+            <ul className="mt-3 space-y-1.5 border-t border-vt-border-subtle pt-3 text-xs">
+              {validationReport.issues.map((issue, idx) => (
+                <li key={`${issue.code}-${idx}`} className="flex items-center justify-between gap-2">
+                  <span
+                    className={
+                      issue.severity === "error"
+                        ? "font-medium text-vt-danger"
+                        : "font-medium text-vt-warning"
+                    }
+                  >
+                    [{issue.severity === "error" ? "Erro" : "Aviso"}] {issue.message}
+                  </span>
+                  {issue.node_id && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectNode(issue.node_id!)}
+                      className="shrink-0 font-semibold text-vt-orange-deep hover:underline"
+                    >
+                      Inspecionar etapa
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -131,84 +559,161 @@ function FlowDetail() {
         </OpaqueSurface>
       )}
 
-      <div className="grid gap-[18px] lg:grid-cols-[1fr_320px]">
-        <OpaqueSurface variant="chart">
-          <h2 className="mb-4 text-lg font-semibold tracking-h3">Etapas</h2>
-          {wf.graph.nodes.length === 0 ? (
-            <EmptyState
-              icon={Workflow}
-              title="Rascunho em branco"
-              description="Este fluxo ainda não possui nós desenhados. Utilize o editor assistido para estruturar entradas, regras determinísticas e agentes de IA."
-            />
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {wf.graph.nodes.map((node) => {
-                const k = KIND[node.kind];
-                return (
-                  <div
-                    key={node.id}
-                    className="flex min-h-[76px] items-start gap-3 rounded-node border border-vt-border-subtle bg-vt-surface p-3 shadow-vt-xs"
-                  >
-                    <span
-                      className={cn(
-                        "flex size-8 shrink-0 items-center justify-center rounded-[9px]",
-                        k.cls,
-                      )}
-                    >
-                      <k.icon aria-hidden className="size-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold">{node.label}</p>
-                      <p className="text-xs text-vt-muted-text">{k.label}</p>
-                    </div>
-                  </div>
-                );
-              })}
+      {/* Banner de resultado da Simulação Local */}
+      {simulatedRun && (
+        <OpaqueSurface
+          data-testid="simulation-result-banner"
+          className="border-vt-success/35 bg-vt-success-bg/60 p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2 aria-hidden className="mt-0.5 size-5 shrink-0 text-vt-success" />
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold text-vt-graphite">
+                    Simulação gravada ({simulatedRun.id})
+                  </span>
+                  <StatusBadge kind="mode" value={simulatedRun.mode} />
+                  <StatusBadge kind="run" value={simulatedRun.status} />
+                </div>
+                <p className="mt-0.5 text-xs text-vt-muted-text">
+                  Percurso destacado em verde no canvas ({simulatedRun.steps.length} etapas percorridas ·{" "}
+                  {isMockMode ? "Simulação visual de interface em localStorage" : "Modo simulação"}).
+                </p>
+              </div>
             </div>
+            <div className="flex items-center gap-2">
+              <Link
+                to="/runs/$id"
+                params={{ id: simulatedRun.id }}
+                className="inline-flex items-center gap-1 rounded-control border border-vt-border bg-vt-surface px-3 py-1.5 text-xs font-semibold text-vt-graphite hover:bg-vt-surface-hover"
+              >
+                Abrir execução
+                <ExternalLink aria-hidden className="size-3" />
+              </Link>
+              <Link
+                to="/runs"
+                className="text-xs font-semibold text-vt-orange-deep hover:underline"
+              >
+                Ver em /runs
+              </Link>
+              <button
+                type="button"
+                onClick={() => setSimulatedRun(null)}
+                aria-label="Limpar destaque da simulação"
+                className="rounded-md p-1 text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+          </div>
+        </OpaqueSurface>
+      )}
+
+      {/* 2 & 3. Área Principal: Canvas Híbrido + Painel Lateral 100% Opaco (#FFFFFF, raio 22px) */}
+      <div className="grid grid-cols-1 gap-[18px] xl:grid-cols-[minmax(0,1fr)_368px]">
+        <HybridGraphCanvas
+          graph={draftGraph}
+          selectedNodeId={selectedNodeId}
+          onSelectNode={handleSelectNode}
+          onMoveNode={handleMoveNode}
+          onAddNode={handleAddNode}
+          onToggleAssistant={() =>
+            setRightTab((prev) => (prev === "assistant" ? "inspector" : "assistant"))
+          }
+          assistantOpen={rightTab === "assistant"}
+          simulatedNodeIds={simulatedNodeIds}
+          validationIssues={validationReport?.issues ?? []}
+          fitRequestKey={fitRequestKey}
+        />
+
+        {/* Painel Lateral Direito — 100% Branco Opaco (#FFFFFF, rounded-card 22px, zero blur) */}
+        <OpaqueSurface
+          data-testid="editor-side-panel"
+          className="flex flex-col p-5"
+        >
+          <SegmentedControl
+            ariaLabel="Alternar painel lateral do editor"
+            value={rightTab}
+            onChange={setRightTab}
+            className="mb-4 w-full"
+            options={[
+              { value: "inspector", label: "Inspetor", icon: SlidersHorizontal },
+              { value: "assistant", label: "Assistente", icon: Sparkles },
+            ]}
+          />
+
+          <div className="flex-1">
+            {rightTab === "inspector" ? (
+              <NodeInspectorPanel
+                node={selectedNode}
+                allNodes={draftGraph.nodes}
+                edges={draftGraph.edges}
+                onUpdateNode={handleUpdateNode}
+                onRemoveNode={handleRemoveNode}
+                onAddEdge={handleAddEdge}
+                onRemoveEdge={handleRemoveEdge}
+              />
+            ) : (
+              <AssistantPanel
+                workflowId={savedSnapshot.id}
+                {...(savedSnapshot.assistant_starter_prompt
+                  ? { starterPrompt: savedSnapshot.assistant_starter_prompt }
+                  : {})}
+                currentGraph={draftGraph}
+                onApplyProposal={handleApplyAssistantProposal}
+              />
+            )}
+          </div>
+
+          {/* Rodapé resumido de composição híbrida (100% opaco) */}
+          <div className="mt-5 grid grid-cols-3 gap-2 border-t border-vt-border-subtle pt-4 text-center">
+            <div className="rounded-inner-card bg-vt-surface-subtle p-2">
+              <p className="vt-num inline-flex items-center gap-1 text-sm font-bold text-vt-graphite">
+                <Cog aria-hidden className="size-3.5 text-vt-muted-text" />
+                {draftCounts.deterministic}
+              </p>
+              <p className="text-[10px] font-medium text-vt-muted-text">Determinísticos</p>
+            </div>
+            <div className="rounded-inner-card bg-vt-ai-bg/60 p-2">
+              <p className="vt-num inline-flex items-center gap-1 text-sm font-bold text-vt-ai">
+                <Bot aria-hidden className="size-3.5" />
+                {draftCounts.ai}
+              </p>
+              <p className="text-[10px] font-medium text-vt-ai">Agentes IA</p>
+            </div>
+            <div className="rounded-inner-card bg-vt-surface-subtle p-2">
+              <p className="vt-num text-sm font-bold text-vt-graphite">
+                {draftGraph.edges.length}
+              </p>
+              <p className="text-[10px] font-medium text-vt-muted-text">Conexões</p>
+            </div>
+          </div>
+
+          {savedSnapshot.budget_cap_cents !== null && (
+            <p className="vt-num mt-2 text-center text-[11px] text-vt-muted-text">
+              Teto por execução: <span className="font-semibold text-vt-graphite">{formatCentsBRL(savedSnapshot.budget_cap_cents)}</span>
+            </p>
           )}
         </OpaqueSurface>
-        <OpaqueSurface>
-          <h2 className="mb-3 text-lg font-semibold tracking-h3">Resumo</h2>
-          <dl className="space-y-2 text-sm">
-            <div className="flex justify-between gap-2">
-              <dt className="text-vt-muted-text">Departamento</dt>
-              <dd className="text-right font-medium">{DEPARTMENT_LABELS[wf.department]}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-vt-muted-text">Responsável</dt>
-              <dd className="text-right">{wf.owner}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-vt-muted-text">Versão ativa</dt>
-              <dd className="vt-num font-mono text-xs font-semibold">
-                {wf.active_version ?? `Não publicada (r${wf.revision})`}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-vt-muted-text">Nós determinísticos</dt>
-              <dd className="vt-num">{wf.deterministic_node_count}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-vt-muted-text">Nós de IA</dt>
-              <dd className="vt-num font-semibold text-vt-ai">{wf.ai_node_count}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-vt-muted-text">Conexões</dt>
-              <dd className="vt-num">{wf.graph.edges.length}</dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-vt-muted-text">Teto por execução</dt>
-              <dd className="vt-num">{formatCentsBRL(wf.budget_cap_cents)}</dd>
-            </div>
-          </dl>
-          <Link
-            to="/runs"
-            className="mt-4 inline-block text-sm font-semibold text-vt-orange-deep hover:underline"
-          >
-            Ver execuções
-          </Link>
-        </OpaqueSurface>
       </div>
-    </>
+
+      {/* Modal 100% Opaco de Alteração de Estágio / Publicação */}
+      <StageTransitionModal
+        open={stageModalOpen}
+        onOpenChange={(open) => {
+          setStageModalOpen(open);
+          if (!open) setStageError(null);
+        }}
+        workflow={{ ...savedSnapshot, revision: baseRevision }}
+        hasUnsavedChanges={hasUnsavedChanges}
+        isSubmitting={transitionStageMutation.isPending}
+        errorMessage={stageError}
+        onSaveBeforeTransition={() => saveDraftMutation.mutate()}
+        onConfirmTransition={(targetStatus, note) =>
+          transitionStageMutation.mutate({ targetStatus, note })
+        }
+      />
+    </div>
   );
 }

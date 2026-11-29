@@ -70,18 +70,64 @@ export function createActivity(referenceAt: string): [number, number, number][] 
 export function buildThreeWayMatchGraph(): WorkflowGraph {
   return {
     nodes: [
-      n("src_nfe_xml", "source", "XML da NFe", 0, 0, "Captura do XML autorizado pela SEFAZ (chave de 44 dígitos).", { step_key: "parse_nfe" }),
-      n("src_po_erp", "source", "Pedido de Compra no ERP", 0, 120, "Leitura do pedido aprovado e condições comerciais.", { step_key: "fetch_po" }),
-      n("src_dock_wms", "source", "Conferência Física na Doca/WMS", 0, 240, "Quantidades efetivamente recebidas e avarias.", { step_key: "fetch_receipt" }),
-      n("normalize", "deterministic", "Normalizar e casar itens", 260, 120, "Correlaciona NCM, SKU, quantidades e preços unitários."),
-      n("match_engine", "deterministic", "Motor 3-Way Match", 520, 120, "Aplica tolerâncias de preço (±0,5%) e quantidade (±1 un).", { price_tolerance_bp: 50, qty_tolerance_units: 1 }),
-      n("ai_divergence", "ai_agent", "Analista de divergências (IA)", 780, 200, "Classifica a divergência e sugere glosa ou liberação."),
-      n("decision_match", "decision", "Houve divergência?", 780, 40),
-      n("approval_ap", "approval", "Aprovação do comprador", 1040, 200, "SLA de 24h úteis.", { sla_hours: 24 }),
-      n("t_clean_match", "terminal", "Match limpo — lançar no ERP", 1300, 0, "Sem divergência: lançamento automático."),
-      n("t_release_erp", "terminal", "Liberação aprovada no ERP", 1300, 120),
-      n("t_reject_glosa", "terminal", "Rejeição / glosa ao fornecedor", 1300, 240),
-      n("t_sla_escalation", "terminal", "Escalonamento por SLA expirado", 1300, 360),
+      n("src_nfe_xml", "source", "XML da NFe", 24, 24, "Captura do XML autorizado pela SEFAZ (chave de 44 dígitos).", {
+        step_key: "parse_nfe",
+        connector: "SEFAZ · DistDFe / XML NFe",
+        failure_mode: "quarantine",
+        quarantine_port: true,
+      }),
+      n("src_po_erp", "source", "Pedido de Compra no ERP", 24, 152, "Leitura do pedido aprovado e condições comerciais.", {
+        step_key: "fetch_po",
+        connector: "SAP S/4HANA · MM (Pedido)",
+        failure_mode: "retry_once",
+      }),
+      n("src_dock_wms", "source", "Conferência Física na Doca/WMS", 24, 280, "Quantidades efetivamente recebidas e avarias.", {
+        step_key: "fetch_receipt",
+        connector: "WMS · Conferência de Doca",
+        failure_mode: "retry_once",
+      }),
+      n("normalize", "deterministic", "Normalizar e casar itens", 300, 152, "Correlaciona NCM, SKU, quantidades e preços unitários, isolando anomalias cadastrais.", {
+        connector: "Motor Fiscal Vértice",
+        failure_mode: "quarantine",
+        quarantine_port: true,
+      }),
+      n("match_engine", "deterministic", "Motor 3-Way Match", 576, 152, "Aplica tolerâncias de preço (±0,5%) e quantidade (±1 un).", {
+        price_tolerance_bp: 50,
+        qty_tolerance_units: 1,
+        connector: "Motor 3-Way Match Vértice",
+        failure_mode: "quarantine",
+        quarantine_port: true,
+      }),
+      n("decision_match", "decision", "Houve divergência?", 852, 152, "Avalia se todos os itens estão dentro da tolerância contratual.", {
+        connector: "Regra Determinística",
+        failure_mode: "halt_run",
+      }),
+      n("ai_divergence", "ai_agent", "Analista de divergências (IA)", 1128, 224, "Classifica a divergência e sugere glosa ou liberação com evidências.", {
+        connector: "Agente Fiscal Vértice (IA)",
+        failure_mode: "escalate",
+      }),
+      n("approval_ap", "approval", "Aprovação do comprador", 1404, 224, "SLA de 24h úteis com prévia auditável por item.", {
+        sla_hours: 24,
+        approval_ceiling_cents: 5_000_000,
+        connector: "Alçada Compras / Contas a Pagar",
+        failure_mode: "escalate",
+      }),
+      n("t_clean_match", "terminal", "Match limpo — lançar no ERP", 1680, 24, "Sem divergência: lançamento automático auditado.", {
+        connector: "SAP S/4HANA · MIRO",
+        failure_mode: "halt_run",
+      }),
+      n("t_release_erp", "terminal", "Liberação aprovada no ERP", 1680, 152, "Pagamento liberado após aprovação humana do lote.", {
+        connector: "SAP S/4HANA · MIRO",
+        failure_mode: "halt_run",
+      }),
+      n("t_reject_glosa", "terminal", "Rejeição / glosa ao fornecedor", 1680, 280, "Divergência recusada com aviso formal de glosa.", {
+        connector: "Portal Fornecedores · Glosa",
+        failure_mode: "halt_run",
+      }),
+      n("t_sla_escalation", "terminal", "Escalonamento por SLA expirado", 1680, 408, "Prazo de 24h vencido: encaminhado à controladoria.", {
+        connector: "Controladoria · Alerta SLA",
+        failure_mode: "escalate",
+      }),
     ],
     edges: [
       e("src_nfe_xml", "normalize"),
@@ -102,16 +148,51 @@ export function buildThreeWayMatchGraph(): WorkflowGraph {
 export function buildAntiRuptureCurveAGraph(): WorkflowGraph {
   return {
     nodes: [
-      n("src_stock", "source", "Posição de estoque (WMS)", 0, 60),
-      n("src_sales", "source", "Histórico de vendas 90 dias", 0, 180),
-      n("abc_filter", "deterministic", "Filtrar Curva A", 260, 120),
-      n("ai_forecast", "ai_agent", "Projeção de ruptura (IA)", 520, 120, "Estima dias de cobertura por SKU."),
-      n("build_po", "deterministic", "Montar sugestão de pedido", 780, 120),
-      n("budget_lock", "decision", "Dentro do teto orçamentário?", 1040, 120, undefined, { budget_cap_cents: 25_000_000 }),
-      n("approval_budget", "approval", "Aprovação da gerência", 1300, 220),
-      n("act_send_po", "action", "Emitir pedido no ERP", 1560, 60),
-      n("t_done", "terminal", "Reposição emitida", 1820, 60),
-      n("t_blocked", "terminal", "Bloqueado por orçamento", 1560, 300),
+      n("src_stock", "source", "Posição de estoque (WMS)", 24, 72, "Saldo livre, trânsito e estoque de segurança por CD.", {
+        connector: "WMS · Posição de Estoque",
+        failure_mode: "retry_once",
+      }),
+      n("src_sales", "source", "Histórico de vendas 90 dias", 24, 200, "Consumo diário médio e sazonalidade dos últimos 90d.", {
+        connector: "ERP · Faturamento & Giro",
+        failure_mode: "retry_once",
+      }),
+      n("abc_filter", "deterministic", "Filtrar Curva A", 300, 136, "Seleciona SKUs Curva A e isola cadastros incompletos em quarentena.", {
+        connector: "Classificador ABC Vértice",
+        failure_mode: "quarantine",
+        quarantine_port: true,
+      }),
+      n("ai_forecast", "ai_agent", "Projeção de ruptura (IA)", 576, 136, "Estima dias de cobertura e risco de ruptura por SKU.", {
+        connector: "Agente de Demanda Vértice (IA)",
+        failure_mode: "escalate",
+      }),
+      n("build_po", "deterministic", "Montar sugestão de pedido", 852, 136, "Respeita lote mínimo, múltiplo e lead time do fornecedor.", {
+        connector: "Motor de Compras Vértice",
+        failure_mode: "quarantine",
+        quarantine_port: true,
+      }),
+      n("budget_lock", "decision", "Dentro do teto orçamentário?", 1128, 136, "Verifica se o lote sugerido respeita o teto de R$ 250.000,00.", {
+        budget_cap_cents: 25_000_000,
+        connector: "Trava Orçamentária",
+        failure_mode: "halt_run",
+      }),
+      n("approval_budget", "approval", "Aprovação da gerência", 1404, 240, "Exige alçada gerencial para compras acima do teto.", {
+        sla_hours: 12,
+        approval_ceiling_cents: 25_000_000,
+        connector: "Alçada Gerência de Compras",
+        failure_mode: "escalate",
+      }),
+      n("act_send_po", "action", "Emitir pedido no ERP", 1680, 72, "Cria ordem de compra ME21N com chave de idempotência.", {
+        connector: "SAP S/4HANA · ME21N",
+        failure_mode: "halt_run",
+      }),
+      n("t_done", "terminal", "Reposição emitida", 1956, 72, "Pedido confirmado e disponibilizado ao fornecedor.", {
+        connector: "SAP S/4HANA · Compras",
+        failure_mode: "halt_run",
+      }),
+      n("t_blocked", "terminal", "Bloqueado por orçamento", 1680, 296, "Solicitação retida por decisão da alçada.", {
+        connector: "Governança Orçamentária",
+        failure_mode: "halt_run",
+      }),
     ],
     edges: [
       e("src_stock", "abc_filter"),
@@ -208,15 +289,46 @@ export function createSeedStore(): MockStore {
     spark_7d: [41, 44, 46, 43, 49, 45, 44],
     graph: {
       nodes: [
-        n("src_cte", "source", "XML do CT-e (SEFAZ)", 0, 60),
-        n("src_tms", "source", "Romaneio e tabela no TMS", 0, 180),
-        n("calc_freight", "deterministic", "Conferir frete peso × cubagem", 260, 120),
-        n("decision_tariff", "decision", "Dentro da tolerância tarifária?", 520, 120),
-        n("ai_occurrence", "ai_agent", "Analista de ocorrências de entrega (IA)", 780, 220),
-        n("approval_logistics", "approval", "Alçada de transportes", 1040, 220),
-        n("act_post_cte", "action", "Escriturar CT-e no ERP", 1040, 40),
-        n("t_cte_posted", "terminal", "CT-e escriturado", 1300, 40),
-        n("t_cte_contested", "terminal", "Glosa enviada à transportadora", 1300, 220),
+        n("src_cte", "source", "XML do CT-e (SEFAZ)", 24, 72, "Captura automática de CT-e autorizado na SEFAZ.", {
+          connector: "SEFAZ · DistDFe CT-e",
+          failure_mode: "quarantine",
+          quarantine_port: true,
+        }),
+        n("src_tms", "source", "Romaneio e tabela no TMS", 24, 200, "Tabela contratual de frete peso e pedágios.", {
+          connector: "TMS · Tabelas de Frete",
+          failure_mode: "retry_once",
+        }),
+        n("calc_freight", "deterministic", "Conferir frete peso × cubagem", 300, 136, "Recalcula ICMS, peso cubado e taxas acessórias.", {
+          connector: "Motor Tarifário Vértice",
+          failure_mode: "quarantine",
+          quarantine_port: true,
+        }),
+        n("decision_tariff", "decision", "Dentro da tolerância tarifária?", 576, 136, "Compara valor cobrado contra tabela homologada.", {
+          connector: "Regra Determinística",
+          failure_mode: "halt_run",
+        }),
+        n("ai_occurrence", "ai_agent", "Analista de ocorrências de entrega (IA)", 852, 240, "Interpreta comprovantes de entrega e justificativas de diária.", {
+          connector: "Agente Logístico Vértice (IA)",
+          failure_mode: "escalate",
+        }),
+        n("approval_logistics", "approval", "Alçada de transportes", 1128, 240, "Aprovação de divergências tarifárias pela coordenação.", {
+          sla_hours: 16,
+          approval_ceiling_cents: 8_500_000,
+          connector: "Alçada Logística",
+          failure_mode: "escalate",
+        }),
+        n("act_post_cte", "action", "Escriturar CT-e no ERP", 1128, 56, "Registra documento fiscal para pagamento programado.", {
+          connector: "SAP S/4HANA · Fiscal/MM",
+          failure_mode: "halt_run",
+        }),
+        n("t_cte_posted", "terminal", "CT-e escriturado", 1404, 56, "Fatura liberada no contas a pagar logístico.", {
+          connector: "SAP S/4HANA · FI",
+          failure_mode: "halt_run",
+        }),
+        n("t_cte_contested", "terminal", "Glosa enviada à transportadora", 1404, 240, "Contestação automática aberta com evidências.", {
+          connector: "Portal Transportadoras",
+          failure_mode: "halt_run",
+        }),
       ],
       edges: [
         e("src_cte", "calc_freight"),
@@ -254,15 +366,45 @@ export function createSeedStore(): MockStore {
     spark_7d: [29, 34, 31, 36, 35, 33, 30],
     graph: {
       nodes: [
-        n("src_order", "source", "Pedido de venda retido (CRM/ERP)", 0, 60),
-        n("src_ar", "source", "Exposição e títulos em aberto", 0, 180),
-        n("credit_rules", "deterministic", "Calcular limite disponível", 260, 120),
-        n("decision_limit", "decision", "Excede limite de crédito?", 520, 120),
-        n("ai_credit_memo", "ai_agent", "Parecerista de risco B2B (IA)", 780, 220),
-        n("approval_credit", "approval", "Comitê de crédito comercial", 1040, 220),
-        n("act_release_order", "action", "Liberar faturamento no ERP", 1040, 40),
-        n("t_order_released", "terminal", "Pedido liberado para separação", 1300, 40),
-        n("t_order_held", "terminal", "Retido — solicitar garantia", 1300, 220),
+        n("src_order", "source", "Pedido de venda retido (CRM/ERP)", 24, 72, "Captura pedidos bloqueados por regra de exposição.", {
+          connector: "CRM / ERP · Pedidos",
+          failure_mode: "retry_once",
+        }),
+        n("src_ar", "source", "Exposição e títulos em aberto", 24, 200, "Consulta posição de contas a receber e pontualidade.", {
+          connector: "ERP · Contas a Receber",
+          failure_mode: "retry_once",
+        }),
+        n("credit_rules", "deterministic", "Calcular limite disponível", 300, 136, "Consolida limite aprovado, duplicatas abertas e cheques.", {
+          connector: "Motor de Crédito Vértice",
+          failure_mode: "quarantine",
+          quarantine_port: true,
+        }),
+        n("decision_limit", "decision", "Excede limite de crédito?", 576, 136, "Direciona para liberação automática ou comitê.", {
+          connector: "Regra Determinística",
+          failure_mode: "halt_run",
+        }),
+        n("ai_credit_memo", "ai_agent", "Parecerista de risco B2B (IA)", 852, 240, "Gera parecer resumido com histórico e garantias do cliente.", {
+          connector: "Agente de Crédito Vértice (IA)",
+          failure_mode: "escalate",
+        }),
+        n("approval_credit", "approval", "Comitê de crédito comercial", 1128, 240, "Decisão colegiada para exposição acima da política.", {
+          sla_hours: 8,
+          approval_ceiling_cents: 50_000_000,
+          connector: "Alçada Comitê de Crédito",
+          failure_mode: "escalate",
+        }),
+        n("act_release_order", "action", "Liberar faturamento no ERP", 1128, 56, "Remove bloqueio comercial e envia para separação.", {
+          connector: "SAP S/4HANA · SD",
+          failure_mode: "halt_run",
+        }),
+        n("t_order_released", "terminal", "Pedido liberado para separação", 1404, 56, "Ordem encaminhada ao WMS.", {
+          connector: "WMS · Expedição",
+          failure_mode: "halt_run",
+        }),
+        n("t_order_held", "terminal", "Retido — solicitar garantia", 1404, 240, "Comercial notificado para renegociação ou garantia.", {
+          connector: "CRM · Notificação Comercial",
+          failure_mode: "halt_run",
+        }),
       ],
       edges: [
         e("src_order", "credit_rules"),

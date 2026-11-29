@@ -15,11 +15,15 @@ import {
   type ResolveQuarantineRequest,
   type RunDetail,
   type RunFilter,
+  type RunStep,
   type RunSummary,
   type StartRunRequest,
+  type TransitionWorkflowStatusRequest,
   type ValidationIssue,
   type ValidationReport,
   type WorkflowDetail,
+  type WorkflowGraph,
+  type WorkflowStatus,
   type WorkflowSummary,
 } from "@/types/verticeApi";
 import {
@@ -71,6 +75,168 @@ function deriveAssistantTitle(prompt: string): string {
   const firstClause = cleaned.split(/[.!?;]/)[0]?.trim() ?? cleaned;
   const capitalized = firstClause.charAt(0).toUpperCase() + firstClause.slice(1);
   return capitalized.length > 64 ? `${capitalized.slice(0, 61).trimEnd()}…` : capitalized;
+}
+
+function runLocalStructuralCheck(graph: WorkflowGraph): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (graph.nodes.length === 0) {
+    issues.push({
+      severity: "warning",
+      code: "EMPTY_GRAPH",
+      message: "O rascunho ainda não possui etapas desenhadas.",
+    });
+    return issues;
+  }
+
+  const ids = new Set(graph.nodes.map((x) => x.id));
+  for (const edge of graph.edges) {
+    if (!ids.has(edge.source) || !ids.has(edge.target)) {
+      issues.push({
+        severity: "error",
+        code: "DANGLING_EDGE",
+        message: `Conexão ${edge.id} aponta para etapa inexistente.`,
+      });
+    }
+  }
+
+  if (!graph.nodes.some((n) => n.kind === "source")) {
+    issues.push({
+      severity: "warning",
+      code: "MISSING_SOURCE",
+      message: "Nenhuma etapa de entrada (fonte) foi definida neste fluxo.",
+    });
+  }
+
+  if (!graph.nodes.some((n) => n.kind === "terminal")) {
+    issues.push({
+      severity: "warning",
+      code: "MISSING_TERMINAL",
+      message: "Nenhuma etapa terminal (desfecho) foi definida neste fluxo.",
+    });
+  }
+
+  for (const node of graph.nodes) {
+    const hasIn = graph.edges.some((x) => x.target === node.id);
+    const hasOut = graph.edges.some((x) => x.source === node.id);
+    if (node.kind !== "source" && !hasIn) {
+      issues.push({
+        severity: "error",
+        code: "UNREACHABLE_NODE",
+        message: `"${node.label}" não recebe nenhuma conexão.`,
+        node_id: node.id,
+      });
+    }
+    if (node.kind !== "terminal" && !hasOut) {
+      issues.push({
+        severity: "warning",
+        code: "DEAD_END",
+        message: `"${node.label}" não leva a nenhuma etapa.`,
+        node_id: node.id,
+      });
+    }
+  }
+
+  return issues;
+}
+
+function computeNextActiveVersion(
+  current: string | null,
+  targetStatus: WorkflowStatus,
+): string | null {
+  if (targetStatus === "draft_only" || targetStatus === "archived") {
+    return null;
+  }
+  const match = current ? /^v(\d+)\.(\d+)/.exec(current) : null;
+  const major = match?.[1] ? Number.parseInt(match[1], 10) : 1;
+  const minor = match?.[2] ? Number.parseInt(match[2], 10) : 0;
+  if (targetStatus === "shadow") {
+    const nextMinor = current ? minor + 1 : 0;
+    return `v${major}.${nextMinor}-sombra`;
+  }
+  const nextMinor = current ? (current.endsWith("-sombra") ? minor : minor + 1) : 0;
+  return `v${major}.${nextMinor}`;
+}
+
+function nextRunId(store: MockStore): string {
+  let maxId = 1043;
+  for (const r of store.runs) {
+    const m = /^run_(\d+)$/.exec(r.id);
+    if (m?.[1]) maxId = Math.max(maxId, Number.parseInt(m[1], 10));
+  }
+  return `run_${maxId + 1}`;
+}
+
+function traceSimulatedPath(graph: WorkflowGraph, startedAt: string): RunStep[] {
+  if (graph.nodes.length === 0) return [];
+  const nodeMap = new Map(graph.nodes.map((n) => [n.id, n]));
+  const sources = graph.nodes.filter((n) => n.kind === "source");
+  const startNodes = sources.length > 0 ? sources : [graph.nodes[0]!];
+
+  const visited = new Set<string>();
+  const orderedIds: string[] = [];
+
+  // 1. Inclui todas as fontes de entrada reais na ordem
+  for (const src of startNodes) {
+    if (!visited.has(src.id)) {
+      visited.add(src.id);
+      orderedIds.push(src.id);
+    }
+  }
+
+  // 2. Percorre o caminho principal preferindo ramos híbridos (IA -> aprovação -> aprovado)
+  let currentId: string | undefined = startNodes[0]?.id;
+  let guard = 0;
+  while (currentId && guard < graph.nodes.length + 4) {
+    guard += 1;
+    const outgoing = graph.edges.filter((edge) => edge.source === currentId && nodeMap.has(edge.target));
+    if (outgoing.length === 0) break;
+
+    const currentNode = nodeMap.get(currentId);
+    let chosen = outgoing[0]!;
+
+    if (currentNode?.kind === "decision") {
+      const aiBranch = outgoing.find((ed) => nodeMap.get(ed.target)?.kind === "ai_agent");
+      const approvalBranch = outgoing.find((ed) => nodeMap.get(ed.target)?.kind === "approval");
+      chosen = aiBranch ?? approvalBranch ?? outgoing[0]!;
+    } else if (currentNode?.kind === "approval") {
+      const approvedBranch = outgoing.find((ed) => ed.condition === "approved");
+      chosen = approvedBranch ?? outgoing[0]!;
+    }
+
+    if (visited.has(chosen.target)) break;
+    visited.add(chosen.target);
+    orderedIds.push(chosen.target);
+    currentId = chosen.target;
+
+    if (nodeMap.get(currentId)?.kind === "terminal") break;
+  }
+
+  return orderedIds.map((nodeId) => {
+    const node = nodeMap.get(nodeId)!;
+    const stepKey = typeof node.config["step_key"] === "string" ? ` (${node.config["step_key"]})` : "";
+    const quarantineTag =
+      node.config["failure_mode"] === "quarantine" || node.config["quarantine_port"] === true
+        ? " · 0 linhas retidas na porta quarantined"
+        : "";
+    const summaryByKind: Record<typeof node.kind, string> = {
+      source: `Leitura demonstrativa concluída${stepKey}${quarantineTag} (simulação local)`,
+      deterministic: `Regra determinística avaliada${quarantineTag} (simulação local)`,
+      ai_agent: "Parecer estruturado gerado em modo demonstrativo — sem chamada a LLM externo",
+      decision: "Ramificação avaliada sobre massa demonstrativa (simulação local)",
+      approval: "Prévia de alçada validada em modo simulação — sem escrita externa",
+      action: "Efeito externo bloqueado fisicamente pelo modo simulation (simulação local)",
+      terminal: "Desfecho alcançado em simulação local sem impacto em produção",
+    };
+
+    return {
+      node_id: node.id,
+      label: node.label,
+      status: "succeeded",
+      started_at: startedAt,
+      finished_at: startedAt,
+      output_summary: summaryByKind[node.kind],
+    };
+  });
 }
 
 function toSummary(w: WorkflowDetail): WorkflowSummary {
@@ -364,30 +530,64 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return clone(wf);
   }
 
+  async transitionWorkflowStatus(
+    id: string,
+    req: TransitionWorkflowStatusRequest,
+  ): Promise<WorkflowDetail> {
+    await this.tick();
+    const store = this.load();
+    const wf = store.workflows.find((w) => w.id === id);
+    if (!wf) throw new VerticeApiError("NOT_FOUND", 404, `Fluxo ${id} não encontrado.`);
+    if (wf.revision !== req.expected_revision) {
+      throw new VerticeApiError(
+        "REVISION_CONFLICT",
+        409,
+        `Revisão esperada ${req.expected_revision}, atual ${wf.revision}. Recarregue a revisão mais recente antes de alterar o estágio.`,
+      );
+    }
+    if (wf.status === req.target_status) {
+      throw new VerticeApiError("INVALID_STATE", 422, "A automação já se encontra neste estágio.");
+    }
+    if (wf.status === "archived" && req.target_status !== "draft_only") {
+      throw new VerticeApiError(
+        "INVALID_STATE",
+        422,
+        "Reative o fluxo como Rascunho antes de promovê-lo para Modo sombra ou Produção.",
+      );
+    }
+    if (req.target_status === "shadow" || req.target_status === "published") {
+      if (wf.graph.nodes.length === 0) {
+        throw new VerticeApiError(
+          "VALIDATION_FAILED",
+          422,
+          "Adicione ao menos uma etapa ao grafo antes de promover para Modo sombra ou Produção.",
+        );
+      }
+      const issues = runLocalStructuralCheck(wf.graph);
+      const firstError = issues.find((issue) => issue.severity === "error");
+      if (firstError) {
+        throw new VerticeApiError(
+          "VALIDATION_FAILED",
+          422,
+          `Corrija os erros estruturais antes de promover o fluxo: ${firstError.message}`,
+        );
+      }
+    }
+
+    wf.status = req.target_status;
+    wf.active_version = computeNextActiveVersion(wf.active_version, req.target_status);
+    wf.revision += 1;
+    syncWorkflowGraphCounts(wf);
+    wf.updated_at = new Date().toISOString();
+    this.save(store);
+    return clone(wf);
+  }
+
   /** Pré-checagem estrutural simulada no cliente — NÃO é o compilador do servidor. */
-  async validateWorkflow(id: string): Promise<ValidationReport> {
+  async validateWorkflow(id: string, draftGraph?: WorkflowGraph): Promise<ValidationReport> {
     const wf = await this.getWorkflow(id);
-    const issues: ValidationIssue[] = [];
-    if (wf.graph.nodes.length === 0) {
-      issues.push({
-        severity: "warning",
-        code: "EMPTY_GRAPH",
-        message: "O rascunho ainda não possui etapas desenhadas.",
-      });
-    }
-    const ids = new Set(wf.graph.nodes.map((x) => x.id));
-    for (const edge of wf.graph.edges) {
-      if (!ids.has(edge.source) || !ids.has(edge.target))
-        issues.push({ severity: "error", code: "DANGLING_EDGE", message: `Conexão ${edge.id} aponta para etapa inexistente.` });
-    }
-    for (const node of wf.graph.nodes) {
-      const hasIn = wf.graph.edges.some((x) => x.target === node.id);
-      const hasOut = wf.graph.edges.some((x) => x.source === node.id);
-      if (node.kind !== "source" && !hasIn)
-        issues.push({ severity: "error", code: "UNREACHABLE_NODE", message: `"${node.label}" não recebe nenhuma conexão.`, node_id: node.id });
-      if (node.kind !== "terminal" && !hasOut)
-        issues.push({ severity: "warning", code: "DEAD_END", message: `"${node.label}" não leva a nenhuma etapa.`, node_id: node.id });
-    }
+    const graphToCheck = draftGraph ?? wf.graph;
+    const issues = runLocalStructuralCheck(graphToCheck);
     return {
       workflow_id: id,
       revision: wf.revision,
@@ -424,21 +624,43 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     if (!wf) throw new VerticeApiError("NOT_FOUND", 404, "Fluxo não encontrado.");
     if (req.mode === "production" && wf.status !== "published")
       throw new VerticeApiError("INVALID_STATE", 422, "Somente fluxos publicados executam em produção.");
+
+    const graphForRun = req.mode === "simulation" && req.draft_graph ? req.draft_graph : wf.graph;
+    if (req.mode === "simulation" && graphForRun.nodes.length === 0) {
+      throw new VerticeApiError(
+        "VALIDATION_FAILED",
+        422,
+        "Adicione ao menos uma etapa ao grafo antes de simular a execução.",
+      );
+    }
+
     const now = new Date().toISOString();
-    const id = `run_${1000 + store.runs.length + 43}`;
+    const id = nextRunId(store);
+    const simulatedSteps = req.mode === "simulation" ? traceSimulatedPath(graphForRun, now) : [];
+    const simAmountCents =
+      req.mode === "simulation"
+        ? wf.budget_cap_cents !== null
+          ? Math.min(wf.budget_cap_cents, 1_845_000)
+          : 1_287_340
+        : null;
+
     const run: RunDetail = {
       id,
       workflow_id: wf.id,
       workflow_code: wf.code,
       workflow_name: wf.name,
       mode: req.mode,
-      status: "queued",
+      status: req.mode === "simulation" ? "succeeded" : "queued",
       started_at: now,
-      finished_at: null,
-      amount_decimal: null,
-      reference: "Simulação manual",
+      finished_at: req.mode === "simulation" ? now : null,
+      amount_decimal: simAmountCents !== null ? centsToDecimal(simAmountCents) : null,
+      reference:
+        req.reference?.trim() ||
+        (req.mode === "simulation"
+          ? `Simulação no editor (r${wf.revision} · Mocks Locais)`
+          : "Execução manual"),
       idempotency_key: `idem_${id}`,
-      steps: [],
+      steps: simulatedSteps,
     };
     store.runs.unshift(run);
     this.save(store);

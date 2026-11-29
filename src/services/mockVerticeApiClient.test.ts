@@ -397,3 +397,116 @@ describe("Biblioteca /flows (LV-04): createWorkflow (conversa e templates) e dup
     expect(original.active_version).toBe("v3.2");
   });
 });
+
+describe("Editor /flows/:id (LV-05): transições de estágio, validação mock_client_preview e simulação persistida", () => {
+  let api: MockVerticeApiClient;
+  beforeEach(() => {
+    api = new MockVerticeApiClient(0);
+    api.resetStore();
+  });
+
+  it("transitions workflow stage with valid expected_revision, increments revision and persists across reload", async () => {
+    const before = await api.getWorkflow("wf_auto_01");
+    expect(before.status).toBe("shadow");
+    expect(before.revision).toBe(7);
+
+    const published = await api.transitionWorkflowStatus("wf_auto_01", {
+      target_status: "published",
+      expected_revision: 7,
+      note: "Promovido após validação em modo sombra.",
+    });
+    expect(published.status).toBe("published");
+    expect(published.revision).toBe(8);
+    expect(published.active_version).toBe("v1.7");
+
+    // Simulate reload (F5)
+    const reloaded = new MockVerticeApiClient(0);
+    const persisted = await reloaded.getWorkflow("wf_auto_01");
+    expect(persisted.status).toBe("published");
+    expect(persisted.revision).toBe(8);
+    expect(persisted.active_version).toBe("v1.7");
+  });
+
+  it("rejects stage transition on stale expected_revision with 409 REVISION_CONFLICT and blocks invalid lifecycle jumps", async () => {
+    await expect(
+      api.transitionWorkflowStatus("wf_auto_01", {
+        target_status: "published",
+        expected_revision: 6,
+      }),
+    ).rejects.toMatchObject({ code: "REVISION_CONFLICT", status: 409 });
+
+    // Archive and ensure direct jump to published is blocked (must go through draft_only first)
+    const archived = await api.transitionWorkflowStatus("wf_auto_01", {
+      target_status: "archived",
+      expected_revision: 7,
+    });
+    expect(archived.status).toBe("archived");
+
+    await expect(
+      api.transitionWorkflowStatus("wf_auto_01", {
+        target_status: "published",
+        expected_revision: archived.revision,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_STATE", status: 422 });
+
+    // Blank graph cannot be promoted directly to shadow/published
+    const blank = await api.createWorkflow({ origin: "blank_assistant" });
+    await expect(
+      api.transitionWorkflowStatus(blank.id, {
+        target_status: "shadow",
+        expected_revision: blank.revision,
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+  });
+
+  it("validates unsaved draft graph locally and always tags ValidationSource as mock_client_preview", async () => {
+    const wf = await api.getWorkflow("wf_auto_01");
+    const brokenDraft = {
+      nodes: [
+        ...wf.graph.nodes,
+        {
+          id: "orphan_det",
+          kind: "deterministic" as const,
+          label: "Etapa desconectada",
+          config: {},
+          position: { x: 400, y: 400 },
+        },
+      ],
+      edges: wf.graph.edges,
+    };
+
+    const report = await api.validateWorkflow(wf.id, brokenDraft);
+    expect(report.validation_source).toBe("mock_client_preview");
+    expect(report.valid).toBe(false);
+    expect(report.issues.some((i) => i.code === "UNREACHABLE_NODE" && i.node_id === "orphan_det")).toBe(
+      true,
+    );
+  });
+
+  it("runs simulation mode, traces path steps, persists run in localStorage and survives reload", async () => {
+    const beforeRuns = await api.listRuns();
+    const sim = await api.startRun({
+      workflow_id: "wf_auto_01",
+      mode: "simulation",
+      reference: "Simulação de teste AUTO-01",
+    });
+
+    expect(sim.mode).toBe("simulation");
+    expect(sim.status).toBe("succeeded");
+    expect(sim.steps.length).toBeGreaterThanOrEqual(6);
+    expect(sim.steps.map((s) => s.node_id)).toContain("src_nfe_xml");
+    expect(sim.steps.map((s) => s.node_id)).toContain("src_po_erp");
+    expect(sim.steps.map((s) => s.node_id)).toContain("src_dock_wms");
+    expect(sim.steps.map((s) => s.node_id)).toContain("ai_divergence");
+
+    // Verify immediate visibility in listRuns and persistence after fresh client reload (F5)
+    const reloaded = new MockVerticeApiClient(0);
+    const afterRuns = await reloaded.listRuns();
+    expect(afterRuns.length).toBe(beforeRuns.length + 1);
+    expect(afterRuns[0]?.id).toBe(sim.id);
+    expect(afterRuns[0]?.mode).toBe("simulation");
+
+    const fetchedDetail = await reloaded.getRun(sim.id);
+    expect(fetchedDetail.steps).toHaveLength(sim.steps.length);
+  });
+});

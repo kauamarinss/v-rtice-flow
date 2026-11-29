@@ -104,6 +104,12 @@ export interface PatchDraftRequest {
   ops: PatchOp[];
 }
 
+export interface TransitionWorkflowStatusRequest {
+  target_status: WorkflowStatus;
+  expected_revision: number;
+  note?: string;
+}
+
 export interface ValidationIssue {
   severity: "error" | "warning";
   code: string;
@@ -258,6 +264,9 @@ export interface DecideApprovalRequest {
 export interface StartRunRequest {
   workflow_id: string;
   mode: RunMode;
+  reference?: string;
+  /** Grafo em rascunho opcional para simulação no editor (usado apenas em mode === 'simulation'). */
+  draft_graph?: WorkflowGraph;
 }
 
 export interface ReconcileRequest {
@@ -433,7 +442,8 @@ export interface IVerticeApiClient {
   createWorkflow(req: CreateWorkflowRequest): Promise<WorkflowDetail>;
   duplicateWorkflow(id: string): Promise<WorkflowDetail>;
   patchWorkflowDraft(id: string, req: PatchDraftRequest): Promise<WorkflowDetail>;
-  validateWorkflow(id: string): Promise<ValidationReport>;
+  transitionWorkflowStatus(id: string, req: TransitionWorkflowStatusRequest): Promise<WorkflowDetail>;
+  validateWorkflow(id: string, draftGraph?: WorkflowGraph): Promise<ValidationReport>;
   listRuns(filter?: RunFilter): Promise<RunSummary[]>;
   getRun(id: string): Promise<RunDetail>;
   startRun(req: StartRunRequest): Promise<RunDetail>;

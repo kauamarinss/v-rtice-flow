@@ -38,7 +38,7 @@ function ShellInner({ children }: { children: ReactNode }) {
       <div
         className={cn(
           "transition-[padding] duration-300 ease-vt-fluid",
-          sidebarCollapsed ? "pl-[calc(68px+26px)]" : "pl-[calc(240px+26px)]",
+          sidebarCollapsed ? "pl-[calc(68px+26px)]" : "pl-[calc(256px+26px)]",
         )}
       >
         <FloatingHeader onOpenPalette={() => setPaletteOpen(true)} />
@@ -77,7 +77,7 @@ function FloatingSidebar() {
       aria-label="Navegação principal"
       className={cn(
         "vt-glass-nav fixed bottom-3.5 left-3.5 top-3.5 z-40 flex flex-col rounded-shell p-3 transition-[width] duration-300 ease-vt-fluid",
-        c ? "w-[68px]" : "w-[240px]",
+        c ? "w-[68px]" : "w-[256px]",
       )}
     >
       <div className="flex h-11 items-center justify-center px-2">
@@ -101,8 +101,8 @@ function FloatingSidebar() {
               title={c ? (badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label) : undefined}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex h-10 items-center gap-3 rounded-control text-sm font-medium transition-colors duration-150 active:scale-[0.985]",
-                c ? "justify-center" : "px-3",
+                "relative flex h-10 items-center rounded-control text-sm font-medium transition-colors duration-150 active:scale-[0.985]",
+                c ? "justify-center" : "gap-2.5 px-2.5",
                 active
                   ? "bg-vt-orange-mist font-semibold text-vt-orange-deep"
                   : "text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite",
@@ -110,13 +110,13 @@ function FloatingSidebar() {
             >
               {active && <span aria-hidden className="absolute -left-3 bottom-2 top-2 w-[3px] rounded-r-full bg-vt-orange-deep" />}
               <item.icon aria-hidden className="size-[18px] shrink-0" />
-              {!c && <span className="truncate">{item.label}</span>}
+              {!c && <span className="whitespace-nowrap">{item.label}</span>}
               {badgeCount > 0 && !c && (
                 <span
                   data-testid={`sidebar-badge-${item.to.slice(1)}`}
                   aria-label={`${badgeCount} pendência(s)`}
                   className={cn(
-                    "vt-num ml-auto rounded-pill px-2 py-0.5 text-[11px] font-semibold",
+                    "vt-num ml-auto shrink-0 min-w-[22px] rounded-pill px-1.5 py-0.5 text-center text-[11px] font-semibold",
                     active
                       ? "bg-vt-orange-deep text-vt-on-accent"
                       : "border border-vt-border-subtle bg-vt-surface text-vt-graphite",
