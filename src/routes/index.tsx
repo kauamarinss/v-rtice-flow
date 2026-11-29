@@ -1,23 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Vértice Flow" },
+      { name: "description", content: "Vértice Flow — projeto base." },
+      { property: "og:title", content: "Vértice Flow" },
+      { property: "og:description", content: "Vértice Flow — projeto base." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <main className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background px-4 text-center">
+      <h1 className="text-4xl font-semibold tracking-tight text-foreground">Vértice Flow</h1>
+      <p className="text-muted-foreground">Projeto base pronto para começar.</p>
+    </main>
   );
 }
