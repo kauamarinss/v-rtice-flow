@@ -65,11 +65,21 @@ export interface WorkflowSummary {
   code: string;
   name: string;
   description: string;
+  department: Department;
   status: WorkflowStatus;
   revision: number;
+  /** Versão ativa implantada (ex.: "v3.2", "v1.7-sombra"), ou null se apenas rascunho */
+  active_version: string | null;
   owner: string;
   updated_at: IsoDateTime;
   node_count: number;
+  deterministic_node_count: number;
+  ai_node_count: number;
+  /** Taxa de sucesso 7d em décimos inteiros (ex.: 984 = 98,4%), sem float; null se sem execuções 7d */
+  success_rate_7d_tenths: number | null;
+  runs_7d_count: number;
+  /** Série diária 7d (7 pontos inteiros) para mini-sparkline */
+  spark_7d: number[];
 }
 
 export interface WorkflowDetail extends WorkflowSummary {
@@ -77,6 +87,8 @@ export interface WorkflowDetail extends WorkflowSummary {
   /** Teto de orçamento por execução, em centavos inteiros */
   budget_cap_cents: number | null;
   currency: "BRL";
+  created_from?: WorkflowCreationOrigin;
+  assistant_starter_prompt?: string;
 }
 
 export type PatchOp =
@@ -321,6 +333,21 @@ export type OverviewPeriod = "today" | "7d" | "30d";
 export type Department = "financeiro_fiscal" | "compras" | "operacoes" | "comercial";
 export type QueueKind = "approval" | "quarantine" | "reconciliation";
 
+export type WorkflowCreationOrigin =
+  | "blank_assistant"
+  | "template_three_way_match"
+  | "template_anti_rupture_curve_a";
+
+export interface CreateWorkflowRequest {
+  origin: WorkflowCreationOrigin;
+  name?: string;
+  description?: string;
+  department?: Department;
+  owner?: string;
+  /** Instrução inicial em linguagem natural enviada ao Assistente Vértice */
+  assistant_prompt?: string;
+}
+
 export interface QuarantineRow {
   id: string;
   line_number: number;
@@ -403,6 +430,8 @@ export interface IVerticeApiClient {
   readonly isMockMode: boolean;
   listWorkflows(): Promise<WorkflowSummary[]>;
   getWorkflow(id: string): Promise<WorkflowDetail>;
+  createWorkflow(req: CreateWorkflowRequest): Promise<WorkflowDetail>;
+  duplicateWorkflow(id: string): Promise<WorkflowDetail>;
   patchWorkflowDraft(id: string, req: PatchDraftRequest): Promise<WorkflowDetail>;
   validateWorkflow(id: string): Promise<ValidationReport>;
   listRuns(filter?: RunFilter): Promise<RunSummary[]>;

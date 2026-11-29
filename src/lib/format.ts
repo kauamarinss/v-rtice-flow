@@ -1,4 +1,18 @@
-import type { QuarantineRecord } from "@/types/verticeApi";
+import type { Department, QuarantineRecord } from "@/types/verticeApi";
+
+export const DEPARTMENT_LABELS: Record<Department, string> = {
+  financeiro_fiscal: "Financeiro/Fiscal",
+  compras: "Compras",
+  operacoes: "Operações",
+  comercial: "Comercial",
+};
+
+export const DEPARTMENT_ORDER: readonly Department[] = [
+  "financeiro_fiscal",
+  "compras",
+  "operacoes",
+  "comercial",
+];
 
 const intFmt = new Intl.NumberFormat("pt-BR");
 const QTY_SCALE_DIGITS = 4;

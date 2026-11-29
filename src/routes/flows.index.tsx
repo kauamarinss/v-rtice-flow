@@ -1,20 +1,56 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { Workflow } from "lucide-react";
-import { getApiClient } from "@/services/apiClient";
-import { OpaqueSurface } from "@/components/vt/surfaces";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import {
+  ArrowUpRight,
+  Bot,
+  Building2,
+  Check,
+  ChevronDown,
+  Cog,
+  Copy,
+  LayoutGrid,
+  List,
+  RotateCcw,
+  Search,
+  Workflow,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { getApiClient, isMockMode } from "@/services/apiClient";
+import {
+  GlassPopover,
+  OpaqueSurface,
+  SegmentedControl,
+  VtButton,
+} from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
-import { formatDateTime } from "@/lib/format";
+import { Sparkline } from "@/components/vt/ops/charts";
+import { CreateWorkflowModal } from "@/components/vt/flows/CreateWorkflowModal";
+import {
+  DEPARTMENT_LABELS,
+  DEPARTMENT_ORDER,
+  formatDateTime,
+  formatTenths,
+} from "@/lib/format";
+import { cn } from "@/lib/utils";
+import type { Department, WorkflowSummary } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/flows/")({
   head: () => ({
     meta: [
       { title: "Automações — Vértice" },
-      { name: "description", content: "Automações híbridas desenhadas na Vértice." },
+      {
+        name: "description",
+        content: "Biblioteca corporativa de automações híbridas desenhadas na Vértice.",
+      },
       { property: "og:title", content: "Automações — Vértice" },
-      { property: "og:description", content: "Automações híbridas desenhadas na Vértice." },
+      {
+        property: "og:description",
+        content: "Biblioteca corporativa de automações híbridas desenhadas na Vértice.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -22,46 +58,590 @@ export const Route = createFileRoute("/flows/")({
   component: FlowsPage,
 });
 
-function FlowsPage() {
-  const { data = [], isLoading } = useQuery({ queryKey: ["workflows"], queryFn: () => getApiClient().listWorkflows() });
+type StatusFilter = "all" | "published" | "shadow" | "draft_only";
+type DepartmentFilter = "all" | Department;
+type ViewMode = "grid" | "list";
+
+const nf = new Intl.NumberFormat("pt-BR");
+
+function matchesSearch(wf: WorkflowSummary, rawQuery: string): boolean {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return true;
+  const deptLabel = DEPARTMENT_LABELS[wf.department].toLowerCase();
+  return (
+    wf.code.toLowerCase().includes(q) ||
+    wf.name.toLowerCase().includes(q) ||
+    wf.description.toLowerCase().includes(q) ||
+    wf.owner.toLowerCase().includes(q) ||
+    deptLabel.includes(q)
+  );
+}
+
+export function FlowsPage() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [departmentFilter, setDepartmentFilter] = useState<DepartmentFilter>("all");
+  const [viewMode, setViewMode] = useState<ViewMode>("grid");
+  const [deptPopoverOpen, setDeptPopoverOpen] = useState(false);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+
+  const { data: workflows = [], isLoading } = useQuery({
+    queryKey: ["workflows"],
+    queryFn: () => getApiClient().listWorkflows(),
+  });
+
+  const duplicateMutation = useMutation({
+    mutationFn: (workflowId: string) => getApiClient().duplicateWorkflow(workflowId),
+    onSuccess: (duplicated) => {
+      void qc.invalidateQueries({ queryKey: ["workflows"] });
+      void qc.invalidateQueries({ queryKey: ["overview"] });
+      toast.success(
+        `${duplicated.code} · "${duplicated.name}" duplicada como rascunho${isMockMode ? " (simulação local)" : ""}`,
+      );
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Não foi possível duplicar a automação.");
+    },
+  });
+
+  const visibleCatalog = useMemo(
+    () => workflows.filter((w) => w.status !== "archived"),
+    [workflows],
+  );
+
+  // Contagens por status respeitando busca e departamento ativo
+  const statusCounts = useMemo(() => {
+    const base = visibleCatalog.filter(
+      (w) =>
+        (departmentFilter === "all" || w.department === departmentFilter) &&
+        matchesSearch(w, searchQuery),
+    );
+    return {
+      all: base.length,
+      published: base.filter((w) => w.status === "published").length,
+      shadow: base.filter((w) => w.status === "shadow").length,
+      draft_only: base.filter((w) => w.status === "draft_only").length,
+    };
+  }, [visibleCatalog, departmentFilter, searchQuery]);
+
+  // Contagens por departamento respeitando busca e status ativo
+  const departmentCounts = useMemo(() => {
+    const base = visibleCatalog.filter(
+      (w) =>
+        (statusFilter === "all" || w.status === statusFilter) &&
+        matchesSearch(w, searchQuery),
+    );
+    const counts: Record<DepartmentFilter, number> = {
+      all: base.length,
+      financeiro_fiscal: 0,
+      compras: 0,
+      operacoes: 0,
+      comercial: 0,
+    };
+    for (const wf of base) {
+      counts[wf.department] += 1;
+    }
+    return counts;
+  }, [visibleCatalog, statusFilter, searchQuery]);
+
+  const filteredWorkflows = useMemo(
+    () =>
+      visibleCatalog.filter(
+        (w) =>
+          (statusFilter === "all" || w.status === statusFilter) &&
+          (departmentFilter === "all" || w.department === departmentFilter) &&
+          matchesSearch(w, searchQuery),
+      ),
+    [visibleCatalog, statusFilter, departmentFilter, searchQuery],
+  );
+
+  const hasActiveFilters =
+    searchQuery.trim() !== "" || statusFilter !== "all" || departmentFilter !== "all";
+
+  const clearFilters = () => {
+    setSearchQuery("");
+    setStatusFilter("all");
+    setDepartmentFilter("all");
+  };
+
+  const openEditor = (workflowId: string) => {
+    void navigate({ to: "/flows/$id", params: { id: workflowId } });
+  };
+
   return (
     <>
-      <PageHeader title="Automações" description="Automações com etapas determinísticas e agentes de IA." />
-      <OpaqueSurface variant="table">
-        {isLoading ? (
-          <p className="p-6 text-sm text-vt-muted-text">Carregando…</p>
-        ) : data.length === 0 ? (
-          <EmptyState icon={Workflow} title="Nenhum fluxo ainda" />
-        ) : (
-          <table className="w-full text-sm">
-            <thead className="bg-vt-surface-subtle text-left text-xs uppercase tracking-caps text-vt-muted-text">
-              <tr>
-                <th className="px-6 py-3 font-semibold">Código</th>
-                <th className="px-4 py-3 font-semibold">Nome</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 text-right font-semibold">Etapas</th>
-                <th className="px-4 py-3 text-right font-semibold">Revisão</th>
-                <th className="px-6 py-3 text-right font-semibold">Atualizado</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-vt-border-subtle">
-              {data.map((f) => (
-                <tr key={f.id} className="transition-colors hover:bg-vt-surface-subtle">
-                  <td className="px-6 py-4 font-mono text-xs">{f.code}</td>
-                  <td className="px-4 py-4">
-                    <Link to="/flows/$id" params={{ id: f.id }} className="font-semibold text-vt-graphite hover:text-vt-orange-deep">{f.name}</Link>
-                    <p className="text-xs text-vt-muted-text">{f.owner}</p>
-                  </td>
-                  <td className="px-4 py-4"><StatusBadge kind="workflow" value={f.status} /></td>
-                  <td className="vt-num px-4 py-4 text-right">{f.node_count}</td>
-                  <td className="vt-num px-4 py-4 text-right">r{f.revision}</td>
-                  <td className="vt-num px-6 py-4 text-right text-vt-muted-text">{formatDateTime(f.updated_at)}</td>
-                </tr>
+      <PageHeader
+        title="Automações"
+        description={`Biblioteca de fluxos híbridos com etapas determinísticas e agentes de IA${isMockMode ? " · Modo Protótipo (Mocks Locais)" : ""}`}
+        actions={
+          <VtButton variant="primary" onClick={() => setCreateModalOpen(true)}>
+            + Nova automação
+          </VtButton>
+        }
+      />
+
+      {/* Barra superior de busca, status, departamento e modo de exibição */}
+      <section aria-label="Filtros e visualização de automações" className="mb-6 space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Busca: 40px altura (h-10), 12px raio (rounded-control), borda #858780 (border-vt-border-control) */}
+          <div className="relative min-w-[240px] flex-1 sm:max-w-md">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(ev) => setSearchQuery(ev.target.value)}
+              aria-label="Buscar automações"
+              placeholder="Buscar por nome, código ou área responsável…"
+              className="h-10 w-full rounded-control border border-vt-border-control bg-vt-surface pl-10 pr-9 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Limpar termo de busca"
+                className="absolute right-2.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite"
+              >
+                <X aria-hidden className="size-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Filtro de departamento em GlassPopover */}
+          <GlassPopover
+            open={deptPopoverOpen}
+            onOpenChange={setDeptPopoverOpen}
+            align="start"
+            ariaLabel="Filtrar por departamento"
+            className="w-[256px]"
+            trigger={
+              <VtButton
+                variant="secondary"
+                aria-label="Filtrar por departamento"
+                className={cn(
+                  departmentFilter !== "all" && "border-vt-orange-deep bg-vt-orange-mist/40",
+                )}
+              >
+                <Building2
+                  aria-hidden
+                  className={cn(
+                    "size-4",
+                    departmentFilter !== "all" ? "text-vt-orange-deep" : "text-vt-muted-text",
+                  )}
+                />
+                <span>
+                  {departmentFilter === "all"
+                    ? "Departamento"
+                    : DEPARTMENT_LABELS[departmentFilter]}
+                </span>
+                <ChevronDown aria-hidden className="size-4 text-vt-muted-text" />
+              </VtButton>
+            }
+          >
+            <div role="menu" aria-label="Departamentos" className="flex flex-col gap-0.5">
+              <DepartmentMenuItem
+                label="Todos os departamentos"
+                count={departmentCounts.all}
+                selected={departmentFilter === "all"}
+                onSelect={() => {
+                  setDepartmentFilter("all");
+                  setDeptPopoverOpen(false);
+                }}
+              />
+              <div className="my-1 h-px bg-vt-border-subtle" />
+              {DEPARTMENT_ORDER.map((dept) => (
+                <DepartmentMenuItem
+                  key={dept}
+                  label={DEPARTMENT_LABELS[dept]}
+                  count={departmentCounts[dept]}
+                  selected={departmentFilter === dept}
+                  onSelect={() => {
+                    setDepartmentFilter(dept);
+                    setDeptPopoverOpen(false);
+                  }}
+                />
               ))}
-            </tbody>
-          </table>
-        )}
-      </OpaqueSurface>
+            </div>
+          </GlassPopover>
+
+          {/* Alternador Grade | Lista */}
+          <div className="ml-auto">
+            <SegmentedControl
+              ariaLabel="Alternar visualização"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { value: "grid", label: "Grade", icon: LayoutGrid },
+                { value: "list", label: "Lista", icon: List },
+              ]}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="max-w-full overflow-x-auto">
+            <SegmentedControl
+              ariaLabel="Filtrar por status"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: "all", label: "Todos", badge: statusCounts.all },
+                { value: "published", label: "Publicados", badge: statusCounts.published },
+                { value: "shadow", label: "Modo sombra", badge: statusCounts.shadow },
+                { value: "draft_only", label: "Rascunhos", badge: statusCounts.draft_only },
+              ]}
+            />
+          </div>
+
+          {hasActiveFilters && (
+            <VtButton variant="ghost" size="sm" onClick={clearFilters}>
+              <RotateCcw aria-hidden className="size-3.5" />
+              Limpar filtros
+            </VtButton>
+          )}
+        </div>
+      </section>
+
+      {isLoading ? (
+        <OpaqueSurface>
+          <p className="text-sm text-vt-muted-text">Carregando biblioteca de automações…</p>
+        </OpaqueSurface>
+      ) : filteredWorkflows.length === 0 ? (
+        <OpaqueSurface>
+          <EmptyState
+            icon={Workflow}
+            title="Nenhuma automação encontrada"
+            description={
+              hasActiveFilters
+                ? "Nenhum fluxo corresponde à combinação atual de busca, status e departamento."
+                : "Inicie uma automação em branco com o Assistente Vértice ou instancie um template."
+            }
+            action={
+              hasActiveFilters ? (
+                <VtButton variant="secondary" size="sm" onClick={clearFilters}>
+                  Limpar filtros
+                </VtButton>
+              ) : (
+                <VtButton variant="secondary" size="sm" onClick={() => setCreateModalOpen(true)}>
+                  Criar primeira automação
+                </VtButton>
+              )
+            }
+          />
+        </OpaqueSurface>
+      ) : viewMode === "grid" ? (
+        <div
+          data-testid="flows-grid-view"
+          className="grid grid-cols-1 gap-[18px] md:grid-cols-2 xl:grid-cols-3"
+        >
+          {filteredWorkflows.map((wf) => (
+            <WorkflowCard
+              key={wf.id}
+              workflow={wf}
+              isDuplicating={duplicateMutation.isPending && duplicateMutation.variables === wf.id}
+              onOpenEditor={() => openEditor(wf.id)}
+              onDuplicate={() => duplicateMutation.mutate(wf.id)}
+            />
+          ))}
+        </div>
+      ) : (
+        <OpaqueSurface variant="table" data-testid="flows-list-view">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[940px] text-sm">
+              <thead className="bg-vt-surface-subtle text-left text-xs uppercase tracking-caps text-vt-muted-text">
+                <tr>
+                  <th className="px-6 py-3 font-semibold">Automação</th>
+                  <th className="px-4 py-3 font-semibold">Departamento</th>
+                  <th className="px-4 py-3 font-semibold">Status & Versão</th>
+                  <th className="px-4 py-3 font-semibold">Nós híbridos</th>
+                  <th className="px-4 py-3 font-semibold">Taxa de sucesso 7d</th>
+                  <th className="px-6 py-3 text-right font-semibold">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-vt-border-subtle bg-vt-surface">
+                {filteredWorkflows.map((wf) => (
+                  <WorkflowListRow
+                    key={wf.id}
+                    workflow={wf}
+                    isDuplicating={
+                      duplicateMutation.isPending && duplicateMutation.variables === wf.id
+                    }
+                    onOpenEditor={() => openEditor(wf.id)}
+                    onDuplicate={() => duplicateMutation.mutate(wf.id)}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </OpaqueSurface>
+      )}
+
+      <CreateWorkflowModal
+        open={createModalOpen}
+        onOpenChange={setCreateModalOpen}
+        onCreated={(created) => openEditor(created.id)}
+      />
     </>
+  );
+}
+
+function DepartmentMenuItem({
+  label,
+  count,
+  selected,
+  onSelect,
+}: {
+  label: string;
+  count: number;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitemradio"
+      aria-checked={selected}
+      onClick={onSelect}
+      className={cn(
+        "flex w-full items-center justify-between gap-2 rounded-control px-3 py-2 text-left text-[13px] transition-colors duration-150",
+        selected
+          ? "bg-vt-orange-mist font-semibold text-vt-orange-deep"
+          : "font-medium text-vt-graphite hover:bg-vt-surface-hover",
+      )}
+    >
+      <span className="truncate">{label}</span>
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          className={cn(
+            "vt-num rounded-pill px-1.5 py-0.5 text-[11px]",
+            selected
+              ? "bg-vt-surface text-vt-orange-deep"
+              : "bg-vt-surface-hover text-vt-muted-text",
+          )}
+        >
+          {count}
+        </span>
+        {selected && <Check aria-hidden className="size-3.5 shrink-0 text-vt-orange-deep" />}
+      </span>
+    </button>
+  );
+}
+
+function HybridNodeBadges({
+  deterministicCount,
+  aiCount,
+}: {
+  deterministicCount: number;
+  aiCount: number;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="vt-num inline-flex items-center gap-1 rounded-pill border border-vt-border-subtle bg-vt-surface px-2.5 py-0.5 text-xs font-semibold text-vt-graphite">
+        <Cog aria-hidden className="size-3.5 text-vt-muted-text" />
+        {deterministicCount} {deterministicCount === 1 ? "determinístico" : "determinísticos"}
+      </span>
+      <span className="vt-num inline-flex items-center gap-1 rounded-pill bg-vt-ai-bg px-2.5 py-0.5 text-xs font-semibold text-vt-ai">
+        <Bot aria-hidden className="size-3.5" />
+        {aiCount} {aiCount === 1 ? "nó de IA" : "nós de IA"}
+      </span>
+    </div>
+  );
+}
+
+function WorkflowCard({
+  workflow: wf,
+  isDuplicating,
+  onOpenEditor,
+  onDuplicate,
+}: {
+  workflow: WorkflowSummary;
+  isDuplicating: boolean;
+  onOpenEditor: () => void;
+  onDuplicate: () => void;
+}) {
+  return (
+    <OpaqueSurface
+      variant="card"
+      interactive
+      data-testid={`workflow-card-${wf.id}`}
+      className="flex flex-col justify-between gap-4"
+    >
+      <div className="space-y-3">
+        {/* Topo: departamento + código mono + StatusBadge */}
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-pill bg-vt-surface-hover px-2.5 py-0.5 text-xs font-medium text-vt-graphite">
+              <Building2 aria-hidden className="size-3 text-vt-muted-text" />
+              {DEPARTMENT_LABELS[wf.department]}
+            </span>
+            <span className="font-mono text-xs font-medium text-vt-muted-text">{wf.code}</span>
+          </div>
+          <StatusBadge kind="workflow" value={wf.status} />
+        </div>
+
+        {/* Título e descrição */}
+        <div>
+          <h2 className="font-brand text-[17px] font-bold leading-snug tracking-h3 text-vt-graphite">
+            <Link
+              to="/flows/$id"
+              params={{ id: wf.id }}
+              className="transition-colors hover:text-vt-orange-deep"
+            >
+              {wf.name}
+            </Link>
+          </h2>
+          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-vt-muted-text">
+            {wf.description}
+          </p>
+          <p className="mt-1.5 text-[11px] text-vt-muted-text">
+            {wf.owner} · Atualizado em{" "}
+            <span className="vt-num">{formatDateTime(wf.updated_at)}</span>
+          </p>
+        </div>
+
+        {/* Bloco interno concêntrico (14px): versão ativa + nós determinísticos vs. IA */}
+        <div className="space-y-2.5 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="text-vt-muted-text">Versão ativa</span>
+            <span className="vt-num font-mono font-semibold text-vt-graphite">
+              {wf.active_version ? `${wf.active_version} · r${wf.revision}` : `Não publicada · r${wf.revision}`}
+            </span>
+          </div>
+          <HybridNodeBadges
+            deterministicCount={wf.deterministic_node_count}
+            aiCount={wf.ai_node_count}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        {/* Taxa de sucesso 7d + mini-sparkline */}
+        <div className="flex items-end justify-between gap-3 border-t border-vt-border-subtle pt-3">
+          <div>
+            <p className="text-[11px] font-medium text-vt-muted-text">Taxa de sucesso (7d)</p>
+            {wf.success_rate_7d_tenths !== null ? (
+              <div className="mt-0.5 flex items-baseline gap-1.5">
+                <span className="vt-num text-xl font-semibold leading-none text-vt-graphite">
+                  {formatTenths(wf.success_rate_7d_tenths)}%
+                </span>
+                <span className="vt-num text-xs text-vt-muted-text">
+                  ({nf.format(wf.runs_7d_count)} exec.)
+                </span>
+              </div>
+            ) : (
+              <p className="mt-0.5 text-xs font-medium text-vt-muted-text">
+                Sem execuções nos últimos 7d
+              </p>
+            )}
+          </div>
+          <Sparkline data={wf.spark_7d} />
+        </div>
+
+        {/* Ações: Duplicar / Abrir editor */}
+        <div className="flex items-center justify-between gap-2 border-t border-vt-border-subtle pt-3">
+          <VtButton
+            size="sm"
+            variant="ghost"
+            onClick={onDuplicate}
+            disabled={isDuplicating}
+          >
+            <Copy aria-hidden className="size-3.5" />
+            Duplicar
+          </VtButton>
+          <VtButton size="sm" variant="secondary" onClick={onOpenEditor}>
+            Abrir editor
+            <ArrowUpRight aria-hidden className="size-3.5" />
+          </VtButton>
+        </div>
+      </div>
+    </OpaqueSurface>
+  );
+}
+
+function WorkflowListRow({
+  workflow: wf,
+  isDuplicating,
+  onOpenEditor,
+  onDuplicate,
+}: {
+  workflow: WorkflowSummary;
+  isDuplicating: boolean;
+  onOpenEditor: () => void;
+  onDuplicate: () => void;
+}) {
+  return (
+    <tr className="transition-colors hover:bg-vt-surface-subtle/70">
+      <td className="px-6 py-4">
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-xs font-medium text-vt-muted-text">{wf.code}</span>
+        </div>
+        <Link
+          to="/flows/$id"
+          params={{ id: wf.id }}
+          className="mt-0.5 inline-block font-semibold text-vt-graphite hover:text-vt-orange-deep"
+        >
+          {wf.name}
+        </Link>
+        <p className="text-xs text-vt-muted-text">{wf.owner}</p>
+      </td>
+      <td className="px-4 py-4 text-xs font-medium text-vt-graphite">
+        {DEPARTMENT_LABELS[wf.department]}
+      </td>
+      <td className="px-4 py-4">
+        <div className="flex flex-col items-start gap-1">
+          <StatusBadge kind="workflow" value={wf.status} />
+          <span className="vt-num font-mono text-[11px] text-vt-muted-text">
+            {wf.active_version ? `${wf.active_version} · r${wf.revision}` : `Não publicada · r${wf.revision}`}
+          </span>
+        </div>
+      </td>
+      <td className="px-4 py-4">
+        <HybridNodeBadges
+          deterministicCount={wf.deterministic_node_count}
+          aiCount={wf.ai_node_count}
+        />
+      </td>
+      <td className="px-4 py-4">
+        <div className="flex items-center gap-3">
+          <div className="min-w-[84px]">
+            {wf.success_rate_7d_tenths !== null ? (
+              <>
+                <p className="vt-num text-sm font-semibold text-vt-graphite">
+                  {formatTenths(wf.success_rate_7d_tenths)}%
+                </p>
+                <p className="vt-num text-[11px] text-vt-muted-text">
+                  {nf.format(wf.runs_7d_count)} exec.
+                </p>
+              </>
+            ) : (
+              <p className="text-xs text-vt-muted-text">Sem execuções</p>
+            )}
+          </div>
+          <Sparkline data={wf.spark_7d} />
+        </div>
+      </td>
+      <td className="whitespace-nowrap px-6 py-4 text-right">
+        <div className="inline-flex items-center gap-1.5">
+          <VtButton
+            size="sm"
+            variant="ghost"
+            onClick={onDuplicate}
+            disabled={isDuplicating}
+          >
+            <Copy aria-hidden className="size-3.5" />
+            Duplicar
+          </VtButton>
+          <VtButton size="sm" variant="secondary" onClick={onOpenEditor}>
+            Abrir editor
+            <ArrowUpRight aria-hidden className="size-3.5" />
+          </VtButton>
+        </div>
+      </td>
+    </tr>
   );
 }

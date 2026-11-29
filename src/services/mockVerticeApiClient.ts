@@ -2,7 +2,9 @@ import {
   VerticeApiError,
   type Approval,
   type ApprovalStatus,
+  type CreateWorkflowRequest,
   type DecideApprovalRequest,
+  type Department,
   type ExternalOp,
   type IVerticeApiClient,
   type OverviewPeriod,
@@ -29,7 +31,13 @@ import {
   normalizeDecimalQuantityInput,
   parseCanonicalDecimalScaled,
 } from "@/lib/format";
-import { createSeedStore, type MockStore } from "./mockSeed";
+import {
+  buildAntiRuptureCurveAGraph,
+  buildThreeWayMatchGraph,
+  createSeedStore,
+  syncWorkflowGraphCounts,
+  type MockStore,
+} from "./mockSeed";
 import { computeOverview } from "./mockOverview";
 
 export const MOCK_STORE_KEY = "vertice_mock_store_v2_1_1";
@@ -37,8 +45,44 @@ export const MOCK_STORE_KEY = "vertice_mock_store_v2_1_1";
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const delay = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 
+const DEFAULT_OWNER_BY_DEPARTMENT: Record<Department, string> = {
+  financeiro_fiscal: "Controladoria — Contas a Pagar",
+  compras: "Suprimentos — Planejamento",
+  operacoes: "Logística — Operações Integradas",
+  comercial: "Operações Comerciais — Governança",
+};
+
+function nextWorkflowIdentifiers(store: MockStore): { id: string; code: string } {
+  let maxSeq = store.workflows.length;
+  for (const wf of store.workflows) {
+    const codeMatch = /^AUTO-(\d+)$/i.exec(wf.code);
+    if (codeMatch?.[1]) maxSeq = Math.max(maxSeq, Number.parseInt(codeMatch[1], 10));
+    const idMatch = /^wf_auto_(\d+)$/i.exec(wf.id);
+    if (idMatch?.[1]) maxSeq = Math.max(maxSeq, Number.parseInt(idMatch[1], 10));
+  }
+  const next = maxSeq + 1;
+  const padded = String(next).padStart(2, "0");
+  return { id: `wf_auto_${padded}`, code: `AUTO-${padded}` };
+}
+
+function deriveAssistantTitle(prompt: string): string {
+  const cleaned = prompt.replace(/\s+/g, " ").trim();
+  if (!cleaned) return "Nova automação híbrida";
+  const firstClause = cleaned.split(/[.!?;]/)[0]?.trim() ?? cleaned;
+  const capitalized = firstClause.charAt(0).toUpperCase() + firstClause.slice(1);
+  return capitalized.length > 64 ? `${capitalized.slice(0, 61).trimEnd()}…` : capitalized;
+}
+
 function toSummary(w: WorkflowDetail): WorkflowSummary {
-  const { graph: _g, budget_cap_cents: _b, currency: _c, ...rest } = w;
+  const synced = syncWorkflowGraphCounts(clone(w));
+  const {
+    graph: _g,
+    budget_cap_cents: _b,
+    currency: _c,
+    created_from: _cf,
+    assistant_starter_prompt: _ap,
+    ...rest
+  } = synced;
   return rest;
 }
 function toRunSummary(r: RunDetail): RunSummary {
@@ -49,6 +93,18 @@ function toRunSummary(r: RunDetail): RunSummary {
 function isStoreSchemaCurrent(parsed: Partial<MockStore> | null | undefined): parsed is MockStore {
   if (!parsed || parsed.version !== "2.1.1") return false;
   if (!Array.isArray(parsed.activity) || !Array.isArray(parsed.quarantine) || !Array.isArray(parsed.external_ops)) {
+    return false;
+  }
+  if (
+    !Array.isArray(parsed.workflows) ||
+    !parsed.workflows.every(
+      (w) =>
+        typeof w.department === "string" &&
+        typeof w.deterministic_node_count === "number" &&
+        typeof w.ai_node_count === "number" &&
+        Array.isArray(w.spark_7d),
+    )
+  ) {
     return false;
   }
   if (
@@ -124,7 +180,142 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     await this.tick();
     const wf = this.load().workflows.find((w) => w.id === id);
     if (!wf) throw new VerticeApiError("NOT_FOUND", 404, `Fluxo ${id} não encontrado.`);
-    return clone(wf);
+    return syncWorkflowGraphCounts(clone(wf));
+  }
+
+  async createWorkflow(req: CreateWorkflowRequest): Promise<WorkflowDetail> {
+    await this.tick();
+    const store = this.load();
+    const { id, code } = nextWorkflowIdentifiers(store);
+    const now = new Date().toISOString();
+    const trimmedName = req.name?.trim() ?? "";
+    const trimmedDesc = req.description?.trim() ?? "";
+    const trimmedOwner = req.owner?.trim() ?? "";
+    const trimmedPrompt = req.assistant_prompt?.trim() ?? "";
+
+    let created: WorkflowDetail;
+
+    switch (req.origin) {
+      case "blank_assistant": {
+        const department: Department = req.department ?? "financeiro_fiscal";
+        created = syncWorkflowGraphCounts({
+          id,
+          code,
+          name: trimmedName || deriveAssistantTitle(trimmedPrompt),
+          description:
+            trimmedDesc ||
+            (trimmedPrompt
+              ? `Rascunho iniciado com o Assistente Vértice: "${trimmedPrompt}"`
+              : "Rascunho em branco aguardando estruturação assistida de etapas determinísticas e agentes de IA."),
+          department,
+          status: "draft_only",
+          revision: 1,
+          active_version: null,
+          owner: trimmedOwner || DEFAULT_OWNER_BY_DEPARTMENT[department],
+          updated_at: now,
+          budget_cap_cents: null,
+          currency: "BRL",
+          node_count: 0,
+          deterministic_node_count: 0,
+          ai_node_count: 0,
+          success_rate_7d_tenths: null,
+          runs_7d_count: 0,
+          spark_7d: [0, 0, 0, 0, 0, 0, 0],
+          created_from: "blank_assistant",
+          ...(trimmedPrompt ? { assistant_starter_prompt: trimmedPrompt } : {}),
+          graph: { nodes: [], edges: [] },
+        });
+        break;
+      }
+      case "template_three_way_match": {
+        const department: Department = req.department ?? "financeiro_fiscal";
+        created = syncWorkflowGraphCounts({
+          id,
+          code,
+          name: trimmedName || "Auditoria 3-Way Match NFe × Pedido × Recebimento",
+          description:
+            trimmedDesc ||
+            "Cruza XML da NFe, Pedido de Compra no ERP e Conferência Física na Doca/WMS antes de liberar o pagamento.",
+          department,
+          status: "draft_only",
+          revision: 1,
+          active_version: null,
+          owner: trimmedOwner || DEFAULT_OWNER_BY_DEPARTMENT[department],
+          updated_at: now,
+          budget_cap_cents: null,
+          currency: "BRL",
+          node_count: 0,
+          deterministic_node_count: 0,
+          ai_node_count: 0,
+          success_rate_7d_tenths: null,
+          runs_7d_count: 0,
+          spark_7d: [0, 0, 0, 0, 0, 0, 0],
+          created_from: "template_three_way_match",
+          graph: buildThreeWayMatchGraph(),
+        });
+        break;
+      }
+      case "template_anti_rupture_curve_a": {
+        const department: Department = req.department ?? "compras";
+        created = syncWorkflowGraphCounts({
+          id,
+          code,
+          name: trimmedName || "Reposição Anti-Ruptura Curva A",
+          description:
+            trimmedDesc ||
+            "Projeta ruptura de itens Curva A, sugere pedidos de reposição e bloqueia acima do teto orçamentário.",
+          department,
+          status: "draft_only",
+          revision: 1,
+          active_version: null,
+          owner: trimmedOwner || DEFAULT_OWNER_BY_DEPARTMENT[department],
+          updated_at: now,
+          budget_cap_cents: 25_000_000,
+          currency: "BRL",
+          node_count: 0,
+          deterministic_node_count: 0,
+          ai_node_count: 0,
+          success_rate_7d_tenths: null,
+          runs_7d_count: 0,
+          spark_7d: [0, 0, 0, 0, 0, 0, 0],
+          created_from: "template_anti_rupture_curve_a",
+          graph: buildAntiRuptureCurveAGraph(),
+        });
+        break;
+      }
+    }
+
+    store.workflows.unshift(created);
+    this.save(store);
+    return clone(created);
+  }
+
+  async duplicateWorkflow(id: string): Promise<WorkflowDetail> {
+    await this.tick();
+    const store = this.load();
+    const source = store.workflows.find((w) => w.id === id);
+    if (!source) throw new VerticeApiError("NOT_FOUND", 404, `Fluxo ${id} não encontrado.`);
+
+    const nextIds = nextWorkflowIdentifiers(store);
+    const now = new Date().toISOString();
+    const baseName = source.name.replace(/\s*\(Cópia(?:\s+\d+)?\)$/i, "");
+    const duplicated: WorkflowDetail = syncWorkflowGraphCounts({
+      ...clone(source),
+      id: nextIds.id,
+      code: nextIds.code,
+      name: `${baseName} (Cópia)`,
+      status: "draft_only",
+      revision: 1,
+      active_version: null,
+      updated_at: now,
+      success_rate_7d_tenths: null,
+      runs_7d_count: 0,
+      spark_7d: [0, 0, 0, 0, 0, 0, 0],
+    });
+
+    store.workflows.unshift(duplicated);
+    this.save(store);
+    return clone(duplicated);
   }
 
   async patchWorkflowDraft(id: string, req: PatchDraftRequest) {
@@ -167,7 +358,7 @@ export class MockVerticeApiClient implements IVerticeApiClient {
       }
     }
     wf.revision += 1;
-    wf.node_count = g.nodes.length;
+    syncWorkflowGraphCounts(wf);
     wf.updated_at = new Date().toISOString();
     this.save(store);
     return clone(wf);
@@ -177,6 +368,13 @@ export class MockVerticeApiClient implements IVerticeApiClient {
   async validateWorkflow(id: string): Promise<ValidationReport> {
     const wf = await this.getWorkflow(id);
     const issues: ValidationIssue[] = [];
+    if (wf.graph.nodes.length === 0) {
+      issues.push({
+        severity: "warning",
+        code: "EMPTY_GRAPH",
+        message: "O rascunho ainda não possui etapas desenhadas.",
+      });
+    }
     const ids = new Set(wf.graph.nodes.map((x) => x.id));
     for (const edge of wf.graph.edges) {
       if (!ids.has(edge.source) || !ids.has(edge.target))

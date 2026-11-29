@@ -1,4 +1,6 @@
 import * as React from "react";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
+import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* OpaqueSurface — #FFFFFF 100% opaco para tabelas, formulários, KPIs, gráficos. */
@@ -88,11 +90,62 @@ export const VtButton = React.forwardRef<HTMLButtonElement, VtButtonProps>(
 );
 VtButton.displayName = "VtButton";
 
+/* GlassPopover — Liquid Glass restrito a menus flutuantes e filtros (16px raio, 4px padding, itens 12px). */
+export const GlassPopoverRoot = PopoverPrimitive.Root;
+export const GlassPopoverTrigger = PopoverPrimitive.Trigger;
+export const GlassPopoverClose = PopoverPrimitive.Close;
+
+export interface GlassPopoverProps {
+  trigger: React.ReactNode;
+  children: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  align?: "start" | "center" | "end";
+  sideOffset?: number;
+  className?: string;
+  ariaLabel?: string;
+}
+
+export function GlassPopover({
+  trigger,
+  children,
+  open,
+  onOpenChange,
+  align = "start",
+  sideOffset = 8,
+  className,
+  ariaLabel,
+}: GlassPopoverProps) {
+  return (
+    <PopoverPrimitive.Root
+      {...(open !== undefined ? { open } : {})}
+      {...(onOpenChange !== undefined ? { onOpenChange } : {})}
+    >
+      <PopoverPrimitive.Trigger asChild>{trigger}</PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content
+          align={align}
+          sideOffset={sideOffset}
+          aria-label={ariaLabel}
+          className={cn(
+            "vt-glass-popover z-50 min-w-[220px] p-1 text-vt-graphite outline-none",
+            "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+            className,
+          )}
+        >
+          {children}
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
+  );
+}
+
 /* SegmentedControl — thumb branco 9px deslizante, setas do teclado. */
 export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
   badge?: string | number;
+  icon?: LucideIcon;
 }
 export interface SegmentedControlProps<T extends string> {
   ariaLabel: string;
@@ -133,7 +186,7 @@ export function SegmentedControl<T extends string>({
       onKeyDown={onKeyDown}
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
       className={cn(
-        "relative inline-grid items-center bg-vt-surface-hover p-[3px] rounded-control border border-vt-border-subtle select-none",
+        "relative inline-grid min-h-10 items-center bg-vt-surface-hover p-[3px] rounded-control border border-vt-border-subtle select-none",
         className,
       )}
     >
@@ -147,6 +200,7 @@ export function SegmentedControl<T extends string>({
       />
       {options.map((opt, i) => {
         const active = i === activeIndex;
+        const Icon = opt.icon;
         return (
           <button
             key={opt.value}
@@ -159,10 +213,11 @@ export function SegmentedControl<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "relative z-10 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[13px] rounded-segment-thumb transition-colors duration-150",
+              "relative z-10 inline-flex min-h-[34px] items-center justify-center gap-1.5 whitespace-nowrap px-3 py-1 text-[13px] rounded-segment-thumb transition-colors duration-150",
               active ? "font-semibold text-vt-graphite" : "font-medium text-vt-muted-text hover:text-vt-graphite",
             )}
           >
+            {Icon && <Icon aria-hidden className="size-3.5 shrink-0" />}
             <span>{opt.label}</span>
             {opt.badge !== undefined && (
               <span

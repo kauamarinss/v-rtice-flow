@@ -6,6 +6,7 @@ import type {
   QuarantineRecord,
   RunDetail,
   WorkflowDetail,
+  WorkflowGraph,
 } from "@/types/verticeApi";
 
 const n = (
@@ -66,92 +67,216 @@ export function createActivity(referenceAt: string): [number, number, number][] 
   return out;
 }
 
+export function buildThreeWayMatchGraph(): WorkflowGraph {
+  return {
+    nodes: [
+      n("src_nfe_xml", "source", "XML da NFe", 0, 0, "Captura do XML autorizado pela SEFAZ (chave de 44 dígitos).", { step_key: "parse_nfe" }),
+      n("src_po_erp", "source", "Pedido de Compra no ERP", 0, 120, "Leitura do pedido aprovado e condições comerciais.", { step_key: "fetch_po" }),
+      n("src_dock_wms", "source", "Conferência Física na Doca/WMS", 0, 240, "Quantidades efetivamente recebidas e avarias.", { step_key: "fetch_receipt" }),
+      n("normalize", "deterministic", "Normalizar e casar itens", 260, 120, "Correlaciona NCM, SKU, quantidades e preços unitários."),
+      n("match_engine", "deterministic", "Motor 3-Way Match", 520, 120, "Aplica tolerâncias de preço (±0,5%) e quantidade (±1 un).", { price_tolerance_bp: 50, qty_tolerance_units: 1 }),
+      n("ai_divergence", "ai_agent", "Analista de divergências (IA)", 780, 200, "Classifica a divergência e sugere glosa ou liberação."),
+      n("decision_match", "decision", "Houve divergência?", 780, 40),
+      n("approval_ap", "approval", "Aprovação do comprador", 1040, 200, "SLA de 24h úteis.", { sla_hours: 24 }),
+      n("t_clean_match", "terminal", "Match limpo — lançar no ERP", 1300, 0, "Sem divergência: lançamento automático."),
+      n("t_release_erp", "terminal", "Liberação aprovada no ERP", 1300, 120),
+      n("t_reject_glosa", "terminal", "Rejeição / glosa ao fornecedor", 1300, 240),
+      n("t_sla_escalation", "terminal", "Escalonamento por SLA expirado", 1300, 360),
+    ],
+    edges: [
+      e("src_nfe_xml", "normalize"),
+      e("src_po_erp", "normalize"),
+      e("src_dock_wms", "normalize"),
+      e("normalize", "match_engine"),
+      e("match_engine", "decision_match"),
+      e("decision_match", "t_clean_match", "sem_divergencia"),
+      e("decision_match", "ai_divergence", "com_divergencia"),
+      e("ai_divergence", "approval_ap"),
+      e("approval_ap", "t_release_erp", "approved"),
+      e("approval_ap", "t_reject_glosa", "rejected"),
+      e("approval_ap", "t_sla_escalation", "expired"),
+    ],
+  };
+}
+
+export function buildAntiRuptureCurveAGraph(): WorkflowGraph {
+  return {
+    nodes: [
+      n("src_stock", "source", "Posição de estoque (WMS)", 0, 60),
+      n("src_sales", "source", "Histórico de vendas 90 dias", 0, 180),
+      n("abc_filter", "deterministic", "Filtrar Curva A", 260, 120),
+      n("ai_forecast", "ai_agent", "Projeção de ruptura (IA)", 520, 120, "Estima dias de cobertura por SKU."),
+      n("build_po", "deterministic", "Montar sugestão de pedido", 780, 120),
+      n("budget_lock", "decision", "Dentro do teto orçamentário?", 1040, 120, undefined, { budget_cap_cents: 25_000_000 }),
+      n("approval_budget", "approval", "Aprovação da gerência", 1300, 220),
+      n("act_send_po", "action", "Emitir pedido no ERP", 1560, 60),
+      n("t_done", "terminal", "Reposição emitida", 1820, 60),
+      n("t_blocked", "terminal", "Bloqueado por orçamento", 1560, 300),
+    ],
+    edges: [
+      e("src_stock", "abc_filter"),
+      e("src_sales", "abc_filter"),
+      e("abc_filter", "ai_forecast"),
+      e("ai_forecast", "build_po"),
+      e("build_po", "budget_lock"),
+      e("budget_lock", "act_send_po", "dentro_do_teto"),
+      e("budget_lock", "approval_budget", "acima_do_teto"),
+      e("approval_budget", "act_send_po", "approved"),
+      e("approval_budget", "t_blocked", "rejected"),
+      e("act_send_po", "t_done"),
+    ],
+  };
+}
+
+export function syncWorkflowGraphCounts(w: WorkflowDetail): WorkflowDetail {
+  const total = w.graph.nodes.length;
+  const ai = w.graph.nodes.filter((node) => node.kind === "ai_agent").length;
+  w.node_count = total;
+  w.ai_node_count = ai;
+  w.deterministic_node_count = total - ai;
+  return w;
+}
+
 export function createSeedStore(): MockStore {
-  const auto01: WorkflowDetail = {
+  const auto01: WorkflowDetail = syncWorkflowGraphCounts({
     id: "wf_auto_01",
     code: "AUTO-01",
     name: "Auditoria 3-Way Match NFe × Pedido × Recebimento Físico",
     description:
       "Cruza XML da NFe, Pedido de Compra no ERP e Conferência Física na Doca/WMS antes de liberar o pagamento.",
+    department: "financeiro_fiscal",
     status: "shadow",
     revision: 7,
+    active_version: "v1.7-sombra",
     owner: "Controladoria — Contas a Pagar",
     updated_at: "2026-11-27T18:42:00Z",
     budget_cap_cents: null,
     currency: "BRL",
     node_count: 0,
-    graph: {
-      nodes: [
-        n("src_nfe_xml", "source", "XML da NFe", 0, 0, "Captura do XML autorizado pela SEFAZ (chave de 44 dígitos).", { step_key: "parse_nfe" }),
-        n("src_po_erp", "source", "Pedido de Compra no ERP", 0, 120, "Leitura do pedido aprovado e condições comerciais.", { step_key: "fetch_po" }),
-        n("src_dock_wms", "source", "Conferência Física na Doca/WMS", 0, 240, "Quantidades efetivamente recebidas e avarias.", { step_key: "fetch_receipt" }),
-        n("normalize", "deterministic", "Normalizar e casar itens", 260, 120, "Correlaciona NCM, SKU, quantidades e preços unitários."),
-        n("match_engine", "deterministic", "Motor 3-Way Match", 520, 120, "Aplica tolerâncias de preço (±0,5%) e quantidade (±1 un).", { price_tolerance_bp: 50, qty_tolerance_units: 1 }),
-        n("ai_divergence", "ai_agent", "Analista de divergências (IA)", 780, 200, "Classifica a divergência e sugere glosa ou liberação."),
-        n("decision_match", "decision", "Houve divergência?", 780, 40),
-        n("approval_ap", "approval", "Aprovação do comprador", 1040, 200, "SLA de 24h úteis.", { sla_hours: 24 }),
-        n("t_clean_match", "terminal", "Match limpo — lançar no ERP", 1300, 0, "Sem divergência: lançamento automático."),
-        n("t_release_erp", "terminal", "Liberação aprovada no ERP", 1300, 120),
-        n("t_reject_glosa", "terminal", "Rejeição / glosa ao fornecedor", 1300, 240),
-        n("t_sla_escalation", "terminal", "Escalonamento por SLA expirado", 1300, 360),
-      ],
-      edges: [
-        e("src_nfe_xml", "normalize"),
-        e("src_po_erp", "normalize"),
-        e("src_dock_wms", "normalize"),
-        e("normalize", "match_engine"),
-        e("match_engine", "decision_match"),
-        e("decision_match", "t_clean_match", "sem_divergencia"),
-        e("decision_match", "ai_divergence", "com_divergencia"),
-        e("ai_divergence", "approval_ap"),
-        e("approval_ap", "t_release_erp", "approved"),
-        e("approval_ap", "t_reject_glosa", "rejected"),
-        e("approval_ap", "t_sla_escalation", "expired"),
-      ],
-    },
-  };
+    deterministic_node_count: 0,
+    ai_node_count: 0,
+    success_rate_7d_tenths: 946,
+    runs_7d_count: 184,
+    spark_7d: [22, 26, 25, 29, 27, 31, 24],
+    created_from: "template_three_way_match",
+    graph: buildThreeWayMatchGraph(),
+  });
 
-  const auto02: WorkflowDetail = {
+  const auto02: WorkflowDetail = syncWorkflowGraphCounts({
     id: "wf_auto_02",
     code: "AUTO-02",
     name: "Reposição Inteligente Anti-Ruptura Curva A com Trava de Orçamento",
     description:
       "Projeta ruptura de itens Curva A, sugere pedidos de reposição e bloqueia acima do teto orçamentário.",
+    department: "compras",
     status: "draft_only",
     revision: 3,
+    active_version: null,
     owner: "Suprimentos — Planejamento",
     updated_at: "2026-11-28T11:05:00Z",
     budget_cap_cents: 25_000_000,
     currency: "BRL",
     node_count: 0,
+    deterministic_node_count: 0,
+    ai_node_count: 0,
+    success_rate_7d_tenths: 929,
+    runs_7d_count: 14,
+    spark_7d: [1, 2, 2, 3, 1, 3, 2],
+    created_from: "template_anti_rupture_curve_a",
+    graph: buildAntiRuptureCurveAGraph(),
+  });
+
+  const auto03: WorkflowDetail = syncWorkflowGraphCounts({
+    id: "wf_auto_03",
+    code: "AUTO-03",
+    name: "Conciliação Fiscal de CT-e e Frete Contratado TMS × ERP",
+    description:
+      "Valida alíquotas de ICMS, peso cubado e tabela de frete acordada antes de liberar a fatura logística.",
+    department: "operacoes",
+    status: "published",
+    revision: 12,
+    active_version: "v3.2",
+    owner: "Logística — Auditoria de Fretes",
+    updated_at: "2026-11-29T09:30:00Z",
+    budget_cap_cents: 8_500_000,
+    currency: "BRL",
+    node_count: 0,
+    deterministic_node_count: 0,
+    ai_node_count: 0,
+    success_rate_7d_tenths: 984,
+    runs_7d_count: 312,
+    spark_7d: [41, 44, 46, 43, 49, 45, 44],
     graph: {
       nodes: [
-        n("src_stock", "source", "Posição de estoque (WMS)", 0, 60),
-        n("src_sales", "source", "Histórico de vendas 90 dias", 0, 180),
-        n("abc_filter", "deterministic", "Filtrar Curva A", 260, 120),
-        n("ai_forecast", "ai_agent", "Projeção de ruptura (IA)", 520, 120, "Estima dias de cobertura por SKU."),
-        n("build_po", "deterministic", "Montar sugestão de pedido", 780, 120),
-        n("budget_lock", "decision", "Dentro do teto orçamentário?", 1040, 120, undefined, { budget_cap_cents: 25_000_000 }),
-        n("approval_budget", "approval", "Aprovação da gerência", 1300, 220),
-        n("act_send_po", "action", "Emitir pedido no ERP", 1560, 60),
-        n("t_done", "terminal", "Reposição emitida", 1820, 60),
-        n("t_blocked", "terminal", "Bloqueado por orçamento", 1560, 300),
+        n("src_cte", "source", "XML do CT-e (SEFAZ)", 0, 60),
+        n("src_tms", "source", "Romaneio e tabela no TMS", 0, 180),
+        n("calc_freight", "deterministic", "Conferir frete peso × cubagem", 260, 120),
+        n("decision_tariff", "decision", "Dentro da tolerância tarifária?", 520, 120),
+        n("ai_occurrence", "ai_agent", "Analista de ocorrências de entrega (IA)", 780, 220),
+        n("approval_logistics", "approval", "Alçada de transportes", 1040, 220),
+        n("act_post_cte", "action", "Escriturar CT-e no ERP", 1040, 40),
+        n("t_cte_posted", "terminal", "CT-e escriturado", 1300, 40),
+        n("t_cte_contested", "terminal", "Glosa enviada à transportadora", 1300, 220),
       ],
       edges: [
-        e("src_stock", "abc_filter"),
-        e("src_sales", "abc_filter"),
-        e("abc_filter", "ai_forecast"),
-        e("ai_forecast", "build_po"),
-        e("build_po", "budget_lock"),
-        e("budget_lock", "act_send_po", "dentro_do_teto"),
-        e("budget_lock", "approval_budget", "acima_do_teto"),
-        e("approval_budget", "act_send_po", "approved"),
-        e("approval_budget", "t_blocked", "rejected"),
-        e("act_send_po", "t_done"),
+        e("src_cte", "calc_freight"),
+        e("src_tms", "calc_freight"),
+        e("calc_freight", "decision_tariff"),
+        e("decision_tariff", "act_post_cte", "conforme"),
+        e("decision_tariff", "ai_occurrence", "divergente"),
+        e("ai_occurrence", "approval_logistics"),
+        e("approval_logistics", "act_post_cte", "approved"),
+        e("approval_logistics", "t_cte_contested", "rejected"),
+        e("act_post_cte", "t_cte_posted"),
       ],
     },
-  };
-  for (const w of [auto01, auto02]) w.node_count = w.graph.nodes.length;
+  });
+
+  const auto04: WorkflowDetail = syncWorkflowGraphCounts({
+    id: "wf_auto_04",
+    code: "AUTO-04",
+    name: "Análise de Crédito B2B e Liberação de Pedido com Alçada Comercial",
+    description:
+      "Cruza exposição aberta no contas a receber, score cadastral e histórico de pontualidade para liberar pedidos.",
+    department: "comercial",
+    status: "published",
+    revision: 9,
+    active_version: "v2.1",
+    owner: "Operações Comerciais — Crédito & Cobrança",
+    updated_at: "2026-11-28T16:15:00Z",
+    budget_cap_cents: 50_000_000,
+    currency: "BRL",
+    node_count: 0,
+    deterministic_node_count: 0,
+    ai_node_count: 0,
+    success_rate_7d_tenths: 978,
+    runs_7d_count: 228,
+    spark_7d: [29, 34, 31, 36, 35, 33, 30],
+    graph: {
+      nodes: [
+        n("src_order", "source", "Pedido de venda retido (CRM/ERP)", 0, 60),
+        n("src_ar", "source", "Exposição e títulos em aberto", 0, 180),
+        n("credit_rules", "deterministic", "Calcular limite disponível", 260, 120),
+        n("decision_limit", "decision", "Excede limite de crédito?", 520, 120),
+        n("ai_credit_memo", "ai_agent", "Parecerista de risco B2B (IA)", 780, 220),
+        n("approval_credit", "approval", "Comitê de crédito comercial", 1040, 220),
+        n("act_release_order", "action", "Liberar faturamento no ERP", 1040, 40),
+        n("t_order_released", "terminal", "Pedido liberado para separação", 1300, 40),
+        n("t_order_held", "terminal", "Retido — solicitar garantia", 1300, 220),
+      ],
+      edges: [
+        e("src_order", "credit_rules"),
+        e("src_ar", "credit_rules"),
+        e("credit_rules", "decision_limit"),
+        e("decision_limit", "act_release_order", "dentro_do_limite"),
+        e("decision_limit", "ai_credit_memo", "acima_do_limite"),
+        e("ai_credit_memo", "approval_credit"),
+        e("approval_credit", "act_release_order", "approved"),
+        e("approval_credit", "t_order_held", "rejected"),
+        e("act_release_order", "t_order_released"),
+      ],
+    },
+  });
 
   const run = (
     id: string,
@@ -568,7 +693,7 @@ export function createSeedStore(): MockStore {
 
   return {
     version: "2.1.1",
-    workflows: [auto01, auto02],
+    workflows: [auto01, auto02, auto03, auto04],
     runs,
     approvals,
     quarantine,

@@ -312,3 +312,88 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
     expect((await reloadedClient.getRun("run_1040")).status).toBe("cancelled");
   });
 });
+
+describe("Biblioteca /flows (LV-04): createWorkflow (conversa e templates) e duplicateWorkflow", () => {
+  let api: MockVerticeApiClient;
+  beforeEach(() => {
+    api = new MockVerticeApiClient(0);
+    api.resetStore();
+  });
+
+  it("exposes hybrid node counts, department, active_version and 7d sparkline in listWorkflows()", async () => {
+    const list = await api.listWorkflows();
+    expect(list.length).toBeGreaterThanOrEqual(4);
+    for (const wf of list) {
+      expect(wf.deterministic_node_count + wf.ai_node_count).toBe(wf.node_count);
+      expect(wf.spark_7d).toHaveLength(7);
+    }
+    const auto01 = list.find((w) => w.id === "wf_auto_01");
+    expect(auto01?.department).toBe("financeiro_fiscal");
+    expect(auto01?.deterministic_node_count).toBe(11);
+    expect(auto01?.ai_node_count).toBe(1);
+  });
+
+  it("creates a blank workflow with assistant prompt and persists across reload", async () => {
+    const created = await api.createWorkflow({
+      origin: "blank_assistant",
+      department: "operacoes",
+      assistant_prompt: "Monitorar ocorrências de transporte refrigerado e escalar atrasos.",
+    });
+
+    expect(created.status).toBe("draft_only");
+    expect(created.revision).toBe(1);
+    expect(created.active_version).toBeNull();
+    expect(created.node_count).toBe(0);
+    expect(created.deterministic_node_count).toBe(0);
+    expect(created.ai_node_count).toBe(0);
+    expect(created.department).toBe("operacoes");
+    expect(created.assistant_starter_prompt).toContain("transporte refrigerado");
+
+    const reloaded = new MockVerticeApiClient(0);
+    const fetched = await reloaded.getWorkflow(created.id);
+    expect(fetched.name).toBe(created.name);
+    expect(fetched.assistant_starter_prompt).toBe(created.assistant_starter_prompt);
+  });
+
+  it("instantiates both 3-Way Match and Anti-Ruptura Curva A templates with valid graphs", async () => {
+    const threeWay = await api.createWorkflow({
+      origin: "template_three_way_match",
+      name: "3-Way Match Filial Sul",
+    });
+    expect(threeWay.status).toBe("draft_only");
+    expect(threeWay.deterministic_node_count).toBe(11);
+    expect(threeWay.ai_node_count).toBe(1);
+    expect(
+      threeWay.graph.nodes
+        .filter((n) => n.kind === "source")
+        .map((n) => n.config["step_key"])
+        .sort(),
+    ).toEqual(["fetch_po", "fetch_receipt", "parse_nfe"]);
+    expect(threeWay.graph.nodes.filter((n) => n.kind === "terminal")).toHaveLength(4);
+    expect((await api.validateWorkflow(threeWay.id)).valid).toBe(true);
+
+    const antiRupture = await api.createWorkflow({
+      origin: "template_anti_rupture_curve_a",
+    });
+    expect(antiRupture.status).toBe("draft_only");
+    expect(antiRupture.department).toBe("compras");
+    expect(antiRupture.budget_cap_cents).toBe(25_000_000);
+    expect(antiRupture.deterministic_node_count).toBe(9);
+    expect(antiRupture.ai_node_count).toBe(1);
+    expect((await api.validateWorkflow(antiRupture.id)).valid).toBe(true);
+  });
+
+  it("duplicates a published workflow into an independent draft copy", async () => {
+    const copy = await api.duplicateWorkflow("wf_auto_03");
+    expect(copy.id).not.toBe("wf_auto_03");
+    expect(copy.status).toBe("draft_only");
+    expect(copy.active_version).toBeNull();
+    expect(copy.revision).toBe(1);
+    expect(copy.name).toContain("(Cópia)");
+    expect(copy.node_count).toBe(9);
+
+    const original = await api.getWorkflow("wf_auto_03");
+    expect(original.status).toBe("published");
+    expect(original.active_version).toBe("v3.2");
+  });
+});
