@@ -60,7 +60,7 @@ function FloatingSidebar() {
         c ? "w-[68px]" : "w-[240px]",
       )}
     >
-      <div className={cn("flex h-11 items-center", c ? "justify-center" : "px-2")}>
+      <div className="flex h-11 items-center justify-center px-2">
         <Link to="/inbox" aria-label="Vértice — início">
           {c ? (
             <img src="/brand/vertice-simbolo-fundo-claro.svg" alt="Vértice" className="h-8 w-8" />
