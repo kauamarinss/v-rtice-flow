@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Data access goes only through `IVerticeApiClient` (`src/types/verticeApi.ts`); `getApiClient()` returns `MockVerticeApiClient` (localStorage) while mock mode is on — keeps the UI swappable for the future FastAPI backend.
+- Design tokens live in `src/styles/tokens.css` inside `@layer base`, mapped to Tailwind in `src/styles.css` `@theme inline` — unlayered globals would override utilities.
+- Glass classes (`vt-glass-*`) only on nav/header/toolbar/popovers; data surfaces use `OpaqueSurface` — per the project's visual constitution.
+- Never hand-write `-webkit-backdrop-filter` next to the standard property — the production CSS build drops the standard one.

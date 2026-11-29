@@ -1,0 +1,342 @@
+/* Vértice Design System v2.1.1 tokens — wrapped in the base layer so Tailwind utilities can override. */
+@layer base {
+/* ==========================================================================
+   Vértice Design System v2.1.1 — Apple-Refined Soft Enterprise & Liquid Glass
+   Modo: Claro exclusivo (color-scheme: light)
+   Regra de Vidro Fosco (Liquid Glass): RESTRITO a navegação flutuante, header,
+   barras de ferramentas flutuantes, menus, popovers e scrims. Tabelas, cards de
+   dados, formulários e documentos permanecem 100% opacos (#FFFFFF).
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* 1. Paleta de Marca & Superfícies Opacas (Preservadas e Refinadas) */
+  --vt-color-orange: #C65A2D;
+  --vt-color-orange-deep: #B84A1A;
+  --vt-color-orange-hover: #9D3E14;
+  --vt-color-orange-active: #873511;
+  --vt-color-copper: #E8B49B;
+  --vt-color-orange-mist: #F9EDE5;
+  --vt-color-orange-tint-glass: rgba(249, 237, 229, 0.72);
+
+  --vt-color-graphite: #222321;
+  --vt-color-stone: #71736F;
+  --vt-color-muted-text: #62645F; /* WCAG AA 5.58:1 sobre canvas claro */
+
+  --vt-color-border: #E5E5E1;
+  --vt-color-border-subtle: rgba(34, 35, 33, 0.07);
+  --vt-color-border-control: #858780; /* WCAG 3.64:1 contorno essencial */
+
+  --vt-color-canvas: #F5F5F3;
+  --vt-color-canvas-flow: #F7F7F5;
+  --vt-color-shell: #FCFCFB;
+  --vt-color-surface: #FFFFFF;
+  --vt-color-surface-elevated: #FFFFFF;
+  --vt-color-surface-subtle: #F8F8F6;
+  --vt-color-surface-hover: #F2F2EF;
+  --vt-color-selected: #F9EDE5;
+
+  --vt-color-focus: #B84A1A;
+  --vt-color-focus-ring: rgba(184, 74, 26, 0.22);
+  --vt-color-disabled-bg: #EFEFEC;
+  --vt-color-disabled-text: #797B75;
+
+  /* 2. Estados Semânticos Operacionais (Sempre Ícone + Rótulo + Cor) */
+  --vt-color-success: #177245;
+  --vt-color-success-bg: #E8F5EC;
+  --vt-color-warning: #87510D;
+  --vt-color-warning-bg: #FFF3DB;
+  --vt-color-danger: #B42318;
+  --vt-color-danger-bg: #FDECEA;
+  --vt-color-info: #245A8D;
+  --vt-color-info-bg: #EAF3FA;
+  --vt-color-ai: #6941A5;
+  --vt-color-ai-bg: #F3EEFB;
+  --vt-color-reconciliation: #934329;
+  --vt-color-reconciliation-bg: #FBECE6;
+
+  /* 3. Visualização de Dados & Gráficos */
+  --vt-color-chart-grid: #EDEDE9;
+  --vt-color-chart-primary: #C65A2D;
+  --vt-color-chart-primary-dark: #B84A1A;
+  --vt-color-chart-secondary: #D88A65;
+  --vt-color-chart-tertiary: #E8B49B;
+  --vt-color-chart-fill: #F9EDE5;
+  --vt-color-chart-neutral: #92958F;
+  --vt-color-chart-neutral-light: #E5E5E1;
+  --vt-color-chart-heat-0: #F2F2EF;
+  --vt-color-chart-heat-1: #F9EDE5;
+  --vt-color-chart-heat-2: #E8B49B;
+  --vt-color-chart-heat-3: #D88A65;
+  --vt-color-chart-heat-4: #B84A1A;
+  --vt-color-chart-tooltip: rgba(34, 35, 33, 0.94);
+
+  /* 4. Materiais Seletivos Liquid Glass (Apenas Navegação, Menus, Popovers, Toolbars) */
+  --vt-glass-nav-bg: rgba(252, 252, 251, 0.76);
+  --vt-glass-toolbar-bg: rgba(255, 255, 255, 0.82);
+  --vt-glass-popover-bg: rgba(255, 255, 255, 0.86);
+  --vt-glass-scrim-bg: rgba(34, 35, 33, 0.24);
+  --vt-glass-border-outer: rgba(34, 35, 33, 0.08);
+  --vt-glass-specular-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.88), inset 0 0 0 0.5px rgba(255, 255, 255, 0.55);
+  --vt-glass-blur-nav: blur(20px) saturate(180%);
+  --vt-glass-blur-popover: blur(24px) saturate(190%);
+  --vt-glass-blur-scrim: blur(6px);
+
+  /* 5. Tipografia Oficial & Tracking Óptico */
+  --vt-font-brand: Manrope, Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+  --vt-font-ui: Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --vt-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --vt-fontsize-caption: 12px;
+  --vt-fontsize-body-sm: 13px;
+  --vt-fontsize-body: 14px;
+  --vt-fontsize-body-lg: 16px;
+  --vt-fontsize-h3: 18px;
+  --vt-fontsize-h2: 24px;
+  --vt-fontsize-h1: 32px;
+  --vt-fontsize-display: 48px;
+
+  --vt-tracking-display: -0.03em;
+  --vt-tracking-h1: -0.022em;
+  --vt-tracking-h2: -0.016em;
+  --vt-tracking-h3: -0.012em;
+  --vt-tracking-metric: -0.025em;
+  --vt-tracking-body: -0.006em;
+  --vt-tracking-caps: 0.06em;
+
+  --vt-lineheight-tight: 1.15;
+  --vt-lineheight-heading: 1.28;
+  --vt-lineheight-body: 1.55;
+
+  --vt-weight-regular: 400;
+  --vt-weight-medium: 500;
+  --vt-weight-semibold: 600;
+  --vt-weight-bold: 700;
+  --vt-weight-extrabold: 800;
+
+  /* 6. Escala de Espaçamento (Grid Óptico 4px/2px fino) */
+  --vt-space-0: 0px;
+  --vt-space-4: 4px;
+  --vt-space-6: 6px;
+  --vt-space-8: 8px;
+  --vt-space-10: 10px;
+  --vt-space-12: 12px;
+  --vt-space-16: 16px;
+  --vt-space-20: 20px;
+  --vt-space-24: 24px;
+  --vt-space-32: 32px;
+  --vt-space-40: 40px;
+  --vt-space-48: 48px;
+  --vt-space-64: 64px;
+  --vt-space-80: 80px;
+  --vt-space-96: 96px;
+
+  /* 7. Geometria Concêntrica de Raios (R_externo = R_interno + padding) */
+  --vt-radius-xs: 4px;
+  --vt-radius-sm: 8px;
+  --vt-radius-segment-thumb: 9px; /* 9px + 3px padding = 12px container! */
+  --vt-radius-md: 12px;
+  --vt-radius-inner-card: 14px;
+  --vt-radius-lg: 16px;
+  --vt-radius-xl: 22px;
+  --vt-radius-2xl: 24px;
+  --vt-radius-3xl: 28px;
+  --vt-radius-pill: 999px;
+
+  --vt-radius-control: 12px;
+  --vt-radius-node: 12px;
+  --vt-radius-toolbar: 16px;      /* 12px botão interno + 4px padding = 16px! */
+  --vt-radius-popover: 16px;
+  --vt-radius-card: 22px;
+  --vt-radius-chart: 24px;
+  --vt-radius-modal: 24px;
+  --vt-radius-shell: 26px;
+
+  /* 8. Sombras Difusas Multi-Camada (Ambiente + Luz Direcional Discreta) */
+  --vt-shadow-xs: 0 1px 1px rgba(34, 35, 33, 0.02), 0 2px 6px rgba(34, 35, 33, 0.03);
+  --vt-shadow-sm: 0 1px 2px rgba(34, 35, 33, 0.04), 0 3px 10px rgba(34, 35, 33, 0.04);
+  --vt-shadow-md: 0 2px 4px rgba(34, 35, 33, 0.04), 0 10px 28px -4px rgba(34, 35, 33, 0.07);
+  --vt-shadow-floating: 0 2px 6px rgba(34, 35, 33, 0.05), 0 14px 36px -6px rgba(34, 35, 33, 0.10);
+  --vt-shadow-overlay: 0 4px 12px rgba(34, 35, 33, 0.06), 0 24px 64px -12px rgba(34, 35, 33, 0.16);
+
+  /* 9. Física de Movimento e Microinterações (Curvas Amortecidas macOS/iPadOS) */
+  --vt-motion-instant: 100ms;
+  --vt-motion-fast: 150ms;
+  --vt-motion-normal: 220ms;
+  --vt-motion-slow: 320ms;
+  --vt-motion-easing: cubic-bezier(0.22, 1, 0.36, 1);
+  --vt-motion-easing-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --vt-press-scale: 0.985;
+
+  /* 10. Dimensões Estruturais de Layout e Gráficos */
+  --vt-layout-sidebar: 240px;
+  --vt-layout-sidebar-collapsed: 68px;
+  --vt-layout-sidebar-gap: 12px;
+  --vt-layout-header: 60px;
+  --vt-layout-inspector: 328px;
+  --vt-layout-chat: 368px;
+  --vt-layout-max-content: 1440px;
+  --vt-layout-control: 40px;
+  --vt-layout-control-sm: 34px;
+  --vt-layout-touch: 44px;
+  --vt-layout-shell-inset: 14px;
+  --vt-layout-dashboard-gap: 18px;
+  --vt-layout-card-padding: 24px;
+  --vt-layout-chart-min-height: 280px;
+
+  --vt-chart-stroke: 2.5px;
+  --vt-chart-grid-stroke: 1px;
+  --vt-chart-bar-radius: 7px;
+  --vt-chart-donut-thickness: 16px;
+  --vt-chart-sparkline-height: 36px;
+  --vt-chart-axis-font-size: 12px;
+  --vt-chart-tooltip-radius: 12px;
+  --vt-chart-heat-cell-radius: 8px;
+
+  /* 11. Aliases Semânticos shadcn/ui & Tailwind */
+  --background: var(--vt-color-canvas);
+  --foreground: var(--vt-color-graphite);
+  --card: var(--vt-color-surface);
+  --card-foreground: var(--vt-color-graphite);
+  --popover: var(--vt-color-surface-elevated);
+  --popover-foreground: var(--vt-color-graphite);
+  --primary: var(--vt-color-orange-deep);
+  --primary-foreground: #FFFFFF;
+  --secondary: var(--vt-color-surface-hover);
+  --secondary-foreground: var(--vt-color-graphite);
+  --muted: var(--vt-color-surface-hover);
+  --muted-foreground: var(--vt-color-muted-text);
+  --accent: var(--vt-color-orange-mist);
+  --accent-foreground: var(--vt-color-orange-deep);
+  --destructive: var(--vt-color-danger);
+  --destructive-foreground: #FFFFFF;
+  --border: var(--vt-color-border);
+  --input: var(--vt-color-border-control);
+  --ring: var(--vt-color-focus);
+  --radius: var(--vt-radius-control);
+  --chart-1: var(--vt-color-chart-primary);
+  --chart-2: var(--vt-color-chart-secondary);
+  --chart-3: var(--vt-color-chart-tertiary);
+  --chart-4: var(--vt-color-chart-neutral);
+  --chart-5: var(--vt-color-info);
+}
+
+/* ==========================================================================
+   Utilitários Sistemáticos de Superfície (Opacas vs. Liquid Glass Seletivo)
+   ========================================================================== */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--vt-font-ui);
+  color: var(--foreground);
+  background: var(--background);
+  font-size: var(--vt-fontsize-body);
+  line-height: var(--vt-lineheight-body);
+  letter-spacing: var(--vt-tracking-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+button, input, select, textarea {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.vt-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Superfície Opaca de Dados (Cards, Tabelas, Formulários, Documentos) */
+.vt-surface-opaque {
+  background: var(--vt-color-surface);
+  border: 1px solid var(--vt-color-border-subtle);
+  border-radius: var(--vt-radius-card);
+  box-shadow: var(--vt-shadow-xs);
+}
+
+/* Camada Liquid Glass — Navegação Flutuante e Header Sticky */
+.vt-glass-nav {
+  background: var(--vt-glass-nav-bg);
+  backdrop-filter: var(--vt-glass-blur-nav);
+  border: 1px solid var(--vt-glass-border-outer);
+  box-shadow: var(--vt-glass-specular-inset), var(--vt-shadow-sm);
+}
+
+/* Camada Liquid Glass — Barra de Ferramentas Flutuante (Ex.: Dock do Canvas) */
+.vt-glass-toolbar {
+  background: var(--vt-glass-toolbar-bg);
+  backdrop-filter: var(--vt-glass-blur-popover);
+  border: 1px solid var(--vt-glass-border-outer);
+  border-radius: var(--vt-radius-toolbar);
+  box-shadow: var(--vt-glass-specular-inset), var(--vt-shadow-floating);
+}
+
+/* Camada Liquid Glass — Menus, Command Palette e Popovers */
+.vt-glass-popover {
+  background: var(--vt-glass-popover-bg);
+  backdrop-filter: var(--vt-glass-blur-popover);
+  border: 1px solid var(--vt-glass-border-outer);
+  border-radius: var(--vt-radius-popover);
+  box-shadow: var(--vt-glass-specular-inset), var(--vt-shadow-floating);
+}
+
+/* Foco Acessível com Anel Duplo Suave Estilo macOS */
+:focus-visible {
+  outline: 2px solid var(--vt-color-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--vt-color-focus-ring);
+}
+
+/* Fallback p/ navegadores antigos sem backdrop-filter */
+@supports not (backdrop-filter: blur(1px)) {
+  .vt-glass-nav,
+  .vt-glass-toolbar,
+  .vt-glass-popover {
+    background: var(--vt-color-surface);
+    border-color: var(--vt-color-border);
+  }
+}
+
+/* Acessibilidade: Redução de Transparência (Sistema Operacional ou Toggle) */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --vt-glass-nav-bg: #FCFCFB;
+    --vt-glass-toolbar-bg: #FFFFFF;
+    --vt-glass-popover-bg: #FFFFFF;
+    --vt-glass-scrim-bg: rgba(34, 35, 33, 0.45);
+    --vt-color-chart-tooltip: #222321;
+  }
+  .vt-glass-nav,
+  .vt-glass-toolbar,
+  .vt-glass-popover {
+    backdrop-filter: none !important;
+    border-color: var(--vt-color-border) !important;
+  }
+}
+
+.vt-reduce-transparency .vt-glass-nav,
+.vt-reduce-transparency.vt-glass-nav,
+.vt-reduce-transparency .vt-glass-toolbar,
+.vt-reduce-transparency .vt-glass-popover {
+  background: #FFFFFF !important;
+  backdrop-filter: none !important;
+  border-color: var(--vt-color-border) !important;
+}
+
+/* Acessibilidade: Redução de Movimento */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+}

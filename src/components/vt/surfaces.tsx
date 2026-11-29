@@ -1,0 +1,182 @@
+import * as React from "react";
+import { cn } from "@/lib/utils";
+
+/* OpaqueSurface — #FFFFFF 100% opaco para tabelas, formulários, KPIs, gráficos. */
+export interface OpaqueSurfaceProps extends React.HTMLAttributes<HTMLDivElement> {
+  variant?: "card" | "chart" | "table" | "modal";
+  interactive?: boolean;
+}
+
+const surfaceVariant: Record<NonNullable<OpaqueSurfaceProps["variant"]>, string> = {
+  card: "rounded-card p-5 sm:p-6 shadow-vt-xs",
+  chart: "rounded-chart p-6 shadow-vt-xs",
+  table: "rounded-card overflow-hidden shadow-vt-xs",
+  modal: "rounded-modal p-6 shadow-vt-overlay",
+};
+
+export const OpaqueSurface = React.forwardRef<HTMLDivElement, OpaqueSurfaceProps>(
+  ({ variant = "card", interactive = false, className, ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn(
+        "vt-surface-opaque bg-vt-surface text-vt-graphite border border-vt-border-subtle",
+        surfaceVariant[variant],
+        interactive &&
+          "transition-[transform,box-shadow,border-color] duration-200 ease-vt-fluid hover:-translate-y-px hover:shadow-vt-md hover:border-vt-border",
+        className,
+      )}
+      {...props}
+    />
+  ),
+);
+OpaqueSurface.displayName = "OpaqueSurface";
+
+/* GlassChrome — Liquid Glass restrito a nav, toolbar e popover. */
+export interface GlassChromeProps extends React.HTMLAttributes<HTMLElement> {
+  as?: "nav" | "header" | "aside" | "div";
+  layer: "nav" | "toolbar" | "popover";
+}
+
+const glassLayer: Record<GlassChromeProps["layer"], string> = {
+  nav: "vt-glass-nav",
+  toolbar: "vt-glass-toolbar p-1",
+  popover: "vt-glass-popover p-1.5",
+};
+
+export function GlassChrome({ as: Tag = "div", layer, className, ...props }: GlassChromeProps) {
+  return <Tag className={cn("text-vt-graphite", glassLayer[layer], className)} {...props} />;
+}
+
+/* VtButton */
+export interface VtButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: "primary" | "secondary" | "ghost" | "destructive";
+  size?: "sm" | "md" | "icon";
+}
+
+const btnVariant: Record<NonNullable<VtButtonProps["variant"]>, string> = {
+  primary:
+    "bg-vt-orange-deep text-vt-on-accent border border-transparent shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(34,35,33,0.08)] hover:bg-vt-orange-hover active:bg-vt-orange-active",
+  secondary:
+    "bg-vt-surface text-vt-graphite border border-vt-border-control shadow-vt-xs hover:bg-vt-surface-hover",
+  ghost: "bg-transparent text-vt-graphite border border-transparent hover:bg-vt-surface-hover",
+  destructive:
+    "bg-vt-danger text-vt-on-accent border border-transparent shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] hover:opacity-95",
+};
+const btnSize: Record<NonNullable<VtButtonProps["size"]>, string> = {
+  sm: "min-h-[34px] px-3 text-[13px] rounded-[10px]",
+  md: "min-h-10 px-4 text-sm rounded-control",
+  icon: "size-10 rounded-control",
+};
+
+export const VtButton = React.forwardRef<HTMLButtonElement, VtButtonProps>(
+  ({ variant = "secondary", size = "md", className, type = "button", ...props }, ref) => (
+    <button
+      ref={ref}
+      type={type}
+      className={cn(
+        "inline-flex items-center justify-center gap-2 font-semibold select-none",
+        "transition-[background-color,transform,box-shadow,opacity] duration-150 ease-vt-fluid",
+        "active:scale-[0.985] motion-reduce:active:scale-100",
+        "disabled:bg-vt-disabled-bg disabled:text-vt-disabled-text disabled:border-transparent disabled:shadow-none disabled:pointer-events-none",
+        btnVariant[variant],
+        btnSize[size],
+        className,
+      )}
+      {...props}
+    />
+  ),
+);
+VtButton.displayName = "VtButton";
+
+/* SegmentedControl — thumb branco 9px deslizante, setas do teclado. */
+export interface SegmentedOption<T extends string> {
+  value: T;
+  label: string;
+  badge?: string | number;
+}
+export interface SegmentedControlProps<T extends string> {
+  ariaLabel: string;
+  options: ReadonlyArray<SegmentedOption<T>>;
+  value: T;
+  onChange: (next: T) => void;
+  className?: string;
+}
+
+export function SegmentedControl<T extends string>({
+  ariaLabel,
+  options,
+  value,
+  onChange,
+  className,
+}: SegmentedControlProps<T>) {
+  const refs = React.useRef<Array<HTMLButtonElement | null>>([]);
+  const activeIndex = Math.max(0, options.findIndex((o) => o.value === value));
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    let next: number | null = null;
+    if (e.key === "ArrowRight") next = (activeIndex + 1) % options.length;
+    if (e.key === "ArrowLeft") next = (activeIndex - 1 + options.length) % options.length;
+    if (e.key === "Home") next = 0;
+    if (e.key === "End") next = options.length - 1;
+    if (next === null) return;
+    e.preventDefault();
+    const opt = options[next];
+    if (!opt) return;
+    onChange(opt.value);
+    refs.current[next]?.focus();
+  };
+
+  return (
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      onKeyDown={onKeyDown}
+      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+      className={cn(
+        "relative inline-grid items-center bg-vt-surface-hover p-[3px] rounded-control border border-vt-border-subtle select-none",
+        className,
+      )}
+    >
+      <span
+        aria-hidden="true"
+        style={{
+          width: `calc((100% - 6px) / ${options.length})`,
+          transform: `translateX(${activeIndex * 100}%)`,
+        }}
+        className="pointer-events-none absolute left-[3px] top-[3px] bottom-[3px] rounded-segment-thumb bg-vt-surface shadow-vt-sm border border-vt-border-subtle transition-transform duration-200 ease-vt-fluid"
+      />
+      {options.map((opt, i) => {
+        const active = i === activeIndex;
+        return (
+          <button
+            key={opt.value}
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            role="tab"
+            type="button"
+            aria-selected={active}
+            tabIndex={active ? 0 : -1}
+            onClick={() => onChange(opt.value)}
+            className={cn(
+              "relative z-10 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[13px] rounded-segment-thumb transition-colors duration-150",
+              active ? "font-semibold text-vt-graphite" : "font-medium text-vt-muted-text hover:text-vt-graphite",
+            )}
+          >
+            <span>{opt.label}</span>
+            {opt.badge !== undefined && (
+              <span
+                className={cn(
+                  "vt-num px-1.5 rounded-pill text-[11px]",
+                  active ? "bg-vt-orange-mist text-vt-orange-deep" : "bg-vt-surface text-vt-muted-text",
+                )}
+              >
+                {opt.badge}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
