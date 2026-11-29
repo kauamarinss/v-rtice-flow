@@ -16,6 +16,8 @@ import {
   type WorkflowSummary,
 } from "@/types/verticeApi";
 import { createSeedStore, type MockStore } from "./mockSeed";
+import { computeOverview } from "./mockOverview";
+import type { OverviewPeriod, ResolveQuarantineRequest } from "@/types/verticeApi";
 
 export const MOCK_STORE_KEY = "vertice_mock_store_v2_1_1";
 
@@ -47,7 +49,8 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     if (raw) {
       try {
         const parsed = JSON.parse(raw) as MockStore;
-        if (parsed.version === "2.1.1") return parsed;
+        // Stores antigos (sem fila/atividade) são recriados para manter a massa consistente.
+        if (parsed.version === "2.1.1" && Array.isArray(parsed.activity) && Array.isArray(parsed.quarantine)) return parsed;
       } catch {
         /* reseed below */
       }
@@ -248,5 +251,24 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     }
     this.save(store);
     return clone(apr);
+  }
+
+  async resolveQuarantine(id: string, req: ResolveQuarantineRequest) {
+    await this.tick();
+    const store = this.load();
+    const q = store.quarantine.find((x) => x.id === id);
+    if (!q) throw new VerticeApiError("NOT_FOUND", 404, "Registro em quarentena não encontrado.");
+    if (q.revision !== req.expected_revision)
+      throw new VerticeApiError("REVISION_CONFLICT", 409, "Este registro foi alterado por outra pessoa.");
+    if (q.status !== "open") throw new VerticeApiError("INVALID_STATE", 422, "Registro já tratado.");
+    q.status = req.action === "release" ? "released" : "discarded";
+    q.revision += 1;
+    this.save(store);
+    return clone(q);
+  }
+
+  async getOperationsOverview(period: OverviewPeriod) {
+    await this.tick();
+    return computeOverview(this.load(), period);
   }
 }

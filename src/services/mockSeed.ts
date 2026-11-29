@@ -1,4 +1,4 @@
-import type { Approval, GraphEdge, GraphNode, RunDetail, WorkflowDetail } from "@/types/verticeApi";
+import type { Approval, GraphEdge, GraphNode, QuarantineRecord, RunDetail, WorkflowDetail } from "@/types/verticeApi";
 
 const n = (
   id: string,
@@ -22,6 +22,39 @@ export interface MockStore {
   workflows: WorkflowDetail[];
   runs: RunDetail[];
   approvals: Approval[];
+  quarantine: QuarantineRecord[];
+  /** Instante de referência dos dados demonstrativos (ISO). */
+  reference_at: string;
+  /** Eventos compactos: [minutos desde epoch, departamento 0..3, desfecho 0=sucesso 1=falha 2=intervenção] */
+  activity: [number, number, number][];
+}
+
+export const DEMO_REFERENCE_AT = "2026-11-29T15:00:00Z";
+
+/** Gera 60 dias de atividade determinística (PRNG fixo) para os gráficos demonstrativos. */
+export function createActivity(referenceAt: string): [number, number, number][] {
+  let seed = 20261129;
+  const rnd = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  const end = Math.floor(Date.parse(referenceAt) / 60000);
+  const out: [number, number, number][] = [];
+  const hourWeight = (h: number) => (h < 6 ? 0.08 : h < 12 ? 1 : h < 18 ? 0.85 : 0.3);
+  for (let m = end - 60 * 24 * 60; m < end; m += 60) {
+    const d = new Date(m * 60000);
+    const h = (d.getUTCHours() + 21) % 24; // horário de Brasília
+    const weekend = [0, 6].includes(d.getUTCDay());
+    const growth = 0.75 + 0.25 * ((m - (end - 86400)) / 86400 + 1);
+    const n = Math.round(rnd() * 5 * hourWeight(h) * (weekend ? 0.35 : 1) * growth);
+    for (let i = 0; i < n; i++) {
+      const r = rnd();
+      const dept = r < 0.45 ? 0 : r < 0.72 ? 1 : r < 0.9 ? 2 : 3;
+      const o = rnd();
+      out.push([m + Math.floor(rnd() * 60), dept, o < 0.86 ? 0 : o < 0.93 ? 1 : 2]);
+    }
+  }
+  return out;
 }
 
 export function createSeedStore(): MockStore {
@@ -144,7 +177,7 @@ export function createSeedStore(): MockStore {
   const runs: RunDetail[] = [
     run("run_1042", auto01, "shadow", "waiting_approval", "2026-11-29T13:02:00Z", null, "48230.75", "NFe 35261108…0412"),
     run("run_1041", auto01, "shadow", "succeeded", "2026-11-29T12:40:00Z", "2026-11-29T12:41:10Z", "12873.40", "NFe 35261108…0398"),
-    run("run_1040", auto01, "shadow", "requires_reconciliation", "2026-11-29T11:15:00Z", null, "9120.00", "NFe 35261108…0377"),
+    run("run_1040", auto01, "production", "requires_reconciliation", "2026-11-29T11:15:00Z", null, "9120.00", "NFe 35261108…0377"),
     run("run_1039", auto02, "simulation", "running", "2026-11-29T14:55:00Z", null, "231400.00", "Ciclo semanal 48"),
     run("run_1038", auto01, "shadow", "failed", "2026-11-28T17:20:00Z", "2026-11-28T17:20:44Z", "3310.90", "NFe 35261108…0351"),
     run("run_1037", auto01, "shadow", "expired", "2026-11-27T09:00:00Z", "2026-11-28T09:00:00Z", "18750.00", "NFe 35261108…0322"),
@@ -177,5 +210,27 @@ export function createSeedStore(): MockStore {
     },
   ];
 
-  return { version: "2.1.1", workflows: [auto01, auto02], runs, approvals };
+  const quarantine: QuarantineRecord[] = [
+    {
+      id: "qtn_301",
+      run_id: "run_1041",
+      workflow_code: "AUTO-01",
+      title: "XML com CNPJ do destinatário divergente",
+      reason: "CNPJ da NFe não corresponde à filial do pedido; registro isolado antes do lançamento.",
+      amount_decimal: "6420.10",
+      detected_at: "2026-11-29T12:41:00Z",
+      status: "open",
+      revision: 1,
+    },
+  ];
+
+  return {
+    version: "2.1.1",
+    workflows: [auto01, auto02],
+    runs,
+    approvals,
+    quarantine,
+    reference_at: DEMO_REFERENCE_AT,
+    activity: createActivity(DEMO_REFERENCE_AT),
+  };
 }

@@ -11,9 +11,9 @@ import { formatDateTime } from "@/lib/format";
 export const Route = createFileRoute("/flows/")({
   head: () => ({
     meta: [
-      { title: "Fluxos — Vértice" },
+      { title: "Automações — Vértice" },
       { name: "description", content: "Automações híbridas desenhadas na Vértice." },
-      { property: "og:title", content: "Fluxos — Vértice" },
+      { property: "og:title", content: "Automações — Vértice" },
       { property: "og:description", content: "Automações híbridas desenhadas na Vértice." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -26,7 +26,7 @@ function FlowsPage() {
   const { data = [], isLoading } = useQuery({ queryKey: ["workflows"], queryFn: () => getApiClient().listWorkflows() });
   return (
     <>
-      <PageHeader title="Fluxos" description="Automações com etapas determinísticas e agentes de IA." />
+      <PageHeader title="Automações" description="Automações com etapas determinísticas e agentes de IA." />
       <OpaqueSurface variant="table">
         {isLoading ? (
           <p className="p-6 text-sm text-vt-muted-text">Carregando…</p>

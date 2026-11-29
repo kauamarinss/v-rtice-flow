@@ -83,6 +83,7 @@
   --color-vt-chart-tertiary: var(--vt-color-chart-tertiary);
   --color-vt-chart-fill: var(--vt-color-chart-fill);
   --color-vt-chart-neutral: var(--vt-color-chart-neutral);
+  --color-vt-chart-tooltip: var(--vt-color-chart-tooltip);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);

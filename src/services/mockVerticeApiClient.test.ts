@@ -46,3 +46,48 @@ describe("MockVerticeApiClient", () => {
     );
   });
 });
+
+describe("Central de operações (overview)", () => {
+  let api: MockVerticeApiClient;
+  beforeEach(() => {
+    api = new MockVerticeApiClient(0);
+    api.resetStore();
+  });
+
+  it("seeds run_1040 needing reconciliation in production mode", async () => {
+    const run = await api.getRun("run_1040");
+    expect(run.status).toBe("requires_reconciliation");
+    expect(run.mode).toBe("production");
+  });
+
+  it("queue includes at least one approval, quarantine and reconciliation item", async () => {
+    const o = await api.getOperationsOverview("7d");
+    const kinds = new Set(o.queue.map((q) => q.kind));
+    expect([...kinds].sort()).toEqual(["approval", "quarantine", "reconciliation"]);
+    expect(o.human_pending.value).toBe(o.queue.length);
+  });
+
+  it("KPIs, series and donut are derived from the same store", async () => {
+    const o = await api.getOperationsOverview("30d");
+    const seriesTotal = o.series.reduce((a, p) => a + p.current_runs, 0);
+    const deptTotal = o.by_department.reduce((a, d) => a + d.count, 0);
+    expect(seriesTotal).toBe(o.eligible_runs.value);
+    expect(deptTotal).toBe(o.eligible_runs.value);
+    expect(o.health.total).toBe(o.eligible_runs.value);
+    expect(o.series).toHaveLength(30);
+  });
+
+  it("deciding an approval removes it from the queue", async () => {
+    const before = await api.getOperationsOverview("today");
+    const item = before.queue.find((q) => q.kind === "approval")!;
+    await api.decideApproval(item.ref_id, { decision: "approved", expected_revision: item.revision });
+    const after = await api.getOperationsOverview("today");
+    expect(after.human_pending.value).toBe(before.human_pending.value - 1);
+  });
+
+  it("resolving quarantine with a stale revision returns 409", async () => {
+    await expect(api.resolveQuarantine("qtn_301", { action: "release", expected_revision: 0 })).rejects.toMatchObject({
+      status: 409,
+    });
+  });
+});

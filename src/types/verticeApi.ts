@@ -185,6 +185,61 @@ export interface RunFilter {
   mode?: RunMode;
 }
 
+export type OverviewPeriod = "today" | "7d" | "30d";
+export type Department = "financeiro_fiscal" | "compras" | "operacoes" | "comercial";
+export type QueueKind = "approval" | "quarantine" | "reconciliation";
+
+export interface QuarantineRecord {
+  id: string;
+  run_id: string;
+  workflow_code: string;
+  title: string;
+  reason: string;
+  amount_decimal: string | null;
+  detected_at: IsoDateTime;
+  status: "open" | "released" | "discarded";
+  revision: number;
+}
+
+export interface ResolveQuarantineRequest {
+  action: "release" | "discard";
+  expected_revision: number;
+}
+
+export interface OperationalQueueItem {
+  id: string;
+  kind: QueueKind;
+  ref_id: string;
+  run_id: string;
+  workflow_code: string;
+  title: string;
+  detail: string;
+  mode: RunMode;
+  run_status: RunStatus;
+  amount_decimal: string | null;
+  due_at: IsoDateTime | null;
+  sla_near: boolean;
+  revision: number;
+}
+
+export interface SeriesPoint { label: string; current_runs: number; previous_runs: number; current_interventions: number; previous_interventions: number }
+
+export interface OperationsOverview {
+  period: OverviewPeriod;
+  /** Instante de referência dos dados demonstrativos */
+  reference_at: IsoDateTime;
+  active_automations: { value: number; total: number };
+  eligible_runs: { value: number; previous: number; spark: number[] };
+  simulated_hours: { value_tenths: number; ai_cost_cents: number; spark: number[] };
+  human_pending: { value: number; sla_near: number; reconciliation: number; spark: number[] };
+  series: SeriesPoint[];
+  health: { succeeded: number; total: number };
+  by_department: { department: Department; label: string; count: number }[];
+  /** heatmap[weekday 0=Seg..6=Dom][band 0..3] */
+  heatmap: number[][];
+  queue: OperationalQueueItem[];
+}
+
 export interface IVerticeApiClient {
   readonly isMockMode: boolean;
   listWorkflows(): Promise<WorkflowSummary[]>;
@@ -197,4 +252,6 @@ export interface IVerticeApiClient {
   reconcileRun(id: string, req: ReconcileRequest): Promise<RunDetail>;
   listApprovals(status?: ApprovalStatus): Promise<Approval[]>;
   decideApproval(id: string, req: DecideApprovalRequest): Promise<Approval>;
+  resolveQuarantine(id: string, req: ResolveQuarantineRequest): Promise<QuarantineRecord>;
+  getOperationsOverview(period: OverviewPeriod): Promise<OperationsOverview>;
 }
