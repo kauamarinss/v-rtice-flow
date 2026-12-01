@@ -9,6 +9,7 @@ import {
   type IVerticeApiClient,
   type OverviewPeriod,
   type PatchDraftRequest,
+  type PrototypeSnapshot,
   type QuarantineRecord,
   type ReconcileExternalOpRequest,
   type ReconcileRequest,
@@ -1310,5 +1311,36 @@ export class MockVerticeApiClient implements IVerticeApiClient {
   async getOperationsOverview(period: OverviewPeriod) {
     await this.tick();
     return computeOverview(this.load(), period);
+  }
+
+  async exportPrototypeSnapshot(): Promise<PrototypeSnapshot> {
+    await this.tick();
+    const store = this.load();
+    return {
+      mock_prototype: true,
+      schema_version: store.version,
+      storage_key: MOCK_STORE_KEY,
+      exported_at: new Date().toISOString(),
+      counts: {
+        workflows: store.workflows.length,
+        runs: store.runs.length,
+        pending_approvals: store.approvals.filter((a) => a.status === "pending").length,
+        open_quarantines: store.quarantine.filter((q) => q.status === "open").length,
+        uncertain_external_ops: store.external_ops.filter((op) => op.status === "uncertain").length,
+      },
+      data: {
+        workflows: clone(store.workflows),
+        runs: clone(store.runs),
+        approvals: clone(store.approvals),
+        quarantine: clone(store.quarantine),
+        external_ops: clone(store.external_ops),
+      },
+    };
+  }
+
+  async resetPrototypeStore(): Promise<void> {
+    await this.tick();
+    this.resetStore();
+    this.load();
   }
 }

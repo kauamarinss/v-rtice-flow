@@ -599,4 +599,28 @@ describe("Execuções /runs e /runs/:id (Etapa 6): trilha auditável, quarentena
     expect(report.decisions.external_op?.id).toBe("ext_901");
     expect(report.honesty_notice).toContain("Modo Protótipo (Mocks Locais)");
   });
+
+  it("exports complete prototype snapshot with mock_prototype: true and restores official seed via resetPrototypeStore", async () => {
+    const initial = await api.exportPrototypeSnapshot();
+    expect(initial.mock_prototype).toBe(true);
+    expect(initial.storage_key).toBe(MOCK_STORE_KEY);
+    expect(initial.counts.workflows).toBe(4);
+    expect(initial.counts.runs).toBe(7);
+    expect(initial.counts.uncertain_external_ops).toBe(1);
+
+    await api.createWorkflow({ origin: "blank_assistant", name: "Teste Snapshot" });
+    await api.startRun({ workflow_id: "wf_auto_01", mode: "simulation", reference: "Sim Snapshot" });
+
+    const mutated = await api.exportPrototypeSnapshot();
+    expect(mutated.counts.workflows).toBe(5);
+    expect(mutated.counts.runs).toBe(8);
+    expect(mutated.data.workflows.some((w) => w.name === "Teste Snapshot")).toBe(true);
+
+    await api.resetPrototypeStore();
+    const restored = await api.exportPrototypeSnapshot();
+    expect(restored.counts.workflows).toBe(4);
+    expect(restored.counts.runs).toBe(7);
+    expect(restored.counts.uncertain_external_ops).toBe(1);
+    expect(restored.data.workflows.some((w) => w.name === "Teste Snapshot")).toBe(false);
+  });
 });

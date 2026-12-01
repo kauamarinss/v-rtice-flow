@@ -373,16 +373,25 @@ export function RunsPage() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1040px] text-sm">
-              <thead className="bg-vt-surface-subtle text-left text-xs uppercase tracking-caps text-vt-muted-text">
+            <table className="w-full min-w-[860px] table-fixed text-sm">
+              <colgroup>
+                <col />
+                <col />
+                <col className="w-[172px]" />
+                <col className="w-[116px]" />
+                <col className="w-[120px]" />
+                <col />
+                <col className="w-[126px]" />
+              </colgroup>
+              <thead className="bg-vt-surface-subtle text-left text-[11px] uppercase tracking-caps text-vt-muted-text">
                 <tr>
-                  <th className="px-6 py-3 font-semibold">Execução</th>
-                  <th className="px-4 py-3 font-semibold">Automação & Versão</th>
-                  <th className="px-4 py-3 font-semibold">Status</th>
-                  <th className="px-4 py-3 font-semibold">Modo</th>
-                  <th className="px-4 py-3 font-semibold">Início / Duração</th>
-                  <th className="px-4 py-3 text-right font-semibold">Impacto / Pendência</th>
-                  <th className="px-6 py-3 text-right font-semibold">Ação</th>
+                  <th className="py-3 pl-4 pr-2.5 font-semibold">Execução</th>
+                  <th className="px-2.5 py-3 font-semibold">Automação & Versão</th>
+                  <th className="px-2 py-3 font-semibold">Status</th>
+                  <th className="px-2 py-3 font-semibold">Modo</th>
+                  <th className="whitespace-nowrap px-2 py-3 font-semibold">Início / Duração</th>
+                  <th className="px-2.5 py-3 text-right font-semibold">Impacto / Pendência</th>
+                  <th className="py-3 pl-2 pr-4 text-right font-semibold">Ação</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-vt-border-subtle bg-vt-surface">
@@ -467,59 +476,65 @@ function RunRow({ run, onInspect }: { run: RunSummary; onInspect: () => void }) 
       onClick={onInspect}
       className="cursor-pointer bg-vt-surface transition-colors hover:bg-vt-surface-subtle/75"
     >
-      <td className="px-6 py-4 align-top">
+      <td className="py-3.5 pl-4 pr-2.5 align-top">
         <Link
           to="/runs/$id"
           params={{ id: run.id }}
           onClick={(ev) => ev.stopPropagation()}
-          className="font-mono text-xs font-semibold text-vt-graphite hover:text-vt-orange-deep"
+          className="block truncate font-mono text-xs font-semibold text-vt-graphite hover:text-vt-orange-deep"
         >
           {run.id}
         </Link>
-        <p className="mt-0.5 max-w-[240px] truncate text-xs text-vt-muted-text" title={run.reference}>
+        <p className="mt-0.5 truncate text-xs text-vt-muted-text" title={run.reference}>
           {run.reference}
         </p>
       </td>
 
-      <td className="px-4 py-4 align-top">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-mono text-xs font-semibold text-vt-graphite">
+      <td className="px-2.5 py-3.5 align-top">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="shrink-0 font-mono text-xs font-semibold text-vt-graphite">
             {run.workflow_code}
           </span>
           {run.workflow_version && (
-            <span className="vt-num rounded-pill border border-vt-border-subtle bg-vt-surface-subtle px-2 py-0.5 font-mono text-[10px] font-semibold text-vt-muted-text">
+            <span
+              title={run.workflow_version}
+              className="vt-num min-w-0 truncate rounded-pill border border-vt-border-subtle bg-vt-surface-subtle px-1.5 py-0.5 font-mono text-[10px] font-semibold text-vt-muted-text"
+            >
               {run.workflow_version}
             </span>
           )}
         </div>
-        <p className="mt-0.5 max-w-[300px] truncate text-xs text-vt-muted-text" title={run.workflow_name}>
+        <p className="mt-0.5 truncate text-xs text-vt-muted-text" title={run.workflow_name}>
           {run.workflow_name}
         </p>
       </td>
 
-      <td className="px-4 py-4 align-top">
-        <StatusBadge kind="run" value={run.status} />
+      <td className="px-2 py-3.5 align-top">
+        <StatusBadge kind="run" value={run.status} className="px-2 text-[11px]" />
       </td>
 
-      <td className="px-4 py-4 align-top">
-        <StatusBadge kind="mode" value={run.mode} />
+      <td className="px-2 py-3.5 align-top">
+        <StatusBadge kind="mode" value={run.mode} className="px-2 text-[11px]" />
       </td>
 
-      <td className="vt-num px-4 py-4 align-top">
-        <p className="text-xs font-medium text-vt-graphite">{formatDateTime(run.started_at)}</p>
-        <p className="mt-0.5 text-[11px] text-vt-muted-text">
+      <td className="vt-num px-2 py-3.5 align-top">
+        <p className="whitespace-nowrap text-[11.5px] font-medium text-vt-graphite">
+          {formatDateTime(run.started_at)}
+        </p>
+        <p className="mt-0.5 truncate text-[11px] text-vt-muted-text">
           {formatDurationMs(run.duration_ms, run.finished_at ? "—" : "Em curso")}
         </p>
       </td>
 
-      <td className="px-4 py-4 text-right align-top">
-        <p className="vt-num text-sm font-semibold text-vt-graphite">
+      <td className="px-2.5 py-3.5 text-right align-top">
+        <p className="vt-num whitespace-nowrap text-[13px] font-semibold text-vt-graphite">
           {formatDecimalBRL(run.amount_decimal)}
         </p>
         {run.pending_summary ? (
           <p
+            title={run.pending_summary}
             className={cn(
-              "mt-0.5 inline-flex items-center justify-end gap-1 text-[11px] font-semibold",
+              "mt-0.5 flex min-w-0 items-center justify-end gap-1 text-[11px] font-semibold",
               run.has_uncertain_external_op
                 ? "text-vt-reconciliation"
                 : run.has_pending_approval
@@ -534,24 +549,27 @@ function RunRow({ run, onInspect }: { run: RunSummary; onInspect: () => void }) 
             ) : (
               <ShieldAlert aria-hidden className="size-3 shrink-0" />
             )}
-            <span>{run.pending_summary}</span>
+            <span className="truncate">{run.pending_summary}</span>
           </p>
         ) : (
-          <p className="mt-0.5 text-[11px] text-vt-muted-text">Sem pendências abertas</p>
+          <p className="mt-0.5 truncate text-[11px] text-vt-muted-text" title="Sem pendências abertas">
+            Sem pendências abertas
+          </p>
         )}
       </td>
 
-      <td className="whitespace-nowrap px-6 py-4 text-right align-top">
+      <td className="whitespace-nowrap py-3.5 pl-2 pr-4 text-right align-top">
         <VtButton
           size="sm"
           variant="secondary"
+          className="gap-1 px-2.5 text-xs"
           onClick={(ev) => {
             ev.stopPropagation();
             onInspect();
           }}
         >
           Inspecionar
-          <ArrowUpRight aria-hidden className="size-3.5" />
+          <ArrowUpRight aria-hidden className="size-3.5 shrink-0" />
         </VtButton>
       </td>
     </tr>

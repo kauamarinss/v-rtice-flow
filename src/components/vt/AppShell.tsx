@@ -1,10 +1,11 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { Command as CommandIcon, FlaskConical, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { Switch } from "@/components/ui/switch";
+import { CreateWorkflowModal } from "@/components/vt/flows/CreateWorkflowModal";
 import { CommandPalette } from "./CommandPalette";
 import { NAV_ITEMS } from "./nav";
 import { PreferencesProvider, usePreferences } from "./preferences";
@@ -18,8 +19,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 function ShellInner({ children }: { children: ReactNode }) {
+  const navigate = useNavigate();
   const { sidebarCollapsed } = usePreferences();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [createWorkflowOpen, setCreateWorkflowOpen] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -44,7 +47,18 @@ function ShellInner({ children }: { children: ReactNode }) {
         <FloatingHeader onOpenPalette={() => setPaletteOpen(true)} />
         <main className="mx-auto max-w-[1440px] px-6 pb-12 pt-6">{children}</main>
       </div>
-      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        onOpenCreateWorkflow={() => setCreateWorkflowOpen(true)}
+      />
+      <CreateWorkflowModal
+        open={createWorkflowOpen}
+        onOpenChange={setCreateWorkflowOpen}
+        onCreated={(created) => {
+          void navigate({ to: "/flows/$id", params: { id: created.id } });
+        }}
+      />
     </div>
   );
 }
@@ -143,7 +157,12 @@ function FloatingSidebar() {
         {!c && (
           <label className="flex items-center justify-between gap-2 px-2 text-[13px] text-vt-muted-text">
             Reduzir transparência
-            <Switch checked={reduceTransparency} onCheckedChange={setReduceTransparency} aria-label="Reduzir transparência" />
+            <Switch
+              data-testid="sidebar-reduce-transparency-switch"
+              checked={reduceTransparency}
+              onCheckedChange={setReduceTransparency}
+              aria-label="Reduzir transparência"
+            />
           </label>
         )}
         <button
@@ -181,6 +200,8 @@ function FloatingHeader({ onOpenPalette }: { onOpenPalette: () => void }) {
         <button
           type="button"
           onClick={onOpenPalette}
+          data-testid="command-palette-trigger"
+          aria-label="Buscar… (⌘K ou Ctrl+K)"
           className="ml-auto flex h-9 w-full max-w-[280px] items-center gap-2 rounded-control border border-vt-border bg-vt-surface/70 px-3 text-sm text-vt-muted-text transition-colors hover:bg-vt-surface"
         >
           <Search aria-hidden className="size-4" />

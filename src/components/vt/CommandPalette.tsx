@@ -1,71 +1,530 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { Command } from "cmdk";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Search, Workflow } from "lucide-react";
-import { getApiClient } from "@/services/apiClient";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Activity,
+  ArrowRight,
+  CornerDownLeft,
+  Eye,
+  EyeOff,
+  FlaskConical,
+  PlusCircle,
+  Search,
+  Workflow,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { toast } from "sonner";
+import { getApiClient, isMockMode } from "@/services/apiClient";
+import { StatusBadge } from "@/components/vt/StatusBadge";
+import { DEPARTMENT_LABELS } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { NAV_ITEMS } from "./nav";
+import { usePreferences } from "./preferences";
+import type { RunSummary, WorkflowSummary } from "@/types/verticeApi";
 
-export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+export interface CommandPaletteProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onOpenCreateWorkflow: () => void;
+}
+
+type PaletteGroupId = "navigation" | "workflows" | "runs" | "actions";
+
+interface PaletteItem {
+  id: string;
+  group: PaletteGroupId;
+  title: string;
+  subtitle?: string;
+  monoCode?: string;
+  departmentLabel?: string;
+  workflowStatus?: WorkflowSummary["status"];
+  runStatus?: RunSummary["status"];
+  icon: LucideIcon;
+  keywords: string;
+  actionBadge?: string;
+  onSelect: () => void;
+}
+
+interface PaletteGroup {
+  id: PaletteGroupId;
+  heading: string;
+  items: PaletteItem[];
+}
+
+function normalizeSearch(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function matchesTokens(haystack: string, tokens: string[]): boolean {
+  if (tokens.length === 0) return true;
+  const normalized = normalizeSearch(haystack);
+  return tokens.every((token) => normalized.includes(token));
+}
+
+const NAV_SUBTITLES: Record<(typeof NAV_ITEMS)[number]["to"], string> = {
+  "/inbox": "Fila de aprovações, quarentena e reconciliação",
+  "/flows": "Biblioteca de automações híbridas",
+  "/runs": "Histórico operacional e trilha auditável",
+  "/settings": "Aparência, protótipo local e prontidão",
+};
+
+export function CommandPalette({
+  open,
+  onOpenChange,
+  onOpenCreateWorkflow,
+}: CommandPaletteProps) {
   const navigate = useNavigate();
-  const { data: flows = [] } = useQuery({
+  const { reduceTransparency, setReduceTransparency } = usePreferences();
+
+  const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const itemRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+
+  const { data: workflows = [], isLoading: isLoadingWorkflows } = useQuery({
     queryKey: ["workflows"],
     queryFn: () => getApiClient().listWorkflows(),
     enabled: open,
   });
-  const go = (fn: () => void) => {
-    onOpenChange(false);
-    fn();
+
+  const { data: runs = [], isLoading: isLoadingRuns } = useQuery({
+    queryKey: ["runs", "all"],
+    queryFn: () => getApiClient().listRuns({}),
+    enabled: open,
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    setQuery("");
+    setActiveIndex(0);
+    const frame = window.requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [open]);
+
+  const groups = useMemo<PaletteGroup[]>(() => {
+    const tokens = normalizeSearch(query)
+      .split(/\s+/)
+      .filter((t) => t.length > 0);
+
+    const runAction = (fn: () => void) => {
+      onOpenChange(false);
+      fn();
+    };
+
+    const navItems: PaletteItem[] = NAV_ITEMS.map(
+      (item): PaletteItem => ({
+        id: `nav-${item.to}`,
+        group: "navigation",
+        title: item.label,
+        subtitle: NAV_SUBTITLES[item.to],
+        monoCode: item.to,
+        icon: item.icon,
+        keywords: `${item.label} ${item.to} ${NAV_SUBTITLES[item.to]}`,
+        onSelect: () => runAction(() => void navigate({ to: item.to })),
+      }),
+    ).filter((it) => matchesTokens(it.keywords, tokens));
+
+    const workflowItems: PaletteItem[] = workflows
+      .map((wf): PaletteItem => {
+        const deptLabel = DEPARTMENT_LABELS[wf.department];
+        return {
+          id: `wf-${wf.id}`,
+          group: "workflows",
+          title: wf.name,
+          subtitle: wf.owner,
+          monoCode: wf.code,
+          departmentLabel: deptLabel,
+          workflowStatus: wf.status,
+          icon: Workflow,
+          keywords: `${wf.code} ${wf.name} ${deptLabel} ${wf.department} ${wf.owner} ${wf.description}`,
+          onSelect: () =>
+            runAction(() => void navigate({ to: "/flows/$id", params: { id: wf.id } })),
+        };
+      })
+      .filter((it) => matchesTokens(it.keywords, tokens));
+
+    const runItems: PaletteItem[] = runs
+      .map((run): PaletteItem => ({
+        id: `run-${run.id}`,
+        group: "runs",
+        title: run.reference,
+        subtitle: `${run.workflow_code} · ${run.workflow_name}`,
+        monoCode: run.id,
+        runStatus: run.status,
+        icon: Activity,
+        keywords: `${run.id} ${run.workflow_code} ${run.workflow_name} ${run.reference} ${run.pending_summary ?? ""}`,
+        onSelect: () =>
+          runAction(() => void navigate({ to: "/runs/$id", params: { id: run.id } })),
+      }))
+      .filter((it) => matchesTokens(it.keywords, tokens));
+
+    const allActionItems: PaletteItem[] = [
+      {
+        id: "action-reduce-transparency",
+        group: "actions",
+        title: "Alternar “Reduzir transparência”",
+        subtitle: reduceTransparency
+          ? "Atualmente ativado — voltar para Liquid Glass seletivo"
+          : "Atualmente desativado — converter vidro fosco em branco sólido",
+        actionBadge: reduceTransparency ? "Ativado" : "Desativado",
+        icon: reduceTransparency ? Eye : EyeOff,
+        keywords:
+          "reduzir transparencia acessibilidade visual vidro fosco liquid glass solido contraste tema",
+        onSelect: () =>
+          runAction(() => {
+            const next = !reduceTransparency;
+            setReduceTransparency(next);
+            toast.success(
+              next
+                ? "Reduzir transparência ativado — superfícies sólidas aplicadas."
+                : "Reduzir transparência desativado — Liquid Glass seletivo restaurado.",
+            );
+          }),
+      },
+      {
+        id: "action-new-workflow",
+        group: "actions",
+        title: "Nova automação",
+        subtitle: "Iniciar com o Assistente Vértice ou instanciar um template",
+        actionBadge: "Criar",
+        icon: PlusCircle,
+        keywords:
+          "nova automacao criar fluxo assistente template 3-way match anti-ruptura curva a",
+        onSelect: () => runAction(onOpenCreateWorkflow),
+      },
+    ];
+    const actionItems: PaletteItem[] = allActionItems.filter((it) =>
+      matchesTokens(it.keywords, tokens),
+    );
+
+    const allGroups: PaletteGroup[] = [
+      { id: "navigation", heading: "Navegação rápida", items: navItems },
+      { id: "workflows", heading: "Automações", items: workflowItems },
+      { id: "runs", heading: "Execuções", items: runItems },
+      { id: "actions", heading: "Ações rápidas", items: actionItems },
+    ];
+
+    return allGroups.filter((g) => g.items.length > 0);
+  }, [
+    query,
+    workflows,
+    runs,
+    reduceTransparency,
+    setReduceTransparency,
+    navigate,
+    onOpenChange,
+    onOpenCreateWorkflow,
+  ]);
+
+  const flatItems = useMemo(() => groups.flatMap((g) => g.items), [groups]);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query]);
+
+  useEffect(() => {
+    if (flatItems.length === 0) {
+      if (activeIndex !== 0) setActiveIndex(0);
+      return;
+    }
+    if (activeIndex >= flatItems.length) {
+      setActiveIndex(flatItems.length - 1);
+    }
+  }, [flatItems.length, activeIndex]);
+
+  const activeItem = flatItems[activeIndex];
+
+  useEffect(() => {
+    if (!open || !activeItem) return;
+    const el = itemRefs.current.get(activeItem.id);
+    el?.scrollIntoView?.({ block: "nearest" });
+  }, [open, activeItem]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (flatItems.length > 0) {
+        setActiveIndex((prev) => (prev + 1) % flatItems.length);
+      }
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (flatItems.length > 0) {
+        setActiveIndex((prev) => (prev - 1 + flatItems.length) % flatItems.length);
+      }
+      return;
+    }
+    if (e.key === "Home") {
+      e.preventDefault();
+      setActiveIndex(0);
+      return;
+    }
+    if (e.key === "End") {
+      e.preventDefault();
+      if (flatItems.length > 0) setActiveIndex(flatItems.length - 1);
+      return;
+    }
+    if (e.key === "Enter") {
+      if (activeItem) {
+        e.preventDefault();
+        activeItem.onSelect();
+      }
+    }
   };
-  const item =
-    "flex cursor-pointer items-center gap-3 rounded-control px-3 py-2.5 text-sm text-vt-graphite data-[selected=true]:bg-vt-orange-mist data-[selected=true]:text-vt-orange-deep";
+
+  let runningIndex = 0;
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="vt-scrim fixed inset-0 z-50 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+        <Dialog.Overlay
+          data-testid="command-palette-scrim"
+          className="vt-scrim vt-scrim-motion fixed inset-0 z-50"
+        />
         <Dialog.Content
-          aria-describedby={undefined}
-          className="vt-glass-popover fixed left-1/2 top-[18vh] z-50 w-[min(600px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden p-1.5 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+          aria-describedby="vt-command-palette-desc"
+          data-testid="command-palette-dialog"
+          className="vt-glass-popover vt-modal-panel fixed left-1/2 top-[14vh] z-50 flex max-h-[min(560px,72vh)] w-[min(640px,calc(100vw-32px))] -translate-x-1/2 flex-col overflow-hidden rounded-[22px] p-0 text-vt-graphite outline-none"
         >
-          <Dialog.Title className="sr-only">Paleta de comandos</Dialog.Title>
-          <Command label="Paleta de comandos" loop>
-            <div className="flex items-center gap-2 border-b border-vt-border-subtle px-3">
-              <Search aria-hidden className="size-4 text-vt-muted-text" />
-              <Command.Input
-                autoFocus
-                placeholder="Ir para página ou fluxo…"
-                className="h-12 w-full bg-transparent text-sm text-vt-graphite outline-none placeholder:text-vt-muted-text focus-visible:shadow-none focus-visible:outline-none"
-              />
-              <kbd className="rounded-md border border-vt-border px-1.5 font-mono text-[11px] text-vt-muted-text">esc</kbd>
+          <Dialog.Title className="sr-only">Busca rápida global</Dialog.Title>
+          <Dialog.Description id="vt-command-palette-desc" className="sr-only">
+            Navegue por telas, filtre automações por código, nome ou departamento, encontre execuções ou execute ações rápidas.
+          </Dialog.Description>
+
+          {/* Barra de busca */}
+          <div className="flex items-center gap-2.5 border-b border-vt-border-subtle px-4">
+            <Search aria-hidden className="size-4 shrink-0 text-vt-muted-text" />
+            <input
+              ref={inputRef}
+              type="text"
+              role="combobox"
+              aria-expanded={open}
+              aria-controls="vt-command-palette-list"
+              aria-activedescendant={activeItem ? `vt-cmd-item-${activeItem.id}` : undefined}
+              aria-autocomplete="list"
+              aria-label="Buscar navegação, automações, execuções e ações"
+              value={query}
+              onChange={(ev) => setQuery(ev.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Buscar telas, automações (AUTO-01), execuções (run_1040), NFe ou ações…"
+              className="h-[52px] w-full bg-transparent text-sm text-vt-graphite outline-none placeholder:text-vt-muted-text focus-visible:shadow-none focus-visible:outline-none"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  inputRef.current?.focus();
+                }}
+                aria-label="Limpar busca rápida"
+                className="flex size-7 shrink-0 items-center justify-center rounded-md text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite"
+              >
+                <X aria-hidden className="size-3.5" />
+              </button>
+            )}
+            <kbd className="hidden shrink-0 rounded-md border border-vt-border bg-vt-surface/80 px-1.5 py-0.5 font-mono text-[11px] text-vt-muted-text sm:inline-block">
+              Esc
+            </kbd>
+          </div>
+
+          {/* Lista agrupada */}
+          <div
+            id="vt-command-palette-list"
+            role="listbox"
+            aria-label="Resultados da busca rápida"
+            className="flex-1 overflow-y-auto p-2"
+          >
+            {groups.length === 0 ? (
+              <div className="px-4 py-10 text-center">
+                <p className="text-sm font-medium text-vt-graphite">Nenhum resultado encontrado</p>
+                <p className="mt-1 text-xs text-vt-muted-text">
+                  Tente buscar por código (ex.: AUTO-01), execução (run_1040), departamento ou fornecedor.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {groups.map((group) => {
+                  const headingId = `vt-cmd-group-${group.id}`;
+                  return (
+                    <div key={group.id} role="group" aria-labelledby={headingId}>
+                      <p
+                        id={headingId}
+                        className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text"
+                      >
+                        {group.heading}
+                      </p>
+                      <div className="space-y-0.5">
+                        {group.items.map((item) => {
+                          const flatIdx = runningIndex;
+                          runningIndex += 1;
+                          const isActive = flatIdx === activeIndex;
+                          const Icon = item.icon;
+                          return (
+                            <button
+                              key={item.id}
+                              id={`vt-cmd-item-${item.id}`}
+                              ref={(node) => {
+                                if (node) itemRefs.current.set(item.id, node);
+                                else itemRefs.current.delete(item.id);
+                              }}
+                              type="button"
+                              role="option"
+                              tabIndex={-1}
+                              aria-selected={isActive}
+                              data-selected={isActive ? "true" : "false"}
+                              data-testid={`command-item-${item.id}`}
+                              onMouseEnter={() => setActiveIndex(flatIdx)}
+                              onClick={item.onSelect}
+                              className={cn(
+                                "flex w-full items-center gap-3 rounded-control px-3 py-2.5 text-left text-sm transition-colors duration-100",
+                                isActive
+                                  ? "bg-vt-orange-mist text-vt-orange-deep ring-1 ring-vt-orange-deep/20"
+                                  : "text-vt-graphite hover:bg-vt-surface-hover/80",
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  "flex size-8 shrink-0 items-center justify-center rounded-[10px]",
+                                  isActive
+                                    ? "bg-vt-surface text-vt-orange-deep shadow-vt-xs"
+                                    : "bg-vt-surface-hover text-vt-muted-text",
+                                )}
+                              >
+                                <Icon aria-hidden className="size-4" />
+                              </span>
+
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2">
+                                  {item.monoCode && item.group !== "navigation" && (
+                                    <span
+                                      className={cn(
+                                        "shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold",
+                                        isActive
+                                          ? "bg-vt-surface text-vt-orange-deep"
+                                          : "bg-vt-surface-subtle text-vt-graphite border border-vt-border-subtle",
+                                      )}
+                                    >
+                                      {item.monoCode}
+                                    </span>
+                                  )}
+                                  <span className="truncate font-medium">{item.title}</span>
+                                </div>
+                                {item.subtitle && (
+                                  <p
+                                    className={cn(
+                                      "mt-0.5 truncate text-xs",
+                                      isActive ? "text-vt-orange-deep/80" : "text-vt-muted-text",
+                                    )}
+                                  >
+                                    {item.subtitle}
+                                  </p>
+                                )}
+                              </div>
+
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                {item.departmentLabel && (
+                                  <span className="hidden rounded-pill border border-vt-border-subtle bg-vt-surface px-2 py-0.5 text-[11px] font-medium text-vt-muted-text sm:inline-block">
+                                    {item.departmentLabel}
+                                  </span>
+                                )}
+                                {item.workflowStatus && (
+                                  <StatusBadge
+                                    kind="workflow"
+                                    value={item.workflowStatus}
+                                    className="px-2 text-[11px]"
+                                  />
+                                )}
+                                {item.runStatus && (
+                                  <StatusBadge
+                                    kind="run"
+                                    value={item.runStatus}
+                                    className="px-2 text-[11px]"
+                                  />
+                                )}
+                                {item.actionBadge && (
+                                  <span
+                                    className={cn(
+                                      "rounded-pill px-2 py-0.5 text-[11px] font-semibold",
+                                      isActive
+                                        ? "bg-vt-orange-deep text-vt-on-accent"
+                                        : "bg-vt-surface-hover text-vt-muted-text",
+                                    )}
+                                  >
+                                    {item.actionBadge}
+                                  </span>
+                                )}
+                                {item.group === "navigation" && item.monoCode && (
+                                  <span
+                                    className={cn(
+                                      "hidden font-mono text-[11px] sm:inline-block",
+                                      isActive ? "text-vt-orange-deep" : "text-vt-muted-text",
+                                    )}
+                                  >
+                                    {item.monoCode}
+                                  </span>
+                                )}
+                                {isActive && (
+                                  <ArrowRight aria-hidden className="size-3.5 shrink-0 text-vt-orange-deep" />
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Rodapé de atalhos e estado */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-vt-border-subtle px-4 py-2.5 text-[11px] text-vt-muted-text">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-1">
+                <kbd className="rounded border border-vt-border bg-vt-surface px-1 py-0.5 font-mono text-[10px]">
+                  ↑↓
+                </kbd>
+                Navegar
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <kbd className="inline-flex items-center rounded border border-vt-border bg-vt-surface px-1 py-0.5 font-mono text-[10px]">
+                  <CornerDownLeft aria-hidden className="size-2.5" />
+                </kbd>
+                Selecionar
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <kbd className="rounded border border-vt-border bg-vt-surface px-1 py-0.5 font-mono text-[10px]">
+                  Esc
+                </kbd>
+                Fechar
+              </span>
             </div>
-            <Command.List className="max-h-[360px] overflow-y-auto p-1.5">
-              <Command.Empty className="px-3 py-6 text-center text-sm text-vt-muted-text">Nada encontrado.</Command.Empty>
-              <Command.Group heading="Navegação" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-caps [&_[cmdk-group-heading]]:text-vt-muted-text">
-                {NAV_ITEMS.map((n) => (
-                  <Command.Item key={n.to} value={n.label} onSelect={() => go(() => navigate({ to: n.to }))} className={item}>
-                    <n.icon aria-hidden className="size-4" /> {n.label}
-                  </Command.Item>
-                ))}
-              </Command.Group>
-              {flows.length > 0 && (
-                <Command.Group heading="Automações" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-caps [&_[cmdk-group-heading]]:text-vt-muted-text">
-                  {flows.map((f) => (
-                    <Command.Item
-                      key={f.id}
-                      value={`${f.code} ${f.name}`}
-                      onSelect={() => go(() => navigate({ to: "/flows/$id", params: { id: f.id } }))}
-                      className={item}
-                    >
-                      <Workflow aria-hidden className="size-4 shrink-0" />
-                      <span className="font-mono text-xs">{f.code}</span>
-                      <span className="truncate">{f.name}</span>
-                    </Command.Item>
-                  ))}
-                </Command.Group>
+
+            <div className="flex items-center gap-2">
+              {(isLoadingWorkflows || isLoadingRuns) && (
+                <span>Sincronizando…</span>
               )}
-            </Command.List>
-          </Command>
+              <span className="vt-num font-medium">
+                {flatItems.length} {flatItems.length === 1 ? "item" : "itens"}
+              </span>
+              {isMockMode && (
+                <span className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2 py-0.5 text-[10px] font-semibold text-vt-warning">
+                  <FlaskConical aria-hidden className="size-2.5" />
+                  Mocks Locais
+                </span>
+              )}
+            </div>
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

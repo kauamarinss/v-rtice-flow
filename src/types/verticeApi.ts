@@ -480,6 +480,29 @@ export interface OperationsOverview {
   queue: OperationalQueueItem[];
 }
 
+export interface PrototypeStoreCounts {
+  workflows: number;
+  runs: number;
+  pending_approvals: number;
+  open_quarantines: number;
+  uncertain_external_ops: number;
+}
+
+export interface PrototypeSnapshot {
+  mock_prototype: true;
+  schema_version: string;
+  storage_key: string;
+  exported_at: IsoDateTime;
+  counts: PrototypeStoreCounts;
+  data: {
+    workflows: WorkflowDetail[];
+    runs: RunDetail[];
+    approvals: Approval[];
+    quarantine: QuarantineRecord[];
+    external_ops: ExternalOp[];
+  };
+}
+
 export interface IVerticeApiClient {
   readonly isMockMode: boolean;
   listWorkflows(): Promise<WorkflowSummary[]>;
@@ -502,4 +525,6 @@ export interface IVerticeApiClient {
   getQuarantine(id: string): Promise<QuarantineRecord>;
   resolveQuarantine(id: string, req: ResolveQuarantineRequest): Promise<QuarantineRecord>;
   getOperationsOverview(period: OverviewPeriod): Promise<OperationsOverview>;
+  exportPrototypeSnapshot(): Promise<PrototypeSnapshot>;
+  resetPrototypeStore(): Promise<void>;
 }
