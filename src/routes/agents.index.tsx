@@ -1,0 +1,546 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import {
+  ArrowUpRight,
+  Bot,
+  Copy,
+  Cpu,
+  FlaskConical,
+  LayoutGrid,
+  List,
+  Network,
+  RotateCcw,
+  Search,
+  Share2,
+  Workflow,
+  Wrench,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { CreateAgentModal } from "@/components/vt/agents/CreateAgentModal";
+import { EmptyState } from "@/components/vt/EmptyState";
+import { PageHeader } from "@/components/vt/PageHeader";
+import { useOptionalSession } from "@/components/vt/session";
+import { StatusBadge } from "@/components/vt/StatusBadge";
+import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
+import {
+  AGENT_ROLE_KIND_LABELS,
+  AGENT_SHARE_SCOPE_LABELS,
+  formatTemperatureTenths,
+} from "@/lib/ai";
+import { formatDateTime } from "@/lib/format";
+import { getApiClient, isMockMode } from "@/services/apiClient";
+import type { AgentEntity, AiProviderConfig } from "@/types/verticeApi";
+
+export const Route = createFileRoute("/agents/")({
+  head: () => ({
+    meta: [
+      { title: "Agentes de IA — Vértice" },
+      {
+        name: "description",
+        content:
+          "Estúdio corporativo de agentes especialistas, coordenadores multi-agente, ferramentas e playground simulado.",
+      },
+      { property: "og:title", content: "Agentes de IA — Vértice" },
+      {
+        property: "og:description",
+        content:
+          "Estúdio corporativo de agentes especialistas, coordenadores multi-agente, ferramentas e playground simulado.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: AgentsPage,
+});
+
+type AgentFilter = "all" | "specialist" | "coordinator" | "active" | "draft";
+type ViewMode = "grid" | "list";
+
+function matchesAgentSearch(agent: AgentEntity, rawQuery: string): boolean {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return true;
+  return (
+    agent.code.toLowerCase().includes(q) ||
+    agent.name.toLowerCase().includes(q) ||
+    agent.description.toLowerCase().includes(q) ||
+    agent.department_label.toLowerCase().includes(q) ||
+    agent.instructions.toLowerCase().includes(q)
+  );
+}
+
+function resolveAgentModelLabel(
+  agent: AgentEntity,
+  providers: readonly AiProviderConfig[],
+): string {
+  if (!agent.provider_id && !agent.model_id) {
+    const def = providers.find((p) => p.is_default_provider);
+    return def
+      ? `Padrão da org (${def.display_name} · ${def.default_model_id})`
+      : "Padrão da organização";
+  }
+  const prov = providers.find((p) => p.id === agent.provider_id);
+  const modelObj = prov?.available_models.find((m) => m.id === agent.model_id);
+  if (prov) {
+    return `${prov.display_name} · ${modelObj?.label ?? agent.model_id ?? prov.default_model_id}`;
+  }
+  return agent.model_id ?? "Padrão da organização";
+}
+
+export function AgentsPage() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filter, setFilter] = useState<AgentFilter>("all");
+  const [viewMode, setViewMode] = useState<ViewMode>("grid");
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+
+  const { data: agents = [], isLoading } = useQuery({
+    queryKey: ["agents", activeOrgId],
+    queryFn: () => getApiClient().listAgents(),
+    placeholderData: (prev) => prev,
+  });
+
+  const { data: aiProviders = [] } = useQuery({
+    queryKey: ["ai-providers", activeOrgId],
+    queryFn: () => getApiClient().listAiProviders(),
+    placeholderData: (prev) => prev,
+  });
+
+  const duplicateMutation = useMutation({
+    mutationFn: (agentId: string) => getApiClient().duplicateAgent(agentId),
+    onSuccess: (duplicated) => {
+      void qc.invalidateQueries({ queryKey: ["agents"] });
+      toast.success(
+        `${duplicated.code} · "${duplicated.name}" duplicado em rascunho${isMockMode ? " (simulação local)" : ""}`,
+      );
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Não foi possível duplicar o agente.");
+    },
+  });
+
+  const visibleAgents = useMemo(
+    () => agents.filter((a) => a.status !== "archived"),
+    [agents],
+  );
+
+  const filterCounts = useMemo(() => {
+    const base = visibleAgents.filter((a) => matchesAgentSearch(a, searchQuery));
+    return {
+      all: base.length,
+      specialist: base.filter((a) => a.role_kind === "specialist").length,
+      coordinator: base.filter((a) => a.role_kind === "coordinator").length,
+      active: base.filter((a) => a.status === "active").length,
+      draft: base.filter((a) => a.status === "draft").length,
+    };
+  }, [visibleAgents, searchQuery]);
+
+  const filteredAgents = useMemo(
+    () =>
+      visibleAgents.filter((a) => {
+        if (!matchesAgentSearch(a, searchQuery)) return false;
+        if (filter === "specialist") return a.role_kind === "specialist";
+        if (filter === "coordinator") return a.role_kind === "coordinator";
+        if (filter === "active") return a.status === "active";
+        if (filter === "draft") return a.status === "draft";
+        return true;
+      }),
+    [visibleAgents, searchQuery, filter],
+  );
+
+  const hasActiveFilters = searchQuery.trim() !== "" || filter !== "all";
+
+  const clearFilters = () => {
+    setSearchQuery("");
+    setFilter("all");
+  };
+
+  const openStudio = (agentId: string) => {
+    void navigate({ to: "/agents/$id", params: { id: agentId } });
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Agentes de IA"
+        description="Crie agentes especialistas e coordenadores multi-agente com provedores BYOK, ferramentas governadas e Playground simulado."
+        actions={
+          <div className="flex flex-wrap items-center gap-2.5">
+            {isMockMode && (
+              <span
+                data-testid="agents-prototype-badge"
+                className="inline-flex items-center gap-1.5 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-1 text-xs font-semibold text-vt-warning"
+              >
+                <FlaskConical aria-hidden className="size-3.5" />
+                Modo Protótipo (Mocks Locais)
+              </span>
+            )}
+            <VtButton
+              variant="primary"
+              data-testid="new-agent-btn"
+              onClick={() => setCreateModalOpen(true)}
+            >
+              + Novo agente
+            </VtButton>
+          </div>
+        }
+      />
+
+      {/* Filtros e alternador Grade | Lista */}
+      <section aria-label="Filtros de agentes de IA" className="mb-6 space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-[240px] flex-1 sm:max-w-md">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(ev) => setSearchQuery(ev.target.value)}
+              aria-label="Buscar agentes de IA"
+              placeholder="Buscar por nome, código, área ou instrução…"
+              className="h-10 w-full rounded-control border border-vt-border-control bg-vt-surface pl-10 pr-9 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Limpar busca de agentes"
+                className="absolute right-2.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite"
+              >
+                <X aria-hidden className="size-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="ml-auto">
+            <SegmentedControl
+              ariaLabel="Alternar visualização de agentes"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { value: "grid", label: "Grade", icon: LayoutGrid },
+                { value: "list", label: "Lista", icon: List },
+              ]}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="max-w-full overflow-x-auto">
+            <SegmentedControl
+              ariaLabel="Filtrar agentes por tipo ou status"
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: "all", label: "Todos", badge: filterCounts.all },
+                { value: "specialist", label: "Especialistas", badge: filterCounts.specialist },
+                { value: "coordinator", label: "Coordenadores", badge: filterCounts.coordinator },
+                { value: "active", label: "Ativos", badge: filterCounts.active },
+                { value: "draft", label: "Rascunhos", badge: filterCounts.draft },
+              ]}
+            />
+          </div>
+
+          {hasActiveFilters && (
+            <VtButton variant="ghost" size="sm" onClick={clearFilters}>
+              <RotateCcw aria-hidden className="size-3.5" />
+              Limpar filtros
+            </VtButton>
+          )}
+        </div>
+      </section>
+
+      {isLoading ? (
+        <OpaqueSurface>
+          <p className="text-sm text-vt-muted-text">Carregando biblioteca de agentes de IA…</p>
+        </OpaqueSurface>
+      ) : filteredAgents.length === 0 ? (
+        <OpaqueSurface>
+          <EmptyState
+            icon={Bot}
+            title="Nenhum agente encontrado"
+            description={
+              hasActiveFilters
+                ? "Nenhum agente corresponde aos filtros ou termo de busca aplicados."
+                : "Crie seu primeiro agente especialista ou coordenador multi-agente para esta organização."
+            }
+            action={
+              hasActiveFilters ? (
+                <VtButton variant="secondary" size="sm" onClick={clearFilters}>
+                  Limpar filtros
+                </VtButton>
+              ) : (
+                <VtButton variant="secondary" size="sm" onClick={() => setCreateModalOpen(true)}>
+                  Criar primeiro agente
+                </VtButton>
+              )
+            }
+          />
+        </OpaqueSurface>
+      ) : viewMode === "grid" ? (
+        <div
+          data-testid="agents-grid-view"
+          className="grid grid-cols-1 gap-[18px] md:grid-cols-2 xl:grid-cols-3"
+        >
+          {filteredAgents.map((agent) => (
+            <AgentCard
+              key={agent.id}
+              agent={agent}
+              modelLabel={resolveAgentModelLabel(agent, aiProviders)}
+              isDuplicating={duplicateMutation.isPending && duplicateMutation.variables === agent.id}
+              onOpenStudio={() => openStudio(agent.id)}
+              onDuplicate={() => duplicateMutation.mutate(agent.id)}
+            />
+          ))}
+        </div>
+      ) : (
+        <OpaqueSurface variant="table" data-testid="agents-list-view">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[940px] text-sm">
+              <thead className="bg-vt-surface-subtle text-left text-xs uppercase tracking-caps text-vt-muted-text">
+                <tr>
+                  <th className="px-6 py-3 font-semibold">Agente</th>
+                  <th className="px-4 py-3 font-semibold">Papel</th>
+                  <th className="px-4 py-3 font-semibold">Status &amp; Rev.</th>
+                  <th className="px-4 py-3 font-semibold">Provedor / Modelo</th>
+                  <th className="px-4 py-3 font-semibold">Capacidades</th>
+                  <th className="px-6 py-3 text-right font-semibold">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-vt-border-subtle bg-vt-surface">
+                {filteredAgents.map((agent) => (
+                  <AgentListRow
+                    key={agent.id}
+                    agent={agent}
+                    modelLabel={resolveAgentModelLabel(agent, aiProviders)}
+                    isDuplicating={
+                      duplicateMutation.isPending && duplicateMutation.variables === agent.id
+                    }
+                    onOpenStudio={() => openStudio(agent.id)}
+                    onDuplicate={() => duplicateMutation.mutate(agent.id)}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </OpaqueSurface>
+      )}
+
+      <CreateAgentModal
+        open={createModalOpen}
+        onOpenChange={setCreateModalOpen}
+        onCreated={(created) => openStudio(created.id)}
+      />
+    </>
+  );
+}
+
+function AgentRoleBadge({ roleKind }: { roleKind: AgentEntity["role_kind"] }) {
+  const Icon = roleKind === "coordinator" ? Network : Bot;
+  return (
+    <span className="inline-flex items-center gap-1 rounded-pill bg-vt-ai-bg px-2.5 py-0.5 text-xs font-semibold text-vt-ai">
+      <Icon aria-hidden className="size-3.5" />
+      {AGENT_ROLE_KIND_LABELS[roleKind]}
+    </span>
+  );
+}
+
+function AgentCard({
+  agent,
+  modelLabel,
+  isDuplicating,
+  onOpenStudio,
+  onDuplicate,
+}: {
+  agent: AgentEntity;
+  modelLabel: string;
+  isDuplicating: boolean;
+  onOpenStudio: () => void;
+  onDuplicate: () => void;
+}) {
+  return (
+    <OpaqueSurface
+      variant="card"
+      interactive
+      data-testid={`agent-card-${agent.id}`}
+      className="flex flex-col justify-between gap-4"
+    >
+      <div className="space-y-3">
+        {/* Topo: badge semântico IA (#6941A5 / #F3EEFB) + código mono + StatusBadge */}
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <AgentRoleBadge roleKind={agent.role_kind} />
+            <span className="font-mono text-xs font-medium text-vt-muted-text">{agent.code}</span>
+          </div>
+          <StatusBadge kind="agent_status" value={agent.status} />
+        </div>
+
+        {/* Título, descrição e metadados */}
+        <div>
+          <h2 className="font-brand text-[17px] font-bold leading-snug tracking-h3 text-vt-graphite">
+            <Link
+              to="/agents/$id"
+              params={{ id: agent.id }}
+              className="transition-colors hover:text-vt-orange-deep"
+            >
+              {agent.name}
+            </Link>
+          </h2>
+          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-vt-muted-text">
+            {agent.description}
+          </p>
+          <p className="mt-1.5 text-[11px] text-vt-muted-text">
+            {agent.department_label} · r{agent.revision} · Atualizado em{" "}
+            <span className="vt-num">{formatDateTime(agent.updated_at)}</span>
+          </p>
+        </div>
+
+        {/* Bloco interno concêntrico (14px): provedor/modelo + ferramentas + sub-agentes */}
+        <div className="space-y-2.5 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 text-vt-muted-text">
+              <Cpu aria-hidden className="size-3.5 shrink-0" />
+              Modelo
+            </span>
+            <span className="truncate font-medium text-vt-graphite" title={modelLabel}>
+              {modelLabel}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="vt-num inline-flex items-center gap-1 rounded-pill border border-vt-border-subtle bg-vt-surface px-2.5 py-0.5 text-[11px] font-semibold text-vt-graphite">
+              <Wrench aria-hidden className="size-3 text-vt-muted-text" />
+              {agent.tool_bindings.length}{" "}
+              {agent.tool_bindings.length === 1 ? "ferramenta" : "ferramentas"}
+            </span>
+
+            {agent.role_kind === "coordinator" && (
+              <span className="vt-num inline-flex items-center gap-1 rounded-pill bg-vt-ai-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-ai">
+                <Network aria-hidden className="size-3" />
+                {agent.delegated_agent_ids.length}{" "}
+                {agent.delegated_agent_ids.length === 1 ? "sub-agente" : "sub-agentes"}
+              </span>
+            )}
+
+            {agent.used_in_workflow_ids.length > 0 && (
+              <span className="vt-num inline-flex items-center gap-1 rounded-pill border border-vt-border-subtle bg-vt-surface px-2 py-0.5 text-[11px] font-medium text-vt-muted-text">
+                <Workflow aria-hidden className="size-3" />
+                {agent.used_in_workflow_ids.length}{" "}
+                {agent.used_in_workflow_ids.length === 1 ? "fluxo" : "fluxos"}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Compartilhamento + ações */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2 text-[11px] text-vt-muted-text">
+          <span className="inline-flex items-center gap-1">
+            <Share2 aria-hidden className="size-3" />
+            {AGENT_SHARE_SCOPE_LABELS[agent.shared_with]}
+          </span>
+          <span className="vt-num font-mono">
+            Temp. {formatTemperatureTenths(agent.temperature_tenths)}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 border-t border-vt-border-subtle pt-3">
+          <VtButton size="sm" variant="ghost" onClick={onDuplicate} disabled={isDuplicating}>
+            <Copy aria-hidden className="size-3.5" />
+            Duplicar
+          </VtButton>
+          <VtButton size="sm" variant="secondary" onClick={onOpenStudio}>
+            Abrir estúdio
+            <ArrowUpRight aria-hidden className="size-3.5" />
+          </VtButton>
+        </div>
+      </div>
+    </OpaqueSurface>
+  );
+}
+
+function AgentListRow({
+  agent,
+  modelLabel,
+  isDuplicating,
+  onOpenStudio,
+  onDuplicate,
+}: {
+  agent: AgentEntity;
+  modelLabel: string;
+  isDuplicating: boolean;
+  onOpenStudio: () => void;
+  onDuplicate: () => void;
+}) {
+  return (
+    <tr className="transition-colors hover:bg-vt-surface-subtle/70">
+      <td className="px-6 py-4">
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-xs font-medium text-vt-muted-text">{agent.code}</span>
+          <span className="text-xs text-vt-muted-text">· {agent.department_label}</span>
+        </div>
+        <Link
+          to="/agents/$id"
+          params={{ id: agent.id }}
+          className="mt-0.5 inline-block font-semibold text-vt-graphite hover:text-vt-orange-deep"
+        >
+          {agent.name}
+        </Link>
+        <p className="text-[11px] text-vt-muted-text">
+          {AGENT_SHARE_SCOPE_LABELS[agent.shared_with]}
+        </p>
+      </td>
+      <td className="px-4 py-4">
+        <AgentRoleBadge roleKind={agent.role_kind} />
+      </td>
+      <td className="px-4 py-4">
+        <div className="flex flex-col items-start gap-1">
+          <StatusBadge kind="agent_status" value={agent.status} />
+          <span className="vt-num font-mono text-[11px] text-vt-muted-text">
+            r{agent.revision} · {agent.versions.length} ver.
+          </span>
+        </div>
+      </td>
+      <td className="px-4 py-4 text-xs text-vt-graphite">
+        <p className="font-medium">{modelLabel}</p>
+        <p className="vt-num font-mono text-[11px] text-vt-muted-text">
+          Temp. {formatTemperatureTenths(agent.temperature_tenths)}
+        </p>
+      </td>
+      <td className="px-4 py-4">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="vt-num inline-flex items-center gap-1 rounded-pill border border-vt-border-subtle bg-vt-surface px-2.5 py-0.5 text-[11px] font-semibold text-vt-graphite">
+            <Wrench aria-hidden className="size-3 text-vt-muted-text" />
+            {agent.tool_bindings.length}
+          </span>
+          {agent.role_kind === "coordinator" && (
+            <span className="vt-num inline-flex items-center gap-1 rounded-pill bg-vt-ai-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-ai">
+              <Network aria-hidden className="size-3" />
+              {agent.delegated_agent_ids.length} sub
+            </span>
+          )}
+        </div>
+      </td>
+      <td className="whitespace-nowrap px-6 py-4 text-right">
+        <div className="inline-flex items-center gap-1.5">
+          <VtButton size="sm" variant="ghost" onClick={onDuplicate} disabled={isDuplicating}>
+            <Copy aria-hidden className="size-3.5" />
+            Duplicar
+          </VtButton>
+          <VtButton size="sm" variant="secondary" onClick={onOpenStudio}>
+            Abrir estúdio
+            <ArrowUpRight aria-hidden className="size-3.5" />
+          </VtButton>
+        </div>
+      </td>
+    </tr>
+  );
+}

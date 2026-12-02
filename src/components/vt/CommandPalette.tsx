@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowRight,
+  Bot,
   Building2,
   CornerDownLeft,
   Cpu,
@@ -14,6 +15,7 @@ import {
   KeyRound,
   Link2,
   Lock,
+  Network,
   PlusCircle,
   Search,
   Workflow,
@@ -23,7 +25,11 @@ import {
 import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { StatusBadge } from "@/components/vt/StatusBadge";
-import { AI_PROVIDER_KIND_LABELS, VARIABLE_ENVIRONMENT_LABELS } from "@/lib/ai";
+import {
+  AGENT_ROLE_KIND_LABELS,
+  AI_PROVIDER_KIND_LABELS,
+  VARIABLE_ENVIRONMENT_LABELS,
+} from "@/lib/ai";
 import { DEPARTMENT_LABELS } from "@/lib/format";
 import {
   CONNECTOR_AVAILABILITY_LABELS,
@@ -36,6 +42,7 @@ import { NAV_ITEMS } from "./nav";
 import { usePreferences } from "./preferences";
 import { useOptionalSession } from "./session";
 import type {
+  AgentStatus,
   AiProviderStatus,
   ConnectionStatus,
   ConnectorAvailability,
@@ -53,6 +60,7 @@ export interface CommandPaletteProps {
 type PaletteGroupId =
   | "navigation"
   | "workflows"
+  | "agents"
   | "runs"
   | "ai_providers"
   | "variables"
@@ -69,6 +77,7 @@ interface PaletteItem {
   monoCode?: string;
   departmentLabel?: string;
   workflowStatus?: WorkflowSummary["status"];
+  agentStatus?: AgentStatus;
   runStatus?: RunSummary["status"];
   connectorAvailability?: ConnectorAvailability;
   connectionStatus?: ConnectionStatus;
@@ -104,6 +113,7 @@ const NAV_SUBTITLES: Record<(typeof NAV_ITEMS)[number]["to"], string> = {
   "/inbox": "Fila de aprovações, quarentena e reconciliação",
   "/flows": "Biblioteca de automações híbridas",
   "/runs": "Histórico operacional e trilha auditável",
+  "/agents": "Estúdio de agentes especialistas, coordenadores e playground",
   "/integrations": "Catálogo de conectores e contas conectadas",
   "/ai-providers": "Central BYOK de provedores, modelos e política de fallback",
   "/variables": "Cofre de variáveis compartilhadas e segredos por ambiente",
@@ -160,6 +170,12 @@ export function CommandPalette({
   const { data: variables = [] } = useQuery({
     queryKey: ["variables", activeOrgId, "all"],
     queryFn: () => getApiClient().listVariables(),
+    enabled: open,
+  });
+
+  const { data: agents = [] } = useQuery({
+    queryKey: ["agents", activeOrgId],
+    queryFn: () => getApiClient().listAgents(),
     enabled: open,
   });
 
@@ -290,6 +306,8 @@ export function CommandPalette({
                   void navigate({ to: "/flows" });
                 } else if (pathname.startsWith("/runs/") && pathname !== "/runs/") {
                   void navigate({ to: "/runs" });
+                } else if (pathname.startsWith("/agents/") && pathname !== "/agents/") {
+                  void navigate({ to: "/agents" });
                 }
                 toast.success(`Organização ativa alterada para ${org.name}.`);
               });
@@ -384,9 +402,30 @@ export function CommandPalette({
       })
       .filter((it) => matchesTokens(it.keywords, tokens));
 
+    const agentItems: PaletteItem[] = agents
+      .filter((a) => a.status !== "archived")
+      .map((agent): PaletteItem => {
+        const roleLabel = AGENT_ROLE_KIND_LABELS[agent.role_kind];
+        return {
+          id: `agent-${agent.id}`,
+          group: "agents",
+          title: agent.name,
+          subtitle: `${roleLabel} · ${agent.department_label} · ${agent.tool_bindings.length} ferramenta(s)`,
+          monoCode: agent.code,
+          agentStatus: agent.status,
+          actionBadge: roleLabel,
+          icon: agent.role_kind === "coordinator" ? Network : Bot,
+          keywords: `agente ia estudio playground ${agent.code} ${agent.name} ${roleLabel} ${agent.department_label} ${agent.description}`,
+          onSelect: () =>
+            runAction(() => void navigate({ to: "/agents/$id", params: { id: agent.id } })),
+        };
+      })
+      .filter((it) => matchesTokens(it.keywords, tokens));
+
     const allGroups: PaletteGroup[] = [
       { id: "navigation", heading: "Navegação rápida", items: navItems },
       { id: "workflows", heading: "Automações", items: workflowItems },
+      { id: "agents", heading: "Agentes de IA", items: agentItems },
       { id: "runs", heading: "Execuções", items: runItems },
       { id: "ai_providers", heading: "Provedores de IA (BYOK)", items: aiProviderItems },
       { id: "variables", heading: "Variáveis e segredos", items: variableItems },
@@ -400,6 +439,7 @@ export function CommandPalette({
   }, [
     query,
     workflows,
+    agents,
     runs,
     connectors,
     connections,
@@ -632,6 +672,13 @@ export function CommandPalette({
                                   <StatusBadge
                                     kind="workflow"
                                     value={item.workflowStatus}
+                                    className="px-2 text-[11px]"
+                                  />
+                                )}
+                                {item.agentStatus && (
+                                  <StatusBadge
+                                    kind="agent_status"
+                                    value={item.agentStatus}
                                     className="px-2 text-[11px]"
                                   />
                                 )}

@@ -1,5 +1,7 @@
 import type {
   AddAiProviderKeyRequest,
+  AgentEntity,
+  AgentPlaygroundMessage,
   AiFallbackPolicy,
   AiKeyFormatValidationResult,
   AiProviderConfig,
@@ -8,6 +10,7 @@ import type {
   ConnectionUsageLog,
   ConnectorConnection,
   ConnectorDefinition,
+  CreateAgentRequest,
   CreateConnectionRequest,
   CreateWorkflowRequest,
   DecideApprovalRequest,
@@ -30,6 +33,7 @@ import type {
   SessionState,
   StartRunRequest,
   TransitionWorkflowStatusRequest,
+  UpdateAgentRequest,
   UpdateConnectionRequest,
   UpsertAiProviderRequest,
   UpsertVariableRequest,
@@ -95,11 +99,18 @@ import {
 } from "./mock/integrations";
 import {
   addAiProviderKeyOp,
+  createAgentOp,
+  duplicateAgentOp,
+  getAgentOp,
   getAiFallbackPolicyOp,
+  listAgentsOp,
   listAiProvidersOp,
+  restoreAgentVersionOp,
   revokeAiProviderKeyOp,
+  runAgentPlaygroundDemoOp,
   saveAiFallbackPolicyOp,
   setDefaultAiModelOp,
+  updateAgentOp,
   upsertAiProviderOp,
   validateAiKeyFormatDemoOp,
 } from "./mock/ai";
@@ -459,6 +470,55 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     const store = this.repo.load();
     deleteVariableOp(store, id);
     this.repo.save(store);
+  }
+
+  /* ── Estúdio de Agentes de IA & Orquestração Multi-Agente (LV-11) ──────── */
+
+  async listAgents(): Promise<AgentEntity[]> {
+    await this.tick();
+    return listAgentsOp(this.repo.load());
+  }
+
+  async getAgent(id: string): Promise<AgentEntity> {
+    await this.tick();
+    return getAgentOp(this.repo.load(), id);
+  }
+
+  async createAgent(req: CreateAgentRequest): Promise<AgentEntity> {
+    await this.tick();
+    const store = this.repo.load();
+    const created = createAgentOp(store, req);
+    this.repo.save(store);
+    return created;
+  }
+
+  async updateAgent(id: string, req: UpdateAgentRequest): Promise<AgentEntity> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = updateAgentOp(store, id, req);
+    this.repo.save(store);
+    return updated;
+  }
+
+  async duplicateAgent(id: string): Promise<AgentEntity> {
+    await this.tick();
+    const store = this.repo.load();
+    const duplicated = duplicateAgentOp(store, id);
+    this.repo.save(store);
+    return duplicated;
+  }
+
+  async restoreAgentVersion(id: string, version: number): Promise<AgentEntity> {
+    await this.tick();
+    const store = this.repo.load();
+    const restored = restoreAgentVersionOp(store, id, version);
+    this.repo.save(store);
+    return restored;
+  }
+
+  async runAgentPlaygroundDemo(id: string, prompt: string): Promise<AgentPlaygroundMessage> {
+    await this.tick();
+    return runAgentPlaygroundDemoOp(this.repo.load(), id, prompt);
   }
 
   /* ── Visão Executiva & Snapshot ────────────────────────────────────────── */

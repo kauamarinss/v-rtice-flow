@@ -1,5 +1,10 @@
 import { formatTenths } from "@/lib/format";
 import type {
+  AgentRoleKind,
+  AgentShareScope,
+  AgentStatus,
+  AgentTone,
+  AgentToolPermissionMode,
   AiApiKeyScope,
   AiFallbackTrigger,
   AiProviderKind,
@@ -161,4 +166,76 @@ export function centsToBrlInput(cents: number | null | undefined): string {
   const whole = abs / 100n;
   const frac = String(abs % 100n).padStart(2, "0");
   return `${whole.toString()},${frac}`;
+}
+
+/* ── Metadados e formatadores do Estúdio de Agentes (LV-11) ──────────────── */
+
+export const AGENT_ROLE_KIND_LABELS: Record<AgentRoleKind, string> = {
+  specialist: "Especialista",
+  coordinator: "Coordenador",
+};
+
+export const AGENT_ROLE_KIND_DESCRIPTIONS: Record<AgentRoleKind, string> = {
+  specialist:
+    "Executa análises focadas em um domínio específico usando ferramentas autorizadas e saída estruturada.",
+  coordinator:
+    "Orquestra agentes especialistas da mesma organização, consolida evidências e governa escalonamentos.",
+};
+
+export const AGENT_STATUS_LABELS: Record<AgentStatus, string> = {
+  draft: "Rascunho",
+  shadow: "Modo sombra",
+  active: "Ativo",
+  archived: "Arquivado",
+};
+
+export const AGENT_TONE_ORDER: readonly AgentTone[] = [
+  "formal_audit",
+  "analytical_direct",
+  "consultative",
+  "operational_concise",
+];
+
+export const AGENT_TONE_LABELS: Record<AgentTone, string> = {
+  formal_audit: "Auditoria formal",
+  analytical_direct: "Analítico direto",
+  consultative: "Consultivo executivo",
+  operational_concise: "Operacional conciso",
+};
+
+export const AGENT_TONE_DESCRIPTIONS: Record<AgentTone, string> = {
+  formal_audit: "Linguagem técnica de controladoria, rastreável por chave fiscal, cláusula e evidência.",
+  analytical_direct: "Respostas objetivas centradas em desvios numéricos, causas-raiz e prioridade.",
+  consultative: "Síntese executiva com recomendações graduadas, riscos e opções de decisão.",
+  operational_concise: "Instruções curtas orientadas a fila operacional e checklists imediatos.",
+};
+
+export const AGENT_TOOL_PERMISSION_ORDER: readonly AgentToolPermissionMode[] = [
+  "read_only",
+  "propose_with_approval",
+  "execute_governed",
+];
+
+export const AGENT_TOOL_PERMISSION_LABELS: Record<AgentToolPermissionMode, string> = {
+  read_only: "Somente leitura",
+  propose_with_approval: "Propor com aprovação humana",
+  execute_governed: "Execução governada",
+};
+
+export const AGENT_SHARE_SCOPE_ORDER: readonly AgentShareScope[] = [
+  "organization",
+  "department_only",
+  "private_owner",
+];
+
+export const AGENT_SHARE_SCOPE_LABELS: Record<AgentShareScope, string> = {
+  organization: "Toda a organização",
+  department_only: "Somente departamento",
+  private_owner: "Privado (criador)",
+};
+
+/** Formata temperatura inteira em décimos (`0..10` -> `"0,0"` a `"1,0"`) sem float. */
+export function formatTemperatureTenths(tenths: number): string {
+  const clamped = Math.max(0, Math.min(10, Math.trunc(tenths)));
+  return formatTenths(clamped);
 }

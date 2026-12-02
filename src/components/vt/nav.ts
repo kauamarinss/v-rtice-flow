@@ -1,5 +1,6 @@
 import {
   Activity,
+  Bot,
   Cpu,
   Inbox,
   KeyRound,
@@ -13,6 +14,7 @@ export type NavRoutePath =
   | "/inbox"
   | "/flows"
   | "/runs"
+  | "/agents"
   | "/integrations"
   | "/ai-providers"
   | "/variables"
@@ -43,7 +45,10 @@ export const NAV_SECTIONS: readonly NavSection[] = [
   {
     id: "ecosystem",
     label: "Construção & Ecossistema",
-    items: [{ to: "/integrations", label: "Integrações", icon: Plug }],
+    items: [
+      { to: "/agents", label: "Agentes de IA", icon: Bot },
+      { to: "/integrations", label: "Integrações", icon: Plug },
+    ],
   },
   {
     id: "organization",

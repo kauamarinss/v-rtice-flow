@@ -123,3 +123,136 @@ export interface SaveAiFallbackPolicyRequest {
   trigger_on: AiFallbackTrigger[];
   ordered_chain: AiFallbackChainEntry[];
 }
+
+/* ── Estúdio de Agentes de IA & Orquestração Multi-Agente (Etapa 11 / PROMPT-LV-11) ── */
+
+export type AgentRoleKind = "specialist" | "coordinator";
+
+export type AgentStatus = "draft" | "shadow" | "active" | "archived";
+
+export type AgentTone =
+  | "formal_audit"
+  | "analytical_direct"
+  | "consultative"
+  | "operational_concise";
+
+export type AgentToolPermissionMode =
+  | "read_only"
+  | "propose_with_approval"
+  | "execute_governed";
+
+export type AgentShareScope = "organization" | "department_only" | "private_owner";
+
+export interface AgentToolBinding {
+  connection_id: string;
+  connector_slug: string;
+  capability_key: string;
+  permission_mode: AgentToolPermissionMode;
+}
+
+export interface AgentMemoryConfig {
+  short_term_window_messages: number;
+  persist_entity_context: boolean;
+  context_sources: string[];
+  max_tokens_per_run: number;
+  /** Teto de custo por execução em centavos inteiros exatos (zero float). */
+  max_cost_per_run_cents: number;
+  require_human_approval_for_writes: boolean;
+}
+
+export interface AgentVersionSnapshot {
+  version: number;
+  created_at: string;
+  summary: string;
+  instructions: string;
+  model_id: string;
+}
+
+export interface AgentEntity {
+  id: string;
+  organization_id: string;
+  code: string;
+  name: string;
+  description: string;
+  role_kind: AgentRoleKind;
+  status: AgentStatus;
+  department_label: string;
+  tone: AgentTone;
+  instructions: string;
+  /** Regras opcionais de saída estruturada (JSON / campos obrigatórios). */
+  structured_output_rules?: string;
+  /** `null` indica herdar o provedor padrão da organização. */
+  provider_id: string | null;
+  /** `null` indica herdar o modelo padrão da organização. */
+  model_id: string | null;
+  /** Temperatura em décimos inteiros (`0..10` representando `0,0` a `1,0`, zero float). */
+  temperature_tenths: number;
+  tool_bindings: AgentToolBinding[];
+  /** Sub-agentes delegados (usado quando `role_kind === "coordinator"`). */
+  delegated_agent_ids: string[];
+  memory_config: AgentMemoryConfig;
+  shared_with: AgentShareScope;
+  revision: number;
+  versions: AgentVersionSnapshot[];
+  used_in_workflow_ids: string[];
+  updated_at: string;
+}
+
+export interface AgentPlaygroundSimulatedToolCall {
+  tool_label: string;
+  permission_mode: string;
+  summary: string;
+}
+
+export interface AgentPlaygroundMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  simulated_tool_calls?: AgentPlaygroundSimulatedToolCall[];
+  simulated_delegation?: string[];
+  would_pause_for_approval?: boolean;
+  /** Tokens estimados (inteiro). */
+  estimated_tokens: number;
+  /** Custo estimado em centavos inteiros (zero float). */
+  estimated_cost_cents: number;
+  created_at: string;
+}
+
+export interface CreateAgentRequest {
+  /** Descrição em linguagem natural para geração assistida simulada (UI-HONESTY-01). */
+  natural_language_prompt?: string;
+  role_kind?: AgentRoleKind;
+  name?: string;
+  description?: string;
+  department_label?: string;
+  tone?: AgentTone;
+  instructions?: string;
+  structured_output_rules?: string;
+  provider_id?: string | null;
+  model_id?: string | null;
+  temperature_tenths?: number;
+  tool_bindings?: AgentToolBinding[];
+  delegated_agent_ids?: string[];
+  memory_config?: Partial<AgentMemoryConfig>;
+  shared_with?: AgentShareScope;
+}
+
+export interface UpdateAgentRequest {
+  expected_revision: number;
+  version_summary?: string;
+  name?: string;
+  description?: string;
+  role_kind?: AgentRoleKind;
+  status?: AgentStatus;
+  department_label?: string;
+  tone?: AgentTone;
+  instructions?: string;
+  structured_output_rules?: string;
+  provider_id?: string | null;
+  model_id?: string | null;
+  temperature_tenths?: number;
+  tool_bindings?: AgentToolBinding[];
+  delegated_agent_ids?: string[];
+  memory_config?: AgentMemoryConfig;
+  shared_with?: AgentShareScope;
+}

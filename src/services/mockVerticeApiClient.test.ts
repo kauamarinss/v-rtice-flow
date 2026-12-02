@@ -1164,3 +1164,159 @@ describe("Provedores de IA (BYOK) e Cofre de Variáveis e Segredos (Etapa 10 / P
     expect(atlasVarsAfter.some((v) => v.key === "TOKEN_ERP_SECRETO")).toBe(true);
   });
 });
+
+describe("Estúdio de Agentes de IA, Ferramentas, Orquestração Multi-Agente e Playground (Etapa 11 / PROMPT-LV-11)", () => {
+  let api: MockVerticeApiClient;
+  beforeEach(() => {
+    api = new MockVerticeApiClient(0);
+    api.resetStore();
+  });
+
+  it("seeds realistic agents per organization and enforces strict multi-tenant isolation", async () => {
+    // Atlas Varejo: AGT-01 (specialist), AGT-02 (specialist), AGT-03 (coordinator delegating to AGT-01 & AGT-02)
+    const atlasAgents = await api.listAgents();
+    expect(atlasAgents.map((a) => a.code)).toEqual(["AGT-01", "AGT-02", "AGT-03"]);
+    const coordAtlas = atlasAgents.find((a) => a.code === "AGT-03")!;
+    expect(coordAtlas.role_kind).toBe("coordinator");
+    expect(coordAtlas.delegated_agent_ids).toEqual(["agt_atlas_01", "agt_atlas_02"]);
+    expect(coordAtlas.provider_id).toBeNull();
+    expect(coordAtlas.model_id).toBeNull();
+
+    // All numeric budgets and temperatures must be exact integers (zero float)
+    for (const agt of atlasAgents) {
+      expect(Number.isInteger(agt.temperature_tenths)).toBe(true);
+      expect(Number.isInteger(agt.memory_config.max_cost_per_run_cents)).toBe(true);
+      expect(Number.isInteger(agt.memory_config.max_tokens_per_run)).toBe(true);
+    }
+
+    // Switch to Contabilidade Prisma Ltda. -> sees AGT-01 Auditor & AGT-02 Classificador
+    await api.switchOrganization("org_prisma_contabil");
+    const prismaAgents = await api.listAgents();
+    expect(prismaAgents.map((a) => a.name)).toEqual([
+      "Auditor de Documentos Fiscais",
+      "Classificador Contábil",
+    ]);
+
+    // Cross-tenant reads/mutations/playground must fail with 404 NOT_FOUND
+    await expect(api.getAgent("agt_atlas_01")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+    await expect(api.duplicateAgent("agt_atlas_01")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+    await expect(
+      api.runAgentPlaygroundDemo("agt_atlas_01", "Teste cross-tenant"),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+
+    // Switch to Vanguarda Comercial B2B -> sees Qualificador B2B + Coordenador Comercial
+    await api.switchOrganization("org_vanguarda_comercial");
+    const vanguardaAgents = await api.listAgents();
+    expect(vanguardaAgents.map((a) => a.name)).toEqual([
+      "Qualificador de Leads B2B",
+      "Coordenador Comercial",
+    ]);
+    expect(vanguardaAgents.find((a) => a.role_kind === "coordinator")?.delegated_agent_ids).toEqual(
+      ["agt_vanguarda_01"],
+    );
+  });
+
+  it("supports natural-language creation, CRUD, optimistic locking (409 REVISION_CONFLICT), versioning/restore, duplication and reload persistence", async () => {
+    // 1. Create via natural language -> synthesizes instructions, tone, and compatible org tools
+    const createdNl = await api.createAgent({
+      natural_language_prompt:
+        "Auditar divergências de NFe contra pedidos no SAP e conferência no WMS, exigindo aprovação humana em glosas.",
+    });
+    expect(createdNl.code).toBe("AGT-04");
+    expect(createdNl.status).toBe("draft");
+    expect(createdNl.revision).toBe(1);
+    expect(createdNl.versions).toHaveLength(1);
+    expect(createdNl.instructions).toContain("Auditar divergências de NFe");
+    expect(createdNl.tool_bindings.length).toBeGreaterThanOrEqual(1);
+
+    // Reject float temperature_tenths and float max_cost_per_run_cents
+    await expect(
+      api.updateAgent(createdNl.id, {
+        expected_revision: 1,
+        temperature_tenths: 2.5,
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+
+    await expect(
+      api.updateAgent(createdNl.id, {
+        expected_revision: 1,
+        memory_config: {
+          ...createdNl.memory_config,
+          max_cost_per_run_cents: 12.75,
+        },
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+
+    // 2. Update agent with valid expected_revision -> increments revision and appends version snapshot
+    const v2 = await api.updateAgent(createdNl.id, {
+      expected_revision: 1,
+      version_summary: "Upgrade para Claude Sonnet 4 e instruções refinadas",
+      instructions: "Instruções revisadas v2: validar NCM, CFOP e preço exato em centavos.",
+      provider_id: "aip_atlas_anthropic",
+      model_id: "claude-sonnet-4",
+      status: "shadow",
+      temperature_tenths: 1,
+    });
+    expect(v2.revision).toBe(2);
+    expect(v2.status).toBe("shadow");
+    expect(v2.model_id).toBe("claude-sonnet-4");
+    expect(v2.versions).toHaveLength(2);
+    expect(v2.versions[1]?.version).toBe(2);
+    expect(v2.versions[1]?.model_id).toBe("claude-sonnet-4");
+
+    // 3. Optimistic concurrency: stale expected_revision must fail with 409 REVISION_CONFLICT
+    await expect(
+      api.updateAgent(createdNl.id, {
+        expected_revision: 1,
+        instructions: "Tentativa obsoleta",
+      }),
+    ).rejects.toMatchObject({ code: "REVISION_CONFLICT", status: 409 });
+
+    // 4. Restore version 1 -> reverts instructions/model and increments revision to r3
+    const restored = await api.restoreAgentVersion(createdNl.id, 1);
+    expect(restored.revision).toBe(3);
+    expect(restored.instructions).toBe(createdNl.instructions);
+    expect(restored.provider_id).toBeNull();
+    expect(restored.model_id).toBeNull();
+    expect(restored.versions).toHaveLength(3);
+    expect(restored.versions[2]?.summary).toContain("Restaurada versão v1");
+
+    // 5. Duplicate agent -> creates AGT-05 in draft r1 with clean workflow usage
+    const duplicated = await api.duplicateAgent("agt_atlas_01");
+    expect(duplicated.code).toBe("AGT-05");
+    expect(duplicated.name).toBe("Analista Fiscal 3-Way Match (cópia)");
+    expect(duplicated.status).toBe("draft");
+    expect(duplicated.revision).toBe(1);
+    expect(duplicated.used_in_workflow_ids).toEqual([]);
+
+    // 6. Playground simulation on coordinator returns simulated delegation + tool calls + integer metrics
+    const coordPlayground = await api.runAgentPlaygroundDemo(
+      "agt_atlas_03",
+      "Verifique impacto cruzado entre NFe retida na doca e risco de ruptura Curva A hoje.",
+    );
+    expect(coordPlayground.role).toBe("assistant");
+    expect(coordPlayground.content).toContain("Simulação visual de interface");
+    expect(coordPlayground.simulated_delegation?.length).toBe(2);
+    expect(coordPlayground.simulated_tool_calls?.length).toBe(2);
+    expect(coordPlayground.would_pause_for_approval).toBe(true);
+    expect(Number.isInteger(coordPlayground.estimated_tokens)).toBe(true);
+    expect(Number.isInteger(coordPlayground.estimated_cost_cents)).toBe(true);
+
+    // 7. Survives reload (F5)
+    const reloaded = new MockVerticeApiClient(0);
+    const reloadedAgent = await reloaded.getAgent(createdNl.id);
+    expect(reloadedAgent.revision).toBe(3);
+    expect(reloadedAgent.versions).toHaveLength(3);
+    const allAfterReload = await reloaded.listAgents();
+    expect(allAfterReload.some((a) => a.id === duplicated.id)).toBe(true);
+  });
+});

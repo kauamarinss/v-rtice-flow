@@ -34,6 +34,17 @@ import type {
 } from "./domains/integrations";
 import type {
   AddAiProviderKeyRequest,
+  AgentEntity,
+  AgentMemoryConfig,
+  AgentPlaygroundMessage,
+  AgentPlaygroundSimulatedToolCall,
+  AgentRoleKind,
+  AgentShareScope,
+  AgentStatus,
+  AgentTone,
+  AgentToolBinding,
+  AgentToolPermissionMode,
+  AgentVersionSnapshot,
   AiApiKeyRecord,
   AiApiKeyScope,
   AiApiKeyStatus,
@@ -45,12 +56,25 @@ import type {
   AiProviderConfig,
   AiProviderKind,
   AiProviderStatus,
+  CreateAgentRequest,
   SaveAiFallbackPolicyRequest,
+  UpdateAgentRequest,
   UpsertAiProviderRequest,
 } from "./domains/ai";
 
 export type {
   AddAiProviderKeyRequest,
+  AgentEntity,
+  AgentMemoryConfig,
+  AgentPlaygroundMessage,
+  AgentPlaygroundSimulatedToolCall,
+  AgentRoleKind,
+  AgentShareScope,
+  AgentStatus,
+  AgentTone,
+  AgentToolBinding,
+  AgentToolPermissionMode,
+  AgentVersionSnapshot,
   AiApiKeyRecord,
   AiApiKeyScope,
   AiApiKeyStatus,
@@ -74,6 +98,7 @@ export type {
   ConnectorConfigField,
   ConnectorConnection,
   ConnectorDefinition,
+  CreateAgentRequest,
   CreateConnectionRequest,
   EnvironmentVariable,
   OrganizationPlan,
@@ -84,6 +109,7 @@ export type {
   SaveAiFallbackPolicyRequest,
   SessionState,
   SessionUser,
+  UpdateAgentRequest,
   UpdateConnectionRequest,
   UpsertAiProviderRequest,
   UpsertVariableRequest,
@@ -646,6 +672,13 @@ export interface IVerticeApiClient {
   listVariables(env?: VariableEnvironment): Promise<EnvironmentVariable[]>;
   upsertVariable(req: UpsertVariableRequest): Promise<EnvironmentVariable>;
   deleteVariable(id: string): Promise<void>;
+  listAgents(): Promise<AgentEntity[]>;
+  getAgent(id: string): Promise<AgentEntity>;
+  createAgent(req: CreateAgentRequest): Promise<AgentEntity>;
+  updateAgent(id: string, req: UpdateAgentRequest): Promise<AgentEntity>;
+  duplicateAgent(id: string): Promise<AgentEntity>;
+  restoreAgentVersion(id: string, version: number): Promise<AgentEntity>;
+  runAgentPlaygroundDemo(id: string, prompt: string): Promise<AgentPlaygroundMessage>;
   exportPrototypeSnapshot(): Promise<PrototypeSnapshot>;
   resetPrototypeStore(): Promise<void>;
 }

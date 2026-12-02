@@ -1,4 +1,5 @@
 import type {
+  AgentEntity,
   AiFallbackPolicy,
   AiProviderConfig,
   Approval,
@@ -31,6 +32,7 @@ export interface MockStore {
   ai_providers: AiProviderConfig[];
   ai_fallback_policies: Record<string, AiFallbackPolicy>;
   environment_variables: EnvironmentVariable[];
+  agents: AgentEntity[];
   /** Instante de referência dos dados demonstrativos (ISO). */
   reference_at: string;
   /** Eventos compactos por organização: [minutos desde epoch, departamento 0..3, desfecho 0=sucesso 1=falha 2=intervenção] */
@@ -212,7 +214,8 @@ export class MockStoreRepository {
             !Array.isArray(parsed.ai_providers) ||
             !parsed.ai_fallback_policies ||
             typeof parsed.ai_fallback_policies !== "object" ||
-            !Array.isArray(parsed.environment_variables);
+            !Array.isArray(parsed.environment_variables) ||
+            !Array.isArray(parsed.agents);
 
           if (needsHydration) {
             const fresh = createSeedStore();
@@ -232,6 +235,7 @@ export class MockStoreRepository {
               environment_variables: Array.isArray(parsed.environment_variables)
                 ? parsed.environment_variables
                 : fresh.environment_variables,
+              agents: Array.isArray(parsed.agents) ? parsed.agents : fresh.agents,
             };
             window.localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(hydrated));
             return hydrated;

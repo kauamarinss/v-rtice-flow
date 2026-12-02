@@ -1,6 +1,17 @@
 import {
   VerticeApiError,
   type AddAiProviderKeyRequest,
+  type AgentEntity,
+  type AgentMemoryConfig,
+  type AgentPlaygroundMessage,
+  type AgentPlaygroundSimulatedToolCall,
+  type AgentRoleKind,
+  type AgentShareScope,
+  type AgentStatus,
+  type AgentTone,
+  type AgentToolBinding,
+  type AgentToolPermissionMode,
+  type AgentVersionSnapshot,
   type AiApiKeyRecord,
   type AiFallbackPolicy,
   type AiFallbackTrigger,
@@ -8,10 +19,17 @@ import {
   type AiModelOption,
   type AiProviderConfig,
   type AiProviderKind,
+  type CreateAgentRequest,
   type SaveAiFallbackPolicyRequest,
+  type UpdateAgentRequest,
   type UpsertAiProviderRequest,
 } from "@/types/verticeApi";
-import { AI_PROVIDER_KIND_LABELS } from "@/lib/ai";
+import {
+  AGENT_TONE_LABELS,
+  AGENT_TOOL_PERMISSION_LABELS,
+  AI_PROVIDER_KIND_LABELS,
+} from "@/lib/ai";
+import { CONNECTOR_CATALOG } from "./connectorsCatalog";
 import { clone, getActiveOrgId, type MockStore } from "./store";
 import { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID } from "./tenants";
 
@@ -1108,4 +1126,1333 @@ export function saveAiFallbackPolicyOp(
 
   store.ai_fallback_policies[activeOrgId] = saved;
   return clone(saved);
+}
+
+/* ── Estúdio de Agentes de IA & Orquestração Multi-Agente (LV-11) ────────── */
+
+const VALID_AGENT_ROLES: ReadonlySet<AgentRoleKind> = new Set(["specialist", "coordinator"]);
+const VALID_AGENT_STATUSES: ReadonlySet<AgentStatus> = new Set([
+  "draft",
+  "shadow",
+  "active",
+  "archived",
+]);
+const VALID_AGENT_TONES: ReadonlySet<AgentTone> = new Set([
+  "formal_audit",
+  "analytical_direct",
+  "consultative",
+  "operational_concise",
+]);
+const VALID_TOOL_PERMISSIONS: ReadonlySet<AgentToolPermissionMode> = new Set([
+  "read_only",
+  "propose_with_approval",
+  "execute_governed",
+]);
+const VALID_SHARE_SCOPES: ReadonlySet<AgentShareScope> = new Set([
+  "organization",
+  "department_only",
+  "private_owner",
+]);
+
+const DEFAULT_MEMORY_CONFIG: AgentMemoryConfig = {
+  short_term_window_messages: 12,
+  persist_entity_context: true,
+  context_sources: ["Histórico da execução atual", "Evidências fiscais e cadastrais da entidade"],
+  max_tokens_per_run: 8_000,
+  max_cost_per_run_cents: 150,
+  require_human_approval_for_writes: true,
+};
+
+export function buildSeedAgents(): AgentEntity[] {
+  return [
+    /* ── Grupo Atlas Varejo (3 agentes: 2 especialistas + 1 coordenador) ───── */
+    {
+      id: "agt_atlas_01",
+      organization_id: DEFAULT_ORG_ID,
+      code: "AGT-01",
+      name: "Analista Fiscal 3-Way Match",
+      description:
+        "Audita divergências entre XML da NFe, Pedido de Compra no SAP e Conferência Física na Doca/WMS, preparando parecer fundamentado para alçada.",
+      role_kind: "specialist",
+      status: "active",
+      department_label: "Financeiro/Fiscal",
+      tone: "formal_audit",
+      instructions:
+        "1. Cruze obrigatoriamente os três documentos de origem (parse_nfe, fetch_po e fetch_receipt) antes de emitir qualquer parecer.\n2. Classifique desvios de preço acima de ±0,5% ou quantidade acima de ±1 un indicando SKU, NCM e diferença em centavos exatos.\n3. Nunca autorize lançamento direto no SAP MIRO quando houver divergência — proponha liberação parcial ou glosa formal para aprovação humana.",
+      structured_output_rules:
+        'Retornar JSON com campos obrigatórios: { "classification": string, "divergence_cents": integer, "recommended_action": "approve" | "partial_release" | "glosa", "grounded_sources": ["parse_nfe", "fetch_po", "fetch_receipt"] }.',
+      provider_id: "aip_atlas_openai",
+      model_id: "gpt-4.1",
+      temperature_tenths: 2,
+      tool_bindings: [
+        {
+          connection_id: "conn_atlas_sefaz_01",
+          connector_slug: "custom-rest-api",
+          capability_key: "parse_nfe",
+          permission_mode: "read_only",
+        },
+        {
+          connection_id: "conn_atlas_sap_01",
+          connector_slug: "sap-s4hana",
+          capability_key: "fetch_po",
+          permission_mode: "read_only",
+        },
+        {
+          connection_id: "conn_atlas_wms_01",
+          connector_slug: "erp-wms-generico",
+          capability_key: "fetch_receipt",
+          permission_mode: "read_only",
+        },
+        {
+          connection_id: "conn_atlas_sap_01",
+          connector_slug: "sap-s4hana",
+          capability_key: "post_miro_invoice",
+          permission_mode: "propose_with_approval",
+        },
+      ],
+      delegated_agent_ids: [],
+      memory_config: {
+        short_term_window_messages: 16,
+        persist_entity_context: true,
+        context_sources: [
+          "Histórico de divergências por CNPJ fornecedor",
+          "Regras contratuais de tolerância (AUTO-01)",
+          "Tabela de NCM e CFOP homologados",
+        ],
+        max_tokens_per_run: 12_000,
+        max_cost_per_run_cents: 120,
+        require_human_approval_for_writes: true,
+      },
+      shared_with: "organization",
+      revision: 2,
+      versions: [
+        {
+          version: 1,
+          created_at: "2026-11-12T10:15:00Z",
+          summary: "Versão inicial para triagem de divergências de NFe × Pedido.",
+          instructions:
+            "Compare XML da NFe e Pedido de Compra no SAP S/4HANA, destacando diferenças de preço acima de 0,5% para revisão da controladoria.",
+          model_id: "gpt-4.1-mini",
+        },
+        {
+          version: 2,
+          created_at: "2026-11-27T16:40:00Z",
+          summary: "Inclusão obrigatória da conferência física WMS (3-Way Match completo) e upgrade para GPT-4.1.",
+          instructions:
+            "1. Cruze obrigatoriamente os três documentos de origem (parse_nfe, fetch_po e fetch_receipt) antes de emitir qualquer parecer.\n2. Classifique desvios de preço acima de ±0,5% ou quantidade acima de ±1 un indicando SKU, NCM e diferença em centavos exatos.\n3. Nunca autorize lançamento direto no SAP MIRO quando houver divergência — proponha liberação parcial ou glosa formal para aprovação humana.",
+          model_id: "gpt-4.1",
+        },
+      ],
+      used_in_workflow_ids: ["wf_auto_01"],
+      updated_at: "2026-11-27T16:40:00Z",
+    },
+    {
+      id: "agt_atlas_02",
+      organization_id: DEFAULT_ORG_ID,
+      code: "AGT-02",
+      name: "Projetor de Ruptura Curva A",
+      description:
+        "Analisa posição de estoque no WMS, giro de 90 dias e lead time de fornecedores para propor reposições Curva A dentro do teto orçamentário.",
+      role_kind: "specialist",
+      status: "shadow",
+      department_label: "Compras",
+      tone: "analytical_direct",
+      instructions:
+        "1. Avalie saldo livre, estoque em trânsito e estoque de segurança no WMS para todos os SKUs classificados como Curva A.\n2. Estime cobertura em dias exatos (string decimal) considerando lead time e lote mínimo do fornecedor.\n3. Ao propor pedido de compra (ME21N), sinalize explicitamente se o lote excede o teto orçamentário de R$ 250.000,00.",
+      structured_output_rules:
+        'Retornar JSON com campos obrigatórios: { "critical_skus": string[], "min_coverage_days_decimal": string, "suggested_total_cents": integer, "exceeds_budget_cap": boolean }.',
+      provider_id: "aip_atlas_anthropic",
+      model_id: "claude-sonnet-4",
+      temperature_tenths: 3,
+      tool_bindings: [
+        {
+          connection_id: "conn_atlas_wms_01",
+          connector_slug: "erp-wms-generico",
+          capability_key: "fetch_stock_position",
+          permission_mode: "read_only",
+        },
+        {
+          connection_id: "conn_atlas_sheets_01",
+          connector_slug: "google-sheets",
+          capability_key: "sheets_lookup_rows",
+          permission_mode: "read_only",
+        },
+        {
+          connection_id: "conn_atlas_sap_01",
+          connector_slug: "sap-s4hana",
+          capability_key: "create_purchase_order",
+          permission_mode: "propose_with_approval",
+        },
+      ],
+      delegated_agent_ids: [],
+      memory_config: {
+        short_term_window_messages: 10,
+        persist_entity_context: true,
+        context_sources: [
+          "Série histórica de consumo 30/60/90 dias",
+          "Lead times contratuais de fornecedores Curva A",
+        ],
+        max_tokens_per_run: 10_000,
+        max_cost_per_run_cents: 180,
+        require_human_approval_for_writes: true,
+      },
+      shared_with: "department_only",
+      revision: 2,
+      versions: [
+        {
+          version: 1,
+          created_at: "2026-11-18T11:20:00Z",
+          summary: "Configuração inicial de projeção de cobertura Curva A em Modo sombra.",
+          instructions:
+            "Analise estoque livre no WMS e identifique SKUs Curva A com menos de 7 dias de cobertura.",
+          model_id: "claude-3-7-sonnet",
+        },
+        {
+          version: 2,
+          created_at: "2026-11-28T10:05:00Z",
+          summary: "Adicionada verificação de teto orçamentário e migração para Claude Sonnet 4.",
+          instructions:
+            "1. Avalie saldo livre, estoque em trânsito e estoque de segurança no WMS para todos os SKUs classificados como Curva A.\n2. Estime cobertura em dias exatos (string decimal) considerando lead time e lote mínimo do fornecedor.\n3. Ao propor pedido de compra (ME21N), sinalize explicitamente se o lote excede o teto orçamentário de R$ 250.000,00.",
+          model_id: "claude-sonnet-4",
+        },
+      ],
+      used_in_workflow_ids: ["wf_auto_02"],
+      updated_at: "2026-11-28T10:05:00Z",
+    },
+    {
+      id: "agt_atlas_03",
+      organization_id: DEFAULT_ORG_ID,
+      code: "AGT-03",
+      name: "Coordenador de Operações & Suprimentos",
+      description:
+        "Orquestra o Analista Fiscal (AGT-01) e o Projetor de Ruptura (AGT-02) para priorizar gargalos de abastecimento com impacto fiscal e financeiro.",
+      role_kind: "coordinator",
+      status: "active",
+      department_label: "Operações",
+      tone: "consultative",
+      instructions:
+        "1. Classifique a solicitação recebida entre risco fiscal/recebimento (delegar ao AGT-01) e risco de ruptura/estoque (delegar ao AGT-02).\n2. Quando houver impacto cruzado entre atraso de NFe na doca e ruptura Curva A, acione ambos os especialistas e consolide um plano executivo único.\n3. Publique resumo estruturado no Slack da controladoria e registre trilha na planilha de auditoria mediante aprovação humana.",
+      structured_output_rules:
+        'Retornar JSON com campos: { "delegated_agents": string[], "priority": "critica" | "alta" | "normal", "executive_summary": string, "requires_human_approval": boolean }.',
+      provider_id: null,
+      model_id: null,
+      temperature_tenths: 3,
+      tool_bindings: [
+        {
+          connection_id: "conn_atlas_slack_01",
+          connector_slug: "slack",
+          capability_key: "slack_post_message",
+          permission_mode: "execute_governed",
+        },
+        {
+          connection_id: "conn_atlas_sheets_01",
+          connector_slug: "google-sheets",
+          capability_key: "sheets_append_row",
+          permission_mode: "propose_with_approval",
+        },
+      ],
+      delegated_agent_ids: ["agt_atlas_01", "agt_atlas_02"],
+      memory_config: {
+        short_term_window_messages: 20,
+        persist_entity_context: true,
+        context_sources: [
+          "Pareceres consolidados de AGT-01 e AGT-02",
+          "Calendário de janelas de recebimento CD Jundiaí",
+          "Alçadas corporativas de aprovação",
+        ],
+        max_tokens_per_run: 16_000,
+        max_cost_per_run_cents: 250,
+        require_human_approval_for_writes: true,
+      },
+      shared_with: "organization",
+      revision: 1,
+      versions: [
+        {
+          version: 1,
+          created_at: "2026-11-29T09:00:00Z",
+          summary: "Orquestrador inicial vinculando AGT-01 e AGT-02 herdando modelo padrão da org.",
+          instructions:
+            "1. Classifique a solicitação recebida entre risco fiscal/recebimento (delegar ao AGT-01) e risco de ruptura/estoque (delegar ao AGT-02).\n2. Quando houver impacto cruzado entre atraso de NFe na doca e ruptura Curva A, acione ambos os especialistas e consolide um plano executivo único.\n3. Publique resumo estruturado no Slack da controladoria e registre trilha na planilha de auditoria mediante aprovação humana.",
+          model_id: "org_default",
+        },
+      ],
+      used_in_workflow_ids: ["wf_auto_01", "wf_auto_02"],
+      updated_at: "2026-11-29T09:00:00Z",
+    },
+
+    /* ── Contabilidade Prisma Ltda. (2 agentes especialistas) ────────────────── */
+    {
+      id: "agt_prisma_01",
+      organization_id: PRISMA_ORG_ID,
+      code: "AGT-01",
+      name: "Auditor de Documentos Fiscais",
+      description:
+        "Confere anexos XML/PDF recebidos por e-mail contra as regras SPED Fiscal e arquiva comprovantes validados no Google Drive do cliente.",
+      role_kind: "specialist",
+      status: "active",
+      department_label: "Fiscal & SPED",
+      tone: "formal_audit",
+      instructions:
+        "1. Valide integridade de CNPJ emitente/destinatário, CFOP e CST nos XMLs recebidos na caixa fiscal.\n2. Aponte inconsistências de escrituração SPED indicando a linha exata e o código de rejeição.\n3. Arquive apenas documentos sem erro bloqueante na pasta auditada do cliente no Google Drive.",
+      structured_output_rules:
+        'Retornar JSON com campos: { "client_cnpj": string, "valid_documents": integer, "anomalies": string[], "ready_for_sped": boolean }.',
+      provider_id: "aip_prisma_anthropic",
+      model_id: "claude-sonnet-4",
+      temperature_tenths: 1,
+      tool_bindings: [
+        {
+          connection_id: "conn_prisma_gmail_01",
+          connector_slug: "gmail",
+          capability_key: "gmail_message_received",
+          permission_mode: "read_only",
+        },
+        {
+          connection_id: "conn_prisma_drive_01",
+          connector_slug: "google-drive",
+          capability_key: "drive_upload_file",
+          permission_mode: "execute_governed",
+        },
+      ],
+      delegated_agent_ids: [],
+      memory_config: {
+        short_term_window_messages: 12,
+        persist_entity_context: true,
+        context_sources: [
+          "Cadastro fiscal por CNPJ de cliente Prisma",
+          "Manual de regras SPED EFD ICMS/IPI",
+        ],
+        max_tokens_per_run: 10_000,
+        max_cost_per_run_cents: 160,
+        require_human_approval_for_writes: true,
+      },
+      shared_with: "organization",
+      revision: 1,
+      versions: [
+        {
+          version: 1,
+          created_at: "2026-11-24T14:30:00Z",
+          summary: "Versão inicial para triagem de XMLs e SPED Fiscal.",
+          instructions:
+            "1. Valide integridade de CNPJ emitente/destinatário, CFOP e CST nos XMLs recebidos na caixa fiscal.\n2. Aponte inconsistências de escrituração SPED indicando a linha exata e o código de rejeição.\n3. Arquive apenas documentos sem erro bloqueante na pasta auditada do cliente no Google Drive.",
+          model_id: "claude-sonnet-4",
+        },
+      ],
+      used_in_workflow_ids: ["wf_prisma_01"],
+      updated_at: "2026-11-24T14:30:00Z",
+    },
+    {
+      id: "agt_prisma_02",
+      organization_id: PRISMA_ORG_ID,
+      code: "AGT-02",
+      name: "Classificador Contábil",
+      description:
+        "Sugere plano de contas, centro de custo e conciliação de lançamentos bancários OFX contra o razão contábil no PostgreSQL.",
+      role_kind: "specialist",
+      status: "draft",
+      department_label: "Contabilidade",
+      tone: "operational_concise",
+      instructions:
+        "1. Consulte histórico de classificações anteriores no PostgreSQL fiscal para manter consistência por fornecedor.\n2. Proponha conta contábil e histórico padrão para lançamentos OFX não conciliados automaticamente.\n3. Exija confirmação do contador responsável antes de gravar qualquer lançamento definitivo.",
+      structured_output_rules:
+        'Retornar JSON com campos: { "account_code": string, "cost_center": string, "confidence_tier": "alta" | "media" | "revisar" }.',
+      provider_id: null,
+      model_id: null,
+      temperature_tenths: 2,
+      tool_bindings: [
+        {
+          connection_id: "conn_prisma_pg_01",
+          connector_slug: "postgresql",
+          capability_key: "pg_query_rows",
+          permission_mode: "read_only",
+        },
+        {
+          connection_id: "conn_prisma_pg_01",
+          connector_slug: "postgresql",
+          capability_key: "pg_upsert_audit",
+          permission_mode: "propose_with_approval",
+        },
+      ],
+      delegated_agent_ids: [],
+      memory_config: {
+        short_term_window_messages: 8,
+        persist_entity_context: true,
+        context_sources: ["Plano de contas referencial", "Histórico de conciliações OFX"],
+        max_tokens_per_run: 6_000,
+        max_cost_per_run_cents: 90,
+        require_human_approval_for_writes: true,
+      },
+      shared_with: "department_only",
+      revision: 1,
+      versions: [
+        {
+          version: 1,
+          created_at: "2026-11-26T17:15:00Z",
+          summary: "Rascunho inicial de classificação contábil assistida.",
+          instructions:
+            "1. Consulte histórico de classificações anteriores no PostgreSQL fiscal para manter consistência por fornecedor.\n2. Proponha conta contábil e histórico padrão para lançamentos OFX não conciliados automaticamente.\n3. Exija confirmação do contador responsável antes de gravar qualquer lançamento definitivo.",
+          model_id: "org_default",
+        },
+      ],
+      used_in_workflow_ids: ["wf_prisma_02"],
+      updated_at: "2026-11-26T17:15:00Z",
+    },
+
+    /* ── Vanguarda Comercial B2B (1 especialista + 1 coordenador) ──────────── */
+    {
+      id: "agt_vanguarda_01",
+      organization_id: VANGUARDA_ORG_ID,
+      code: "AGT-01",
+      name: "Qualificador de Leads B2B",
+      description:
+        "Enriquece oportunidades enterprise no HubSpot, classifica aderência ICP e sugere mensagem inicial governada para WhatsApp Business.",
+      role_kind: "specialist",
+      status: "active",
+      department_label: "Comercial B2B",
+      tone: "analytical_direct",
+      instructions:
+        "1. Avalie porte da conta, vertical B2B, margem estimada e prazo de implantação antes de atribuir pontuação de qualificação.\n2. Sinalize descontos acima de 12% para revisão da diretoria comercial.\n3. Nunca dispare template de WhatsApp sem revisão prévia quando o valor anual exceder R$ 100.000,00.",
+      structured_output_rules:
+        'Retornar JSON com campos: { "icp_fit": "A" | "B" | "C", "estimated_arr_cents": integer, "next_step": string }.',
+      provider_id: "aip_vanguarda_gemini",
+      model_id: "gemini-2.5-flash",
+      temperature_tenths: 4,
+      tool_bindings: [
+        {
+          connection_id: "conn_vanguarda_hubspot_01",
+          connector_slug: "hubspot",
+          capability_key: "hubspot_update_deal",
+          permission_mode: "propose_with_approval",
+        },
+        {
+          connection_id: "conn_vanguarda_whatsapp_01",
+          connector_slug: "whatsapp-business",
+          capability_key: "whatsapp_send_template",
+          permission_mode: "propose_with_approval",
+        },
+      ],
+      delegated_agent_ids: [],
+      memory_config: {
+        short_term_window_messages: 10,
+        persist_entity_context: true,
+        context_sources: ["Critérios ICP Vanguarda B2B", "Tabela comercial Q4"],
+        max_tokens_per_run: 8_000,
+        max_cost_per_run_cents: 60,
+        require_human_approval_for_writes: true,
+      },
+      shared_with: "organization",
+      revision: 1,
+      versions: [
+        {
+          version: 1,
+          created_at: "2026-11-25T11:00:00Z",
+          summary: "Versão inicial para qualificação de oportunidades HubSpot B2B.",
+          instructions:
+            "1. Avalie porte da conta, vertical B2B, margem estimada e prazo de implantação antes de atribuir pontuação de qualificação.\n2. Sinalize descontos acima de 12% para revisão da diretoria comercial.\n3. Nunca dispare template de WhatsApp sem revisão prévia quando o valor anual exceder R$ 100.000,00.",
+          model_id: "gemini-2.5-flash",
+        },
+      ],
+      used_in_workflow_ids: ["wf_vanguarda_01"],
+      updated_at: "2026-11-25T11:00:00Z",
+    },
+    {
+      id: "agt_vanguarda_02",
+      organization_id: VANGUARDA_ORG_ID,
+      code: "AGT-02",
+      name: "Coordenador Comercial",
+      description:
+        "Coordena a qualificação de leads (AGT-01), consolida risco de margem em propostas enterprise e notifica a mesa comercial no Slack.",
+      role_kind: "coordinator",
+      status: "active",
+      department_label: "Diretoria Comercial",
+      tone: "consultative",
+      instructions:
+        "1. Delegue triagem inicial e enriquecimento de contas ao Qualificador de Leads B2B (AGT-01).\n2. Consolide descontos solicitados, prazo de renovação e risco de churn preventivo em um briefing executivo.\n3. Envie alertas estruturados no canal #mesa-comercial do Slack quando houver oportunidade prioritária ou pedido de exceção.",
+      structured_output_rules:
+        'Retornar JSON com campos: { "delegated_agents": string[], "deal_priority": "alta" | "media", "recommended_escalation": string }.',
+      provider_id: "aip_vanguarda_openai",
+      model_id: "gpt-4.1",
+      temperature_tenths: 3,
+      tool_bindings: [
+        {
+          connection_id: "conn_vanguarda_slack_01",
+          connector_slug: "slack",
+          capability_key: "slack_post_message",
+          permission_mode: "execute_governed",
+        },
+      ],
+      delegated_agent_ids: ["agt_vanguarda_01"],
+      memory_config: {
+        short_term_window_messages: 16,
+        persist_entity_context: true,
+        context_sources: ["Relatórios do AGT-01", "Política de descontos e alçadas B2B"],
+        max_tokens_per_run: 12_000,
+        max_cost_per_run_cents: 150,
+        require_human_approval_for_writes: true,
+      },
+      shared_with: "organization",
+      revision: 1,
+      versions: [
+        {
+          version: 1,
+          created_at: "2026-11-27T15:20:00Z",
+          summary: "Coordenador comercial vinculado ao AGT-01 e alertas Slack.",
+          instructions:
+            "1. Delegue triagem inicial e enriquecimento de contas ao Qualificador de Leads B2B (AGT-01).\n2. Consolide descontos solicitados, prazo de renovação e risco de churn preventivo em um briefing executivo.\n3. Envie alertas estruturados no canal #mesa-comercial do Slack quando houver oportunidade prioritária ou pedido de exceção.",
+          model_id: "gpt-4.1",
+        },
+      ],
+      used_in_workflow_ids: ["wf_vanguarda_01", "wf_vanguarda_02"],
+      updated_at: "2026-11-27T15:20:00Z",
+    },
+  ];
+}
+
+function findOrgAgentOrThrow(store: MockStore, agentId: string): AgentEntity {
+  const activeOrgId = getActiveOrgId(store);
+  const found = store.agents.find(
+    (a) => a.id === agentId && a.organization_id === activeOrgId,
+  );
+  if (!found) {
+    throw new VerticeApiError(
+      "NOT_FOUND",
+      404,
+      `Agente "${agentId}" não encontrado na organização ativa.`,
+    );
+  }
+  return found;
+}
+
+function nextAgentCodeForOrg(store: MockStore, orgId: string): string {
+  const orgAgents = store.agents.filter((a) => a.organization_id === orgId);
+  let maxNum = orgAgents.length;
+  for (const agt of orgAgents) {
+    const match = /^AGT-(\d+)$/i.exec(agt.code);
+    if (match?.[1]) {
+      maxNum = Math.max(maxNum, Number.parseInt(match[1], 10));
+    }
+  }
+  return `AGT-${String(maxNum + 1).padStart(2, "0")}`;
+}
+
+function assertValidTemperatureTenths(tenths: number): void {
+  if (!Number.isInteger(tenths) || tenths < 0 || tenths > 10) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "A temperatura deve ser um inteiro entre 0 e 10 (representando 0,0 a 1,0 em décimos, sem float).",
+    );
+  }
+}
+
+function assertValidMemoryConfig(cfg: AgentMemoryConfig): void {
+  if (!Number.isInteger(cfg.short_term_window_messages) || cfg.short_term_window_messages < 0 || cfg.short_term_window_messages > 100) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "A janela de memória de curto prazo deve ser um número inteiro entre 0 e 100 mensagens.",
+    );
+  }
+  if (!Number.isInteger(cfg.max_tokens_per_run) || cfg.max_tokens_per_run < 256) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "O teto de tokens por execução deve ser um número inteiro maior ou igual a 256.",
+    );
+  }
+  assertIntegerNonNegative(cfg.max_cost_per_run_cents, "Teto de custo por execução (centavos)");
+}
+
+function validateProviderAndModel(
+  store: MockStore,
+  orgId: string,
+  providerId: string | null,
+  modelId: string | null,
+): { provider_id: string | null; model_id: string | null } {
+  if (providerId === null && modelId === null) {
+    return { provider_id: null, model_id: null };
+  }
+  if (!providerId) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "Selecione um provedor de IA válido ou opte por herdar o padrão da organização.",
+    );
+  }
+  const provider = store.ai_providers.find(
+    (p) => p.id === providerId && p.organization_id === orgId,
+  );
+  if (!provider) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      `Provedor de IA "${providerId}" não pertence à organização ativa.`,
+    );
+  }
+  if (provider.status === "planned_local") {
+    throw new VerticeApiError(
+      "INVALID_STATE",
+      422,
+      `O provedor "${provider.display_name}" está em suporte planejado e não pode ser vinculado a agentes ativos.`,
+    );
+  }
+  const chosenModel = modelId ?? provider.default_model_id;
+  if (!provider.available_models.some((m) => m.id === chosenModel)) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      `O modelo "${chosenModel}" não pertence ao catálogo de ${provider.display_name}.`,
+    );
+  }
+  return { provider_id: provider.id, model_id: chosenModel };
+}
+
+function validateToolBindings(
+  store: MockStore,
+  orgId: string,
+  bindings: AgentToolBinding[],
+): AgentToolBinding[] {
+  const orgConns = new Map(
+    store.connections
+      .filter((c) => c.organization_id === orgId)
+      .map((c) => [c.id, c]),
+  );
+  const catalogBySlug = new Map(CONNECTOR_CATALOG.map((c) => [c.slug, c]));
+  const seen = new Set<string>();
+  const validated: AgentToolBinding[] = [];
+
+  for (const b of bindings) {
+    const conn = orgConns.get(b.connection_id);
+    if (!conn) {
+      throw new VerticeApiError(
+        "VALIDATION_FAILED",
+        422,
+        `Conexão "${b.connection_id}" não pertence à organização ativa.`,
+      );
+    }
+    if (conn.connector_slug !== b.connector_slug) {
+      throw new VerticeApiError(
+        "VALIDATION_FAILED",
+        422,
+        `A conexão "${conn.account_label}" não corresponde ao conector "${b.connector_slug}".`,
+      );
+    }
+    const connectorDef = catalogBySlug.get(b.connector_slug);
+    if (!connectorDef || !connectorDef.capabilities.some((cap) => cap.key === b.capability_key)) {
+      throw new VerticeApiError(
+        "VALIDATION_FAILED",
+        422,
+        `Capacidade "${b.capability_key}" não encontrada no conector "${b.connector_slug}".`,
+      );
+    }
+    if (!VALID_TOOL_PERMISSIONS.has(b.permission_mode)) {
+      throw new VerticeApiError(
+        "VALIDATION_FAILED",
+        422,
+        `Modo de permissão inválido: "${b.permission_mode}".`,
+      );
+    }
+    const dedupKey = `${b.connection_id}::${b.capability_key}`;
+    if (!seen.has(dedupKey)) {
+      seen.add(dedupKey);
+      validated.push({
+        connection_id: b.connection_id,
+        connector_slug: b.connector_slug,
+        capability_key: b.capability_key,
+        permission_mode: b.permission_mode,
+      });
+    }
+  }
+  return validated;
+}
+
+function validateDelegatedAgents(
+  store: MockStore,
+  orgId: string,
+  selfId: string | null,
+  roleKind: AgentRoleKind,
+  delegatedIds: string[],
+): string[] {
+  if (roleKind !== "coordinator") {
+    return [];
+  }
+  const orgAgents = new Map(
+    store.agents
+      .filter((a) => a.organization_id === orgId)
+      .map((a) => [a.id, a]),
+  );
+  const uniqueIds = Array.from(new Set(delegatedIds));
+  for (const targetId of uniqueIds) {
+    if (selfId && targetId === selfId) {
+      throw new VerticeApiError(
+        "VALIDATION_FAILED",
+        422,
+        "Um agente coordenador não pode delegar tarefas para si mesmo.",
+      );
+    }
+    const target = orgAgents.get(targetId);
+    if (!target) {
+      throw new VerticeApiError(
+        "VALIDATION_FAILED",
+        422,
+        `Sub-agente "${targetId}" não encontrado na organização ativa.`,
+      );
+    }
+  }
+  return uniqueIds;
+}
+
+function synthesizeAgentFromNaturalLanguage(
+  store: MockStore,
+  orgId: string,
+  prompt: string,
+  explicitRoleKind?: AgentRoleKind,
+): {
+  name: string;
+  description: string;
+  role_kind: AgentRoleKind;
+  department_label: string;
+  tone: AgentTone;
+  instructions: string;
+  structured_output_rules: string;
+  tool_bindings: AgentToolBinding[];
+  delegated_agent_ids: string[];
+} {
+  const cleaned = prompt.replace(/\s+/g, " ").trim();
+  const lower = cleaned
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+  const looksCoordinator =
+    explicitRoleKind === "coordinator" ||
+    (!explicitRoleKind &&
+      /(coordenad|orquestr|deleg|multi-agente|sub-agente|supervis)/.test(lower));
+  const roleKind: AgentRoleKind = looksCoordinator ? "coordinator" : "specialist";
+
+  let departmentLabel = "Operações";
+  let tone: AgentTone = "operational_concise";
+  let defaultBaseName = looksCoordinator ? "Coordenador Operacional" : "Analista Operacional";
+
+  if (/(fiscal|nfe|nf-e|sped|icms|imposto|glosa|tribut|contab|ofx|auditor)/.test(lower)) {
+    departmentLabel = "Financeiro/Fiscal";
+    tone = "formal_audit";
+    defaultBaseName = looksCoordinator
+      ? "Coordenador de Auditoria Fiscal"
+      : "Especialista em Auditoria Fiscal";
+  } else if (/(estoque|ruptura|compras|pedido|fornecedor|wms|curva a|suprimento)/.test(lower)) {
+    departmentLabel = "Compras & Suprimentos";
+    tone = "analytical_direct";
+    defaultBaseName = looksCoordinator
+      ? "Coordenador de Compras & Estoque"
+      : "Analista de Compras & Estoque";
+  } else if (/(lead|comercial|venda|proposta|crm|hubspot|desconto|cliente|churn)/.test(lower)) {
+    departmentLabel = "Comercial B2B";
+    tone = "consultative";
+    defaultBaseName = looksCoordinator
+      ? "Coordenador Comercial B2B"
+      : "Especialista Comercial B2B";
+  } else if (/(atendimento|suporte|ticket|sla|chamado)/.test(lower)) {
+    departmentLabel = "Operações & Atendimento";
+    tone = "operational_concise";
+    defaultBaseName = looksCoordinator
+      ? "Coordenador de Atendimento & SLA"
+      : "Analista de Triagem & SLA";
+  }
+
+  // Derive concise title from first clause if informative
+  const firstClause = cleaned.split(/[.!?;]/)[0]?.trim() ?? cleaned;
+  const derivedName =
+    firstClause.length >= 10 && firstClause.length <= 54
+      ? firstClause.charAt(0).toUpperCase() + firstClause.slice(1)
+      : defaultBaseName;
+
+  const description =
+    cleaned.length > 150 ? `${cleaned.slice(0, 147).trimEnd()}…` : cleaned;
+
+  const instructions = [
+    `Objetivo principal: ${cleaned}`,
+    "",
+    "Diretrizes de governança (geradas via pré-visualização simulada local):",
+    "1. Fundamente cada conclusão exclusivamente nos dados retornados pelas ferramentas conectadas da organização.",
+    "2. Reporte valores monetários e quantidades fiscais sempre com precisão exata, evitando arredondamentos arbitrários.",
+    looksCoordinator
+      ? "3. Delegue análises especializadas aos sub-agentes vinculados e consolide recomendações priorizadas antes de qualquer ação externa."
+      : "3. Quando identificar divergência crítica ou escrita em sistema externo, proponha a ação para aprovação humana antes da efetivação.",
+  ].join("\n");
+
+  const structuredOutputRules = looksCoordinator
+    ? 'Retornar JSON estruturado com { "summary": string, "delegated_steps": string[], "priority": "alta" | "media" | "normal", "requires_human_approval": boolean }.'
+    : 'Retornar JSON estruturado com { "summary": string, "findings": string[], "recommended_action": string, "requires_human_approval": boolean }.';
+
+  // Suggest compatible tools strictly from active organization's non-disconnected connections
+  const activeConns = store.connections.filter(
+    (c) => c.organization_id === orgId && c.status !== "disconnected",
+  );
+  const catalogBySlug = new Map(CONNECTOR_CATALOG.map((c) => [c.slug, c]));
+  const suggestedTools: AgentToolBinding[] = [];
+
+  const isWriteCap = (capKey: string) =>
+    /(post|create|send|append|upload|upsert|update|write)/.test(capKey.toLowerCase());
+
+  const scoredConns = activeConns.map((conn) => {
+    const def = catalogBySlug.get(conn.connector_slug);
+    const haystack = `${conn.account_label} ${conn.connector_slug} ${def?.name ?? ""} ${def?.short_description ?? ""}`
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+    let score = 0;
+    const keywords = [
+      ["sap", "erp", "pedido", "miro", "fatura", "compra"],
+      ["wms", "doca", "estoque", "recebimento", "ruptura"],
+      ["nfe", "sefaz", "xml", "fiscal", "rest", "api"],
+      ["slack", "alerta", "notific", "mensagem", "canal"],
+      ["sheets", "planilha", "auditoria", "relatorio"],
+      ["gmail", "email", "anexo", "drive", "pasta", "documento"],
+      ["postgres", "sql", "banco", "contab", "ofx", "razao"],
+      ["hubspot", "crm", "lead", "proposta", "comercial", "whatsapp"],
+    ];
+    for (const group of keywords) {
+      if (group.some((k) => lower.includes(k)) && group.some((k) => haystack.includes(k))) {
+        score += 3;
+      }
+    }
+    return { conn, def, score };
+  });
+
+  scoredConns.sort((a, b) => b.score - a.score);
+
+  for (const item of scoredConns) {
+    if (suggestedTools.length >= 2) break;
+    if (!item.def || item.def.capabilities.length === 0) continue;
+    if (item.score === 0 && suggestedTools.length >= 1) break;
+    const preferredCap =
+      item.def.capabilities.find((cap) => cap.kind === "action") ?? item.def.capabilities[0];
+    if (!preferredCap) continue;
+    suggestedTools.push({
+      connection_id: item.conn.id,
+      connector_slug: item.conn.connector_slug,
+      capability_key: preferredCap.key,
+      permission_mode: isWriteCap(preferredCap.key) ? "propose_with_approval" : "read_only",
+    });
+  }
+
+  const delegatedIds = looksCoordinator
+    ? store.agents
+        .filter(
+          (a) =>
+            a.organization_id === orgId &&
+            a.role_kind === "specialist" &&
+            a.status !== "archived",
+        )
+        .slice(0, 2)
+        .map((a) => a.id)
+    : [];
+
+  return {
+    name: derivedName,
+    description,
+    role_kind: roleKind,
+    department_label: departmentLabel,
+    tone,
+    instructions,
+    structured_output_rules: structuredOutputRules,
+    tool_bindings: suggestedTools,
+    delegated_agent_ids: delegatedIds,
+  };
+}
+
+export function listAgentsOp(store: MockStore): AgentEntity[] {
+  const activeOrgId = getActiveOrgId(store);
+  const scoped = store.agents.filter((a) => a.organization_id === activeOrgId);
+  scoped.sort((a, b) => a.code.localeCompare(b.code, "pt-BR"));
+  return clone(scoped);
+}
+
+export function getAgentOp(store: MockStore, id: string): AgentEntity {
+  return clone(findOrgAgentOrThrow(store, id));
+}
+
+export function createAgentOp(store: MockStore, req: CreateAgentRequest): AgentEntity {
+  const activeOrgId = getActiveOrgId(store);
+  const now = new Date().toISOString();
+  const prompt = req.natural_language_prompt?.trim() ?? "";
+
+  const synthesized = prompt
+    ? synthesizeAgentFromNaturalLanguage(store, activeOrgId, prompt, req.role_kind)
+    : null;
+
+  const roleKind: AgentRoleKind = req.role_kind ?? synthesized?.role_kind ?? "specialist";
+  if (!VALID_AGENT_ROLES.has(roleKind)) {
+    throw new VerticeApiError("VALIDATION_FAILED", 422, `Tipo de agente inválido: "${roleKind}".`);
+  }
+
+  const name = (req.name?.trim() || synthesized?.name || "").trim();
+  if (!name) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "Informe o nome do agente ou descreva seu comportamento em linguagem natural.",
+    );
+  }
+
+  const tone: AgentTone = req.tone ?? synthesized?.tone ?? "analytical_direct";
+  if (!VALID_AGENT_TONES.has(tone)) {
+    throw new VerticeApiError("VALIDATION_FAILED", 422, `Tom de comunicação inválido: "${tone}".`);
+  }
+
+  const sharedWith: AgentShareScope = req.shared_with ?? "organization";
+  if (!VALID_SHARE_SCOPES.has(sharedWith)) {
+    throw new VerticeApiError("VALIDATION_FAILED", 422, `Escopo de compartilhamento inválido.`);
+  }
+
+  const temperatureTenths = req.temperature_tenths ?? 2;
+  assertValidTemperatureTenths(temperatureTenths);
+
+  const memoryConfig: AgentMemoryConfig = {
+    ...DEFAULT_MEMORY_CONFIG,
+    ...req.memory_config,
+    context_sources: req.memory_config?.context_sources
+      ? [...req.memory_config.context_sources]
+      : [...DEFAULT_MEMORY_CONFIG.context_sources],
+  };
+  assertValidMemoryConfig(memoryConfig);
+
+  const resolvedModel = validateProviderAndModel(
+    store,
+    activeOrgId,
+    req.provider_id ?? null,
+    req.model_id ?? null,
+  );
+
+  const rawToolBindings = req.tool_bindings ?? synthesized?.tool_bindings ?? [];
+  const validatedTools = validateToolBindings(store, activeOrgId, rawToolBindings);
+
+  const rawDelegated = req.delegated_agent_ids ?? synthesized?.delegated_agent_ids ?? [];
+  const validatedDelegated = validateDelegatedAgents(
+    store,
+    activeOrgId,
+    null,
+    roleKind,
+    rawDelegated,
+  );
+
+  const instructions =
+    req.instructions?.trim() ||
+    synthesized?.instructions ||
+    `Atue como ${name} com foco em clareza, rastreabilidade e governança corporativa.`;
+
+  const structuredOutputRules =
+    req.structured_output_rules?.trim() ||
+    synthesized?.structured_output_rules ||
+    'Retornar parecer estruturado em JSON com campos: { "summary": string, "evidence": string[], "requires_human_approval": boolean }.';
+
+  const code = nextAgentCodeForOrg(store, activeOrgId);
+  const id = `agt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+
+  const initialSnapshot: AgentVersionSnapshot = {
+    version: 1,
+    created_at: now,
+    summary: prompt
+      ? "Rascunho inicial gerado por descrição em linguagem natural (simulação local)."
+      : "Versão inicial criada no Estúdio de Agentes.",
+    instructions,
+    model_id: resolvedModel.model_id ?? "org_default",
+  };
+
+  const created: AgentEntity = {
+    id,
+    organization_id: activeOrgId,
+    code,
+    name,
+    description:
+      req.description?.trim() ||
+      synthesized?.description ||
+      "Agente corporativo configurado no Estúdio de Agentes Vértice.",
+    role_kind: roleKind,
+    status: "draft",
+    department_label: req.department_label?.trim() || synthesized?.department_label || "Operações",
+    tone,
+    instructions,
+    structured_output_rules: structuredOutputRules,
+    provider_id: resolvedModel.provider_id,
+    model_id: resolvedModel.model_id,
+    temperature_tenths: temperatureTenths,
+    tool_bindings: validatedTools,
+    delegated_agent_ids: validatedDelegated,
+    memory_config: memoryConfig,
+    shared_with: sharedWith,
+    revision: 1,
+    versions: [initialSnapshot],
+    used_in_workflow_ids: [],
+    updated_at: now,
+  };
+
+  store.agents.push(created);
+  return clone(created);
+}
+
+export function updateAgentOp(
+  store: MockStore,
+  id: string,
+  req: UpdateAgentRequest,
+): AgentEntity {
+  const activeOrgId = getActiveOrgId(store);
+  const existing = findOrgAgentOrThrow(store, id);
+
+  if (existing.revision !== req.expected_revision) {
+    throw new VerticeApiError(
+      "REVISION_CONFLICT",
+      409,
+      `Conflito de revisão ao salvar ${existing.code}: esperado r${req.expected_revision}, atual r${existing.revision}. Recarregue a versão mais recente antes de salvar.`,
+    );
+  }
+
+  const nextName = req.name !== undefined ? req.name.trim() : existing.name;
+  if (!nextName) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "O nome do agente não pode ficar vazio.",
+    );
+  }
+
+  const nextRoleKind = req.role_kind ?? existing.role_kind;
+  if (!VALID_AGENT_ROLES.has(nextRoleKind)) {
+    throw new VerticeApiError("VALIDATION_FAILED", 422, `Tipo de agente inválido.`);
+  }
+
+  const nextStatus = req.status ?? existing.status;
+  if (!VALID_AGENT_STATUSES.has(nextStatus)) {
+    throw new VerticeApiError("VALIDATION_FAILED", 422, `Status de agente inválido.`);
+  }
+
+  const nextTone = req.tone ?? existing.tone;
+  if (!VALID_AGENT_TONES.has(nextTone)) {
+    throw new VerticeApiError("VALIDATION_FAILED", 422, `Tom de comunicação inválido.`);
+  }
+
+  const nextShare = req.shared_with ?? existing.shared_with;
+  if (!VALID_SHARE_SCOPES.has(nextShare)) {
+    throw new VerticeApiError("VALIDATION_FAILED", 422, `Escopo de compartilhamento inválido.`);
+  }
+
+  const nextTemp = req.temperature_tenths ?? existing.temperature_tenths;
+  assertValidTemperatureTenths(nextTemp);
+
+  const nextMemory = req.memory_config
+    ? {
+        ...req.memory_config,
+        context_sources: [...req.memory_config.context_sources],
+      }
+    : existing.memory_config;
+  assertValidMemoryConfig(nextMemory);
+
+  const nextProviderId = req.provider_id !== undefined ? req.provider_id : existing.provider_id;
+  const nextModelId = req.model_id !== undefined ? req.model_id : existing.model_id;
+  const resolvedModel = validateProviderAndModel(store, activeOrgId, nextProviderId, nextModelId);
+
+  const nextTools =
+    req.tool_bindings !== undefined
+      ? validateToolBindings(store, activeOrgId, req.tool_bindings)
+      : existing.tool_bindings;
+
+  const nextDelegated = validateDelegatedAgents(
+    store,
+    activeOrgId,
+    existing.id,
+    nextRoleKind,
+    req.delegated_agent_ids !== undefined ? req.delegated_agent_ids : existing.delegated_agent_ids,
+  );
+
+  const nextInstructions =
+    req.instructions !== undefined ? req.instructions.trim() : existing.instructions;
+  if (!nextInstructions) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "Informe as instruções do agente antes de salvar.",
+    );
+  }
+
+  const now = new Date().toISOString();
+  existing.name = nextName;
+  if (req.description !== undefined) {
+    existing.description = req.description.trim();
+  }
+  existing.role_kind = nextRoleKind;
+  existing.status = nextStatus;
+  if (req.department_label !== undefined) {
+    existing.department_label = req.department_label.trim() || "Operações";
+  }
+  existing.tone = nextTone;
+  existing.instructions = nextInstructions;
+  if (req.structured_output_rules !== undefined) {
+    existing.structured_output_rules = req.structured_output_rules.trim();
+  }
+  existing.provider_id = resolvedModel.provider_id;
+  existing.model_id = resolvedModel.model_id;
+  existing.temperature_tenths = nextTemp;
+  existing.tool_bindings = nextTools;
+  existing.delegated_agent_ids = nextDelegated;
+  existing.memory_config = nextMemory;
+  existing.shared_with = nextShare;
+  existing.revision += 1;
+  existing.updated_at = now;
+
+  existing.versions.push({
+    version: existing.revision,
+    created_at: now,
+    summary:
+      req.version_summary?.trim() ||
+      `Versão v${existing.revision} salva (${nextStatus === "active" ? "Ativo" : nextStatus === "shadow" ? "Modo sombra" : nextStatus === "archived" ? "Arquivado" : "Rascunho"}).`,
+    instructions: existing.instructions,
+    model_id: existing.model_id ?? "org_default",
+  });
+
+  return clone(existing);
+}
+
+export function duplicateAgentOp(store: MockStore, id: string): AgentEntity {
+  const activeOrgId = getActiveOrgId(store);
+  const source = findOrgAgentOrThrow(store, id);
+  const now = new Date().toISOString();
+  const nextCode = nextAgentCodeForOrg(store, activeOrgId);
+  const copyId = `agt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+
+  const duplicated: AgentEntity = {
+    ...clone(source),
+    id: copyId,
+    code: nextCode,
+    name: `${source.name} (cópia)`,
+    status: "draft",
+    revision: 1,
+    used_in_workflow_ids: [],
+    updated_at: now,
+    versions: [
+      {
+        version: 1,
+        created_at: now,
+        summary: `Duplicado a partir de ${source.code} (${source.name}).`,
+        instructions: source.instructions,
+        model_id: source.model_id ?? "org_default",
+      },
+    ],
+  };
+
+  store.agents.push(duplicated);
+  return clone(duplicated);
+}
+
+export function restoreAgentVersionOp(
+  store: MockStore,
+  id: string,
+  version: number,
+): AgentEntity {
+  const activeOrgId = getActiveOrgId(store);
+  const existing = findOrgAgentOrThrow(store, id);
+  const target = existing.versions.find((v) => v.version === version);
+  if (!target) {
+    throw new VerticeApiError(
+      "NOT_FOUND",
+      404,
+      `Versão v${version} não encontrada no histórico do agente ${existing.code}.`,
+    );
+  }
+
+  const now = new Date().toISOString();
+  existing.instructions = target.instructions;
+
+  if (target.model_id === "org_default") {
+    existing.provider_id = null;
+    existing.model_id = null;
+  } else {
+    const matchingProvider = store.ai_providers.find(
+      (p) =>
+        p.organization_id === activeOrgId &&
+        p.status !== "planned_local" &&
+        p.available_models.some((m) => m.id === target.model_id),
+    );
+    if (matchingProvider) {
+      existing.provider_id = matchingProvider.id;
+      existing.model_id = target.model_id;
+    } else {
+      existing.provider_id = null;
+      existing.model_id = null;
+    }
+  }
+
+  existing.revision += 1;
+  existing.updated_at = now;
+  existing.versions.push({
+    version: existing.revision,
+    created_at: now,
+    summary: `Restaurada versão v${target.version}`,
+    instructions: existing.instructions,
+    model_id: existing.model_id ?? "org_default",
+  });
+
+  return clone(existing);
+}
+
+export function runAgentPlaygroundDemoOp(
+  store: MockStore,
+  id: string,
+  prompt: string,
+): AgentPlaygroundMessage {
+  const activeOrgId = getActiveOrgId(store);
+  const agent = findOrgAgentOrThrow(store, id);
+  const trimmedPrompt = prompt.trim();
+  if (!trimmedPrompt) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "Digite um cenário ou pergunta para executar o teste simulado no Playground.",
+    );
+  }
+
+  // Resolve effective model (agent override or active org default)
+  const orgProviders = store.ai_providers.filter((p) => p.organization_id === activeOrgId);
+  const effectiveProvider =
+    (agent.provider_id
+      ? orgProviders.find((p) => p.id === agent.provider_id)
+      : orgProviders.find((p) => p.is_default_provider)) ?? orgProviders[0];
+  const effectiveModelId =
+    agent.model_id ?? effectiveProvider?.default_model_id ?? "gpt-4.1-mini";
+  const effectiveModelOption = effectiveProvider?.available_models.find(
+    (m) => m.id === effectiveModelId,
+  );
+
+  // Build simulated tool calls from agent's actual bound tools
+  const connById = new Map(
+    store.connections
+      .filter((c) => c.organization_id === activeOrgId)
+      .map((c) => [c.id, c]),
+  );
+  const catalogBySlug = new Map(CONNECTOR_CATALOG.map((c) => [c.slug, c]));
+
+  const simulatedToolCalls: AgentPlaygroundSimulatedToolCall[] = [];
+  let wouldPauseForApproval = false;
+
+  for (const binding of agent.tool_bindings) {
+    const conn = connById.get(binding.connection_id);
+    const def = catalogBySlug.get(binding.connector_slug);
+    const cap = def?.capabilities.find((c) => c.key === binding.capability_key);
+    const toolLabel = `${def?.name ?? binding.connector_slug} · ${cap?.label ?? binding.capability_key}`;
+    const accountInfo = conn ? ` (${conn.account_label})` : "";
+
+    const isWriteAction =
+      binding.permission_mode === "propose_with_approval" ||
+      (binding.permission_mode === "execute_governed" &&
+        /(post|create|send|append|upload|upsert|update|write)/i.test(binding.capability_key));
+
+    if (
+      binding.permission_mode === "propose_with_approval" ||
+      (agent.memory_config.require_human_approval_for_writes && isWriteAction)
+    ) {
+      wouldPauseForApproval = true;
+    }
+
+    const permLabel = AGENT_TOOL_PERMISSION_LABELS[binding.permission_mode];
+    const summary =
+      binding.permission_mode === "read_only"
+        ? `Consulta simulada em modo ${permLabel}${accountInfo} para reunir evidências referentes ao cenário informado (nenhuma chamada externa efetuada).`
+        : binding.permission_mode === "propose_with_approval"
+          ? `Ação preparada em prévia auditável${accountInfo} — execução pausada aguardando aprovação humana (${permLabel}).`
+          : agent.memory_config.require_human_approval_for_writes && isWriteAction
+            ? `Escrita retida pela trava "Exigir aprovação humana em escritas externas"${accountInfo} (simulação local).`
+            : `Ação marcada como pronta para ${permLabel}${accountInfo} (nenhuma escrita real executada).`;
+
+    simulatedToolCalls.push({
+      tool_label: toolLabel,
+      permission_mode: permLabel,
+      summary,
+    });
+  }
+
+  // Build simulated delegation trace if coordinator with linked sub-agents
+  const simulatedDelegation: string[] = [];
+  if (agent.role_kind === "coordinator" && agent.delegated_agent_ids.length > 0) {
+    for (const subId of agent.delegated_agent_ids) {
+      const sub = store.agents.find(
+        (a) => a.id === subId && a.organization_id === activeOrgId,
+      );
+      if (sub) {
+        simulatedDelegation.push(
+          `${sub.code} · ${sub.name} (${sub.department_label}) — análise especializada delegada`,
+        );
+      }
+    }
+  }
+
+  // Exact integer token & cost estimation using BigInt (zero float!)
+  const inputTokens = Math.max(
+    180,
+    Math.min(
+      agent.memory_config.max_tokens_per_run,
+      Math.trunc((trimmedPrompt.length + agent.instructions.length) / 3) +
+        simulatedToolCalls.length * 140 +
+        simulatedDelegation.length * 220,
+    ),
+  );
+  const outputTokens = Math.min(
+    Math.max(120, agent.memory_config.max_tokens_per_run - inputTokens),
+    320 + simulatedToolCalls.length * 60 + simulatedDelegation.length * 90,
+  );
+  const totalTokens = Math.min(agent.memory_config.max_tokens_per_run, inputTokens + outputTokens);
+
+  const inputRateCentsPer1M = BigInt(effectiveModelOption?.input_cost_per_1m_cents ?? 220);
+  const outputRateCentsPer1M = BigInt(effectiveModelOption?.output_cost_per_1m_cents ?? 880);
+  const rawCostCentsBig =
+    (BigInt(inputTokens) * inputRateCentsPer1M +
+      BigInt(outputTokens) * outputRateCentsPer1M +
+      999_999n) /
+    1_000_000n;
+  const estimatedCostCents = Math.min(
+    agent.memory_config.max_cost_per_run_cents,
+    Math.max(effectiveModelOption?.input_cost_per_1m_cents === 0 ? 0 : 1, Number(rawCostCentsBig)),
+  );
+
+  const toneLabel = AGENT_TONE_LABELS[agent.tone];
+  const modelDisplay = effectiveProvider
+    ? `${effectiveProvider.display_name} · ${effectiveModelId}`
+    : effectiveModelId;
+
+  const responseParts: string[] = [
+    `[Simulação visual de interface · ${agent.code} · ${toneLabel} · ${modelDisplay}]`,
+    `Cenário analisado: "${trimmedPrompt.length > 140 ? `${trimmedPrompt.slice(0, 137)}…` : trimmedPrompt}".`,
+  ];
+
+  if (simulatedDelegation.length > 0) {
+    responseParts.push(
+      `Orquestração multi-agente simulada: delegação planejada para ${simulatedDelegation.length} sub-agente(s) especialista(s) da organização antes da síntese final.`,
+    );
+  }
+
+  if (simulatedToolCalls.length > 0) {
+    responseParts.push(
+      `Ferramentas avaliadas (${simulatedToolCalls.length}): ${simulatedToolCalls.map((t) => t.tool_label).join("; ")}.`,
+    );
+  } else {
+    responseParts.push(
+      "Nenhuma ferramenta externa vinculada — resposta simulada apenas com base nas instruções e memória configuradas.",
+    );
+  }
+
+  if (wouldPauseForApproval) {
+    responseParts.push(
+      "Governança acionada: o fluxo pausaria na fila de aprovação humana antes de efetivar qualquer escrita em sistema externo.",
+    );
+  }
+
+  return {
+    id: `pg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    role: "assistant",
+    content: responseParts.join("\n\n"),
+    ...(simulatedToolCalls.length > 0 ? { simulated_tool_calls: simulatedToolCalls } : {}),
+    ...(simulatedDelegation.length > 0 ? { simulated_delegation: simulatedDelegation } : {}),
+    would_pause_for_approval: wouldPauseForApproval,
+    estimated_tokens: totalTokens,
+    estimated_cost_cents: estimatedCostCents,
+    created_at: new Date().toISOString(),
+  };
 }

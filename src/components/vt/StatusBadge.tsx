@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type {
+  AgentStatus,
   AiProviderStatus,
   ConnectionEnvironment,
   ConnectionStatus,
@@ -84,6 +85,13 @@ export const VARIABLE_ENVIRONMENT: Record<VariableEnvironment, Spec> = {
   draft: { label: "Rascunho", icon: PencilLine, tone: "draft" },
 };
 
+export const AGENT_STATUS: Record<AgentStatus, Spec> = {
+  draft: { label: "Rascunho", icon: PencilLine, tone: "draft" },
+  shadow: { label: "Modo sombra", icon: Eye, tone: "shadow" },
+  active: { label: "Ativo", icon: CheckCircle2, tone: "success" },
+  archived: { label: "Arquivado", icon: Archive, tone: "draft" },
+};
+
 type Props =
   | { kind: "workflow"; value: WorkflowStatus; className?: string }
   | { kind: "run"; value: RunStatus; className?: string }
@@ -92,7 +100,8 @@ type Props =
   | { kind: "connection_status"; value: ConnectionStatus; className?: string }
   | { kind: "connection_environment"; value: ConnectionEnvironment; className?: string }
   | { kind: "ai_provider_status"; value: AiProviderStatus; className?: string }
-  | { kind: "variable_environment"; value: VariableEnvironment; className?: string };
+  | { kind: "variable_environment"; value: VariableEnvironment; className?: string }
+  | { kind: "agent_status"; value: AgentStatus; className?: string };
 
 export function StatusBadge(props: Props) {
   const spec =
@@ -103,7 +112,8 @@ export function StatusBadge(props: Props) {
     : props.kind === "connection_status" ? CONNECTION_STATUS[props.value]
     : props.kind === "connection_environment" ? CONNECTION_ENVIRONMENT[props.value]
     : props.kind === "ai_provider_status" ? AI_PROVIDER_STATUS[props.value]
-    : VARIABLE_ENVIRONMENT[props.value];
+    : props.kind === "variable_environment" ? VARIABLE_ENVIRONMENT[props.value]
+    : AGENT_STATUS[props.value];
   const Icon = spec.icon;
   return (
     <span

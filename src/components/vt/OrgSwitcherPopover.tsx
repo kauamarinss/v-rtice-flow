@@ -63,6 +63,8 @@ export function OrgSwitcherPopover({ collapsed }: { collapsed: boolean }) {
         void navigate({ to: "/flows" });
       } else if (pathname.startsWith("/runs/") && pathname !== "/runs/") {
         void navigate({ to: "/runs" });
+      } else if (pathname.startsWith("/agents/") && pathname !== "/agents/") {
+        void navigate({ to: "/agents" });
       }
       toast.success(`Organização ativa alterada para ${orgName}.`);
     } catch (err) {
