@@ -1,0 +1,400 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useMemo, useState, type FormEvent } from "react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  Lock,
+  Mail,
+  ShieldCheck,
+  User,
+} from "lucide-react";
+import { toast } from "sonner";
+import { AuthCardLayout } from "@/components/vt/auth/AuthCardLayout";
+import { VtButton } from "@/components/vt/surfaces";
+import { useOptionalSession } from "@/components/vt/session";
+import { getApiClient } from "@/services/apiClient";
+import {
+  DEFAULT_ORG_ID,
+  PRISMA_ORG_ID,
+  VANGUARDA_ORG_ID,
+} from "@/services/mock/tenants";
+import {
+  PLATFORM_ROLE_LABELS,
+  ROLE_DEMO_META,
+  formatApprovalCeiling,
+} from "@/lib/tenant";
+import { cn } from "@/lib/utils";
+import type { PlatformRole } from "@/types/verticeApi";
+
+export const Route = createFileRoute("/invite/$token")({
+  head: () => ({
+    meta: [
+      { title: "Aceitar convite — Vértice" },
+      {
+        name: "description",
+        content: "Aceite seu convite organizacional para acessar o ambiente da Vértice.",
+      },
+      { property: "og:title", content: "Aceitar convite — Vértice" },
+      {
+        property: "og:description",
+        content: "Aceite seu convite organizacional para acessar o ambiente da Vértice.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: InviteRouteComponent,
+});
+
+function InviteRouteComponent() {
+  const { token } = Route.useParams();
+  return <InviteAcceptPage token={token} />;
+}
+
+interface InvitePreview {
+  orgId: string;
+  orgName: string;
+  segmentLabel: string;
+  role: PlatformRole;
+  defaultEmail: string;
+}
+
+function resolveDemoInvite(token: string): InvitePreview {
+  const lower = token.toLowerCase();
+  if (lower.includes("prisma")) {
+    return {
+      orgId: PRISMA_ORG_ID,
+      orgName: "Contabilidade Prisma Ltda.",
+      segmentLabel: "Contábil",
+      role: "manager",
+      defaultEmail: "patricia.lima@prismacontabil.com.br",
+    };
+  }
+  if (lower.includes("vanguarda")) {
+    return {
+      orgId: VANGUARDA_ORG_ID,
+      orgName: "Vanguarda Comercial B2B",
+      segmentLabel: "Comercial B2B",
+      role: "operator",
+      defaultEmail: "bruno.souza@vanguardab2b.com.br",
+    };
+  }
+  return {
+    orgId: DEFAULT_ORG_ID,
+    orgName: "Grupo Atlas Varejo",
+    segmentLabel: "Varejo",
+    role: "manager",
+    defaultEmail: "camila.nogueira@atlasvarejo.com.br",
+  };
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function InviteAcceptPage({ token }: { token: string }) {
+  const navigate = useNavigate();
+  const session = useOptionalSession();
+  const invite = useMemo(() => resolveDemoInvite(token), [token]);
+  const roleMeta = ROLE_DEMO_META[invite.role];
+
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState(invite.defaultEmail);
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [errors, setErrors] = useState<{
+    fullName?: string | undefined;
+    email?: string | undefined;
+    password?: string | undefined;
+    confirmPassword?: string | undefined;
+  }>({});
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (ev: FormEvent<HTMLFormElement>) => {
+    ev.preventDefault();
+    const nextErrors: typeof errors = {};
+
+    if (fullName.trim().length < 3) {
+      nextErrors.fullName = "Informe seu nome completo (mínimo 3 caracteres).";
+    }
+    if (!EMAIL_RE.test(email.trim())) {
+      nextErrors.email = "Informe um e-mail corporativo válido.";
+    }
+    if (password.trim().length < 6) {
+      nextErrors.password = "Defina uma senha demonstrativa com pelo menos 6 caracteres.";
+    }
+    if (confirmPassword !== password) {
+      nextErrors.confirmPassword = "A confirmação de senha não coincide.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+
+    setErrors({});
+    setSubmitting(true);
+    try {
+      const api = getApiClient();
+      if (session) {
+        await session.switchOrganization(invite.orgId);
+        await session.switchDemoRole(invite.role);
+        await session.login(email.trim());
+      } else {
+        await api.switchOrganization(invite.orgId);
+        await api.switchDemoRole(invite.role);
+        await api.loginDemo(email.trim());
+      }
+      toast.success(`Convite aceito em simulação local para ${invite.orgName}.`);
+      void navigate({ to: "/inbox" });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível aceitar o convite.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <AuthCardLayout
+      testId="invite-page"
+      title="Aceitar convite organizacional"
+      subtitle="Conclua seus dados para entrar no ambiente da organização convidante."
+      honestyNotice="Aceite de convite simulado localmente — validação de token assinado e provisionamento de credenciais ocorrerão no backend FastAPI."
+      footer={
+        <Link
+          to="/login"
+          className="inline-flex items-center gap-1.5 font-semibold text-vt-graphite hover:text-vt-orange-deep"
+        >
+          <ArrowLeft aria-hidden className="size-3.5" />
+          Já possui conta? Ir para o login
+        </Link>
+      }
+    >
+      {/* Resumo do convite (100% opaco interno concêntrico 14px) */}
+      <div
+        data-testid="invite-org-summary"
+        className="mb-5 space-y-2 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-vt-surface text-vt-graphite shadow-vt-xs">
+              <Building2 aria-hidden className="size-4" />
+            </span>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text">
+                Organização convidante
+              </p>
+              <p className="font-brand text-sm font-bold text-vt-graphite">{invite.orgName}</p>
+            </div>
+          </div>
+          <span className="rounded-pill bg-vt-surface px-2 py-0.5 text-[11px] font-medium text-vt-muted-text border border-vt-border-subtle">
+            {invite.segmentLabel}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-vt-border-subtle pt-2.5 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-vt-graphite">
+            <ShieldCheck aria-hidden className="size-3.5 text-vt-orange-deep" />
+            Papel atribuído:{" "}
+            <span data-testid="invite-assigned-role" className="text-vt-orange-deep">
+              {PLATFORM_ROLE_LABELS[invite.role]}
+            </span>
+          </span>
+          <span className="vt-num text-[11px] text-vt-muted-text">
+            Alçada: {formatApprovalCeiling(roleMeta.approvalCeilingCents)}
+          </span>
+        </div>
+
+        <p className="font-mono text-[11px] text-vt-muted-text">
+          Token: <span data-testid="invite-token-value">{token}</span>
+        </p>
+      </div>
+
+      <form onSubmit={(ev) => void handleSubmit(ev)} noValidate className="space-y-3.5">
+        <div>
+          <label
+            htmlFor="invite-name"
+            className="mb-1.5 block text-[13px] font-semibold text-vt-graphite"
+          >
+            Nome completo
+          </label>
+          <div className="relative">
+            <User
+              aria-hidden
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
+            />
+            <input
+              id="invite-name"
+              name="fullName"
+              type="text"
+              value={fullName}
+              onChange={(ev) => {
+                setFullName(ev.target.value);
+                if (errors.fullName) setErrors((prev) => ({ ...prev, fullName: undefined }));
+              }}
+              aria-invalid={Boolean(errors.fullName)}
+              aria-describedby={errors.fullName ? "invite-name-error" : undefined}
+              placeholder="Ex.: Camila Nogueira"
+              className={cn(
+                "h-10 w-full rounded-control border bg-vt-surface pl-10 pr-3.5 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
+                errors.fullName ? "border-vt-danger" : "border-vt-border-control",
+              )}
+            />
+          </div>
+          {errors.fullName && (
+            <p
+              id="invite-name-error"
+              role="alert"
+              className="mt-1 flex items-center gap-1.5 text-xs font-medium text-vt-danger"
+            >
+              <AlertCircle aria-hidden className="size-3.5 shrink-0" />
+              {errors.fullName}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label
+            htmlFor="invite-email"
+            className="mb-1.5 block text-[13px] font-semibold text-vt-graphite"
+          >
+            E-mail corporativo
+          </label>
+          <div className="relative">
+            <Mail
+              aria-hidden
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
+            />
+            <input
+              id="invite-email"
+              name="email"
+              type="email"
+              value={email}
+              onChange={(ev) => {
+                setEmail(ev.target.value);
+                if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+              }}
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={errors.email ? "invite-email-error" : undefined}
+              className={cn(
+                "h-10 w-full rounded-control border bg-vt-surface pl-10 pr-3.5 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
+                errors.email ? "border-vt-danger" : "border-vt-border-control",
+              )}
+            />
+          </div>
+          {errors.email && (
+            <p
+              id="invite-email-error"
+              role="alert"
+              className="mt-1 flex items-center gap-1.5 text-xs font-medium text-vt-danger"
+            >
+              <AlertCircle aria-hidden className="size-3.5 shrink-0" />
+              {errors.email}
+            </p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="invite-password"
+              className="mb-1.5 block text-[13px] font-semibold text-vt-graphite"
+            >
+              Criar senha
+            </label>
+            <div className="relative">
+              <Lock
+                aria-hidden
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
+              />
+              <input
+                id="invite-password"
+                name="password"
+                type="password"
+                value={password}
+                onChange={(ev) => {
+                  setPassword(ev.target.value);
+                  if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+                }}
+                aria-invalid={Boolean(errors.password)}
+                aria-describedby={errors.password ? "invite-password-error" : undefined}
+                placeholder="Mín. 6 caracteres"
+                className={cn(
+                  "h-10 w-full rounded-control border bg-vt-surface pl-9 pr-3 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
+                  errors.password ? "border-vt-danger" : "border-vt-border-control",
+                )}
+              />
+            </div>
+            {errors.password && (
+              <p
+                id="invite-password-error"
+                role="alert"
+                className="mt-1 flex items-center gap-1 text-xs font-medium text-vt-danger"
+              >
+                <AlertCircle aria-hidden className="size-3 shrink-0" />
+                {errors.password}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="invite-confirm-password"
+              className="mb-1.5 block text-[13px] font-semibold text-vt-graphite"
+            >
+              Confirmar senha
+            </label>
+            <div className="relative">
+              <Lock
+                aria-hidden
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
+              />
+              <input
+                id="invite-confirm-password"
+                name="confirmPassword"
+                type="password"
+                value={confirmPassword}
+                onChange={(ev) => {
+                  setConfirmPassword(ev.target.value);
+                  if (errors.confirmPassword) {
+                    setErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                  }
+                }}
+                aria-invalid={Boolean(errors.confirmPassword)}
+                aria-describedby={
+                  errors.confirmPassword ? "invite-confirm-password-error" : undefined
+                }
+                placeholder="Repita a senha"
+                className={cn(
+                  "h-10 w-full rounded-control border bg-vt-surface pl-9 pr-3 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
+                  errors.confirmPassword ? "border-vt-danger" : "border-vt-border-control",
+                )}
+              />
+            </div>
+            {errors.confirmPassword && (
+              <p
+                id="invite-confirm-password-error"
+                role="alert"
+                className="mt-1 flex items-center gap-1 text-xs font-medium text-vt-danger"
+              >
+                <AlertCircle aria-hidden className="size-3 shrink-0" />
+                {errors.confirmPassword}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <VtButton
+          type="submit"
+          variant="primary"
+          disabled={submitting}
+          data-testid="invite-submit-btn"
+          className="mt-1 w-full"
+        >
+          <span>{submitting ? "Configurando acesso…" : "Aceitar convite e entrar"}</span>
+          <ArrowRight aria-hidden className="size-4" />
+        </VtButton>
+      </form>
+    </AuthCardLayout>
+  );
+}

@@ -1,0 +1,152 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  type ReactNode,
+} from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getApiClient } from "@/services/apiClient";
+import { DEFAULT_ORG_ID } from "@/services/mock/tenants";
+import type {
+  OrganizationSummary,
+  PlatformRole,
+  SessionState,
+  SessionUser,
+} from "@/types/verticeApi";
+
+export const SESSION_QUERY_KEY = ["session"] as const;
+
+export interface SessionContextValue {
+  session: SessionState | null;
+  user: SessionUser | null;
+  activeOrganization: OrganizationSummary | null;
+  availableOrganizations: OrganizationSummary[];
+  activeOrgId: string;
+  authenticated: boolean;
+  isLoading: boolean;
+  isSwitchingOrganization: boolean;
+  isSwitchingRole: boolean;
+  switchOrganization: (orgId: string) => Promise<SessionState>;
+  switchDemoRole: (role: PlatformRole) => Promise<SessionState>;
+  login: (email: string) => Promise<SessionState>;
+  logout: () => Promise<SessionState>;
+  refreshSession: () => Promise<void>;
+}
+
+const SessionCtx = createContext<SessionContextValue | null>(null);
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const qc = useQueryClient();
+
+  const sessionQuery = useQuery({
+    queryKey: SESSION_QUERY_KEY,
+    queryFn: () => getApiClient().getSession(),
+  });
+
+  const invalidateOrgScopedQueries = useCallback(async () => {
+    await qc.invalidateQueries({
+      predicate: (query) => query.queryKey[0] !== SESSION_QUERY_KEY[0],
+    });
+  }, [qc]);
+
+  const switchOrgMutation = useMutation({
+    mutationFn: (orgId: string) => getApiClient().switchOrganization(orgId),
+    onSuccess: async (nextSession) => {
+      qc.setQueryData(SESSION_QUERY_KEY, nextSession);
+      await invalidateOrgScopedQueries();
+    },
+  });
+
+  const switchRoleMutation = useMutation({
+    mutationFn: (role: PlatformRole) => getApiClient().switchDemoRole(role),
+    onSuccess: (nextSession) => {
+      qc.setQueryData(SESSION_QUERY_KEY, nextSession);
+    },
+  });
+
+  const loginMutation = useMutation({
+    mutationFn: (email: string) => getApiClient().loginDemo(email),
+    onSuccess: async (nextSession) => {
+      qc.setQueryData(SESSION_QUERY_KEY, nextSession);
+      await invalidateOrgScopedQueries();
+    },
+  });
+
+  const logoutMutation = useMutation({
+    mutationFn: () => getApiClient().logoutDemo(),
+    onSuccess: (nextSession) => {
+      qc.setQueryData(SESSION_QUERY_KEY, nextSession);
+    },
+  });
+
+  const switchOrganization = useCallback(
+    (orgId: string) => switchOrgMutation.mutateAsync(orgId),
+    [switchOrgMutation],
+  );
+
+  const switchDemoRole = useCallback(
+    (role: PlatformRole) => switchRoleMutation.mutateAsync(role),
+    [switchRoleMutation],
+  );
+
+  const login = useCallback(
+    (email: string) => loginMutation.mutateAsync(email),
+    [loginMutation],
+  );
+
+  const logout = useCallback(() => logoutMutation.mutateAsync(), [logoutMutation]);
+
+  const refreshSession = useCallback(async () => {
+    await qc.invalidateQueries({ queryKey: SESSION_QUERY_KEY });
+  }, [qc]);
+
+  const value = useMemo<SessionContextValue>(() => {
+    const session = sessionQuery.data ?? null;
+    return {
+      session,
+      user: session?.user ?? null,
+      activeOrganization: session?.active_organization ?? null,
+      availableOrganizations: session?.available_organizations ?? [],
+      activeOrgId: session?.active_organization.id ?? DEFAULT_ORG_ID,
+      authenticated: session?.authenticated ?? true,
+      isLoading: sessionQuery.isLoading,
+      isSwitchingOrganization: switchOrgMutation.isPending,
+      isSwitchingRole: switchRoleMutation.isPending,
+      switchOrganization,
+      switchDemoRole,
+      login,
+      logout,
+      refreshSession,
+    };
+  }, [
+    sessionQuery.data,
+    sessionQuery.isLoading,
+    switchOrgMutation.isPending,
+    switchRoleMutation.isPending,
+    switchOrganization,
+    switchDemoRole,
+    login,
+    logout,
+    refreshSession,
+  ]);
+
+  return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
+}
+
+/** Garante que exista um SessionProvider sem duplicar instâncias quando montado em testes. */
+export function EnsureSessionProvider({ children }: { children: ReactNode }) {
+  const existing = useContext(SessionCtx);
+  if (existing) return <>{children}</>;
+  return <SessionProvider>{children}</SessionProvider>;
+}
+
+export function useSession(): SessionContextValue {
+  const ctx = useContext(SessionCtx);
+  if (!ctx) throw new Error("useSession fora do SessionProvider");
+  return ctx;
+}
+
+export function useOptionalSession(): SessionContextValue | null {
+  return useContext(SessionCtx);
+}

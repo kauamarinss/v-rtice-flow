@@ -1,8 +1,28 @@
 /**
- * Contratos tipados Vértice ↔ FastAPI (v2.1.1).
+ * Contratos tipados Vértice ↔ FastAPI (v2.1.1 + Multi-Tenant Fase 2).
  * Regras: dinheiro em centavos inteiros (`*_cents`) ou string decimal (`*_decimal`), nunca float;
  * controle otimista sempre via `expected_revision`.
  */
+
+import type {
+  OrganizationPlan,
+  OrganizationSegment,
+  OrganizationStatus,
+  OrganizationSummary,
+  PlatformRole,
+  SessionState,
+  SessionUser,
+} from "./domains/tenant";
+
+export type {
+  OrganizationPlan,
+  OrganizationSegment,
+  OrganizationStatus,
+  OrganizationSummary,
+  PlatformRole,
+  SessionState,
+  SessionUser,
+};
 
 export type WorkflowStatus = "draft_only" | "shadow" | "published" | "archived";
 export type RunMode = "simulation" | "shadow" | "production";
@@ -62,6 +82,7 @@ export interface WorkflowGraph {
 
 export interface WorkflowSummary {
   id: string;
+  organization_id?: string;
   code: string;
   name: string;
   description: string;
@@ -170,6 +191,7 @@ export interface RunStep {
 
 export interface RunSummary {
   id: string;
+  organization_id?: string;
   workflow_id: string;
   workflow_code: string;
   workflow_name: string;
@@ -272,6 +294,7 @@ export interface ApprovalBatchItem {
 
 export interface Approval {
   id: string;
+  organization_id?: string;
   run_id: string;
   workflow_code: string;
   title: string;
@@ -337,6 +360,7 @@ export interface ReconcileAuditEntry {
 
 export interface ExternalOp {
   id: string;
+  organization_id?: string;
   run_id: string;
   workflow_code: string;
   target_system: string;
@@ -418,6 +442,7 @@ export interface QuarantineRow {
 
 export interface QuarantineRecord {
   id: string;
+  organization_id?: string;
   run_id: string;
   workflow_code: string;
   title: string;
@@ -492,6 +517,7 @@ export interface PrototypeSnapshot {
   mock_prototype: true;
   schema_version: string;
   storage_key: string;
+  organization_id?: string;
   exported_at: IsoDateTime;
   counts: PrototypeStoreCounts;
   data: {
@@ -505,6 +531,12 @@ export interface PrototypeSnapshot {
 
 export interface IVerticeApiClient {
   readonly isMockMode: boolean;
+  getSession(): Promise<SessionState>;
+  switchOrganization(orgId: string): Promise<SessionState>;
+  switchDemoRole(role: PlatformRole): Promise<SessionState>;
+  loginDemo(email: string): Promise<SessionState>;
+  logoutDemo(): Promise<SessionState>;
+  listOrganizations(): Promise<OrganizationSummary[]>;
   listWorkflows(): Promise<WorkflowSummary[]>;
   getWorkflow(id: string): Promise<WorkflowDetail>;
   createWorkflow(req: CreateWorkflowRequest): Promise<WorkflowDetail>;

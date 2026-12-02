@@ -1,5 +1,5 @@
 import type { Department, OperationalQueueItem, OperationsOverview, OverviewPeriod } from "@/types/verticeApi";
-import type { MockStore } from "./mockSeed";
+import type { ScopedOrgStore } from "./mock/store";
 
 const DEPTS: { department: Department; label: string }[] = [
   { department: "financeiro_fiscal", label: "Financeiro/Fiscal" },
@@ -26,7 +26,7 @@ function bucketLabel(startMin: number, hourly: boolean) {
   return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-export function buildQueue(store: MockStore): OperationalQueueItem[] {
+export function buildQueue(store: ScopedOrgStore): OperationalQueueItem[] {
   const ref = Date.parse(store.reference_at);
   const runById = new Map(store.runs.map((r) => [r.id, r]));
   const items: OperationalQueueItem[] = [];
@@ -88,7 +88,7 @@ export function buildQueue(store: MockStore): OperationalQueueItem[] {
   return items.sort((a, b) => order[a.kind] - order[b.kind]);
 }
 
-export function computeOverview(store: MockStore, period: OverviewPeriod): OperationsOverview {
+export function computeOverview(store: ScopedOrgStore, period: OverviewPeriod): OperationsOverview {
   const { buckets, size } = PERIOD[period];
   const end = Math.floor(Date.parse(store.reference_at) / 60000);
   const span = buckets * size;

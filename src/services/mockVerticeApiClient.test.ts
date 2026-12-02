@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { MOCK_STORE_KEY, MockVerticeApiClient } from "./mockVerticeApiClient";
+import {
+  LEGACY_MOCK_STORE_KEY,
+  MOCK_STORE_KEY,
+  MockVerticeApiClient,
+} from "./mockVerticeApiClient";
 import { computeCompletionRateTenths, formatDurationMs, formatTenths } from "@/lib/format";
 import { buildAuditableRunExportReport } from "@/components/vt/runs/runUtils";
 import { VerticeApiError } from "@/types/verticeApi";
@@ -622,5 +626,141 @@ describe("Execuções /runs e /runs/:id (Etapa 6): trilha auditável, quarentena
     expect(restored.counts.runs).toBe(7);
     expect(restored.counts.uncertain_external_ops).toBe(1);
     expect(restored.data.workflows.some((w) => w.name === "Teste Snapshot")).toBe(false);
+  });
+});
+
+describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", () => {
+  let api: MockVerticeApiClient;
+  beforeEach(() => {
+    api = new MockVerticeApiClient(0);
+    api.resetStore();
+  });
+
+  it("isolates workflows, runs, approvals, quarantines and overview metrics strictly per organization", async () => {
+    const orgs = await api.listOrganizations();
+    expect(orgs.map((o) => o.id)).toEqual([
+      "org_atlas_varejo",
+      "org_prisma_contabil",
+      "org_vanguarda_comercial",
+    ]);
+
+    // 1. Default organization: Grupo Atlas Varejo (exact Phase 1 counts)
+    const initialSession = await api.getSession();
+    expect(initialSession.authenticated).toBe(true);
+    expect(initialSession.active_organization.id).toBe("org_atlas_varejo");
+    expect(await api.listWorkflows()).toHaveLength(4);
+    expect(await api.listRuns()).toHaveLength(7);
+    expect(await api.listApprovals("pending")).toHaveLength(2);
+    expect(await api.listQuarantines()).toHaveLength(1);
+    await expect(api.getWorkflow("wf_prisma_01")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+
+    // 2. Switch to Contabilidade Prisma Ltda.
+    const prismaSession = await api.switchOrganization("org_prisma_contabil");
+    expect(prismaSession.active_organization.name).toBe("Contabilidade Prisma Ltda.");
+    const prismaWorkflows = await api.listWorkflows();
+    expect(prismaWorkflows).toHaveLength(2);
+    expect(prismaWorkflows.map((w) => w.code).sort()).toEqual(["CONT-01", "CONT-02"]);
+    expect(await api.listRuns()).toHaveLength(2);
+    expect(await api.listApprovals("pending")).toHaveLength(1);
+    expect(await api.listQuarantines()).toHaveLength(0);
+    const prismaOverview = await api.getOperationsOverview("7d");
+    expect(prismaOverview.human_pending.value).toBe(1);
+    await expect(api.getWorkflow("wf_auto_01")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+    await expect(api.getRun("run_1040")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+    await expect(api.getExternalOp("ext_901")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+
+    // 3. Switch to Vanguarda Comercial B2B (0 pending items -> empty inbox state)
+    const vanguardaSession = await api.switchOrganization("org_vanguarda_comercial");
+    expect(vanguardaSession.active_organization.segment).toBe("comercial");
+    const vanguardaWorkflows = await api.listWorkflows();
+    expect(vanguardaWorkflows).toHaveLength(2);
+    expect(vanguardaWorkflows.map((w) => w.code).sort()).toEqual(["COM-01", "COM-02"]);
+    expect(await api.listRuns()).toHaveLength(2);
+    const vanguardaOverview = await api.getOperationsOverview("7d");
+    expect(vanguardaOverview.human_pending.value).toBe(0);
+    expect(vanguardaOverview.queue).toHaveLength(0);
+  });
+
+  it("persists organization switch across reload (F5) and safely migrates legacy v2.1.1 store", async () => {
+    await api.switchOrganization("org_prisma_contabil");
+    const createdInPrisma = await api.createWorkflow({
+      origin: "blank_assistant",
+      name: "Fechamento Fiscal Trimestral Prisma",
+      department: "financeiro_fiscal",
+    });
+
+    // Fresh instance simulates browser F5 reload
+    const reloaded = new MockVerticeApiClient(0);
+    const persistedSession = await reloaded.getSession();
+    expect(persistedSession.active_organization.id).toBe("org_prisma_contabil");
+    const prismaWfs = await reloaded.listWorkflows();
+    expect(prismaWfs.some((w) => w.id === createdInPrisma.id)).toBe(true);
+
+    // Switching back to Atlas must not leak Prisma's new workflow
+    await reloaded.switchOrganization("org_atlas_varejo");
+    const atlasWfs = await reloaded.listWorkflows();
+    expect(atlasWfs.some((w) => w.id === createdInPrisma.id)).toBe(false);
+    expect(atlasWfs).toHaveLength(4);
+
+    // Verify safe migration from legacy key vertice_mock_store_v2_1_1
+    const snapshotAtlas = await reloaded.exportPrototypeSnapshot();
+    const legacyPayload = {
+      version: "2.1.1",
+      workflows: snapshotAtlas.data.workflows.map((w) =>
+        w.id === "wf_auto_01" ? { ...w, name: "AUTO-01 Migrado da v2.1.1" } : w,
+      ),
+      runs: snapshotAtlas.data.runs,
+      approvals: snapshotAtlas.data.approvals,
+      quarantine: snapshotAtlas.data.quarantine,
+      external_ops: snapshotAtlas.data.external_ops,
+      reference_at: "2026-11-29T15:00:00Z",
+      activity: [],
+    };
+    window.localStorage.removeItem(MOCK_STORE_KEY);
+    window.localStorage.setItem(LEGACY_MOCK_STORE_KEY, JSON.stringify(legacyPayload));
+
+    const migratedClient = new MockVerticeApiClient(0);
+    const migratedAuto01 = await migratedClient.getWorkflow("wf_auto_01");
+    expect(migratedAuto01.name).toBe("AUTO-01 Migrado da v2.1.1");
+    await migratedClient.switchOrganization("org_prisma_contabil");
+    expect(await migratedClient.listWorkflows()).toHaveLength(2);
+  });
+
+  it("switches demo role with exact integer approval ceiling and persists login/logout state", async () => {
+    const managerSession = await api.switchDemoRole("manager");
+    expect(managerSession.user.platform_role).toBe("manager");
+    expect(managerSession.user.approval_ceiling_cents).toBe(25_000_000);
+
+    const operatorSession = await api.switchDemoRole("operator");
+    expect(operatorSession.user.platform_role).toBe("operator");
+    expect(operatorSession.user.approval_ceiling_cents).toBe(5_000_000);
+
+    // Survives reload
+    const reloaded = new MockVerticeApiClient(0);
+    expect((await reloaded.getSession()).user.platform_role).toBe("operator");
+
+    // Logout & login
+    const loggedOut = await reloaded.logoutDemo();
+    expect(loggedOut.authenticated).toBe(false);
+
+    const reloadedAfterLogout = new MockVerticeApiClient(0);
+    expect((await reloadedAfterLogout.getSession()).authenticated).toBe(false);
+
+    const loggedIn = await reloadedAfterLogout.loginDemo("helena.moraes@verticeflow.com.br");
+    expect(loggedIn.authenticated).toBe(true);
+    expect(loggedIn.user.platform_role).toBe("super_admin");
+    expect(loggedIn.user.approval_ceiling_cents).toBeNull();
   });
 });

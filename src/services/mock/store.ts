@@ -1,0 +1,238 @@
+import type {
+  Approval,
+  ExternalOp,
+  OrganizationSummary,
+  QuarantineRecord,
+  RunDetail,
+  WorkflowDetail,
+} from "@/types/verticeApi";
+import { createSeedStore } from "./seed";
+import { DEFAULT_ORG_ID, type StoredSession } from "./tenants";
+
+export const LEGACY_MOCK_STORE_KEY = "vertice_mock_store_v2_1_1";
+export const MOCK_STORE_KEY = "vertice_mock_store_v2_2_0";
+
+export interface MockStore {
+  version: "2.2.0";
+  organizations: OrganizationSummary[];
+  session: StoredSession;
+  workflows: WorkflowDetail[];
+  runs: RunDetail[];
+  approvals: Approval[];
+  quarantine: QuarantineRecord[];
+  external_ops: ExternalOp[];
+  /** Instante de referência dos dados demonstrativos (ISO). */
+  reference_at: string;
+  /** Eventos compactos por organização: [minutos desde epoch, departamento 0..3, desfecho 0=sucesso 1=falha 2=intervenção] */
+  activity_by_org: Record<string, [number, number, number][]>;
+}
+
+/** Visão filtrada de uma única organização para métricas, filas e snapshots. */
+export interface ScopedOrgStore {
+  organization_id: string;
+  workflows: WorkflowDetail[];
+  runs: RunDetail[];
+  approvals: Approval[];
+  quarantine: QuarantineRecord[];
+  external_ops: ExternalOp[];
+  reference_at: string;
+  activity: [number, number, number][];
+}
+
+interface LegacyV211Store {
+  version: "2.1.1";
+  workflows: WorkflowDetail[];
+  runs: RunDetail[];
+  approvals: Approval[];
+  quarantine: QuarantineRecord[];
+  external_ops: ExternalOp[];
+  reference_at: string;
+  activity: [number, number, number][];
+}
+
+export const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+export function getActiveOrgId(store: MockStore): string {
+  return store.session.user.active_organization_id || DEFAULT_ORG_ID;
+}
+
+export function scopeStoreForOrg(store: MockStore, orgId = getActiveOrgId(store)): ScopedOrgStore {
+  return {
+    organization_id: orgId,
+    workflows: store.workflows.filter((w) => (w.organization_id ?? DEFAULT_ORG_ID) === orgId),
+    runs: store.runs.filter((r) => (r.organization_id ?? DEFAULT_ORG_ID) === orgId),
+    approvals: store.approvals.filter((a) => (a.organization_id ?? DEFAULT_ORG_ID) === orgId),
+    quarantine: store.quarantine.filter((q) => (q.organization_id ?? DEFAULT_ORG_ID) === orgId),
+    external_ops: store.external_ops.filter((op) => (op.organization_id ?? DEFAULT_ORG_ID) === orgId),
+    reference_at: store.reference_at,
+    activity: store.activity_by_org[orgId] ?? [],
+  };
+}
+
+function hasValidCoreEntities(parsed: {
+  workflows?: WorkflowDetail[];
+  runs?: RunDetail[];
+  approvals?: Approval[];
+  quarantine?: QuarantineRecord[];
+  external_ops?: ExternalOp[];
+}): boolean {
+  if (!Array.isArray(parsed.quarantine) || !Array.isArray(parsed.external_ops)) {
+    return false;
+  }
+  if (
+    !Array.isArray(parsed.workflows) ||
+    !parsed.workflows.every(
+      (w) =>
+        typeof w.department === "string" &&
+        typeof w.deterministic_node_count === "number" &&
+        typeof w.ai_node_count === "number" &&
+        Array.isArray(w.spark_7d),
+    )
+  ) {
+    return false;
+  }
+  if (
+    !Array.isArray(parsed.approvals) ||
+    !parsed.approvals.every(
+      (a) =>
+        Array.isArray(a.items) &&
+        typeof a.expected_preview_sha256 === "string" &&
+        a.items.every(
+          (it) =>
+            typeof it.approved_qty_decimal === "string" &&
+            (it.evidence.kind !== "stock_turnover" ||
+              typeof it.evidence.wms_position.coverage_days_decimal === "string"),
+        ),
+    )
+  ) {
+    return false;
+  }
+  if (!parsed.quarantine.every((q) => Array.isArray(q.rows) && typeof q.total_rows_ingested === "number")) {
+    return false;
+  }
+  if (
+    !Array.isArray(parsed.runs) ||
+    !parsed.runs.every(
+      (r) =>
+        typeof r.workflow_version === "string" &&
+        Array.isArray(r.steps) &&
+        r.steps.every((s) => typeof s.node_kind === "string"),
+    )
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function isStoreSchemaCurrent(
+  parsed: Partial<MockStore> | null | undefined,
+): parsed is MockStore {
+  if (!parsed || parsed.version !== "2.2.0") return false;
+  if (!Array.isArray(parsed.organizations) || parsed.organizations.length === 0) return false;
+  if (!parsed.session || typeof parsed.session.authenticated !== "boolean" || !parsed.session.user) {
+    return false;
+  }
+  if (!parsed.activity_by_org || typeof parsed.activity_by_org !== "object") return false;
+  return hasValidCoreEntities(parsed);
+}
+
+function isLegacyV211Store(
+  parsed: Partial<LegacyV211Store> | null | undefined,
+): parsed is LegacyV211Store {
+  if (!parsed || parsed.version !== "2.1.1") return false;
+  if (!Array.isArray(parsed.activity)) return false;
+  return hasValidCoreEntities(parsed);
+}
+
+function migrateLegacyV211ToMultiTenant(legacy: LegacyV211Store): MockStore {
+  const fresh = createSeedStore();
+  const nonAtlasWorkflows = fresh.workflows.filter((w) => w.organization_id !== DEFAULT_ORG_ID);
+  const nonAtlasRuns = fresh.runs.filter((r) => r.organization_id !== DEFAULT_ORG_ID);
+  const nonAtlasApprovals = fresh.approvals.filter((a) => a.organization_id !== DEFAULT_ORG_ID);
+  const nonAtlasQuarantine = fresh.quarantine.filter((q) => q.organization_id !== DEFAULT_ORG_ID);
+  const nonAtlasExternalOps = fresh.external_ops.filter((op) => op.organization_id !== DEFAULT_ORG_ID);
+
+  return {
+    ...fresh,
+    reference_at: legacy.reference_at || fresh.reference_at,
+    workflows: [
+      ...legacy.workflows.map((w) => ({ ...w, organization_id: DEFAULT_ORG_ID })),
+      ...nonAtlasWorkflows,
+    ],
+    runs: [
+      ...legacy.runs.map((r) => ({ ...r, organization_id: DEFAULT_ORG_ID })),
+      ...nonAtlasRuns,
+    ],
+    approvals: [
+      ...legacy.approvals.map((a) => ({ ...a, organization_id: DEFAULT_ORG_ID })),
+      ...nonAtlasApprovals,
+    ],
+    quarantine: [
+      ...legacy.quarantine.map((q) => ({ ...q, organization_id: DEFAULT_ORG_ID })),
+      ...nonAtlasQuarantine,
+    ],
+    external_ops: [
+      ...legacy.external_ops.map((op) => ({ ...op, organization_id: DEFAULT_ORG_ID })),
+      ...nonAtlasExternalOps,
+    ],
+    activity_by_org: {
+      ...fresh.activity_by_org,
+      [DEFAULT_ORG_ID]: legacy.activity,
+    },
+  };
+}
+
+export class MockStoreRepository {
+  private memory: MockStore | null = null;
+
+  load(): MockStore {
+    if (typeof window === "undefined" || !window.localStorage) {
+      this.memory ??= createSeedStore();
+      return this.memory;
+    }
+
+    const raw = window.localStorage.getItem(MOCK_STORE_KEY);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as Partial<MockStore>;
+        if (isStoreSchemaCurrent(parsed)) return parsed;
+      } catch {
+        /* fallback to migration or reseed below */
+      }
+    }
+
+    const legacyRaw = window.localStorage.getItem(LEGACY_MOCK_STORE_KEY);
+    if (legacyRaw) {
+      try {
+        const parsedLegacy = JSON.parse(legacyRaw) as Partial<LegacyV211Store>;
+        if (isLegacyV211Store(parsedLegacy)) {
+          const migrated = migrateLegacyV211ToMultiTenant(parsedLegacy);
+          window.localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(migrated));
+          return migrated;
+        }
+      } catch {
+        /* ignore malformed legacy data */
+      }
+    }
+
+    const seed = createSeedStore();
+    window.localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(seed));
+    return seed;
+  }
+
+  save(store: MockStore): void {
+    if (typeof window === "undefined" || !window.localStorage) {
+      this.memory = store;
+      return;
+    }
+    window.localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(store));
+  }
+
+  reset(): void {
+    this.memory = null;
+    if (typeof window !== "undefined") {
+      window.localStorage?.removeItem(MOCK_STORE_KEY);
+      window.localStorage?.removeItem(LEGACY_MOCK_STORE_KEY);
+    }
+  }
+}

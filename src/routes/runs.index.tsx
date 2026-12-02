@@ -28,6 +28,7 @@ import {
 } from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { EmptyState } from "@/components/vt/EmptyState";
+import { useOptionalSession } from "@/components/vt/session";
 import { formatDateTime, formatDecimalBRL, formatDurationMs, formatTenths } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -62,6 +63,8 @@ const RUN_MODE_ORDER: readonly RunMode[] = ["production", "shadow", "simulation"
 
 export function RunsPage() {
   const navigate = useNavigate();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<RunStatusFilter>("all");
@@ -69,8 +72,9 @@ export function RunsPage() {
   const [modePopoverOpen, setModePopoverOpen] = useState(false);
 
   const { data: runs = [], isLoading } = useQuery({
-    queryKey: ["runs", "all"],
+    queryKey: ["runs", "all", activeOrgId],
     queryFn: () => getApiClient().listRuns({}),
+    placeholderData: (prev) => prev,
   });
 
   const metrics = useMemo(() => computeRunsMetrics(runs), [runs]);

@@ -6,6 +6,7 @@ import { getApiClient, isMockMode } from "@/services/apiClient";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { useOptionalSession } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { ActivityHeatmap, DepartmentDonut, Gauge, Sparkline, VolumeChart } from "@/components/vt/ops/charts";
 import { BatchApprovalDrawer } from "@/components/vt/ops/BatchApprovalDrawer";
@@ -76,7 +77,9 @@ function delta(cur: number, prev: number) {
   return `${d >= 0 ? "+" : ""}${d}% vs. anterior`;
 }
 
-function OperationsPage() {
+export function OperationsPage() {
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
   const [period, setPeriod] = useState<OverviewPeriod>("7d");
   const [filter, setFilter] = useState<QueueFilter>("all");
   const [activeApprovalId, setActiveApprovalId] = useState<string | null>(null);
@@ -84,7 +87,7 @@ function OperationsPage() {
   const [activeReconcileId, setActiveReconcileId] = useState<string | null>(null);
 
   const { data: o, isLoading } = useQuery({
-    queryKey: ["overview", period],
+    queryKey: ["overview", period, activeOrgId],
     queryFn: () => getApiClient().getOperationsOverview(period),
     placeholderData: (prev) => prev,
   });

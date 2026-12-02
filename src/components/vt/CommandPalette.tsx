@@ -1,10 +1,11 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowRight,
+  Building2,
   CornerDownLeft,
   Eye,
   EyeOff,
@@ -19,9 +20,11 @@ import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { DEPARTMENT_LABELS } from "@/lib/format";
+import { ORGANIZATION_SEGMENT_LABELS, ORGANIZATION_STATUS_LABELS } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS } from "./nav";
 import { usePreferences } from "./preferences";
+import { useOptionalSession } from "./session";
 import type { RunSummary, WorkflowSummary } from "@/types/verticeApi";
 
 export interface CommandPaletteProps {
@@ -30,7 +33,7 @@ export interface CommandPaletteProps {
   onOpenCreateWorkflow: () => void;
 }
 
-type PaletteGroupId = "navigation" | "workflows" | "runs" | "actions";
+type PaletteGroupId = "navigation" | "workflows" | "runs" | "actions" | "organizations";
 
 interface PaletteItem {
   id: string;
@@ -80,7 +83,11 @@ export function CommandPalette({
   onOpenCreateWorkflow,
 }: CommandPaletteProps) {
   const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { reduceTransparency, setReduceTransparency } = usePreferences();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const availableOrganizations = session?.availableOrganizations ?? [];
 
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -88,13 +95,13 @@ export function CommandPalette({
   const itemRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
 
   const { data: workflows = [], isLoading: isLoadingWorkflows } = useQuery({
-    queryKey: ["workflows"],
+    queryKey: ["workflows", activeOrgId],
     queryFn: () => getApiClient().listWorkflows(),
     enabled: open,
   });
 
   const { data: runs = [], isLoading: isLoadingRuns } = useQuery({
-    queryKey: ["runs", "all"],
+    queryKey: ["runs", "all", activeOrgId],
     queryFn: () => getApiClient().listRuns({}),
     enabled: open,
   });
@@ -205,11 +212,41 @@ export function CommandPalette({
       matchesTokens(it.keywords, tokens),
     );
 
+    const orgItems: PaletteItem[] = availableOrganizations
+      .map((org): PaletteItem => {
+        const isCurrent = org.id === activeOrgId;
+        const segmentLabel = ORGANIZATION_SEGMENT_LABELS[org.segment];
+        const statusLabel = ORGANIZATION_STATUS_LABELS[org.status];
+        return {
+          id: `org-${org.id}`,
+          group: "organizations",
+          title: org.name,
+          subtitle: `${segmentLabel} · ${statusLabel} · CNPJ ${org.cnpj}`,
+          actionBadge: isCurrent ? "Ativa" : "Trocar",
+          icon: Building2,
+          keywords: `trocar organizacao empresa tenant ${org.name} ${org.slug} ${segmentLabel} ${statusLabel} ${org.cnpj}`,
+          onSelect: () =>
+            runAction(() => {
+              if (!session || isCurrent) return;
+              void session.switchOrganization(org.id).then(() => {
+                if (pathname.startsWith("/flows/") && pathname !== "/flows/") {
+                  void navigate({ to: "/flows" });
+                } else if (pathname.startsWith("/runs/") && pathname !== "/runs/") {
+                  void navigate({ to: "/runs" });
+                }
+                toast.success(`Organização ativa alterada para ${org.name}.`);
+              });
+            }),
+        };
+      })
+      .filter((it) => matchesTokens(it.keywords, tokens));
+
     const allGroups: PaletteGroup[] = [
       { id: "navigation", heading: "Navegação rápida", items: navItems },
       { id: "workflows", heading: "Automações", items: workflowItems },
       { id: "runs", heading: "Execuções", items: runItems },
       { id: "actions", heading: "Ações rápidas", items: actionItems },
+      { id: "organizations", heading: "Trocar organização", items: orgItems },
     ];
 
     return allGroups.filter((g) => g.items.length > 0);
@@ -219,6 +256,10 @@ export function CommandPalette({
     runs,
     reduceTransparency,
     setReduceTransparency,
+    availableOrganizations,
+    activeOrgId,
+    session,
+    pathname,
     navigate,
     onOpenChange,
     onOpenCreateWorkflow,

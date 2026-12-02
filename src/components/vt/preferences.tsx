@@ -42,6 +42,12 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   );
 }
 
+export function EnsurePreferencesProvider({ children }: { children: ReactNode }) {
+  const existing = useContext(Ctx);
+  if (existing) return <>{children}</>;
+  return <PreferencesProvider>{children}</PreferencesProvider>;
+}
+
 export function usePreferences() {
   const v = useContext(Ctx);
   if (!v) throw new Error("usePreferences fora do PreferencesProvider");

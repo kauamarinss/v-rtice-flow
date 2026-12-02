@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -13,6 +14,9 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "../components/vt/AppShell";
+import { isPublicAuthPath } from "../components/vt/nav";
+import { PreferencesProvider } from "../components/vt/preferences";
+import { SessionProvider } from "../components/vt/session";
 import { Toaster } from "../components/ui/sonner";
 
 function NotFoundComponent() {
@@ -126,14 +130,24 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isPublicAuth = isPublicAuthPath(pathname);
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <AppShell>
-        <Outlet />
-      </AppShell>
-      <Toaster position="bottom-right" />
+      <PreferencesProvider>
+        <SessionProvider>
+          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+          {isPublicAuth ? (
+            <Outlet />
+          ) : (
+            <AppShell>
+              <Outlet />
+            </AppShell>
+          )}
+          <Toaster position="bottom-right" />
+        </SessionProvider>
+      </PreferencesProvider>
     </QueryClientProvider>
   );
 }

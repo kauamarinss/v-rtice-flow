@@ -1,26 +1,40 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
-import { Command as CommandIcon, FlaskConical, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import {
+  AlertTriangle,
+  Command as CommandIcon,
+  FlaskConical,
+  Loader2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { Switch } from "@/components/ui/switch";
 import { CreateWorkflowModal } from "@/components/vt/flows/CreateWorkflowModal";
 import { CommandPalette } from "./CommandPalette";
-import { NAV_ITEMS } from "./nav";
-import { PreferencesProvider, usePreferences } from "./preferences";
+import { NAV_ITEMS, NAV_SECTIONS } from "./nav";
+import { OrgSwitcherPopover } from "./OrgSwitcherPopover";
+import { EnsurePreferencesProvider, usePreferences } from "./preferences";
+import { EnsureSessionProvider, useSession } from "./session";
+import { UserSessionPopover } from "./UserSessionPopover";
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
-    <PreferencesProvider>
-      <ShellInner>{children}</ShellInner>
-    </PreferencesProvider>
+    <EnsurePreferencesProvider>
+      <EnsureSessionProvider>
+        <ShellInner>{children}</ShellInner>
+      </EnsureSessionProvider>
+    </EnsurePreferencesProvider>
   );
 }
 
 function ShellInner({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { sidebarCollapsed } = usePreferences();
+  const { activeOrganization, isSwitchingOrganization } = useSession();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [createWorkflowOpen, setCreateWorkflowOpen] = useState(false);
 
@@ -45,7 +59,44 @@ function ShellInner({ children }: { children: ReactNode }) {
         )}
       >
         <FloatingHeader onOpenPalette={() => setPaletteOpen(true)} />
-        <main className="mx-auto max-w-[1440px] px-6 pb-12 pt-6">{children}</main>
+        <main className="mx-auto max-w-[1440px] px-6 pb-12 pt-6">
+          {isSwitchingOrganization && (
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="org-switching-banner"
+              className="mb-4 flex items-center gap-2 rounded-control border border-vt-border-subtle bg-vt-surface px-4 py-2.5 text-xs font-medium text-vt-muted-text shadow-vt-xs"
+            >
+              <Loader2 aria-hidden className="size-3.5 animate-spin text-vt-orange-deep motion-reduce:animate-none" />
+              Sincronizando dados da organização selecionada…
+            </div>
+          )}
+
+          {activeOrganization?.status === "suspended" && (
+            <div
+              role="alert"
+              data-testid="suspended-org-banner"
+              className="vt-surface-opaque mb-5 flex flex-wrap items-start gap-3 rounded-card border border-vt-danger/35 bg-vt-danger-bg/60 px-5 py-4 text-vt-graphite shadow-vt-xs"
+            >
+              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-vt-danger-bg text-vt-danger">
+                <AlertTriangle aria-hidden className="size-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-brand text-sm font-bold text-vt-danger">
+                  Organização suspensa — {activeOrganization.name}
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-vt-graphite">
+                  As execuções em produção e novos disparos externos encontram-se suspensos para esta
+                  organização. Entre em contato com a administração da plataforma ou alterne para
+                  outra empresa ativa no seletor lateral.
+                  {isMockMode && " (Estado demonstrativo — Modo Protótipo / Mocks Locais.)"}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {children}
+        </main>
       </div>
       <CommandPalette
         open={paletteOpen}
@@ -64,16 +115,20 @@ function ShellInner({ children }: { children: ReactNode }) {
 }
 
 function FloatingSidebar() {
-  const { sidebarCollapsed: c, toggleSidebar, reduceTransparency, setReduceTransparency } = usePreferences();
+  const { sidebarCollapsed: c, toggleSidebar, reduceTransparency, setReduceTransparency } =
+    usePreferences();
+  const { activeOrgId } = useSession();
   const path = useRouterState({ select: (s) => s.location.pathname });
 
   const { data: overview } = useQuery({
-    queryKey: ["overview", "7d"],
+    queryKey: ["overview", "7d", activeOrgId],
     queryFn: () => getApiClient().getOperationsOverview("7d"),
+    placeholderData: (prev) => prev,
   });
   const { data: runs = [] } = useQuery({
-    queryKey: ["runs", "all"],
+    queryKey: ["runs", "all", activeOrgId],
     queryFn: () => getApiClient().listRuns({}),
+    placeholderData: (prev) => prev,
   });
 
   const inboxPending = overview?.human_pending.value ?? 0;
@@ -99,63 +154,90 @@ function FloatingSidebar() {
           {c ? (
             <img src="/brand/vertice-simbolo-fundo-claro.svg" alt="Vértice" className="h-8 w-8" />
           ) : (
-            <img src="/brand/vertice-horizontal-fundo-claro.svg" alt="Vértice" className="h-8 w-auto" />
+            <img
+              src="/brand/vertice-horizontal-fundo-claro.svg"
+              alt="Vértice"
+              className="h-8 w-auto"
+            />
           )}
         </Link>
       </div>
 
-      <nav className="mt-5 flex flex-1 flex-col gap-1">
-        {NAV_ITEMS.map((item) => {
-          const active = path === item.to || path.startsWith(`${item.to}/`);
-          const badgeCount = badgeByRoute[item.to] ?? 0;
-          return (
-            <Link
-              key={item.to}
-              to={item.to}
-              title={c ? (badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label) : undefined}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "relative flex h-10 items-center rounded-control text-sm font-medium transition-colors duration-150 active:scale-[0.985]",
-                c ? "justify-center" : "gap-2.5 px-2.5",
-                active
-                  ? "bg-vt-orange-mist font-semibold text-vt-orange-deep"
-                  : "text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite",
-              )}
-            >
-              {active && <span aria-hidden className="absolute -left-3 bottom-2 top-2 w-[3px] rounded-r-full bg-vt-orange-deep" />}
-              <item.icon aria-hidden className="size-[18px] shrink-0" />
-              {!c && <span className="whitespace-nowrap">{item.label}</span>}
-              {badgeCount > 0 && !c && (
-                <span
-                  data-testid={`sidebar-badge-${item.to.slice(1)}`}
-                  aria-label={`${badgeCount} pendência(s)`}
+      {/* Seletor de Organização (GlassPopover) */}
+      <OrgSwitcherPopover collapsed={c} />
+
+      <nav className="mt-4 flex flex-1 flex-col gap-4 overflow-y-auto">
+        {NAV_SECTIONS.map((section, sectionIdx) => (
+          <div key={section.id} className="flex flex-col gap-1">
+            {!c ? (
+              <p className="px-2.5 pb-0.5 text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text">
+                {section.label}
+              </p>
+            ) : (
+              sectionIdx > 0 && <div className="mx-2 my-1 h-px bg-vt-border-subtle" />
+            )}
+
+            {section.items.map((item) => {
+              const active = path === item.to || path.startsWith(`${item.to}/`);
+              const badgeCount = badgeByRoute[item.to] ?? 0;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  title={c ? (badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label) : undefined}
+                  aria-current={active ? "page" : undefined}
                   className={cn(
-                    "vt-num ml-auto shrink-0 min-w-[22px] rounded-pill px-1.5 py-0.5 text-center text-[11px] font-semibold",
+                    "relative flex h-10 items-center rounded-control text-sm font-medium transition-colors duration-150 active:scale-[0.985]",
+                    c ? "justify-center" : "gap-2.5 px-2.5",
                     active
-                      ? "bg-vt-orange-deep text-vt-on-accent"
-                      : "border border-vt-border-subtle bg-vt-surface text-vt-graphite",
+                      ? "bg-vt-orange-mist font-semibold text-vt-orange-deep"
+                      : "text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite",
                   )}
                 >
-                  {badgeCount}
-                </span>
-              )}
-              {badgeCount > 0 && c && (
-                <span
-                  data-testid={`sidebar-badge-${item.to.slice(1)}`}
-                  aria-label={`${badgeCount} pendência(s)`}
-                  className="vt-num absolute right-1 top-1 min-w-[16px] rounded-pill bg-vt-orange-deep px-1 text-center text-[10px] font-semibold leading-4 text-vt-on-accent"
-                >
-                  {badgeCount}
-                </span>
-              )}
-            </Link>
-          );
-        })}
+                  {active && (
+                    <span
+                      aria-hidden
+                      className="absolute -left-3 bottom-2 top-2 w-[3px] rounded-r-full bg-vt-orange-deep"
+                    />
+                  )}
+                  <item.icon aria-hidden className="size-[18px] shrink-0" />
+                  {!c && <span className="whitespace-nowrap">{item.label}</span>}
+                  {badgeCount > 0 && !c && (
+                    <span
+                      data-testid={`sidebar-badge-${item.to.slice(1)}`}
+                      aria-label={`${badgeCount} pendência(s)`}
+                      className={cn(
+                        "vt-num ml-auto shrink-0 min-w-[22px] rounded-pill px-1.5 py-0.5 text-center text-[11px] font-semibold",
+                        active
+                          ? "bg-vt-orange-deep text-vt-on-accent"
+                          : "border border-vt-border-subtle bg-vt-surface text-vt-graphite",
+                      )}
+                    >
+                      {badgeCount}
+                    </span>
+                  )}
+                  {badgeCount > 0 && c && (
+                    <span
+                      data-testid={`sidebar-badge-${item.to.slice(1)}`}
+                      aria-label={`${badgeCount} pendência(s)`}
+                      className="vt-num absolute right-1 top-1 min-w-[16px] rounded-pill bg-vt-orange-deep px-1 text-center text-[10px] font-semibold leading-4 text-vt-on-accent"
+                    >
+                      {badgeCount}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
       <div className="flex flex-col gap-2 border-t border-vt-border-subtle pt-3">
+        {/* Card compacto do Usuário / Perfil ativo (GlassPopover) */}
+        <UserSessionPopover collapsed={c} />
+
         {!c && (
-          <label className="flex items-center justify-between gap-2 px-2 text-[13px] text-vt-muted-text">
+          <label className="flex items-center justify-between gap-2 px-2 pt-1 text-[13px] text-vt-muted-text">
             Reduzir transparência
             <Switch
               data-testid="sidebar-reduce-transparency-switch"
@@ -188,7 +270,9 @@ function FloatingHeader({ onOpenPalette }: { onOpenPalette: () => void }) {
   return (
     <div className="sticky top-0 z-30 px-6 pt-3.5">
       <header className="vt-glass-nav flex h-[60px] items-center gap-3 rounded-[20px] px-4">
-        <p className="font-brand text-[15px] font-semibold tracking-h3 text-vt-graphite">{current?.label ?? "Vértice"}</p>
+        <p className="font-brand text-[15px] font-semibold tracking-h3 text-vt-graphite">
+          {current?.label ?? "Vértice"}
+        </p>
         {isMockMode && (
           <span
             className="inline-flex items-center gap-1.5 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-0.5 text-xs font-semibold text-vt-warning"

@@ -27,6 +27,7 @@ import {
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { useOptionalSession } from "@/components/vt/session";
 import { Sparkline } from "@/components/vt/ops/charts";
 import { CreateWorkflowModal } from "@/components/vt/flows/CreateWorkflowModal";
 import {
@@ -80,6 +81,8 @@ function matchesSearch(wf: WorkflowSummary, rawQuery: string): boolean {
 export function FlowsPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -89,8 +92,9 @@ export function FlowsPage() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
 
   const { data: workflows = [], isLoading } = useQuery({
-    queryKey: ["workflows"],
+    queryKey: ["workflows", activeOrgId],
     queryFn: () => getApiClient().listWorkflows(),
+    placeholderData: (prev) => prev,
   });
 
   const duplicateMutation = useMutation({

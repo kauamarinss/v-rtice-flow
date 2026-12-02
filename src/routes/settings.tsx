@@ -30,6 +30,7 @@ import { toast } from "sonner";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { Switch } from "@/components/ui/switch";
 import { usePreferences } from "@/components/vt/preferences";
+import { useOptionalSession } from "@/components/vt/session";
 import { MOCK_STORE_KEY } from "@/services/mockVerticeApiClient";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { cn } from "@/lib/utils";
@@ -216,12 +217,15 @@ function triggerJsonDownload(filename: string, payload: unknown) {
 
 export function SettingsPage() {
   const { reduceTransparency, setReduceTransparency } = usePreferences();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
   const qc = useQueryClient();
   const [resetModalOpen, setResetModalOpen] = useState(false);
 
   const { data: snapshot, isLoading: isLoadingSnapshot } = useQuery({
-    queryKey: ["prototype-snapshot"],
+    queryKey: ["prototype-snapshot", activeOrgId],
     queryFn: () => getApiClient().exportPrototypeSnapshot(),
+    placeholderData: (prev) => prev,
   });
 
   const exportMutation = useMutation({
