@@ -28,6 +28,7 @@ import {
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
 import { ConnectorCard } from "@/components/vt/integrations/ConnectorCard";
 import { ConnectionActionsBar } from "@/components/vt/integrations/ConnectionActionsBar";
@@ -546,9 +547,13 @@ export function IntegrationsPage() {
                       >
                         <td className="px-6 py-4">
                           <div className="flex items-start gap-3">
-                            <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-vt-border-subtle bg-vt-surface-subtle text-vt-graphite">
-                              <Icon aria-hidden className="size-4" />
-                            </span>
+                            <ProviderLogo
+                              brandKey={conn.connector_slug}
+                              name={def?.name ?? conn.connector_slug}
+                              size="md"
+                              fallbackIcon={Icon}
+                              className="mt-0.5"
+                            />
                             <div className="min-w-0">
                               <Link
                                 to="/integrations/$slug"
@@ -663,9 +668,13 @@ export function IntegrationsPage() {
                     >
                       <td className="px-6 py-4">
                         <div className="flex items-start gap-3">
-                          <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-vt-border-subtle bg-vt-surface-subtle text-vt-graphite">
-                            <Icon aria-hidden className="size-4" />
-                          </span>
+                          <ProviderLogo
+                            brandKey={connector.slug}
+                            name={connector.name}
+                            size="md"
+                            fallbackIcon={Icon}
+                            className="mt-0.5"
+                          />
                           <div className="min-w-0">
                             <Link
                               to="/integrations/$slug"

@@ -19,6 +19,7 @@ import { getApiClient, isMockMode } from "@/services/apiClient";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { EmptyState } from "@/components/vt/EmptyState";
+import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
 import { ConnectAccountModal } from "@/components/vt/integrations/ConnectAccountModal";
 import { ConnectionActionsBar } from "@/components/vt/integrations/ConnectionActionsBar";
@@ -213,9 +214,12 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
 
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-4">
-            <span className="flex size-14 shrink-0 items-center justify-center rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle text-vt-graphite">
-              <Icon aria-hidden className="size-7" />
-            </span>
+            <ProviderLogo
+              brandKey={connector.slug}
+              name={connector.name}
+              size="lg"
+              fallbackIcon={Icon}
+            />
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-pill bg-vt-surface-hover px-2.5 py-0.5 text-xs font-medium text-vt-muted-text">

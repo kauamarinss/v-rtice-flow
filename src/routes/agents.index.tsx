@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { CreateAgentModal } from "@/components/vt/agents/CreateAgentModal";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
@@ -68,6 +69,16 @@ function matchesAgentSearch(agent: AgentEntity, rawQuery: string): boolean {
     agent.department_label.toLowerCase().includes(q) ||
     agent.instructions.toLowerCase().includes(q)
   );
+}
+
+function resolveAgentProvider(
+  agent: AgentEntity,
+  providers: readonly AiProviderConfig[],
+): AiProviderConfig | null {
+  if (agent.provider_id) {
+    return providers.find((p) => p.id === agent.provider_id) ?? null;
+  }
+  return providers.find((p) => p.is_default_provider) ?? providers[0] ?? null;
 }
 
 function resolveAgentModelLabel(
@@ -293,6 +304,7 @@ export function AgentsPage() {
             <AgentCard
               key={agent.id}
               agent={agent}
+              provider={resolveAgentProvider(agent, aiProviders)}
               modelLabel={resolveAgentModelLabel(agent, aiProviders)}
               isDuplicating={duplicateMutation.isPending && duplicateMutation.variables === agent.id}
               onOpenStudio={() => openStudio(agent.id)}
@@ -319,6 +331,7 @@ export function AgentsPage() {
                   <AgentListRow
                     key={agent.id}
                     agent={agent}
+                    provider={resolveAgentProvider(agent, aiProviders)}
                     modelLabel={resolveAgentModelLabel(agent, aiProviders)}
                     isDuplicating={
                       duplicateMutation.isPending && duplicateMutation.variables === agent.id
@@ -354,17 +367,23 @@ function AgentRoleBadge({ roleKind }: { roleKind: AgentEntity["role_kind"] }) {
 
 function AgentCard({
   agent,
+  provider,
   modelLabel,
   isDuplicating,
   onOpenStudio,
   onDuplicate,
 }: {
   agent: AgentEntity;
+  provider: AiProviderConfig | null;
   modelLabel: string;
   isDuplicating: boolean;
   onOpenStudio: () => void;
   onDuplicate: () => void;
 }) {
+  const uniqueToolSlugs = Array.from(
+    new Set(agent.tool_bindings.map((b) => b.connector_slug)),
+  ).slice(0, 3);
+
   return (
     <OpaqueSurface
       variant="card"
@@ -405,8 +424,16 @@ function AgentCard({
         {/* Bloco interno concêntrico (14px): provedor/modelo + ferramentas + sub-agentes */}
         <div className="space-y-2.5 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 text-vt-muted-text">
-              <Cpu aria-hidden className="size-3.5 shrink-0" />
+            <span className="inline-flex shrink-0 items-center gap-1.5 text-vt-muted-text">
+              {provider ? (
+                <ProviderLogo
+                  brandKey={provider.kind}
+                  name={provider.display_name}
+                  size="xs"
+                />
+              ) : (
+                <Cpu aria-hidden className="size-3.5 shrink-0" />
+              )}
               Modelo
             </span>
             <span className="truncate font-medium text-vt-graphite" title={modelLabel}>
@@ -415,8 +442,21 @@ function AgentCard({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="vt-num inline-flex items-center gap-1 rounded-pill border border-vt-border-subtle bg-vt-surface px-2.5 py-0.5 text-[11px] font-semibold text-vt-graphite">
-              <Wrench aria-hidden className="size-3 text-vt-muted-text" />
+            <span className="vt-num inline-flex items-center gap-1.5 rounded-pill border border-vt-border-subtle bg-vt-surface px-2.5 py-0.5 text-[11px] font-semibold text-vt-graphite">
+              {uniqueToolSlugs.length > 0 ? (
+                <span className="inline-flex items-center -space-x-1">
+                  {uniqueToolSlugs.map((slug) => (
+                    <ProviderLogo
+                      key={slug}
+                      brandKey={slug}
+                      name={slug}
+                      size="xs"
+                    />
+                  ))}
+                </span>
+              ) : (
+                <Wrench aria-hidden className="size-3 text-vt-muted-text" />
+              )}
               {agent.tool_bindings.length}{" "}
               {agent.tool_bindings.length === 1 ? "ferramenta" : "ferramentas"}
             </span>
@@ -469,12 +509,14 @@ function AgentCard({
 
 function AgentListRow({
   agent,
+  provider,
   modelLabel,
   isDuplicating,
   onOpenStudio,
   onDuplicate,
 }: {
   agent: AgentEntity;
+  provider: AiProviderConfig | null;
   modelLabel: string;
   isDuplicating: boolean;
   onOpenStudio: () => void;
@@ -510,10 +552,21 @@ function AgentListRow({
         </div>
       </td>
       <td className="px-4 py-4 text-xs text-vt-graphite">
-        <p className="font-medium">{modelLabel}</p>
-        <p className="vt-num font-mono text-[11px] text-vt-muted-text">
-          Temp. {formatTemperatureTenths(agent.temperature_tenths)}
-        </p>
+        <div className="flex items-center gap-2">
+          {provider && (
+            <ProviderLogo
+              brandKey={provider.kind}
+              name={provider.display_name}
+              size="sm"
+            />
+          )}
+          <div className="min-w-0">
+            <p className="truncate font-medium">{modelLabel}</p>
+            <p className="vt-num font-mono text-[11px] text-vt-muted-text">
+              Temp. {formatTemperatureTenths(agent.temperature_tenths)}
+            </p>
+          </div>
+        </div>
       </td>
       <td className="px-4 py-4">
         <div className="flex flex-wrap items-center gap-1.5">

@@ -1,8 +1,9 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Cpu, FlaskConical, X } from "lucide-react";
+import { FlaskConical, X } from "lucide-react";
 import { toast } from "sonner";
+import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { VtButton } from "@/components/vt/surfaces";
 import {
   AI_PROVIDER_KIND_LABELS,
@@ -133,9 +134,12 @@ export function AddProviderModal({
         >
           <div className="flex items-start justify-between gap-4 border-b border-vt-border-subtle px-6 py-5">
             <div className="flex items-start gap-3">
-              <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-vt-ai-bg text-vt-ai">
-                <Cpu aria-hidden className="size-4" />
-              </span>
+              <ProviderLogo
+                brandKey={kind}
+                name={displayName || AI_PROVIDER_KIND_LABELS[kind]}
+                size="md"
+                className="mt-0.5"
+              />
               <div>
                 <Dialog.Title className="font-brand text-lg font-bold tracking-h3 text-vt-graphite">
                   Configurar provedor de IA (BYOK)

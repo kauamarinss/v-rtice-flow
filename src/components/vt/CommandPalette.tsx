@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import {
   AGENT_ROLE_KIND_LABELS,
@@ -83,6 +84,8 @@ interface PaletteItem {
   connectionStatus?: ConnectionStatus;
   aiProviderStatus?: AiProviderStatus;
   variableEnvironment?: VariableEnvironment;
+  brandKey?: string;
+  brandName?: string;
   icon: LucideIcon;
   keywords: string;
   actionBadge?: string;
@@ -328,7 +331,9 @@ export function CommandPalette({
           title: conn.account_label,
           subtitle: `${def?.name ?? conn.connector_slug} · ${conn.masked_credential_preview}`,
           connectionStatus: conn.status,
-          icon: Link2,
+          brandKey: conn.connector_slug,
+          brandName: def?.name ?? conn.connector_slug,
+          icon: def ? getConnectorIcon(def.icon_key) : Link2,
           keywords: `conexao conta integracao ${conn.account_label} ${conn.connector_slug} ${def?.name ?? ""} ${catLabel} ${conn.environment}`,
           onSelect: () =>
             runAction(
@@ -353,6 +358,8 @@ export function CommandPalette({
           title: connector.name,
           subtitle: `${catLabel} · ${connector.short_description}`,
           connectorAvailability: connector.availability,
+          brandKey: connector.slug,
+          brandName: connector.name,
           icon: getConnectorIcon(connector.icon_key),
           keywords: `integracao conector ${connector.name} ${connector.slug} ${catLabel} ${availLabel} ${connector.short_description} ${capKeywords}`,
           onSelect: () =>
@@ -377,6 +384,8 @@ export function CommandPalette({
           title: provider.display_name,
           subtitle: `Modelo padrão: ${provider.default_model_id}${provider.is_default_provider ? " · Padrão da organização" : ""}`,
           aiProviderStatus: provider.status,
+          brandKey: provider.kind,
+          brandName: provider.display_name,
           icon: Cpu,
           keywords: `provedor ia byok modelo ${provider.display_name} ${provider.kind} ${AI_PROVIDER_KIND_LABELS[provider.kind]} ${provider.default_model_id} ${modelNames}`,
           onSelect: () => runAction(() => void navigate({ to: "/ai-providers" })),
@@ -623,16 +632,25 @@ export function CommandPalette({
                                   : "text-vt-graphite hover:bg-vt-surface-hover/80",
                               )}
                             >
-                              <span
-                                className={cn(
-                                  "flex size-8 shrink-0 items-center justify-center rounded-[10px]",
-                                  isActive
-                                    ? "bg-vt-surface text-vt-orange-deep shadow-vt-xs"
-                                    : "bg-vt-surface-hover text-vt-muted-text",
-                                )}
-                              >
-                                <Icon aria-hidden className="size-4" />
-                              </span>
+                              {item.brandKey ? (
+                                <ProviderLogo
+                                  brandKey={item.brandKey}
+                                  name={item.brandName ?? item.title}
+                                  size="sm"
+                                  fallbackIcon={Icon}
+                                />
+                              ) : (
+                                <span
+                                  className={cn(
+                                    "flex size-8 shrink-0 items-center justify-center rounded-[10px]",
+                                    isActive
+                                      ? "bg-vt-surface text-vt-orange-deep shadow-vt-xs"
+                                      : "bg-vt-surface-hover text-vt-muted-text",
+                                  )}
+                                >
+                                  <Icon aria-hidden className="size-4" />
+                                </span>
+                              )}
 
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2">

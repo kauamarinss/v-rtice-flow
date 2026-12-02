@@ -11,12 +11,12 @@ import {
   GitBranch,
   KeyRound,
   Plus,
-  Server,
   SlidersHorizontal,
   Sparkles,
   Wallet,
 } from "lucide-react";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { useOptionalSession } from "@/components/vt/session";
@@ -185,9 +185,18 @@ export function AiProvidersPage() {
       >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-3.5">
-            <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-inner-card bg-vt-ai-bg text-vt-ai">
-              <Sparkles aria-hidden className="size-5" />
-            </span>
+            {defaultProvider ? (
+              <ProviderLogo
+                brandKey={defaultProvider.kind}
+                name={defaultProvider.display_name}
+                size="lg"
+                className="mt-0.5"
+              />
+            ) : (
+              <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-vt-ai-bg text-vt-ai">
+                <Sparkles aria-hidden className="size-5" />
+              </span>
+            )}
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-pill bg-vt-ai-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-ai">
@@ -437,25 +446,15 @@ function ProviderCard({
       )}
     >
       <div className="space-y-3.5">
-        {/* Topo: nome + badges */}
+        {/* Topo: logotipo do provedor + nome + subtítulo */}
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-start gap-2.5">
-            <span
-              className={cn(
-                "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[10px]",
-                provider.is_default_provider
-                  ? "bg-vt-ai-bg text-vt-ai"
-                  : isPlanned
-                    ? "bg-vt-disabled-bg text-vt-muted-text"
-                    : "bg-vt-surface-hover text-vt-graphite",
-              )}
-            >
-              {isPlanned ? (
-                <Server aria-hidden className="size-4" />
-              ) : (
-                <Cpu aria-hidden className="size-4" />
-              )}
-            </span>
+            <ProviderLogo
+              brandKey={provider.kind}
+              name={provider.display_name}
+              size="md"
+              className="mt-0.5"
+            />
             <div className="min-w-0">
               <h3 className="font-brand text-base font-bold tracking-h3 text-vt-graphite">
                 {provider.display_name}

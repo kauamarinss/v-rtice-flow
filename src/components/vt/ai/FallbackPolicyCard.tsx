@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
+import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import {
   AI_FALLBACK_TRIGGER_DESCRIPTIONS,
@@ -240,6 +241,14 @@ export function FallbackPolicyCard({ providers, policy }: FallbackPolicyCardProp
                 >
                   {posLabel}
                 </span>
+
+                {prov && (
+                  <ProviderLogo
+                    brandKey={prov.kind}
+                    name={prov.display_name}
+                    size="sm"
+                  />
+                )}
 
                 <div className="grid min-w-[240px] flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
                   <select

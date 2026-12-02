@@ -25,6 +25,7 @@ import { toast } from "sonner";
 import { AgentPlaygroundPanel } from "@/components/vt/agents/AgentPlaygroundPanel";
 import { AgentToolsBinding } from "@/components/vt/agents/AgentToolsBinding";
 import { EmptyState } from "@/components/vt/EmptyState";
+import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
@@ -843,23 +844,32 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
                   >
                     Provedor de IA
                   </label>
-                  <select
-                    id="agent-provider-select"
-                    data-testid="agent-provider-select"
-                    value={draftProviderId ?? "org_default"}
-                    onChange={(ev) => handleSelectProvider(ev.target.value)}
-                    className="mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
-                  >
-                    <option value="org_default">
-                      Herdar padrão da organização
-                      {orgDefaultProvider ? ` (${orgDefaultProvider.display_name})` : ""}
-                    </option>
-                    {selectableProviders.map((prov) => (
-                      <option key={prov.id} value={prov.id}>
-                        {prov.display_name} ({prov.default_model_id})
+                  <div className="mt-1.5 flex items-center gap-2">
+                    {(selectedProviderObj ?? orgDefaultProvider) && (
+                      <ProviderLogo
+                        brandKey={(selectedProviderObj ?? orgDefaultProvider)!.kind}
+                        name={(selectedProviderObj ?? orgDefaultProvider)!.display_name}
+                        size="md"
+                      />
+                    )}
+                    <select
+                      id="agent-provider-select"
+                      data-testid="agent-provider-select"
+                      value={draftProviderId ?? "org_default"}
+                      onChange={(ev) => handleSelectProvider(ev.target.value)}
+                      className="h-10 min-w-0 flex-1 rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+                    >
+                      <option value="org_default">
+                        Herdar padrão da organização
+                        {orgDefaultProvider ? ` (${orgDefaultProvider.display_name})` : ""}
                       </option>
-                    ))}
-                  </select>
+                      {selectableProviders.map((prov) => (
+                        <option key={prov.id} value={prov.id}>
+                          {prov.display_name} ({prov.default_model_id})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
                 <div>
@@ -1001,6 +1011,13 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
                           <span className="vt-num font-mono font-semibold text-vt-orange-deep">
                             #{idx + 1}
                           </span>
+                          {prov && (
+                            <ProviderLogo
+                              brandKey={prov.kind}
+                              name={prov.display_name}
+                              size="xs"
+                            />
+                          )}
                           <span className="font-medium text-vt-graphite">
                             {prov?.display_name ?? step.provider_id}
                           </span>

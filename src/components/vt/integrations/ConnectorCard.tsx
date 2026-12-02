@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, KeyRound, Link2, Zap } from "lucide-react";
+import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import {
@@ -35,12 +36,15 @@ export function ConnectorCard({
       className="flex flex-col justify-between gap-4"
     >
       <div className="space-y-3">
-        {/* Topo: ícone neutro + categoria + selo de disponibilidade */}
+        {/* Topo: logotipo oficial do conector + categoria + selo de disponibilidade */}
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle text-vt-graphite">
-              <Icon aria-hidden className="size-5" />
-            </span>
+            <ProviderLogo
+              brandKey={connector.slug}
+              name={connector.name}
+              size="lg"
+              fallbackIcon={Icon}
+            />
             <div className="min-w-0">
               <span className="inline-flex items-center rounded-pill bg-vt-surface-hover px-2 py-0.5 text-[11px] font-medium text-vt-muted-text">
                 {CONNECTOR_CATEGORY_LABELS[connector.category]}

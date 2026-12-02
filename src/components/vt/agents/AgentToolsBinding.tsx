@@ -12,6 +12,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { EmptyState } from "@/components/vt/EmptyState";
+import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { VtButton } from "@/components/vt/surfaces";
 import {
@@ -206,22 +207,31 @@ export function AgentToolsBinding({
                 >
                   Conexão ativa
                 </label>
-                <select
-                  id="tool-binding-connection"
-                  data-testid="tool-binding-connection-select"
-                  value={selectedConnId}
-                  onChange={(ev) => setSelectedConnId(ev.target.value)}
-                  className="mt-1 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-xs text-vt-graphite"
-                >
-                  {activeConnections.map((conn) => {
-                    const def = connectorBySlug.get(conn.connector_slug);
-                    return (
-                      <option key={conn.id} value={conn.id}>
-                        {conn.account_label} ({def?.name ?? conn.connector_slug})
-                      </option>
-                    );
-                  })}
-                </select>
+                <div className="mt-1 flex items-center gap-2">
+                  {selectedConnection && (
+                    <ProviderLogo
+                      brandKey={selectedConnection.connector_slug}
+                      name={selectedConnectorDef?.name ?? selectedConnection.connector_slug}
+                      size="sm"
+                    />
+                  )}
+                  <select
+                    id="tool-binding-connection"
+                    data-testid="tool-binding-connection-select"
+                    value={selectedConnId}
+                    onChange={(ev) => setSelectedConnId(ev.target.value)}
+                    className="h-10 min-w-0 flex-1 rounded-control border border-vt-border-control bg-vt-surface px-3 text-xs text-vt-graphite"
+                  >
+                    {activeConnections.map((conn) => {
+                      const def = connectorBySlug.get(conn.connector_slug);
+                      return (
+                        <option key={conn.id} value={conn.id}>
+                          {conn.account_label} ({def?.name ?? conn.connector_slug})
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
               </div>
 
               <div>
@@ -319,9 +329,13 @@ export function AgentToolsBinding({
                   className="flex flex-wrap items-center justify-between gap-3 rounded-inner-card border border-vt-border-subtle bg-vt-surface px-4 py-3 shadow-vt-xs"
                 >
                   <div className="flex min-w-0 flex-1 items-start gap-3">
-                    <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-vt-surface-hover text-vt-graphite">
-                      <Icon aria-hidden className="size-4" />
-                    </span>
+                    <ProviderLogo
+                      brandKey={binding.connector_slug}
+                      name={def?.name ?? binding.connector_slug}
+                      size="md"
+                      fallbackIcon={Icon}
+                      className="mt-0.5"
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-semibold text-vt-graphite">

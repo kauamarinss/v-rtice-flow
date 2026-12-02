@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
@@ -266,25 +267,33 @@ export function ProviderConfigDrawer({
         >
           {/* Header opaco do Drawer */}
           <div className="flex items-start justify-between gap-4 border-b border-vt-border-subtle bg-vt-surface px-6 py-5">
-            <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <Dialog.Title className="font-brand text-xl font-bold tracking-h3 text-vt-graphite">
-                  {provider.display_name}
-                </Dialog.Title>
-                <StatusBadge kind="ai_provider_status" value={provider.status} />
-                {provider.is_default_provider && (
-                  <span className="inline-flex items-center gap-1 rounded-pill bg-vt-ai-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-ai">
-                    <Sparkles aria-hidden className="size-3" />
-                    Padrão da organização
-                  </span>
-                )}
+            <div className="flex min-w-0 items-start gap-3">
+              <ProviderLogo
+                brandKey={provider.kind}
+                name={provider.display_name}
+                size="lg"
+                className="mt-0.5"
+              />
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Dialog.Title className="font-brand text-xl font-bold tracking-h3 text-vt-graphite">
+                    {provider.display_name}
+                  </Dialog.Title>
+                  <StatusBadge kind="ai_provider_status" value={provider.status} />
+                  {provider.is_default_provider && (
+                    <span className="inline-flex items-center gap-1 rounded-pill bg-vt-ai-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-ai">
+                      <Sparkles aria-hidden className="size-3" />
+                      Padrão da organização
+                    </span>
+                  )}
+                </div>
+                <Dialog.Description id="provider-drawer-desc" className="text-xs text-vt-muted-text">
+                  {AI_PROVIDER_KIND_LABELS[provider.kind]} · Modelo atual:{" "}
+                  <code className="rounded bg-vt-surface-subtle px-1.5 py-0.5 font-mono text-[11px] text-vt-graphite">
+                    {provider.default_model_id}
+                  </code>
+                </Dialog.Description>
               </div>
-              <Dialog.Description id="provider-drawer-desc" className="text-xs text-vt-muted-text">
-                {AI_PROVIDER_KIND_LABELS[provider.kind]} · Modelo atual:{" "}
-                <code className="rounded bg-vt-surface-subtle px-1.5 py-0.5 font-mono text-[11px] text-vt-graphite">
-                  {provider.default_model_id}
-                </code>
-              </Dialog.Description>
             </div>
             <Dialog.Close asChild>
               <VtButton

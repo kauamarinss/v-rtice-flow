@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import {
   CONNECTOR_AUTH_TYPE_LABELS,
@@ -210,9 +211,13 @@ export function ConnectAccountModal({
             {/* Cabeçalho 100% opaco */}
             <div className="flex items-start justify-between gap-4 border-b border-vt-border-subtle bg-vt-surface px-6 py-5">
               <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle text-vt-graphite">
-                  <Icon aria-hidden className="size-5" />
-                </span>
+                <ProviderLogo
+                  brandKey={connector.slug}
+                  name={connector.name}
+                  size="lg"
+                  fallbackIcon={Icon}
+                  className="mt-0.5"
+                />
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
