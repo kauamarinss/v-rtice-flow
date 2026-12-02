@@ -1,6 +1,10 @@
 import type {
   Approval,
   ApprovalStatus,
+  ConnectionUsageLog,
+  ConnectorConnection,
+  ConnectorDefinition,
+  CreateConnectionRequest,
   CreateWorkflowRequest,
   DecideApprovalRequest,
   ExternalOp,
@@ -20,6 +24,7 @@ import type {
   SessionState,
   StartRunRequest,
   TransitionWorkflowStatusRequest,
+  UpdateConnectionRequest,
   ValidationReport,
   WorkflowDetail,
   WorkflowGraph,
@@ -65,6 +70,17 @@ import {
   resolveQuarantineOp,
   startRunOp,
 } from "./mock/runs";
+import {
+  createConnectionOp,
+  disconnectConnectionOp,
+  getConnectorOp,
+  listConnectionsOp,
+  listConnectionUsageOp,
+  listConnectorsOp,
+  reconnectConnectionDemoOp,
+  testConnectionDemoOp,
+  updateConnectionOp,
+} from "./mock/integrations";
 
 export { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY };
 
@@ -268,6 +284,71 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     const resolved = resolveQuarantineOp(store, id, req);
     this.repo.save(store);
     return resolved;
+  }
+
+  /* ── Central de Integrações & Conexões Multi-Conta ─────────────────────── */
+
+  async listConnectors(): Promise<ConnectorDefinition[]> {
+    await this.tick();
+    return listConnectorsOp();
+  }
+
+  async getConnector(slug: string): Promise<ConnectorDefinition> {
+    await this.tick();
+    return getConnectorOp(slug);
+  }
+
+  async listConnections(connectorSlug?: string): Promise<ConnectorConnection[]> {
+    await this.tick();
+    return listConnectionsOp(this.repo.load(), connectorSlug);
+  }
+
+  async createConnection(req: CreateConnectionRequest): Promise<ConnectorConnection> {
+    await this.tick();
+    const store = this.repo.load();
+    const created = createConnectionOp(store, req);
+    this.repo.save(store);
+    return created;
+  }
+
+  async updateConnection(
+    id: string,
+    req: UpdateConnectionRequest,
+  ): Promise<ConnectorConnection> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = updateConnectionOp(store, id, req);
+    this.repo.save(store);
+    return updated;
+  }
+
+  async testConnectionDemo(id: string): Promise<ConnectorConnection> {
+    await this.tick();
+    const store = this.repo.load();
+    const tested = testConnectionDemoOp(store, id);
+    this.repo.save(store);
+    return tested;
+  }
+
+  async disconnectConnection(id: string): Promise<ConnectorConnection> {
+    await this.tick();
+    const store = this.repo.load();
+    const disconnected = disconnectConnectionOp(store, id);
+    this.repo.save(store);
+    return disconnected;
+  }
+
+  async reconnectConnectionDemo(id: string): Promise<ConnectorConnection> {
+    await this.tick();
+    const store = this.repo.load();
+    const reconnected = reconnectConnectionDemoOp(store, id);
+    this.repo.save(store);
+    return reconnected;
+  }
+
+  async listConnectionUsage(connectionId: string): Promise<ConnectionUsageLog[]> {
+    await this.tick();
+    return listConnectionUsageOp(this.repo.load(), connectionId);
   }
 
   /* ── Visão Executiva & Snapshot ────────────────────────────────────────── */

@@ -1,5 +1,7 @@
 import type {
   Approval,
+  ConnectionUsageLog,
+  ConnectorConnection,
   ExternalOp,
   OrganizationSummary,
   QuarantineRecord,
@@ -21,6 +23,8 @@ export interface MockStore {
   approvals: Approval[];
   quarantine: QuarantineRecord[];
   external_ops: ExternalOp[];
+  connections: ConnectorConnection[];
+  connection_usage_logs: ConnectionUsageLog[];
   /** Instante de referência dos dados demonstrativos (ISO). */
   reference_at: string;
   /** Eventos compactos por organização: [minutos desde epoch, departamento 0..3, desfecho 0=sucesso 1=falha 2=intervenção] */
@@ -195,7 +199,21 @@ export class MockStoreRepository {
     if (raw) {
       try {
         const parsed = JSON.parse(raw) as Partial<MockStore>;
-        if (isStoreSchemaCurrent(parsed)) return parsed;
+        if (isStoreSchemaCurrent(parsed)) {
+          if (!Array.isArray(parsed.connections) || !Array.isArray(parsed.connection_usage_logs)) {
+            const fresh = createSeedStore();
+            const hydrated: MockStore = {
+              ...parsed,
+              connections: Array.isArray(parsed.connections) ? parsed.connections : fresh.connections,
+              connection_usage_logs: Array.isArray(parsed.connection_usage_logs)
+                ? parsed.connection_usage_logs
+                : fresh.connection_usage_logs,
+            };
+            window.localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(hydrated));
+            return hydrated;
+          }
+          return parsed;
+        }
       } catch {
         /* fallback to migration or reseed below */
       }

@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   FlaskConical,
+  Link2,
   PlusCircle,
   Search,
   Workflow,
@@ -20,12 +21,22 @@ import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { DEPARTMENT_LABELS } from "@/lib/format";
+import {
+  CONNECTOR_AVAILABILITY_LABELS,
+  CONNECTOR_CATEGORY_LABELS,
+  getConnectorIcon,
+} from "@/lib/integrations";
 import { ORGANIZATION_SEGMENT_LABELS, ORGANIZATION_STATUS_LABELS } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS } from "./nav";
 import { usePreferences } from "./preferences";
 import { useOptionalSession } from "./session";
-import type { RunSummary, WorkflowSummary } from "@/types/verticeApi";
+import type {
+  ConnectionStatus,
+  ConnectorAvailability,
+  RunSummary,
+  WorkflowSummary,
+} from "@/types/verticeApi";
 
 export interface CommandPaletteProps {
   open: boolean;
@@ -33,7 +44,14 @@ export interface CommandPaletteProps {
   onOpenCreateWorkflow: () => void;
 }
 
-type PaletteGroupId = "navigation" | "workflows" | "runs" | "actions" | "organizations";
+type PaletteGroupId =
+  | "navigation"
+  | "workflows"
+  | "runs"
+  | "connections"
+  | "connectors"
+  | "actions"
+  | "organizations";
 
 interface PaletteItem {
   id: string;
@@ -44,6 +62,8 @@ interface PaletteItem {
   departmentLabel?: string;
   workflowStatus?: WorkflowSummary["status"];
   runStatus?: RunSummary["status"];
+  connectorAvailability?: ConnectorAvailability;
+  connectionStatus?: ConnectionStatus;
   icon: LucideIcon;
   keywords: string;
   actionBadge?: string;
@@ -74,6 +94,7 @@ const NAV_SUBTITLES: Record<(typeof NAV_ITEMS)[number]["to"], string> = {
   "/inbox": "Fila de aprovações, quarentena e reconciliação",
   "/flows": "Biblioteca de automações híbridas",
   "/runs": "Histórico operacional e trilha auditável",
+  "/integrations": "Catálogo de conectores e contas conectadas",
   "/settings": "Aparência, protótipo local e prontidão",
 };
 
@@ -103,6 +124,18 @@ export function CommandPalette({
   const { data: runs = [], isLoading: isLoadingRuns } = useQuery({
     queryKey: ["runs", "all", activeOrgId],
     queryFn: () => getApiClient().listRuns({}),
+    enabled: open,
+  });
+
+  const { data: connectors = [] } = useQuery({
+    queryKey: ["connectors"],
+    queryFn: () => getApiClient().listConnectors(),
+    enabled: open,
+  });
+
+  const { data: connections = [] } = useQuery({
+    queryKey: ["connections", activeOrgId],
+    queryFn: () => getApiClient().listConnections(),
     enabled: open,
   });
 
@@ -241,10 +274,64 @@ export function CommandPalette({
       })
       .filter((it) => matchesTokens(it.keywords, tokens));
 
+    const connectorBySlug = new Map(connectors.map((c) => [c.slug, c]));
+
+    const connectionItems: PaletteItem[] = connections
+      .map((conn): PaletteItem => {
+        const def = connectorBySlug.get(conn.connector_slug);
+        const catLabel = def ? CONNECTOR_CATEGORY_LABELS[def.category] : "";
+        return {
+          id: `conn-${conn.id}`,
+          group: "connections",
+          title: conn.account_label,
+          subtitle: `${def?.name ?? conn.connector_slug} · ${conn.masked_credential_preview}`,
+          connectionStatus: conn.status,
+          icon: Link2,
+          keywords: `conexao conta integracao ${conn.account_label} ${conn.connector_slug} ${def?.name ?? ""} ${catLabel} ${conn.environment}`,
+          onSelect: () =>
+            runAction(
+              () =>
+                void navigate({
+                  to: "/integrations/$slug",
+                  params: { slug: conn.connector_slug },
+                }),
+            ),
+        };
+      })
+      .filter((it) => matchesTokens(it.keywords, tokens));
+
+    const connectorItems: PaletteItem[] = connectors
+      .map((connector): PaletteItem => {
+        const catLabel = CONNECTOR_CATEGORY_LABELS[connector.category];
+        const availLabel = CONNECTOR_AVAILABILITY_LABELS[connector.availability];
+        const capKeywords = connector.capabilities.map((cap) => `${cap.label} ${cap.key}`).join(" ");
+        return {
+          id: `connector-${connector.slug}`,
+          group: "connectors",
+          title: connector.name,
+          subtitle: `${catLabel} · ${connector.short_description}`,
+          connectorAvailability: connector.availability,
+          icon: getConnectorIcon(connector.icon_key),
+          keywords: `integracao conector ${connector.name} ${connector.slug} ${catLabel} ${availLabel} ${connector.short_description} ${capKeywords}`,
+          onSelect: () =>
+            runAction(
+              () =>
+                void navigate({
+                  to: "/integrations/$slug",
+                  params: { slug: connector.slug },
+                }),
+            ),
+        };
+      })
+      .filter((it) => matchesTokens(it.keywords, tokens))
+      .slice(0, tokens.length === 0 ? 6 : 12);
+
     const allGroups: PaletteGroup[] = [
       { id: "navigation", heading: "Navegação rápida", items: navItems },
       { id: "workflows", heading: "Automações", items: workflowItems },
       { id: "runs", heading: "Execuções", items: runItems },
+      { id: "connections", heading: "Conexões da organização", items: connectionItems },
+      { id: "connectors", heading: "Integrações & Conectores", items: connectorItems },
       { id: "actions", heading: "Ações rápidas", items: actionItems },
       { id: "organizations", heading: "Trocar organização", items: orgItems },
     ];
@@ -254,6 +341,8 @@ export function CommandPalette({
     query,
     workflows,
     runs,
+    connectors,
+    connections,
     reduceTransparency,
     setReduceTransparency,
     availableOrganizations,
@@ -488,6 +577,20 @@ export function CommandPalette({
                                   <StatusBadge
                                     kind="run"
                                     value={item.runStatus}
+                                    className="px-2 text-[11px]"
+                                  />
+                                )}
+                                {item.connectionStatus && (
+                                  <StatusBadge
+                                    kind="connection_status"
+                                    value={item.connectionStatus}
+                                    className="px-2 text-[11px]"
+                                  />
+                                )}
+                                {item.connectorAvailability && (
+                                  <StatusBadge
+                                    kind="connector_availability"
+                                    value={item.connectorAvailability}
                                     className="px-2 text-[11px]"
                                   />
                                 )}

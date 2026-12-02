@@ -16,6 +16,8 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as FlowsIndexRouteImport } from './routes/flows.index'
 import { Route as FlowsIdRouteImport } from './routes/flows.$id'
+import { Route as IntegrationsIndexRouteImport } from './routes/integrations.index'
+import { Route as IntegrationsSlugRouteImport } from './routes/integrations.$slug'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as RunsIndexRouteImport } from './routes/runs.index'
 import { Route as RunsIdRouteImport } from './routes/runs.$id'
@@ -55,6 +57,16 @@ const FlowsIdRoute = FlowsIdRouteImport.update({
   path: '/flows/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const IntegrationsIndexRoute = IntegrationsIndexRouteImport.update({
+  id: '/integrations/',
+  path: '/integrations/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IntegrationsSlugRoute = IntegrationsSlugRouteImport.update({
+  id: '/integrations/$slug',
+  path: '/integrations/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InviteTokenRoute = InviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
@@ -78,9 +90,11 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/flows/$id': typeof FlowsIdRoute
+  '/integrations/$slug': typeof IntegrationsSlugRoute
   '/invite/$token': typeof InviteTokenRoute
   '/runs/$id': typeof RunsIdRoute
   '/flows/': typeof FlowsIndexRoute
+  '/integrations/': typeof IntegrationsIndexRoute
   '/runs/': typeof RunsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -90,9 +104,11 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/flows/$id': typeof FlowsIdRoute
+  '/integrations/$slug': typeof IntegrationsSlugRoute
   '/invite/$token': typeof InviteTokenRoute
   '/runs/$id': typeof RunsIdRoute
   '/flows': typeof FlowsIndexRoute
+  '/integrations': typeof IntegrationsIndexRoute
   '/runs': typeof RunsIndexRoute
 }
 export interface FileRoutesById {
@@ -103,9 +119,11 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/flows/$id': typeof FlowsIdRoute
+  '/integrations/$slug': typeof IntegrationsSlugRoute
   '/invite/$token': typeof InviteTokenRoute
   '/runs/$id': typeof RunsIdRoute
   '/flows/': typeof FlowsIndexRoute
+  '/integrations/': typeof IntegrationsIndexRoute
   '/runs/': typeof RunsIndexRoute
 }
 export interface FileRouteTypes {
@@ -117,9 +135,11 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/settings'
     | '/flows/$id'
+    | '/integrations/$slug'
     | '/invite/$token'
     | '/runs/$id'
     | '/flows/'
+    | '/integrations/'
     | '/runs/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -129,9 +149,11 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/settings'
     | '/flows/$id'
+    | '/integrations/$slug'
     | '/invite/$token'
     | '/runs/$id'
     | '/flows'
+    | '/integrations'
     | '/runs'
   id:
     | '__root__'
@@ -141,9 +163,11 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/settings'
     | '/flows/$id'
+    | '/integrations/$slug'
     | '/invite/$token'
     | '/runs/$id'
     | '/flows/'
+    | '/integrations/'
     | '/runs/'
   fileRoutesById: FileRoutesById
 }
@@ -154,9 +178,11 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SettingsRoute: typeof SettingsRoute
   FlowsIdRoute: typeof FlowsIdRoute
+  IntegrationsSlugRoute: typeof IntegrationsSlugRoute
   InviteTokenRoute: typeof InviteTokenRoute
   RunsIdRoute: typeof RunsIdRoute
   FlowsIndexRoute: typeof FlowsIndexRoute
+  IntegrationsIndexRoute: typeof IntegrationsIndexRoute
   RunsIndexRoute: typeof RunsIndexRoute
 }
 
@@ -211,6 +237,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FlowsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/integrations/': {
+      id: '/integrations/'
+      path: '/integrations'
+      fullPath: '/integrations/'
+      preLoaderRoute: typeof IntegrationsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/integrations/$slug': {
+      id: '/integrations/$slug'
+      path: '/integrations/$slug'
+      fullPath: '/integrations/$slug'
+      preLoaderRoute: typeof IntegrationsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/invite/$token': {
       id: '/invite/$token'
       path: '/invite/$token'
@@ -242,9 +282,11 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SettingsRoute: SettingsRoute,
   FlowsIdRoute: FlowsIdRoute,
+  IntegrationsSlugRoute: IntegrationsSlugRoute,
   InviteTokenRoute: InviteTokenRoute,
   RunsIdRoute: RunsIdRoute,
   FlowsIndexRoute: FlowsIndexRoute,
+  IntegrationsIndexRoute: IntegrationsIndexRoute,
   RunsIndexRoute: RunsIndexRoute,
 }
 export const routeTree = rootRouteImport

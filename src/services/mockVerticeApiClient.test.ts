@@ -764,3 +764,197 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
     expect(loggedIn.user.approval_ceiling_cents).toBeNull();
   });
 });
+
+describe("Central de Integrações Extensível e Conexões Multi-Conta (Etapa 9 / PROMPT-LV-09)", () => {
+  let api: MockVerticeApiClient;
+  beforeEach(() => {
+    api = new MockVerticeApiClient(0);
+    api.resetStore();
+  });
+
+  it("exposes an extensible catalog with 26+ connectors across all 9 categories and availability tiers", async () => {
+    const connectors = await api.listConnectors();
+    expect(connectors.length).toBeGreaterThanOrEqual(26);
+
+    const categories = new Set(connectors.map((c) => c.category));
+    expect([...categories].sort()).toEqual([
+      "communication",
+      "crm",
+      "data",
+      "erp_business",
+      "generic_api",
+      "google_workspace",
+      "marketing_ecommerce",
+      "productivity",
+      "support",
+    ]);
+
+    const availabilities = new Set(connectors.map((c) => c.availability));
+    expect([...availabilities].sort()).toEqual(["available_demo", "beta_preview", "planned"]);
+
+    const sap = await api.getConnector("sap-s4hana");
+    expect(sap.name).toBe("SAP S/4HANA");
+    expect(sap.capabilities.some((cap) => cap.key === "fetch_po")).toBe(true);
+
+    await expect(api.getConnector("slug-inexistente")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+  });
+
+  it("supports full connection CRUD, multiple accounts per connector, honest demo test, disconnect/reconnect and reload persistence", async () => {
+    // Seed already includes 1 Google Sheets account on Atlas
+    const initialSheets = await api.listConnections("google-sheets");
+    expect(initialSheets).toHaveLength(1);
+
+    // Create 2 additional accounts for the same connector (Google Sheets)
+    const sheetsCompras = await api.createConnection({
+      connector_slug: "google-sheets",
+      account_label: "Google Sheets · Compras",
+      environment: "production",
+      scopes: ["spreadsheets.readonly", "spreadsheets.write"],
+      config_values: { workspace_domain: "compras.atlasvarejo.com.br" },
+    });
+    const sheetsFin = await api.createConnection({
+      connector_slug: "google-sheets",
+      account_label: "Google Sheets · Financeiro",
+      environment: "shadow",
+      scopes: ["spreadsheets.readonly"],
+      config_values: { workspace_domain: "financeiro.atlasvarejo.com.br" },
+    });
+
+    expect(sheetsCompras.id).not.toBe(sheetsFin.id);
+    expect(sheetsCompras.status).toBe("configured_demo");
+
+    // Update account label and environment
+    const updatedCompras = await api.updateConnection(sheetsCompras.id, {
+      account_label: "Google Sheets · Compras Matriz",
+      environment: "shadow",
+    });
+    expect(updatedCompras.account_label).toBe("Google Sheets · Compras Matriz");
+    expect(updatedCompras.environment).toBe("shadow");
+
+    // Demo test records timestamp and honest simulation note (never claims real external check)
+    const tested = await api.testConnectionDemo(sheetsFin.id);
+    expect(tested.last_tested_at).not.toBeNull();
+    expect(tested.last_test_note?.toLowerCase()).toContain("simulação");
+    expect(tested.last_test_note?.toLowerCase()).toContain("nenhuma chamada externa");
+
+    // Secret masking on API Key connector (never exposes raw secret)
+    const restConn = await api.createConnection({
+      connector_slug: "custom-rest-api",
+      account_label: "TMS Logística · REST",
+      environment: "production",
+      config_values: {
+        base_url: "https://tms.atlasvarejo.interno/api",
+        auth_header_name: "Authorization (Bearer)",
+        credential_secret: "sk_live_super_secret_9876",
+      },
+    });
+    expect(restConn.config_summary["credential_secret"]).toBe("••••9876");
+    expect(restConn.masked_credential_preview).not.toContain("super_secret");
+
+    // Disconnect blocks demo test until reconnected
+    const disconnected = await api.disconnectConnection(sheetsFin.id);
+    expect(disconnected.status).toBe("disconnected");
+    await expect(api.testConnectionDemo(sheetsFin.id)).rejects.toMatchObject({
+      code: "INVALID_STATE",
+      status: 422,
+    });
+
+    // Reconnect restores configured_demo with honest note
+    const reconnected = await api.reconnectConnectionDemo(sheetsFin.id);
+    expect(reconnected.status).toBe("configured_demo");
+    expect(reconnected.last_test_note?.toLowerCase()).toContain("simulação");
+
+    // Usage logs for seeded SAP connection
+    const sapUsage = await api.listConnectionUsage("conn_atlas_sap_01");
+    expect(sapUsage.length).toBeGreaterThanOrEqual(3);
+    expect(sapUsage.some((u) => u.workflow_code === "AUTO-01" && u.capability_key === "fetch_po")).toBe(
+      true,
+    );
+
+    // Reload persistence (F5)
+    const reloaded = new MockVerticeApiClient(0);
+    const persistedSheets = await reloaded.listConnections("google-sheets");
+    expect(persistedSheets).toHaveLength(3);
+    expect(persistedSheets.some((c) => c.account_label === "Google Sheets · Compras Matriz")).toBe(
+      true,
+    );
+    expect(persistedSheets.some((c) => c.account_label === "Google Sheets · Financeiro")).toBe(
+      true,
+    );
+  });
+
+  it("blocks creating connections on planned connectors and enforces required fields", async () => {
+    await expect(
+      api.createConnection({
+        connector_slug: "bigquery",
+        account_label: "BigQuery Analytics",
+        environment: "shadow",
+        config_values: { gcp_project_id: "proj", dataset_id: "ds" },
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_STATE", status: 422 });
+
+    await expect(
+      api.createConnection({
+        connector_slug: "sap-s4hana",
+        account_label: "SAP sem URL",
+        environment: "shadow",
+        config_values: {},
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+  });
+
+  it("enforces strict multi-tenant isolation of connections and usage logs across organizations", async () => {
+    // Atlas seed: SAP, WMS, SEFAZ/REST, Slack, Google Sheets (5 connections)
+    const atlasConns = await api.listConnections();
+    expect(atlasConns.map((c) => c.connector_slug).sort()).toEqual([
+      "custom-rest-api",
+      "erp-wms-generico",
+      "google-sheets",
+      "sap-s4hana",
+      "slack",
+    ]);
+
+    // Create extra account in Atlas
+    const atlasExtra = await api.createConnection({
+      connector_slug: "google-sheets",
+      account_label: "Google Sheets · Exclusiva Atlas",
+      environment: "shadow",
+    });
+
+    // Switch to Prisma Contábil -> must NOT see Atlas connections
+    await api.switchOrganization("org_prisma_contabil");
+    const prismaConns = await api.listConnections();
+    expect(prismaConns.map((c) => c.connector_slug).sort()).toEqual([
+      "gmail",
+      "google-drive",
+      "postgresql",
+    ]);
+    expect(prismaConns.some((c) => c.id === atlasExtra.id)).toBe(false);
+
+    // Cross-tenant mutation/reads must return 404 NOT_FOUND
+    await expect(api.testConnectionDemo(atlasExtra.id)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+    await expect(api.disconnectConnection("conn_atlas_sap_01")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+    await expect(api.listConnectionUsage("conn_atlas_sap_01")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+
+    // Switch to Vanguarda Comercial -> sees HubSpot, WhatsApp Business, Slack
+    await api.switchOrganization("org_vanguarda_comercial");
+    const vanguardaConns = await api.listConnections();
+    expect(vanguardaConns.map((c) => c.connector_slug).sort()).toEqual([
+      "hubspot",
+      "slack",
+      "whatsapp-business",
+    ]);
+  });
+});

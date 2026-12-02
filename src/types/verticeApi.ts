@@ -13,8 +13,37 @@ import type {
   SessionState,
   SessionUser,
 } from "./domains/tenant";
+import type {
+  ConnectionEnvironment,
+  ConnectionStatus,
+  ConnectionUsageLog,
+  ConnectorAuthType,
+  ConnectorAvailability,
+  ConnectorCapability,
+  ConnectorCapabilityFieldType,
+  ConnectorCapabilityOutputField,
+  ConnectorCategory,
+  ConnectorConfigField,
+  ConnectorConnection,
+  ConnectorDefinition,
+  CreateConnectionRequest,
+  UpdateConnectionRequest,
+} from "./domains/integrations";
 
 export type {
+  ConnectionEnvironment,
+  ConnectionStatus,
+  ConnectionUsageLog,
+  ConnectorAuthType,
+  ConnectorAvailability,
+  ConnectorCapability,
+  ConnectorCapabilityFieldType,
+  ConnectorCapabilityOutputField,
+  ConnectorCategory,
+  ConnectorConfigField,
+  ConnectorConnection,
+  ConnectorDefinition,
+  CreateConnectionRequest,
   OrganizationPlan,
   OrganizationSegment,
   OrganizationStatus,
@@ -22,6 +51,7 @@ export type {
   PlatformRole,
   SessionState,
   SessionUser,
+  UpdateConnectionRequest,
 };
 
 export type WorkflowStatus = "draft_only" | "shadow" | "published" | "archived";
@@ -557,6 +587,15 @@ export interface IVerticeApiClient {
   getQuarantine(id: string): Promise<QuarantineRecord>;
   resolveQuarantine(id: string, req: ResolveQuarantineRequest): Promise<QuarantineRecord>;
   getOperationsOverview(period: OverviewPeriod): Promise<OperationsOverview>;
+  listConnectors(): Promise<ConnectorDefinition[]>;
+  getConnector(slug: string): Promise<ConnectorDefinition>;
+  listConnections(connectorSlug?: string): Promise<ConnectorConnection[]>;
+  createConnection(req: CreateConnectionRequest): Promise<ConnectorConnection>;
+  updateConnection(id: string, req: UpdateConnectionRequest): Promise<ConnectorConnection>;
+  testConnectionDemo(id: string): Promise<ConnectorConnection>;
+  disconnectConnection(id: string): Promise<ConnectorConnection>;
+  reconnectConnectionDemo(id: string): Promise<ConnectorConnection>;
+  listConnectionUsage(connectionId: string): Promise<ConnectionUsageLog[]>;
   exportPrototypeSnapshot(): Promise<PrototypeSnapshot>;
   resetPrototypeStore(): Promise<void>;
 }
