@@ -5,6 +5,11 @@ import {
   MockVerticeApiClient,
 } from "./mockVerticeApiClient";
 import { computeCompletionRateTenths, formatDurationMs, formatTenths } from "@/lib/format";
+import {
+  computeUsagePercentInt,
+  getBudgetThresholdTone,
+  parseBrlToCents,
+} from "@/lib/ai";
 import { buildAuditableRunExportReport } from "@/components/vt/runs/runUtils";
 import { VerticeApiError } from "@/types/verticeApi";
 
@@ -956,5 +961,206 @@ describe("Central de Integrações Extensível e Conexões Multi-Conta (Etapa 9 
       "slack",
       "whatsapp-business",
     ]);
+  });
+});
+
+describe("Provedores de IA (BYOK) e Cofre de Variáveis e Segredos (Etapa 10 / PROMPT-LV-10)", () => {
+  let api: MockVerticeApiClient;
+  beforeEach(() => {
+    api = new MockVerticeApiClient(0);
+    api.resetStore();
+  });
+
+  it("seeds all 6 AI provider kinds per org, enforces integer cents and marks local_self_hosted as planned_local", async () => {
+    const providers = await api.listAiProviders();
+    expect(providers.map((p) => p.kind).sort()).toEqual([
+      "anthropic",
+      "deepseek",
+      "google_gemini",
+      "local_self_hosted",
+      "openai",
+      "openrouter",
+    ]);
+
+    const local = providers.find((p) => p.kind === "local_self_hosted")!;
+    expect(local.status).toBe("planned_local");
+
+    for (const p of providers) {
+      expect(Number.isInteger(p.monthly_budget_cents)).toBe(true);
+      expect(Number.isInteger(p.estimated_spend_cents)).toBe(true);
+      expect(Number.isInteger(p.monthly_token_limit)).toBe(true);
+      for (const m of p.available_models) {
+        expect(Number.isInteger(m.input_cost_per_1m_cents)).toBe(true);
+        expect(Number.isInteger(m.output_cost_per_1m_cents)).toBe(true);
+      }
+    }
+
+    // Float values in integer cent fields must be rejected
+    const openai = providers.find((p) => p.kind === "openai")!;
+    await expect(
+      api.upsertAiProvider({
+        id: openai.id,
+        kind: "openai",
+        display_name: "OpenAI",
+        monthly_budget_cents: 1234.56,
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+
+    // Local self-hosted blocks BYOK keys and default promotion
+    await expect(
+      api.addAiProviderKey(local.id, {
+        label: "Chave local",
+        raw_key: "local-secret-1234",
+        scope: "organization",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_STATE", status: 422 });
+    await expect(
+      api.setDefaultAiModel(local.id, "llama-3.3-70b-instruct"),
+    ).rejects.toMatchObject({ code: "INVALID_STATE", status: 422 });
+
+    // Exact integer threshold helpers (zero float)
+    expect(parseBrlToCents("8.000,50")).toBe(800_050);
+    expect(parseBrlToCents("2500")).toBe(250_000);
+    expect(computeUsagePercentInt(385_000, 450_000)).toBe(85);
+    expect(getBudgetThresholdTone(359_999, 450_000)).toBe("ok");
+    expect(getBudgetThresholdTone(360_000, 450_000)).toBe("warning");
+    expect(getBudgetThresholdTone(450_000, 450_000)).toBe("danger");
+  });
+
+  it("manages multiple masked API keys, local format validation (UI-HONESTY-01), revocation audit history and default model switch with reload persistence", async () => {
+    const rawSecret = "sk-proj-super-secret-value-77aa";
+    const updated = await api.addAiProviderKey("aip_atlas_openai", {
+      label: "Chave Compras BYOK",
+      raw_key: rawSecret,
+      scope: "workflow_override",
+      monthly_budget_cents: 250_000,
+    });
+
+    const addedKey = updated.keys.find((k) => k.label === "Chave Compras BYOK")!;
+    expect(addedKey).toBeTruthy();
+    expect(addedKey.masked_key).toBe("sk-proj-••••77aa");
+    expect(addedKey.status).toBe("active_demo");
+    expect(addedKey.monthly_budget_cents).toBe(250_000);
+
+    // Ensure raw secret never leaks into localStorage
+    const rawStoreJson = window.localStorage.getItem(MOCK_STORE_KEY) ?? "";
+    expect(rawStoreJson).not.toContain(rawSecret);
+
+    // Validate format locally (UI-HONESTY-01)
+    const validation = await api.validateAiKeyFormatDemo("aip_atlas_openai", addedKey.id);
+    expect(validation.format_valid).toBe(true);
+    expect(validation.validation_source).toBe("mock_client_preview");
+    expect(validation.message).toContain("Verificação apenas de formato local");
+
+    // Revoke key preserves audit record with status 'revoked'
+    const afterRevoke = await api.revokeAiProviderKey("aip_atlas_openai", addedKey.id);
+    const revokedRecord = afterRevoke.keys.find((k) => k.id === addedKey.id)!;
+    expect(revokedRecord.status).toBe("revoked");
+
+    // Switch organization default model to Anthropic claude-3-7-sonnet
+    const newDefault = await api.setDefaultAiModel("aip_atlas_anthropic", "claude-3-7-sonnet");
+    expect(newDefault.is_default_provider).toBe(true);
+    expect(newDefault.default_model_id).toBe("claude-3-7-sonnet");
+
+    // Save reordered fallback policy
+    const savedPolicy = await api.saveAiFallbackPolicy({
+      enabled: true,
+      trigger_on: ["rate_limit_429", "timeout"],
+      ordered_chain: [
+        { provider_id: "aip_atlas_anthropic", model_id: "claude-3-7-sonnet" },
+        { provider_id: "aip_atlas_gemini", model_id: "gemini-2.5-pro" },
+        { provider_id: "aip_atlas_openai", model_id: "gpt-4.1" },
+      ],
+    });
+    expect(savedPolicy.ordered_chain[0]?.provider_id).toBe("aip_atlas_anthropic");
+
+    // Simulate F5 reload
+    const reloaded = new MockVerticeApiClient(0);
+    const reloadedProviders = await reloaded.listAiProviders();
+    expect(
+      reloadedProviders.find((p) => p.id === "aip_atlas_anthropic")?.is_default_provider,
+    ).toBe(true);
+    expect(
+      reloadedProviders.find((p) => p.id === "aip_atlas_openai")?.is_default_provider,
+    ).toBe(false);
+    expect(
+      reloadedProviders
+        .find((p) => p.id === "aip_atlas_openai")
+        ?.keys.find((k) => k.id === addedKey.id)?.status,
+    ).toBe("revoked");
+
+    const reloadedPolicy = await reloaded.getAiFallbackPolicy();
+    expect(reloadedPolicy.trigger_on).toEqual(["rate_limit_429", "timeout"]);
+    expect(reloadedPolicy.ordered_chain.map((c) => c.provider_id)).toEqual([
+      "aip_atlas_anthropic",
+      "aip_atlas_gemini",
+      "aip_atlas_openai",
+    ]);
+  });
+
+  it("validates variable keys, masks secrets, filters by environment and isolates strictly per organization", async () => {
+    // Reject invalid key format
+    await expect(
+      api.upsertVariable({
+        key: "chave-invalida",
+        value: "123",
+        is_secret: false,
+        environment: "production",
+        description: "Invalida",
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+
+    // Create variable and secret in Atlas
+    const createdVar = await api.upsertVariable({
+      key: "MINHA_VAR",
+      value: "42000",
+      is_secret: false,
+      environment: "shadow",
+      description: "Variável de teste em modo sombra",
+    });
+    expect(createdVar.key).toBe("MINHA_VAR");
+    expect(createdVar.value_preview).toBe("42000");
+
+    const rawSecretVal = "segredo-super-confidencial-999";
+    const createdSecret = await api.upsertVariable({
+      key: "TOKEN_ERP_SECRETO",
+      value: rawSecretVal,
+      is_secret: true,
+      environment: "production",
+      description: "Token secreto ERP",
+    });
+    expect(createdSecret.is_secret).toBe(true);
+    expect(createdSecret.value_preview).toBe("••••••••");
+    expect(window.localStorage.getItem(MOCK_STORE_KEY) ?? "").not.toContain(rawSecretVal);
+
+    // Filter by environment
+    const shadowVars = await api.listVariables("shadow");
+    expect(shadowVars.some((v) => v.key === "MINHA_VAR")).toBe(true);
+    expect(shadowVars.some((v) => v.key === "TOKEN_ERP_SECRETO")).toBe(false);
+
+    // Multi-tenant isolation: switching to Prisma must NOT expose Atlas providers or variables
+    await api.switchOrganization("org_prisma_contabil");
+    const prismaVars = await api.listVariables();
+    expect(prismaVars.some((v) => v.key === "MINHA_VAR")).toBe(false);
+    expect(prismaVars.some((v) => v.key === "EMAIL_FISCAL_PRISMA")).toBe(true);
+
+    // Cross-tenant delete/mutations must fail with 404
+    await expect(api.deleteVariable(createdVar.id)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+    await expect(api.setDefaultAiModel("aip_atlas_openai", "gpt-4.1")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+
+    // Switch back to Atlas, delete createdVar, and confirm persistence across reload
+    await api.switchOrganization("org_atlas_varejo");
+    await api.deleteVariable(createdVar.id);
+
+    const reloaded = new MockVerticeApiClient(0);
+    const atlasVarsAfter = await reloaded.listVariables();
+    expect(atlasVarsAfter.some((v) => v.key === "MINHA_VAR")).toBe(false);
+    expect(atlasVarsAfter.some((v) => v.key === "TOKEN_ERP_SECRETO")).toBe(true);
   });
 });

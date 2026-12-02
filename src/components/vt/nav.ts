@@ -1,6 +1,22 @@
-import { Inbox, Plug, Settings, Workflow, Activity, type LucideIcon } from "lucide-react";
+import {
+  Activity,
+  Cpu,
+  Inbox,
+  KeyRound,
+  Plug,
+  Settings,
+  Workflow,
+  type LucideIcon,
+} from "lucide-react";
 
-export type NavRoutePath = "/inbox" | "/flows" | "/runs" | "/integrations" | "/settings";
+export type NavRoutePath =
+  | "/inbox"
+  | "/flows"
+  | "/runs"
+  | "/integrations"
+  | "/ai-providers"
+  | "/variables"
+  | "/settings";
 
 export interface NavItem {
   to: NavRoutePath;
@@ -31,8 +47,12 @@ export const NAV_SECTIONS: readonly NavSection[] = [
   },
   {
     id: "organization",
-    label: "Organização",
-    items: [{ to: "/settings", label: "Configurações", icon: Settings }],
+    label: "Organização & Governança",
+    items: [
+      { to: "/ai-providers", label: "Provedores de IA", icon: Cpu },
+      { to: "/variables", label: "Variáveis e segredos", icon: KeyRound },
+      { to: "/settings", label: "Configurações", icon: Settings },
+    ],
   },
 ];
 

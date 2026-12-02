@@ -1,7 +1,10 @@
 import type {
+  AiFallbackPolicy,
+  AiProviderConfig,
   Approval,
   ConnectionUsageLog,
   ConnectorConnection,
+  EnvironmentVariable,
   ExternalOp,
   OrganizationSummary,
   QuarantineRecord,
@@ -25,6 +28,9 @@ export interface MockStore {
   external_ops: ExternalOp[];
   connections: ConnectorConnection[];
   connection_usage_logs: ConnectionUsageLog[];
+  ai_providers: AiProviderConfig[];
+  ai_fallback_policies: Record<string, AiFallbackPolicy>;
+  environment_variables: EnvironmentVariable[];
   /** Instante de referência dos dados demonstrativos (ISO). */
   reference_at: string;
   /** Eventos compactos por organização: [minutos desde epoch, departamento 0..3, desfecho 0=sucesso 1=falha 2=intervenção] */
@@ -200,7 +206,15 @@ export class MockStoreRepository {
       try {
         const parsed = JSON.parse(raw) as Partial<MockStore>;
         if (isStoreSchemaCurrent(parsed)) {
-          if (!Array.isArray(parsed.connections) || !Array.isArray(parsed.connection_usage_logs)) {
+          const needsHydration =
+            !Array.isArray(parsed.connections) ||
+            !Array.isArray(parsed.connection_usage_logs) ||
+            !Array.isArray(parsed.ai_providers) ||
+            !parsed.ai_fallback_policies ||
+            typeof parsed.ai_fallback_policies !== "object" ||
+            !Array.isArray(parsed.environment_variables);
+
+          if (needsHydration) {
             const fresh = createSeedStore();
             const hydrated: MockStore = {
               ...parsed,
@@ -208,6 +222,16 @@ export class MockStoreRepository {
               connection_usage_logs: Array.isArray(parsed.connection_usage_logs)
                 ? parsed.connection_usage_logs
                 : fresh.connection_usage_logs,
+              ai_providers: Array.isArray(parsed.ai_providers)
+                ? parsed.ai_providers
+                : fresh.ai_providers,
+              ai_fallback_policies:
+                parsed.ai_fallback_policies && typeof parsed.ai_fallback_policies === "object"
+                  ? parsed.ai_fallback_policies
+                  : fresh.ai_fallback_policies,
+              environment_variables: Array.isArray(parsed.environment_variables)
+                ? parsed.environment_variables
+                : fresh.environment_variables,
             };
             window.localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(hydrated));
             return hydrated;

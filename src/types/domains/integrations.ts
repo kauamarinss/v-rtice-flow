@@ -118,3 +118,27 @@ export interface UpdateConnectionRequest {
   scopes?: string[];
   config_values?: Record<string, string>;
 }
+
+/** Escopos de ambiente para o Cofre de Variáveis e Segredos (Etapa 10 / PROMPT-LV-10). */
+export type VariableEnvironment = "all" | "draft" | "shadow" | "production";
+
+export interface EnvironmentVariable {
+  id: string;
+  organization_id: string;
+  key: string;
+  value_preview: string;
+  is_secret: boolean;
+  environment: VariableEnvironment;
+  description: string;
+  updated_at: string;
+  used_in_workflow_ids: string[];
+}
+
+export interface UpsertVariableRequest {
+  id?: string;
+  key: string;
+  value?: string;
+  is_secret: boolean;
+  environment: VariableEnvironment;
+  description: string;
+}

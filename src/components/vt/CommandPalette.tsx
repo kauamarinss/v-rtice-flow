@@ -7,10 +7,13 @@ import {
   ArrowRight,
   Building2,
   CornerDownLeft,
+  Cpu,
   Eye,
   EyeOff,
   FlaskConical,
+  KeyRound,
   Link2,
+  Lock,
   PlusCircle,
   Search,
   Workflow,
@@ -20,6 +23,7 @@ import {
 import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { StatusBadge } from "@/components/vt/StatusBadge";
+import { AI_PROVIDER_KIND_LABELS, VARIABLE_ENVIRONMENT_LABELS } from "@/lib/ai";
 import { DEPARTMENT_LABELS } from "@/lib/format";
 import {
   CONNECTOR_AVAILABILITY_LABELS,
@@ -32,9 +36,11 @@ import { NAV_ITEMS } from "./nav";
 import { usePreferences } from "./preferences";
 import { useOptionalSession } from "./session";
 import type {
+  AiProviderStatus,
   ConnectionStatus,
   ConnectorAvailability,
   RunSummary,
+  VariableEnvironment,
   WorkflowSummary,
 } from "@/types/verticeApi";
 
@@ -48,6 +54,8 @@ type PaletteGroupId =
   | "navigation"
   | "workflows"
   | "runs"
+  | "ai_providers"
+  | "variables"
   | "connections"
   | "connectors"
   | "actions"
@@ -64,6 +72,8 @@ interface PaletteItem {
   runStatus?: RunSummary["status"];
   connectorAvailability?: ConnectorAvailability;
   connectionStatus?: ConnectionStatus;
+  aiProviderStatus?: AiProviderStatus;
+  variableEnvironment?: VariableEnvironment;
   icon: LucideIcon;
   keywords: string;
   actionBadge?: string;
@@ -95,6 +105,8 @@ const NAV_SUBTITLES: Record<(typeof NAV_ITEMS)[number]["to"], string> = {
   "/flows": "Biblioteca de automações híbridas",
   "/runs": "Histórico operacional e trilha auditável",
   "/integrations": "Catálogo de conectores e contas conectadas",
+  "/ai-providers": "Central BYOK de provedores, modelos e política de fallback",
+  "/variables": "Cofre de variáveis compartilhadas e segredos por ambiente",
   "/settings": "Aparência, protótipo local e prontidão",
 };
 
@@ -136,6 +148,18 @@ export function CommandPalette({
   const { data: connections = [] } = useQuery({
     queryKey: ["connections", activeOrgId],
     queryFn: () => getApiClient().listConnections(),
+    enabled: open,
+  });
+
+  const { data: aiProviders = [] } = useQuery({
+    queryKey: ["ai-providers", activeOrgId],
+    queryFn: () => getApiClient().listAiProviders(),
+    enabled: open,
+  });
+
+  const { data: variables = [] } = useQuery({
+    queryKey: ["variables", activeOrgId, "all"],
+    queryFn: () => getApiClient().listVariables(),
     enabled: open,
   });
 
@@ -326,10 +350,46 @@ export function CommandPalette({
       .filter((it) => matchesTokens(it.keywords, tokens))
       .slice(0, tokens.length === 0 ? 6 : 12);
 
+    const aiProviderItems: PaletteItem[] = aiProviders
+      .map((provider): PaletteItem => {
+        const modelNames = provider.available_models.map((m) => `${m.id} ${m.label}`).join(" ");
+        return {
+          id: `ai-provider-${provider.id}`,
+          group: "ai_providers",
+          title: provider.display_name,
+          subtitle: `Modelo padrão: ${provider.default_model_id}${provider.is_default_provider ? " · Padrão da organização" : ""}`,
+          aiProviderStatus: provider.status,
+          icon: Cpu,
+          keywords: `provedor ia byok modelo ${provider.display_name} ${provider.kind} ${AI_PROVIDER_KIND_LABELS[provider.kind]} ${provider.default_model_id} ${modelNames}`,
+          onSelect: () => runAction(() => void navigate({ to: "/ai-providers" })),
+        };
+      })
+      .filter((it) => matchesTokens(it.keywords, tokens));
+
+    const variableItems: PaletteItem[] = variables
+      .map((variable): PaletteItem => {
+        const envLabel = VARIABLE_ENVIRONMENT_LABELS[variable.environment];
+        return {
+          id: `variable-${variable.id}`,
+          group: "variables",
+          title: variable.key,
+          subtitle: variable.description || `${variable.is_secret ? "Segredo protegido" : variable.value_preview} · ${envLabel}`,
+          monoCode: `{{env.${variable.key}}}`,
+          variableEnvironment: variable.environment,
+          ...(variable.is_secret ? { actionBadge: "Segredo" } : {}),
+          icon: variable.is_secret ? Lock : KeyRound,
+          keywords: `variavel segredo env cofre ${variable.key} ${variable.description} ${envLabel} ${variable.is_secret ? "segredo secret" : variable.value_preview}`,
+          onSelect: () => runAction(() => void navigate({ to: "/variables" })),
+        };
+      })
+      .filter((it) => matchesTokens(it.keywords, tokens));
+
     const allGroups: PaletteGroup[] = [
       { id: "navigation", heading: "Navegação rápida", items: navItems },
       { id: "workflows", heading: "Automações", items: workflowItems },
       { id: "runs", heading: "Execuções", items: runItems },
+      { id: "ai_providers", heading: "Provedores de IA (BYOK)", items: aiProviderItems },
+      { id: "variables", heading: "Variáveis e segredos", items: variableItems },
       { id: "connections", heading: "Conexões da organização", items: connectionItems },
       { id: "connectors", heading: "Integrações & Conectores", items: connectorItems },
       { id: "actions", heading: "Ações rápidas", items: actionItems },
@@ -343,6 +403,8 @@ export function CommandPalette({
     runs,
     connectors,
     connections,
+    aiProviders,
+    variables,
     reduceTransparency,
     setReduceTransparency,
     availableOrganizations,
@@ -591,6 +653,20 @@ export function CommandPalette({
                                   <StatusBadge
                                     kind="connector_availability"
                                     value={item.connectorAvailability}
+                                    className="px-2 text-[11px]"
+                                  />
+                                )}
+                                {item.aiProviderStatus && (
+                                  <StatusBadge
+                                    kind="ai_provider_status"
+                                    value={item.aiProviderStatus}
+                                    className="px-2 text-[11px]"
+                                  />
+                                )}
+                                {item.variableEnvironment && (
+                                  <StatusBadge
+                                    kind="variable_environment"
+                                    value={item.variableEnvironment}
                                     className="px-2 text-[11px]"
                                   />
                                 )}

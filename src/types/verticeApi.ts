@@ -27,10 +27,41 @@ import type {
   ConnectorConnection,
   ConnectorDefinition,
   CreateConnectionRequest,
+  EnvironmentVariable,
   UpdateConnectionRequest,
+  UpsertVariableRequest,
+  VariableEnvironment,
 } from "./domains/integrations";
+import type {
+  AddAiProviderKeyRequest,
+  AiApiKeyRecord,
+  AiApiKeyScope,
+  AiApiKeyStatus,
+  AiFallbackChainEntry,
+  AiFallbackPolicy,
+  AiFallbackTrigger,
+  AiKeyFormatValidationResult,
+  AiModelOption,
+  AiProviderConfig,
+  AiProviderKind,
+  AiProviderStatus,
+  SaveAiFallbackPolicyRequest,
+  UpsertAiProviderRequest,
+} from "./domains/ai";
 
 export type {
+  AddAiProviderKeyRequest,
+  AiApiKeyRecord,
+  AiApiKeyScope,
+  AiApiKeyStatus,
+  AiFallbackChainEntry,
+  AiFallbackPolicy,
+  AiFallbackTrigger,
+  AiKeyFormatValidationResult,
+  AiModelOption,
+  AiProviderConfig,
+  AiProviderKind,
+  AiProviderStatus,
   ConnectionEnvironment,
   ConnectionStatus,
   ConnectionUsageLog,
@@ -44,14 +75,19 @@ export type {
   ConnectorConnection,
   ConnectorDefinition,
   CreateConnectionRequest,
+  EnvironmentVariable,
   OrganizationPlan,
   OrganizationSegment,
   OrganizationStatus,
   OrganizationSummary,
   PlatformRole,
+  SaveAiFallbackPolicyRequest,
   SessionState,
   SessionUser,
   UpdateConnectionRequest,
+  UpsertAiProviderRequest,
+  UpsertVariableRequest,
+  VariableEnvironment,
 };
 
 export type WorkflowStatus = "draft_only" | "shadow" | "published" | "archived";
@@ -596,6 +632,20 @@ export interface IVerticeApiClient {
   disconnectConnection(id: string): Promise<ConnectorConnection>;
   reconnectConnectionDemo(id: string): Promise<ConnectorConnection>;
   listConnectionUsage(connectionId: string): Promise<ConnectionUsageLog[]>;
+  listAiProviders(): Promise<AiProviderConfig[]>;
+  upsertAiProvider(req: UpsertAiProviderRequest): Promise<AiProviderConfig>;
+  addAiProviderKey(providerId: string, req: AddAiProviderKeyRequest): Promise<AiProviderConfig>;
+  revokeAiProviderKey(providerId: string, keyId: string): Promise<AiProviderConfig>;
+  validateAiKeyFormatDemo(
+    providerId: string,
+    keyId: string,
+  ): Promise<AiKeyFormatValidationResult>;
+  setDefaultAiModel(providerId: string, modelId: string): Promise<AiProviderConfig>;
+  getAiFallbackPolicy(): Promise<AiFallbackPolicy>;
+  saveAiFallbackPolicy(policy: SaveAiFallbackPolicyRequest): Promise<AiFallbackPolicy>;
+  listVariables(env?: VariableEnvironment): Promise<EnvironmentVariable[]>;
+  upsertVariable(req: UpsertVariableRequest): Promise<EnvironmentVariable>;
+  deleteVariable(id: string): Promise<void>;
   exportPrototypeSnapshot(): Promise<PrototypeSnapshot>;
   resetPrototypeStore(): Promise<void>;
 }

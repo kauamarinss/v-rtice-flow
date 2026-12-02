@@ -19,7 +19,8 @@ import {
   buildDefaultSession,
   buildSeedOrganizations,
 } from "./tenants";
-import { buildSeedConnections } from "./integrations";
+import { buildSeedConnections, buildSeedVariables } from "./integrations";
+import { buildSeedAiData } from "./ai";
 
 const n = (
   id: string,
@@ -1842,6 +1843,8 @@ export function createSeedStore(): MockStore {
   const prisma = createPrismaContabilSeed();
   const vanguarda = createVanguardaComercialSeed();
   const seededIntegrations = buildSeedConnections();
+  const seededAi = buildSeedAiData();
+  const seededVariables = buildSeedVariables();
 
   return {
     version: "2.2.0",
@@ -1854,6 +1857,9 @@ export function createSeedStore(): MockStore {
     external_ops: [...atlas.external_ops],
     connections: seededIntegrations.connections,
     connection_usage_logs: seededIntegrations.usageLogs,
+    ai_providers: seededAi.providers,
+    ai_fallback_policies: seededAi.fallbackPolicies,
+    environment_variables: seededVariables,
     reference_at: DEMO_REFERENCE_AT,
     activity_by_org: {
       [DEFAULT_ORG_ID]: createActivity(DEMO_REFERENCE_AT, 20261129, 1),

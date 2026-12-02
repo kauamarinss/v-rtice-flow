@@ -1,14 +1,16 @@
 import {
   AlertTriangle, Archive, Ban, CheckCircle2, CircleDashed, Clock, Eye, FlaskConical, Hourglass,
-  Loader2, PencilLine, Rocket, Scale, Sparkles, TimerOff, Unplug, XCircle, type LucideIcon,
+  Layers, Loader2, PencilLine, Rocket, Scale, Sparkles, TimerOff, Unplug, XCircle, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type {
+  AiProviderStatus,
   ConnectionEnvironment,
   ConnectionStatus,
   ConnectorAvailability,
   RunMode,
   RunStatus,
+  VariableEnvironment,
   WorkflowStatus,
 } from "@/types/verticeApi";
 
@@ -68,13 +70,29 @@ export const CONNECTION_ENVIRONMENT: Record<ConnectionEnvironment, Spec> = {
   draft: { label: "Rascunho", icon: PencilLine, tone: "draft" },
 };
 
+export const AI_PROVIDER_STATUS: Record<AiProviderStatus, Spec> = {
+  configured_demo: { label: "Configurado (demo)", icon: CheckCircle2, tone: "success" },
+  degraded_demo: { label: "Degradado (demo)", icon: AlertTriangle, tone: "warning" },
+  disabled: { label: "Desativado", icon: Ban, tone: "draft" },
+  planned_local: { label: "Suporte planejado", icon: Clock, tone: "draft" },
+};
+
+export const VARIABLE_ENVIRONMENT: Record<VariableEnvironment, Spec> = {
+  all: { label: "Todos os ambientes", icon: Layers, tone: "info" },
+  production: { label: "Produção", icon: Rocket, tone: "success" },
+  shadow: { label: "Modo sombra", icon: CircleDashed, tone: "shadow" },
+  draft: { label: "Rascunho", icon: PencilLine, tone: "draft" },
+};
+
 type Props =
   | { kind: "workflow"; value: WorkflowStatus; className?: string }
   | { kind: "run"; value: RunStatus; className?: string }
   | { kind: "mode"; value: RunMode; className?: string }
   | { kind: "connector_availability"; value: ConnectorAvailability; className?: string }
   | { kind: "connection_status"; value: ConnectionStatus; className?: string }
-  | { kind: "connection_environment"; value: ConnectionEnvironment; className?: string };
+  | { kind: "connection_environment"; value: ConnectionEnvironment; className?: string }
+  | { kind: "ai_provider_status"; value: AiProviderStatus; className?: string }
+  | { kind: "variable_environment"; value: VariableEnvironment; className?: string };
 
 export function StatusBadge(props: Props) {
   const spec =
@@ -83,7 +101,9 @@ export function StatusBadge(props: Props) {
     : props.kind === "mode" ? RUN_MODE[props.value]
     : props.kind === "connector_availability" ? CONNECTOR_AVAILABILITY[props.value]
     : props.kind === "connection_status" ? CONNECTION_STATUS[props.value]
-    : CONNECTION_ENVIRONMENT[props.value];
+    : props.kind === "connection_environment" ? CONNECTION_ENVIRONMENT[props.value]
+    : props.kind === "ai_provider_status" ? AI_PROVIDER_STATUS[props.value]
+    : VARIABLE_ENVIRONMENT[props.value];
   const Icon = spec.icon;
   return (
     <span

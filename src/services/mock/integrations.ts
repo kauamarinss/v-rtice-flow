@@ -4,8 +4,12 @@ import {
   type ConnectorConnection,
   type ConnectorDefinition,
   type CreateConnectionRequest,
+  type EnvironmentVariable,
   type UpdateConnectionRequest,
+  type UpsertVariableRequest,
+  type VariableEnvironment,
 } from "@/types/verticeApi";
+import { ENV_VAR_KEY_REGEX } from "@/lib/ai";
 import { CONNECTOR_CATALOG } from "./connectorsCatalog";
 import { clone, getActiveOrgId, type MockStore } from "./store";
 import { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID } from "./tenants";
@@ -695,4 +699,259 @@ export function listConnectionUsageOp(
   );
   logs.sort((a, b) => Date.parse(b.last_used_at) - Date.parse(a.last_used_at));
   return clone(logs);
+}
+
+/* ── Cofre de Variáveis e Segredos por Organização e Ambiente (LV-10) ─────── */
+
+const MASKED_SECRET_PREVIEW = "••••••••";
+
+export function buildSeedVariables(): EnvironmentVariable[] {
+  return [
+    /* Grupo Atlas Varejo */
+    {
+      id: "var_atlas_01",
+      organization_id: DEFAULT_ORG_ID,
+      key: "TAXA_TOLERANCIA_PRECO_BP",
+      value_preview: "50",
+      is_secret: false,
+      environment: "production",
+      description:
+        "Tolerância máxima de variação de preço no 3-Way Match em basis points (50 bp = 0,5%).",
+      updated_at: "2026-11-27T14:20:00Z",
+      used_in_workflow_ids: ["wf_auto_01"],
+    },
+    {
+      id: "var_atlas_02",
+      organization_id: DEFAULT_ORG_ID,
+      key: "EMAIL_CONTROLADORIA",
+      value_preview: "controladoria@atlasvarejo.com.br",
+      is_secret: false,
+      environment: "all",
+      description:
+        "Caixa corporativa para escalonamento de SLA expirado e alertas de auditoria fiscal.",
+      updated_at: "2026-11-26T18:10:00Z",
+      used_in_workflow_ids: ["wf_auto_01", "wf_auto_03"],
+    },
+    {
+      id: "var_atlas_03",
+      organization_id: DEFAULT_ORG_ID,
+      key: "SAP_ODATA_CLIENT_SECRET",
+      value_preview: MASKED_SECRET_PREVIEW,
+      is_secret: true,
+      environment: "production",
+      description:
+        "Segredo demonstrativo de cliente OAuth/OData SAP S/4HANA (simulado localmente; em produção via KMS).",
+      updated_at: "2026-11-28T09:45:00Z",
+      used_in_workflow_ids: ["wf_auto_01", "wf_auto_02", "wf_auto_03"],
+    },
+    {
+      id: "var_atlas_04",
+      organization_id: DEFAULT_ORG_ID,
+      key: "LIMITE_APROVACAO_AUTO_CENTS",
+      value_preview: "25000000",
+      is_secret: false,
+      environment: "shadow",
+      description:
+        "Teto orçamentário em centavos inteiros (R$ 250.000,00) para trava de reposição Curva A.",
+      updated_at: "2026-11-28T11:30:00Z",
+      used_in_workflow_ids: ["wf_auto_02"],
+    },
+    {
+      id: "var_atlas_05",
+      organization_id: DEFAULT_ORG_ID,
+      key: "WEBHOOK_SIGNING_SECRET_HOMOLOG",
+      value_preview: MASKED_SECRET_PREVIEW,
+      is_secret: true,
+      environment: "draft",
+      description:
+        "Segredo HMAC demonstrativo utilizado em testes e rascunhos de webhooks internos.",
+      updated_at: "2026-11-25T16:00:00Z",
+      used_in_workflow_ids: [],
+    },
+
+    /* Contabilidade Prisma Ltda. */
+    {
+      id: "var_prisma_01",
+      organization_id: PRISMA_ORG_ID,
+      key: "EMAIL_FISCAL_PRISMA",
+      value_preview: "fiscal@prismacontabil.com.br",
+      is_secret: false,
+      environment: "production",
+      description: "Destinatário das notificações de validação SPED Fiscal e XMLs de clientes.",
+      updated_at: "2026-11-28T10:15:00Z",
+      used_in_workflow_ids: ["wf_prisma_01"],
+    },
+    {
+      id: "var_prisma_02",
+      organization_id: PRISMA_ORG_ID,
+      key: "CERTIFICADO_A1_SENHA_DEMO",
+      value_preview: MASKED_SECRET_PREVIEW,
+      is_secret: true,
+      environment: "production",
+      description: "Senha demonstrativa do cofre fiscal para leitura simulada de XMLs.",
+      updated_at: "2026-11-27T15:40:00Z",
+      used_in_workflow_ids: ["wf_prisma_01"],
+    },
+    {
+      id: "var_prisma_03",
+      organization_id: PRISMA_ORG_ID,
+      key: "DIAS_RETENCAO_OFX",
+      value_preview: "90",
+      is_secret: false,
+      environment: "shadow",
+      description: "Janela de conciliação em dias inteiros para extratos OFX em Modo sombra.",
+      updated_at: "2026-11-26T12:00:00Z",
+      used_in_workflow_ids: ["wf_prisma_02"],
+    },
+
+    /* Vanguarda Comercial B2B */
+    {
+      id: "var_vanguarda_01",
+      organization_id: VANGUARDA_ORG_ID,
+      key: "DESCONTO_MAX_AUTO_BP",
+      value_preview: "800",
+      is_secret: false,
+      environment: "production",
+      description: "Desconto comercial máximo sem alçada em basis points (800 bp = 8%).",
+      updated_at: "2026-11-29T08:30:00Z",
+      used_in_workflow_ids: ["wf_vanguarda_01"],
+    },
+    {
+      id: "var_vanguarda_02",
+      organization_id: VANGUARDA_ORG_ID,
+      key: "HUBSPOT_WEBHOOK_SECRET_DEMO",
+      value_preview: MASKED_SECRET_PREVIEW,
+      is_secret: true,
+      environment: "production",
+      description: "Chave secreta demonstrativa para assinatura de webhooks do HubSpot.",
+      updated_at: "2026-11-28T17:50:00Z",
+      used_in_workflow_ids: ["wf_vanguarda_01", "wf_vanguarda_02"],
+    },
+  ];
+}
+
+export function listVariablesOp(
+  store: MockStore,
+  env?: VariableEnvironment,
+): EnvironmentVariable[] {
+  const activeOrgId = getActiveOrgId(store);
+  const filtered = store.environment_variables.filter(
+    (v) =>
+      v.organization_id === activeOrgId &&
+      (!env || env === "all" || v.environment === env),
+  );
+  filtered.sort((a, b) => a.key.localeCompare(b.key, "pt-BR"));
+  return clone(filtered);
+}
+
+export function upsertVariableOp(
+  store: MockStore,
+  req: UpsertVariableRequest,
+): EnvironmentVariable {
+  const activeOrgId = getActiveOrgId(store);
+  const key = req.key.trim();
+
+  if (!ENV_VAR_KEY_REGEX.test(key)) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "O nome da variável deve começar com letra maiúscula e conter apenas A–Z, 0–9 e underscore (ex.: LIMITE_APROVACAO_AUTO_CENTS).",
+    );
+  }
+
+  const description = req.description.trim();
+  const rawValue = req.value?.trim() ?? "";
+  const now = new Date().toISOString();
+
+  const existing = req.id
+    ? store.environment_variables.find(
+        (v) => v.id === req.id && v.organization_id === activeOrgId,
+      )
+    : undefined;
+
+  if (req.id && !existing) {
+    throw new VerticeApiError(
+      "NOT_FOUND",
+      404,
+      `Variável "${req.id}" não encontrada na organização ativa.`,
+    );
+  }
+
+  const duplicate = store.environment_variables.find(
+    (v) =>
+      v.organization_id === activeOrgId &&
+      v.key === key &&
+      v.environment === req.environment &&
+      v.id !== existing?.id,
+  );
+  if (duplicate) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      `Já existe uma variável "${key}" configurada para este ambiente na organização ativa.`,
+    );
+  }
+
+  if (existing) {
+    if (!req.is_secret && !rawValue && existing.is_secret) {
+      throw new VerticeApiError(
+        "VALIDATION_FAILED",
+        422,
+        "Informe um valor explícito ao converter um segredo para variável comum.",
+      );
+    }
+
+    existing.key = key;
+    existing.is_secret = req.is_secret;
+    existing.environment = req.environment;
+    existing.description = description;
+    existing.updated_at = now;
+    if (req.is_secret) {
+      // Nunca persiste segredo em texto claro no preview.
+      existing.value_preview = MASKED_SECRET_PREVIEW;
+    } else if (rawValue) {
+      existing.value_preview = rawValue;
+    }
+    return clone(existing);
+  }
+
+  if (!rawValue) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      req.is_secret
+        ? "Informe o valor do segredo (ele será imediatamente mascarado como ••••••••)."
+        : "Informe o valor inicial da variável.",
+    );
+  }
+
+  const created: EnvironmentVariable = {
+    id: `var_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    organization_id: activeOrgId,
+    key,
+    value_preview: req.is_secret ? MASKED_SECRET_PREVIEW : rawValue,
+    is_secret: req.is_secret,
+    environment: req.environment,
+    description,
+    updated_at: now,
+    used_in_workflow_ids: [],
+  };
+
+  store.environment_variables.unshift(created);
+  return clone(created);
+}
+
+export function deleteVariableOp(store: MockStore, id: string): void {
+  const activeOrgId = getActiveOrgId(store);
+  const idx = store.environment_variables.findIndex(
+    (v) => v.id === id && v.organization_id === activeOrgId,
+  );
+  if (idx === -1) {
+    throw new VerticeApiError(
+      "NOT_FOUND",
+      404,
+      `Variável "${id}" não encontrada na organização ativa.`,
+    );
+  }
+  store.environment_variables.splice(idx, 1);
 }

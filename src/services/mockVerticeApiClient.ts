@@ -1,4 +1,8 @@
 import type {
+  AddAiProviderKeyRequest,
+  AiFallbackPolicy,
+  AiKeyFormatValidationResult,
+  AiProviderConfig,
   Approval,
   ApprovalStatus,
   ConnectionUsageLog,
@@ -7,6 +11,7 @@ import type {
   CreateConnectionRequest,
   CreateWorkflowRequest,
   DecideApprovalRequest,
+  EnvironmentVariable,
   ExternalOp,
   IVerticeApiClient,
   OrganizationSummary,
@@ -21,11 +26,15 @@ import type {
   RunDetail,
   RunFilter,
   RunSummary,
+  SaveAiFallbackPolicyRequest,
   SessionState,
   StartRunRequest,
   TransitionWorkflowStatusRequest,
   UpdateConnectionRequest,
+  UpsertAiProviderRequest,
+  UpsertVariableRequest,
   ValidationReport,
+  VariableEnvironment,
   WorkflowDetail,
   WorkflowGraph,
   WorkflowSummary,
@@ -72,15 +81,28 @@ import {
 } from "./mock/runs";
 import {
   createConnectionOp,
+  deleteVariableOp,
   disconnectConnectionOp,
   getConnectorOp,
   listConnectionsOp,
   listConnectionUsageOp,
   listConnectorsOp,
+  listVariablesOp,
   reconnectConnectionDemoOp,
   testConnectionDemoOp,
   updateConnectionOp,
+  upsertVariableOp,
 } from "./mock/integrations";
+import {
+  addAiProviderKeyOp,
+  getAiFallbackPolicyOp,
+  listAiProvidersOp,
+  revokeAiProviderKeyOp,
+  saveAiFallbackPolicyOp,
+  setDefaultAiModelOp,
+  upsertAiProviderOp,
+  validateAiKeyFormatDemoOp,
+} from "./mock/ai";
 
 export { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY };
 
@@ -349,6 +371,94 @@ export class MockVerticeApiClient implements IVerticeApiClient {
   async listConnectionUsage(connectionId: string): Promise<ConnectionUsageLog[]> {
     await this.tick();
     return listConnectionUsageOp(this.repo.load(), connectionId);
+  }
+
+  /* ── Central de Provedores de IA (BYOK) & Fallback ─────────────────────── */
+
+  async listAiProviders(): Promise<AiProviderConfig[]> {
+    await this.tick();
+    return listAiProvidersOp(this.repo.load());
+  }
+
+  async upsertAiProvider(req: UpsertAiProviderRequest): Promise<AiProviderConfig> {
+    await this.tick();
+    const store = this.repo.load();
+    const saved = upsertAiProviderOp(store, req);
+    this.repo.save(store);
+    return saved;
+  }
+
+  async addAiProviderKey(
+    providerId: string,
+    req: AddAiProviderKeyRequest,
+  ): Promise<AiProviderConfig> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = addAiProviderKeyOp(store, providerId, req);
+    this.repo.save(store);
+    return updated;
+  }
+
+  async revokeAiProviderKey(providerId: string, keyId: string): Promise<AiProviderConfig> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = revokeAiProviderKeyOp(store, providerId, keyId);
+    this.repo.save(store);
+    return updated;
+  }
+
+  async validateAiKeyFormatDemo(
+    providerId: string,
+    keyId: string,
+  ): Promise<AiKeyFormatValidationResult> {
+    await this.tick();
+    const store = this.repo.load();
+    const result = validateAiKeyFormatDemoOp(store, providerId, keyId);
+    this.repo.save(store);
+    return result;
+  }
+
+  async setDefaultAiModel(providerId: string, modelId: string): Promise<AiProviderConfig> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = setDefaultAiModelOp(store, providerId, modelId);
+    this.repo.save(store);
+    return updated;
+  }
+
+  async getAiFallbackPolicy(): Promise<AiFallbackPolicy> {
+    await this.tick();
+    return getAiFallbackPolicyOp(this.repo.load());
+  }
+
+  async saveAiFallbackPolicy(policy: SaveAiFallbackPolicyRequest): Promise<AiFallbackPolicy> {
+    await this.tick();
+    const store = this.repo.load();
+    const saved = saveAiFallbackPolicyOp(store, policy);
+    this.repo.save(store);
+    return saved;
+  }
+
+  /* ── Cofre de Variáveis e Segredos ─────────────────────────────────────── */
+
+  async listVariables(env?: VariableEnvironment): Promise<EnvironmentVariable[]> {
+    await this.tick();
+    return listVariablesOp(this.repo.load(), env);
+  }
+
+  async upsertVariable(req: UpsertVariableRequest): Promise<EnvironmentVariable> {
+    await this.tick();
+    const store = this.repo.load();
+    const saved = upsertVariableOp(store, req);
+    this.repo.save(store);
+    return saved;
+  }
+
+  async deleteVariable(id: string): Promise<void> {
+    await this.tick();
+    const store = this.repo.load();
+    deleteVariableOp(store, id);
+    this.repo.save(store);
   }
 
   /* ── Visão Executiva & Snapshot ────────────────────────────────────────── */
