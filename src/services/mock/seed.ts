@@ -21,6 +21,7 @@ import {
 } from "./tenants";
 import { buildSeedConnections, buildSeedVariables } from "./integrations";
 import { buildSeedAgents, buildSeedAiData } from "./ai";
+import { buildSeedTeamData } from "./team";
 
 const n = (
   id: string,
@@ -1846,6 +1847,7 @@ export function createSeedStore(): MockStore {
   const seededAi = buildSeedAiData();
   const seededVariables = buildSeedVariables();
   const seededAgents = buildSeedAgents();
+  const seededTeam = buildSeedTeamData();
 
   return {
     version: "2.2.0",
@@ -1862,6 +1864,12 @@ export function createSeedStore(): MockStore {
     ai_fallback_policies: seededAi.fallbackPolicies,
     environment_variables: seededVariables,
     agents: seededAgents,
+    departments: seededTeam.departments,
+    teams: seededTeam.teams,
+    roles: seededTeam.roles,
+    members: seededTeam.members,
+    freeze_windows: seededTeam.freeze_windows,
+    org_security_settings: seededTeam.org_security_settings,
     reference_at: DEMO_REFERENCE_AT,
     activity_by_org: {
       [DEFAULT_ORG_ID]: createActivity(DEMO_REFERENCE_AT, 20261129, 1),

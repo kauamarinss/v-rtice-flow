@@ -15,6 +15,7 @@ import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as TeamRouteImport } from './routes/team'
 import { Route as VariablesRouteImport } from './routes/variables'
 import { Route as AgentsIndexRouteImport } from './routes/agents.index'
 import { Route as AgentsIdRouteImport } from './routes/agents.$id'
@@ -54,6 +55,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamRoute = TeamRouteImport.update({
+  id: '/team',
+  path: '/team',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VariablesRoute = VariablesRouteImport.update({
@@ -114,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/team': typeof TeamRoute
   '/variables': typeof VariablesRoute
   '/agents/$id': typeof AgentsIdRoute
   '/flows/$id': typeof FlowsIdRoute
@@ -132,6 +139,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/team': typeof TeamRoute
   '/variables': typeof VariablesRoute
   '/agents/$id': typeof AgentsIdRoute
   '/flows/$id': typeof FlowsIdRoute
@@ -151,6 +159,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/team': typeof TeamRoute
   '/variables': typeof VariablesRoute
   '/agents/$id': typeof AgentsIdRoute
   '/flows/$id': typeof FlowsIdRoute
@@ -171,6 +180,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/settings'
+    | '/team'
     | '/variables'
     | '/agents/$id'
     | '/flows/$id'
@@ -189,6 +199,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/settings'
+    | '/team'
     | '/variables'
     | '/agents/$id'
     | '/flows/$id'
@@ -207,6 +218,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/settings'
+    | '/team'
     | '/variables'
     | '/agents/$id'
     | '/flows/$id'
@@ -226,6 +238,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SettingsRoute: typeof SettingsRoute
+  TeamRoute: typeof TeamRoute
   VariablesRoute: typeof VariablesRoute
   AgentsIdRoute: typeof AgentsIdRoute
   FlowsIdRoute: typeof FlowsIdRoute
@@ -280,6 +293,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/team': {
+      id: '/team'
+      path: '/team'
+      fullPath: '/team'
+      preLoaderRoute: typeof TeamRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/variables': {
@@ -362,6 +382,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SettingsRoute: SettingsRoute,
+  TeamRoute: TeamRoute,
   VariablesRoute: VariablesRoute,
   AgentsIdRoute: AgentsIdRoute,
   FlowsIdRoute: FlowsIdRoute,

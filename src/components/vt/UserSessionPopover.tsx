@@ -9,7 +9,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { GlassPopover } from "@/components/vt/surfaces";
+import { usePermissions } from "@/components/vt/permissions";
 import { useSession } from "@/components/vt/session";
+import { DEFAULT_RBAC_CEILING_CENTS } from "@/lib/team";
 import {
   PLATFORM_ROLE_LABELS,
   PLATFORM_ROLE_ORDER,
@@ -23,13 +25,14 @@ import type { PlatformRole } from "@/types/verticeApi";
 export function UserSessionPopover({ collapsed }: { collapsed: boolean }) {
   const navigate = useNavigate();
   const { user, isSwitchingRole, switchDemoRole, logout } = useSession();
+  const perms = usePermissions();
   const [open, setOpen] = useState(false);
 
   const displayName = user?.name ?? "Ricardo Almeida";
   const displayEmail = user?.email ?? "ricardo.almeida@atlasvarejo.com.br";
   const activeRole: PlatformRole = user?.platform_role ?? "org_admin";
-  const activeRoleLabel = PLATFORM_ROLE_LABELS[activeRole];
-  const activeCeiling = formatApprovalCeiling(user?.approval_ceiling_cents ?? null);
+  const activeRoleLabel = perms.roleName || PLATFORM_ROLE_LABELS[activeRole];
+  const activeCeiling = formatApprovalCeiling(perms.approvalCeilingCents);
   const initials = getUserInitials(displayName);
 
   const handleSelectRole = async (role: PlatformRole) => {
@@ -163,7 +166,7 @@ export function UserSessionPopover({ collapsed }: { collapsed: boolean }) {
                         selected ? "text-vt-orange-deep/80" : "text-vt-muted-text",
                       )}
                     >
-                      Alçada: {formatApprovalCeiling(meta.approvalCeilingCents)}
+                      Alçada: {formatApprovalCeiling(DEFAULT_RBAC_CEILING_CENTS[role])}
                     </span>
                   </span>
                   {selected && (

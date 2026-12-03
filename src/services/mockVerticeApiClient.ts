@@ -13,11 +13,17 @@ import type {
   CreateAgentRequest,
   CreateConnectionRequest,
   CreateWorkflowRequest,
+  CustomRoleEntity,
   DecideApprovalRequest,
+  DepartmentEntity,
   EnvironmentVariable,
   ExternalOp,
+  FreezeWindowEntity,
   IVerticeApiClient,
+  InviteMemberRequest,
   NodeDemoTestResult,
+  OrgSecuritySettings,
+  OrganizationMember,
   OrganizationSummary,
   OverviewPeriod,
   PatchDraftRequest,
@@ -31,12 +37,19 @@ import type {
   RunFilter,
   RunSummary,
   SaveAiFallbackPolicyRequest,
+  SaveOrgSecuritySettingsRequest,
   SessionState,
   StartRunRequest,
+  TeamEntity,
   TransitionWorkflowStatusRequest,
   UpdateAgentRequest,
   UpdateConnectionRequest,
+  UpdateMemberRequest,
   UpsertAiProviderRequest,
+  UpsertDepartmentRequest,
+  UpsertFreezeWindowRequest,
+  UpsertRoleRequest,
+  UpsertTeamRequest,
   UpsertVariableRequest,
   ValidationReport,
   VariableEnvironment,
@@ -117,6 +130,24 @@ import {
   upsertAiProviderOp,
   validateAiKeyFormatDemoOp,
 } from "./mock/ai";
+import {
+  deleteDepartmentOp,
+  deleteFreezeWindowOp,
+  getOrgSecuritySettingsOp,
+  inviteMemberOp,
+  listDepartmentsOp,
+  listFreezeWindowsOp,
+  listMembersOp,
+  listRolesOp,
+  listTeamsOp,
+  saveOrgSecuritySettingsOp,
+  toggleMemberStatusOp,
+  updateMemberOp,
+  upsertDepartmentOp,
+  upsertFreezeWindowOp,
+  upsertRoleOp,
+  upsertTeamOp,
+} from "./mock/team";
 
 export { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY };
 
@@ -543,6 +574,118 @@ export class MockVerticeApiClient implements IVerticeApiClient {
   async runAgentPlaygroundDemo(id: string, prompt: string): Promise<AgentPlaygroundMessage> {
     await this.tick();
     return runAgentPlaygroundDemoOp(this.repo.load(), id, prompt);
+  }
+
+  /* ── Gestão de Equipe, Departamentos Dinâmicos, RBAC, Freeze & Segurança (LV-13) ── */
+
+  async listDepartments(): Promise<DepartmentEntity[]> {
+    await this.tick();
+    return listDepartmentsOp(this.repo.load());
+  }
+
+  async upsertDepartment(req: UpsertDepartmentRequest): Promise<DepartmentEntity> {
+    await this.tick();
+    const store = this.repo.load();
+    const saved = upsertDepartmentOp(store, req);
+    this.repo.save(store);
+    return saved;
+  }
+
+  async deleteDepartment(id: string): Promise<void> {
+    await this.tick();
+    const store = this.repo.load();
+    deleteDepartmentOp(store, id);
+    this.repo.save(store);
+  }
+
+  async listTeams(): Promise<TeamEntity[]> {
+    await this.tick();
+    return listTeamsOp(this.repo.load());
+  }
+
+  async upsertTeam(req: UpsertTeamRequest): Promise<TeamEntity> {
+    await this.tick();
+    const store = this.repo.load();
+    const saved = upsertTeamOp(store, req);
+    this.repo.save(store);
+    return saved;
+  }
+
+  async listRoles(): Promise<CustomRoleEntity[]> {
+    await this.tick();
+    return listRolesOp(this.repo.load());
+  }
+
+  async upsertRole(req: UpsertRoleRequest): Promise<CustomRoleEntity> {
+    await this.tick();
+    const store = this.repo.load();
+    const saved = upsertRoleOp(store, req);
+    this.repo.save(store);
+    return saved;
+  }
+
+  async listMembers(): Promise<OrganizationMember[]> {
+    await this.tick();
+    return listMembersOp(this.repo.load());
+  }
+
+  async inviteMember(req: InviteMemberRequest): Promise<OrganizationMember> {
+    await this.tick();
+    const store = this.repo.load();
+    const invited = inviteMemberOp(store, req);
+    this.repo.save(store);
+    return invited;
+  }
+
+  async updateMember(id: string, req: UpdateMemberRequest): Promise<OrganizationMember> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = updateMemberOp(store, id, req);
+    this.repo.save(store);
+    return updated;
+  }
+
+  async toggleMemberStatus(id: string): Promise<OrganizationMember> {
+    await this.tick();
+    const store = this.repo.load();
+    const toggled = toggleMemberStatusOp(store, id);
+    this.repo.save(store);
+    return toggled;
+  }
+
+  async listFreezeWindows(): Promise<FreezeWindowEntity[]> {
+    await this.tick();
+    return listFreezeWindowsOp(this.repo.load());
+  }
+
+  async upsertFreezeWindow(req: UpsertFreezeWindowRequest): Promise<FreezeWindowEntity> {
+    await this.tick();
+    const store = this.repo.load();
+    const saved = upsertFreezeWindowOp(store, req);
+    this.repo.save(store);
+    return saved;
+  }
+
+  async deleteFreezeWindow(id: string): Promise<void> {
+    await this.tick();
+    const store = this.repo.load();
+    deleteFreezeWindowOp(store, id);
+    this.repo.save(store);
+  }
+
+  async getOrgSecuritySettings(): Promise<OrgSecuritySettings> {
+    await this.tick();
+    return getOrgSecuritySettingsOp(this.repo.load());
+  }
+
+  async saveOrgSecuritySettings(
+    req: SaveOrgSecuritySettingsRequest,
+  ): Promise<OrgSecuritySettings> {
+    await this.tick();
+    const store = this.repo.load();
+    const saved = saveOrgSecuritySettingsOp(store, req);
+    this.repo.save(store);
+    return saved;
   }
 
   /* ── Visão Executiva & Snapshot ────────────────────────────────────────── */

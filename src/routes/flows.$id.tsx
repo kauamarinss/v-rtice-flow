@@ -23,7 +23,7 @@ import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
-import { DEPARTMENT_LABELS, formatCentsBRL } from "@/lib/format";
+import { formatCentsBRL, resolveDepartmentLabel } from "@/lib/format";
 import {
   VerticeApiError,
   type GraphNode,
@@ -112,6 +112,11 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   const { data: variables = [] } = useQuery({
     queryKey: ["variables"],
     queryFn: () => getApiClient().listVariables(),
+  });
+
+  const { data: orgDepartments = [] } = useQuery({
+    queryKey: ["departments"],
+    queryFn: () => getApiClient().listDepartments(),
   });
 
   const [savedSnapshot, setSavedSnapshot] = useState<WorkflowDetail | null>(null);
@@ -475,7 +480,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
                 {baseRevision}
               </span>
               <span className="rounded-pill bg-vt-surface-hover px-2 py-0.5 text-[11px] font-medium text-vt-muted-text">
-                {DEPARTMENT_LABELS[savedSnapshot.department]}
+                {resolveDepartmentLabel(savedSnapshot.department, orgDepartments)}
               </span>
               {hasUnsavedChanges && (
                 <span

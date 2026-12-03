@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 import {
   Bot,
   Cog,
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { VtButton } from "@/components/vt/surfaces";
+import { useOptionalSession } from "@/components/vt/session";
 import { DEPARTMENT_LABELS, DEPARTMENT_ORDER, formatCentsBRL } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
@@ -132,10 +133,29 @@ export function CreateWorkflowModal({
   onCreated,
 }: CreateWorkflowModalProps) {
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
   const [origin, setOrigin] = useState<WorkflowCreationOrigin>("blank_assistant");
   const [customName, setCustomName] = useState("");
   const [department, setDepartment] = useState<Department>("financeiro_fiscal");
   const [assistantPrompt, setAssistantPrompt] = useState("");
+
+  const { data: orgDepartments = [] } = useQuery({
+    queryKey: ["departments", activeOrgId],
+    queryFn: () => getApiClient().listDepartments(),
+    enabled: open,
+    placeholderData: (prev) => prev,
+  });
+
+  const departmentOptions = useMemo(() => {
+    if (orgDepartments.length > 0) {
+      return orgDepartments.map((d) => ({ slug: d.slug as Department, name: d.name }));
+    }
+    return DEPARTMENT_ORDER.map((slug) => ({
+      slug: slug as Department,
+      name: DEPARTMENT_LABELS[slug],
+    }));
+  }, [orgDepartments]);
 
   useEffect(() => {
     if (!open) return;
@@ -144,6 +164,13 @@ export function CreateWorkflowModal({
     setDepartment("financeiro_fiscal");
     setAssistantPrompt("");
   }, [open]);
+
+  useEffect(() => {
+    if (!open || departmentOptions.length === 0) return;
+    if (!departmentOptions.some((opt) => opt.slug === department)) {
+      setDepartment(departmentOptions[0]!.slug);
+    }
+  }, [open, departmentOptions, department]);
 
   const handleSelectOrigin = (nextOrigin: WorkflowCreationOrigin) => {
     const spec = CREATION_OPTIONS.find((o) => o.origin === nextOrigin) ?? CREATION_OPTIONS[0]!;
@@ -393,9 +420,9 @@ export function CreateWorkflowModal({
                       onChange={(ev) => setDepartment(ev.target.value as Department)}
                       className="mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
                     >
-                      {DEPARTMENT_ORDER.map((dept) => (
-                        <option key={dept} value={dept}>
-                          {DEPARTMENT_LABELS[dept]}
+                      {departmentOptions.map((dept) => (
+                        <option key={dept.slug} value={dept.slug}>
+                          {dept.name}
                         </option>
                       ))}
                     </select>

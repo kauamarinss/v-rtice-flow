@@ -5,13 +5,18 @@ import {
   Archive,
   Eye,
   FlaskConical,
+  Lock,
   PencilLine,
   Rocket,
+  ShieldAlert,
+  Snowflake,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { VtButton } from "@/components/vt/surfaces";
+import { usePermissions } from "@/components/vt/permissions";
+import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { isMockMode } from "@/services/apiClient";
 import type { WorkflowDetail, WorkflowStatus } from "@/types/verticeApi";
@@ -95,6 +100,7 @@ export function StageTransitionModal({
   onSaveBeforeTransition,
   onConfirmTransition,
 }: StageTransitionModalProps) {
+  const perms = usePermissions();
   const [target, setTarget] = useState<WorkflowStatus>(() => defaultTargetStatus(workflow.status));
   const [note, setNote] = useState("");
 
@@ -104,10 +110,27 @@ export function StageTransitionModal({
     setNote("");
   }, [open, workflow.status]);
 
+  const isPublishTarget = target === "published";
+  const publishPermissionBlocked = isPublishTarget && !perms.can("workflows.publish");
+  const sodBlocked =
+    isPublishTarget &&
+    perms.isSodEnforced &&
+    Boolean(
+      workflow.last_edited_by_email &&
+        perms.userEmail &&
+        workflow.last_edited_by_email.toLowerCase() === perms.userEmail.toLowerCase(),
+    );
+  const activeFreezeBlock = isPublishTarget
+    ? perms.getPublishFreezeBlock(workflow.department)
+    : null;
+
   const canConfirm =
     !hasUnsavedChanges &&
     !isSubmitting &&
-    isTransitionAllowed(workflow.status, target);
+    isTransitionAllowed(workflow.status, target) &&
+    !publishPermissionBlocked &&
+    !sodBlocked &&
+    !activeFreezeBlock;
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -169,6 +192,66 @@ export function StageTransitionModal({
                 <VtButton size="sm" variant="secondary" onClick={onSaveBeforeTransition}>
                   Salvar rascunho agora
                 </VtButton>
+              </div>
+            )}
+
+            {publishPermissionBlocked && (
+              <div
+                role="alert"
+                data-testid="stage-publish-rbac-banner"
+                className="flex items-start gap-2.5 rounded-inner-card border border-vt-warning/40 bg-vt-warning-bg px-4 py-3 text-xs text-vt-warning"
+              >
+                <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
+                <div className="space-y-0.5">
+                  <p className="font-semibold">Publicação em produção bloqueada por permissão RBAC</p>
+                  <p className="leading-relaxed text-vt-graphite">
+                    O papel ativo (<strong>{perms.roleName}</strong>) não possui a permissão{" "}
+                    <code className="font-mono text-[11px]">workflows.publish</code>. Solicite a
+                    publicação a um Gestor ou Admin da Empresa.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {sodBlocked && (
+              <div
+                role="alert"
+                data-testid="stage-publish-sod-banner"
+                className="flex items-start gap-2.5 rounded-inner-card border border-vt-danger/35 bg-vt-danger-bg px-4 py-3 text-xs text-vt-danger"
+              >
+                <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                <div className="space-y-0.5">
+                  <p className="font-semibold">
+                    Segregação de Funções (SoD) ativa — auto-publicação bloqueada
+                  </p>
+                  <p className="leading-relaxed text-vt-graphite">
+                    Você é o autor da última alteração deste rascunho ({workflow.last_edited_by_email}).
+                    Com SoD habilitado, outro aprovador autorizado deve revisar e publicar em produção.
+                    {isMockMode && " (Demonstração visual · UI-HONESTY-01.)"}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {activeFreezeBlock && (
+              <div
+                role="alert"
+                data-testid="stage-publish-freeze-banner"
+                className="flex items-start gap-2.5 rounded-inner-card border border-vt-info/40 bg-vt-info-bg px-4 py-3 text-xs text-vt-info"
+              >
+                <Snowflake aria-hidden className="mt-0.5 size-4 shrink-0" />
+                <div className="space-y-0.5">
+                  <p className="font-semibold">
+                    Janela de Congelamento ativa — {activeFreezeBlock.title}
+                  </p>
+                  <p className="leading-relaxed text-vt-graphite">
+                    Publicações em produção estão congeladas até{" "}
+                    <span className="vt-num font-semibold">
+                      {formatDateTime(activeFreezeBlock.ends_at)}
+                    </span>
+                    . Motivo: {activeFreezeBlock.reason}
+                  </p>
+                </div>
               </div>
             )}
 

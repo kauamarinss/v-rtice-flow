@@ -25,12 +25,22 @@ import { CONNECTOR_CATALOG } from "./connectorsCatalog";
 import { clone, getActiveOrgId, type MockStore } from "./store";
 import { DEFAULT_ORG_ID } from "./tenants";
 
-const DEFAULT_OWNER_BY_DEPARTMENT: Record<Department, string> = {
+const DEFAULT_OWNER_BY_DEPARTMENT: Record<string, string> = {
   financeiro_fiscal: "Controladoria — Contas a Pagar",
   compras: "Suprimentos — Planejamento",
   operacoes: "Logística — Operações Integradas",
   comercial: "Operações Comerciais — Governança",
 };
+
+function resolveDefaultOwner(store: MockStore, orgId: string, department: Department): string {
+  const mapped = DEFAULT_OWNER_BY_DEPARTMENT[department];
+  if (mapped) return mapped;
+  const orgDept = store.departments.find(
+    (d) => d.organization_id === orgId && d.slug === department,
+  );
+  if (orgDept) return `${orgDept.name} — Operação`;
+  return "Operações Corporativas";
+}
 
 function nextWorkflowIdentifiers(store: MockStore): { id: string; code: string } {
   let maxSeq = store.workflows.length;
@@ -142,6 +152,7 @@ function toWorkflowSummary(w: WorkflowDetail): WorkflowSummary {
     created_from: _cf,
     assistant_starter_prompt: _ap,
     versions: _v,
+    last_edited_by_email: _le,
     ...rest
   } = synced;
   return rest;
@@ -261,7 +272,7 @@ export function createWorkflowOp(store: MockStore, req: CreateWorkflowRequest): 
         status: "draft_only",
         revision: 1,
         active_version: null,
-        owner: trimmedOwner || DEFAULT_OWNER_BY_DEPARTMENT[department],
+        owner: trimmedOwner || resolveDefaultOwner(store, orgId, department),
         updated_at: now,
         budget_cap_cents: null,
         currency: "BRL",
@@ -291,7 +302,7 @@ export function createWorkflowOp(store: MockStore, req: CreateWorkflowRequest): 
         status: "draft_only",
         revision: 1,
         active_version: null,
-        owner: trimmedOwner || DEFAULT_OWNER_BY_DEPARTMENT[department],
+        owner: trimmedOwner || resolveDefaultOwner(store, orgId, department),
         updated_at: now,
         budget_cap_cents: null,
         currency: "BRL",
@@ -320,7 +331,7 @@ export function createWorkflowOp(store: MockStore, req: CreateWorkflowRequest): 
         status: "draft_only",
         revision: 1,
         active_version: null,
-        owner: trimmedOwner || DEFAULT_OWNER_BY_DEPARTMENT[department],
+        owner: trimmedOwner || resolveDefaultOwner(store, orgId, department),
         updated_at: now,
         budget_cap_cents: 25_000_000,
         currency: "BRL",
@@ -417,6 +428,7 @@ export function patchWorkflowDraftOp(
   wf.revision += 1;
   syncWorkflowGraphCounts(wf);
   wf.updated_at = new Date().toISOString();
+  wf.last_edited_by_email = store.session.user.email;
   appendWorkflowVersion(wf, summarizePatchOps(req.ops));
   return clone(wf);
 }

@@ -1320,3 +1320,184 @@ describe("Estúdio de Agentes de IA, Ferramentas, Orquestração Multi-Agente e 
     expect(allAfterReload.some((a) => a.id === duplicated.id)).toBe(true);
   });
 });
+
+describe("Equipe, Departamentos Dinâmicos, RBAC, SoD, Freeze Windows e Segurança (Etapa 13 / PROMPT-LV-13)", () => {
+  let api: MockVerticeApiClient;
+  beforeEach(() => {
+    api = new MockVerticeApiClient(0);
+    api.resetStore();
+  });
+
+  it("manages dynamic departments and teams per organization, blocks deleting departments used by workflows, and persists across reload", async () => {
+    const initialDepts = await api.listDepartments();
+    expect(initialDepts.map((d) => d.slug)).toEqual([
+      "financeiro_fiscal",
+      "compras",
+      "operacoes",
+      "comercial",
+    ]);
+
+    // Create custom department "Prevenção de Perdas"
+    const created = await api.upsertDepartment({
+      name: "Prevenção de Perdas",
+      color_hint: "amber",
+      manager_member_id: "mem_atlas_002",
+    });
+    expect(created.slug).toBe("prevencao_de_perdas");
+    expect(created.organization_id).toBe("org_atlas_varejo");
+
+    // Create a team inside the new department
+    const createdTeam = await api.upsertTeam({
+      department_id: created.id,
+      name: "Auditoria de Loja",
+      member_ids: ["mem_atlas_002", "mem_atlas_003"],
+    });
+    expect(createdTeam.name).toBe("Auditoria de Loja");
+    expect(createdTeam.member_ids).toEqual(["mem_atlas_002", "mem_atlas_003"]);
+
+    // Deleting a department referenced by existing workflows fails with 409 INVALID_STATE
+    const finDept = initialDepts.find((d) => d.slug === "financeiro_fiscal")!;
+    await expect(api.deleteDepartment(finDept.id)).rejects.toMatchObject({
+      code: "INVALID_STATE",
+      status: 409,
+    });
+
+    // Multi-tenant isolation: Prisma does not see Atlas's custom department
+    await api.switchOrganization("org_prisma_contabil");
+    const prismaDepts = await api.listDepartments();
+    expect(prismaDepts.some((d) => d.slug === "prevencao_de_perdas")).toBe(false);
+
+    // Reload and switch back to Atlas -> custom department & team survive F5
+    const reloaded = new MockVerticeApiClient(0);
+    await reloaded.switchOrganization("org_atlas_varejo");
+    expect((await reloaded.listDepartments()).some((d) => d.slug === "prevencao_de_perdas")).toBe(
+      true,
+    );
+    expect((await reloaded.listTeams()).some((t) => t.id === createdTeam.id)).toBe(true);
+
+    // Deleting unused custom department succeeds
+    await reloaded.deleteDepartment(created.id);
+    expect((await reloaded.listDepartments()).some((d) => d.id === created.id)).toBe(false);
+  });
+
+  it("invites members with integer cents ceiling and invite token, updates vacation delegate, toggles status, and validates inputs", async () => {
+    const roles = await api.listRoles();
+    const operatorRole = roles.find((r) => r.base_role === "operator" && r.is_system)!;
+    expect(operatorRole.default_approval_ceiling_cents).toBe(1_000_000);
+
+    // Invalid email rejected
+    await expect(
+      api.inviteMember({
+        name: "Usuário Teste",
+        email: "email-invalido",
+        role_id: operatorRole.id,
+        department_ids: ["dept_atlas_fin"],
+        approval_ceiling_cents: 1_000_000,
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+
+    // Float ceiling rejected
+    await expect(
+      api.inviteMember({
+        name: "Usuário Float",
+        email: "float@atlasvarejo.com.br",
+        role_id: operatorRole.id,
+        department_ids: ["dept_atlas_fin"],
+        approval_ceiling_cents: 100.5,
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+
+    // Valid invite creates invited member with copyable invite_token
+    const invited = await api.inviteMember({
+      name: "Beatriz Vasconcelos",
+      email: "beatriz.vasconcelos@atlasvarejo.com.br",
+      role_id: operatorRole.id,
+      department_ids: ["dept_atlas_fin"],
+      approval_ceiling_cents: 1_500_000,
+      delegate_member_id: "mem_atlas_002",
+    });
+    expect(invited.status).toBe("invited");
+    expect(invited.approval_ceiling_cents).toBe(1_500_000);
+    expect(invited.delegate_member_id).toBe("mem_atlas_002");
+    expect(invited.invite_token).toBeTruthy();
+
+    // Update member ceiling & toggle disabled -> invited
+    const updated = await api.updateMember(invited.id, {
+      approval_ceiling_cents: 3_000_000,
+      mfa_enabled_demo: true,
+    });
+    expect(updated.approval_ceiling_cents).toBe(3_000_000);
+    expect(updated.mfa_enabled_demo).toBe(true);
+
+    const disabled = await api.toggleMemberStatus(invited.id);
+    expect(disabled.status).toBe("disabled");
+
+    const reactivated = await api.toggleMemberStatus(invited.id);
+    expect(reactivated.status).toBe("invited");
+
+    // Survives reload
+    const reloaded = new MockVerticeApiClient(0);
+    const persisted = (await reloaded.listMembers()).find((m) => m.id === invited.id);
+    expect(persisted?.approval_ceiling_cents).toBe(3_000_000);
+  });
+
+  it("creates custom RBAC roles, manages Freeze Windows with date validation, and persists Org Security Settings (MFA/SSO/SoD)", async () => {
+    // 1. Custom RBAC role
+    const customRole = await api.upsertRole({
+      name: "Controller de Compras",
+      base_role: "manager",
+      permissions: ["inbox.view", "approvals.decide", "workflows.view", "runs.view"],
+      default_approval_ceiling_cents: 7_500_000,
+    });
+    expect(customRole.is_system).toBe(false);
+    expect(customRole.default_approval_ceiling_cents).toBe(7_500_000);
+
+    // 2. Freeze window validation (ends_at <= starts_at fails)
+    await expect(
+      api.upsertFreezeWindow({
+        title: "Janela Inválida",
+        reason: "Teste de validação",
+        starts_at: "2027-02-10T10:00:00Z",
+        ends_at: "2027-02-10T09:00:00Z",
+        scope: "all_production",
+        active: true,
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+
+    const createdFreeze = await api.upsertFreezeWindow({
+      title: "Black Friday Congelamento",
+      reason: "Estabilidade total durante pico de pedidos",
+      starts_at: "2026-11-25T00:00:00Z",
+      ends_at: "2026-11-30T23:59:00Z",
+      scope: "all_production",
+      active: true,
+    });
+    expect(createdFreeze.title).toBe("Black Friday Congelamento");
+
+    // 3. Org Security Settings (MFA/SSO/SoD)
+    const savedSec = await api.saveOrgSecuritySettings({
+      sod_enforced_demo: true,
+      mfa_policy: "required_all",
+      sso_enabled_demo: true,
+      sso_provider: "okta",
+      sso_domain: "atlasvarejo.com.br",
+      session_timeout_minutes: 240,
+    });
+    expect(savedSec.sod_enforced_demo).toBe(true);
+    expect(savedSec.mfa_policy).toBe("required_all");
+    expect(savedSec.sso_provider).toBe("okta");
+
+    // Reload persistence
+    const reloaded = new MockVerticeApiClient(0);
+    expect((await reloaded.listRoles()).some((r) => r.name === "Controller de Compras")).toBe(true);
+    expect((await reloaded.listFreezeWindows()).some((f) => f.id === createdFreeze.id)).toBe(true);
+    const reloadedSec = await reloaded.getOrgSecuritySettings();
+    expect(reloadedSec.sod_enforced_demo).toBe(true);
+    expect(reloadedSec.sso_domain).toBe("atlasvarejo.com.br");
+
+    await reloaded.deleteFreezeWindow(createdFreeze.id);
+    expect((await reloaded.listFreezeWindows()).some((f) => f.id === createdFreeze.id)).toBe(
+      false,
+    );
+  });
+});

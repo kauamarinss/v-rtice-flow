@@ -35,9 +35,10 @@ import {
   DEPARTMENT_ORDER,
   formatDateTime,
   formatTenths,
+  resolveDepartmentLabel,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { Department, WorkflowSummary } from "@/types/verticeApi";
+import type { Department, DepartmentEntity, WorkflowSummary } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/flows/")({
   head: () => ({
@@ -65,10 +66,14 @@ type ViewMode = "grid" | "list";
 
 const nf = new Intl.NumberFormat("pt-BR");
 
-function matchesSearch(wf: WorkflowSummary, rawQuery: string): boolean {
+function matchesSearch(
+  wf: WorkflowSummary,
+  rawQuery: string,
+  departments: readonly DepartmentEntity[],
+): boolean {
   const q = rawQuery.trim().toLowerCase();
   if (!q) return true;
-  const deptLabel = DEPARTMENT_LABELS[wf.department].toLowerCase();
+  const deptLabel = resolveDepartmentLabel(wf.department, departments).toLowerCase();
   return (
     wf.code.toLowerCase().includes(q) ||
     wf.name.toLowerCase().includes(q) ||
@@ -97,6 +102,30 @@ export function FlowsPage() {
     placeholderData: (prev) => prev,
   });
 
+  const { data: orgDepartments = [] } = useQuery({
+    queryKey: ["departments", activeOrgId],
+    queryFn: () => getApiClient().listDepartments(),
+    placeholderData: (prev) => prev,
+  });
+
+  const departmentOptions = useMemo(() => {
+    const items =
+      orgDepartments.length > 0
+        ? orgDepartments.map((d) => ({ slug: d.slug as Department, name: d.name }))
+        : DEPARTMENT_ORDER.map((slug) => ({ slug: slug as Department, name: DEPARTMENT_LABELS[slug] }));
+    const seen = new Set(items.map((item) => item.slug));
+    for (const wf of workflows) {
+      if (!seen.has(wf.department)) {
+        seen.add(wf.department);
+        items.push({
+          slug: wf.department,
+          name: resolveDepartmentLabel(wf.department, orgDepartments),
+        });
+      }
+    }
+    return items;
+  }, [orgDepartments, workflows]);
+
   const duplicateMutation = useMutation({
     mutationFn: (workflowId: string) => getApiClient().duplicateWorkflow(workflowId),
     onSuccess: (duplicated) => {
@@ -121,7 +150,7 @@ export function FlowsPage() {
     const base = visibleCatalog.filter(
       (w) =>
         (departmentFilter === "all" || w.department === departmentFilter) &&
-        matchesSearch(w, searchQuery),
+        matchesSearch(w, searchQuery, orgDepartments),
     );
     return {
       all: base.length,
@@ -129,27 +158,26 @@ export function FlowsPage() {
       shadow: base.filter((w) => w.status === "shadow").length,
       draft_only: base.filter((w) => w.status === "draft_only").length,
     };
-  }, [visibleCatalog, departmentFilter, searchQuery]);
+  }, [visibleCatalog, departmentFilter, searchQuery, orgDepartments]);
 
   // Contagens por departamento respeitando busca e status ativo
   const departmentCounts = useMemo(() => {
     const base = visibleCatalog.filter(
       (w) =>
         (statusFilter === "all" || w.status === statusFilter) &&
-        matchesSearch(w, searchQuery),
+        matchesSearch(w, searchQuery, orgDepartments),
     );
-    const counts: Record<DepartmentFilter, number> = {
+    const counts: Record<string, number> = {
       all: base.length,
-      financeiro_fiscal: 0,
-      compras: 0,
-      operacoes: 0,
-      comercial: 0,
     };
+    for (const opt of departmentOptions) {
+      counts[opt.slug] = 0;
+    }
     for (const wf of base) {
-      counts[wf.department] += 1;
+      counts[wf.department] = (counts[wf.department] ?? 0) + 1;
     }
     return counts;
-  }, [visibleCatalog, statusFilter, searchQuery]);
+  }, [visibleCatalog, statusFilter, searchQuery, orgDepartments, departmentOptions]);
 
   const filteredWorkflows = useMemo(
     () =>
@@ -157,9 +185,9 @@ export function FlowsPage() {
         (w) =>
           (statusFilter === "all" || w.status === statusFilter) &&
           (departmentFilter === "all" || w.department === departmentFilter) &&
-          matchesSearch(w, searchQuery),
+          matchesSearch(w, searchQuery, orgDepartments),
       ),
-    [visibleCatalog, statusFilter, departmentFilter, searchQuery],
+    [visibleCatalog, statusFilter, departmentFilter, searchQuery, orgDepartments],
   );
 
   const hasActiveFilters =
@@ -241,7 +269,7 @@ export function FlowsPage() {
                 <span>
                   {departmentFilter === "all"
                     ? "Departamento"
-                    : DEPARTMENT_LABELS[departmentFilter]}
+                    : resolveDepartmentLabel(departmentFilter, orgDepartments)}
                 </span>
                 <ChevronDown aria-hidden className="size-4 text-vt-muted-text" />
               </VtButton>
@@ -250,7 +278,7 @@ export function FlowsPage() {
             <div role="menu" aria-label="Departamentos" className="flex flex-col gap-0.5">
               <DepartmentMenuItem
                 label="Todos os departamentos"
-                count={departmentCounts.all}
+                count={departmentCounts["all"] ?? 0}
                 selected={departmentFilter === "all"}
                 onSelect={() => {
                   setDepartmentFilter("all");
@@ -258,14 +286,14 @@ export function FlowsPage() {
                 }}
               />
               <div className="my-1 h-px bg-vt-border-subtle" />
-              {DEPARTMENT_ORDER.map((dept) => (
+              {departmentOptions.map((dept) => (
                 <DepartmentMenuItem
-                  key={dept}
-                  label={DEPARTMENT_LABELS[dept]}
-                  count={departmentCounts[dept]}
-                  selected={departmentFilter === dept}
+                  key={dept.slug}
+                  label={dept.name}
+                  count={departmentCounts[dept.slug] ?? 0}
+                  selected={departmentFilter === dept.slug}
                   onSelect={() => {
-                    setDepartmentFilter(dept);
+                    setDepartmentFilter(dept.slug);
                     setDeptPopoverOpen(false);
                   }}
                 />
@@ -347,6 +375,7 @@ export function FlowsPage() {
             <WorkflowCard
               key={wf.id}
               workflow={wf}
+              departmentLabel={resolveDepartmentLabel(wf.department, orgDepartments)}
               isDuplicating={duplicateMutation.isPending && duplicateMutation.variables === wf.id}
               onOpenEditor={() => openEditor(wf.id)}
               onDuplicate={() => duplicateMutation.mutate(wf.id)}
@@ -372,6 +401,7 @@ export function FlowsPage() {
                   <WorkflowListRow
                     key={wf.id}
                     workflow={wf}
+                    departmentLabel={resolveDepartmentLabel(wf.department, orgDepartments)}
                     isDuplicating={
                       duplicateMutation.isPending && duplicateMutation.variables === wf.id
                     }
@@ -459,11 +489,13 @@ function HybridNodeBadges({
 
 function WorkflowCard({
   workflow: wf,
+  departmentLabel,
   isDuplicating,
   onOpenEditor,
   onDuplicate,
 }: {
   workflow: WorkflowSummary;
+  departmentLabel: string;
   isDuplicating: boolean;
   onOpenEditor: () => void;
   onDuplicate: () => void;
@@ -481,7 +513,7 @@ function WorkflowCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-pill bg-vt-surface-hover px-2.5 py-0.5 text-xs font-medium text-vt-graphite">
               <Building2 aria-hidden className="size-3 text-vt-muted-text" />
-              {DEPARTMENT_LABELS[wf.department]}
+              {departmentLabel}
             </span>
             <span className="font-mono text-xs font-medium text-vt-muted-text">{wf.code}</span>
           </div>
@@ -569,11 +601,13 @@ function WorkflowCard({
 
 function WorkflowListRow({
   workflow: wf,
+  departmentLabel,
   isDuplicating,
   onOpenEditor,
   onDuplicate,
 }: {
   workflow: WorkflowSummary;
+  departmentLabel: string;
   isDuplicating: boolean;
   onOpenEditor: () => void;
   onDuplicate: () => void;
@@ -594,7 +628,7 @@ function WorkflowListRow({
         <p className="text-xs text-vt-muted-text">{wf.owner}</p>
       </td>
       <td className="px-4 py-4 text-xs font-medium text-vt-graphite">
-        {DEPARTMENT_LABELS[wf.department]}
+        {departmentLabel}
       </td>
       <td className="px-4 py-4">
         <div className="flex flex-col items-start gap-1">

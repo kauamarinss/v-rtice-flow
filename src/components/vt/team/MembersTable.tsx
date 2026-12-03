@@ -1,0 +1,381 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import {
+  Ban,
+  Building2,
+  CheckCircle2,
+  Clock,
+  Copy,
+  PencilLine,
+  Search,
+  ShieldCheck,
+  ShieldOff,
+  UserCheck,
+  Users,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { EmptyState } from "@/components/vt/EmptyState";
+import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
+import { formatDateTime } from "@/lib/format";
+import { formatApprovalCeiling, getUserInitials } from "@/lib/tenant";
+import { MEMBER_STATUS_LABELS } from "@/lib/team";
+import { cn } from "@/lib/utils";
+import { getApiClient, isMockMode } from "@/services/apiClient";
+import type {
+  DepartmentEntity,
+  OrganizationMember,
+  OrganizationMemberStatus,
+} from "@/types/verticeApi";
+
+export interface MembersTableProps {
+  members: readonly OrganizationMember[];
+  departments: readonly DepartmentEntity[];
+  onEditMember: (member: OrganizationMember) => void;
+  onInviteClick: () => void;
+}
+
+type StatusFilter = "all" | OrganizationMemberStatus;
+
+export function MembersTable({
+  members,
+  departments,
+  onEditMember,
+  onInviteClick,
+}: MembersTableProps) {
+  const qc = useQueryClient();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [departmentFilter, setDepartmentFilter] = useState<string>("all");
+
+  const deptById = useMemo(
+    () => new Map(departments.map((d) => [d.id, d])),
+    [departments],
+  );
+  const memberById = useMemo(
+    () => new Map(members.map((m) => [m.id, m])),
+    [members],
+  );
+
+  const toggleStatusMutation = useMutation({
+    mutationFn: (memberId: string) => getApiClient().toggleMemberStatus(memberId),
+    onSuccess: (updated) => {
+      void qc.invalidateQueries({ queryKey: ["members"] });
+      toast.success(
+        `${updated.name} ${updated.status === "disabled" ? "desativado(a)" : "reativado(a)"}${isMockMode ? " (simulação local)" : ""}.`,
+      );
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Não foi possível alterar o status do colaborador.");
+    },
+  });
+
+  const handleCopyInviteLink = async (member: OrganizationMember) => {
+    const token = member.invite_token || `demo-${member.id}`;
+    const relativePath = `/invite/${token}`;
+    const fullUrl =
+      typeof window !== "undefined" ? `${window.location.origin}${relativePath}` : relativePath;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(fullUrl);
+      }
+      toast.success(`Link de convite copiado: ${relativePath}`);
+    } catch {
+      toast.success(`Link de convite disponível: ${relativePath}`);
+    }
+  };
+
+  const statusCounts = useMemo(() => {
+    const base = members.filter((m) => {
+      const matchesDept =
+        departmentFilter === "all" || m.department_ids.includes(departmentFilter);
+      const q = searchQuery.trim().toLowerCase();
+      const matchesQuery =
+        !q ||
+        m.name.toLowerCase().includes(q) ||
+        m.email.toLowerCase().includes(q) ||
+        m.role_name.toLowerCase().includes(q);
+      return matchesDept && matchesQuery;
+    });
+    return {
+      all: base.length,
+      active: base.filter((m) => m.status === "active").length,
+      invited: base.filter((m) => m.status === "invited").length,
+      disabled: base.filter((m) => m.status === "disabled").length,
+    };
+  }, [members, departmentFilter, searchQuery]);
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return members.filter((m) => {
+      if (statusFilter !== "all" && m.status !== statusFilter) return false;
+      if (departmentFilter !== "all" && !m.department_ids.includes(departmentFilter)) {
+        return false;
+      }
+      if (
+        q &&
+        !m.name.toLowerCase().includes(q) &&
+        !m.email.toLowerCase().includes(q) &&
+        !m.role_name.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [members, statusFilter, departmentFilter, searchQuery]);
+
+  return (
+    <div className="space-y-4">
+      {/* Barra de busca, departamento e status */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative min-w-[240px] flex-1 sm:max-w-sm">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
+          />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Buscar colaboradores"
+            placeholder="Buscar por nome, e-mail ou função…"
+            className="h-10 w-full rounded-control border border-vt-border-control bg-vt-surface pl-10 pr-9 text-sm text-vt-graphite placeholder:text-vt-muted-text"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              aria-label="Limpar busca de colaboradores"
+              className="absolute right-2.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite"
+            >
+              <X aria-hidden className="size-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Building2 aria-hidden className="size-4 text-vt-muted-text" />
+          <select
+            aria-label="Filtrar colaboradores por departamento"
+            value={departmentFilter}
+            onChange={(e) => setDepartmentFilter(e.target.value)}
+            className="h-10 rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+          >
+            <option value="all">Todos os departamentos</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="ml-auto max-w-full overflow-x-auto">
+          <SegmentedControl
+            ariaLabel="Filtrar colaboradores por status"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={[
+              { value: "all", label: "Todos", badge: statusCounts.all },
+              { value: "active", label: "Ativos", badge: statusCounts.active },
+              { value: "invited", label: "Convidados", badge: statusCounts.invited },
+              { value: "disabled", label: "Desativados", badge: statusCounts.disabled },
+            ]}
+          />
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="Nenhum colaborador encontrado"
+          description="Ajuste os filtros de busca, status ou departamento, ou convide um novo colaborador."
+          action={
+            <VtButton variant="secondary" size="sm" onClick={onInviteClick}>
+              Convidar colaborador
+            </VtButton>
+          }
+        />
+      ) : (
+        <div className="overflow-x-auto rounded-inner-card border border-vt-border-subtle">
+          <table className="w-full min-w-[960px] text-left text-sm">
+            <thead className="bg-vt-surface-subtle text-xs uppercase tracking-caps text-vt-muted-text">
+              <tr>
+                <th className="px-4 py-3 font-semibold">Colaborador</th>
+                <th className="px-4 py-3 font-semibold">Cargo / RBAC</th>
+                <th className="px-4 py-3 font-semibold">Departamentos</th>
+                <th className="px-4 py-3 font-semibold">Alçada & Substituto SLA</th>
+                <th className="px-4 py-3 font-semibold">Status & MFA (demo)</th>
+                <th className="px-4 py-3 text-right font-semibold">Ações</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-vt-border-subtle bg-vt-surface">
+              {filtered.map((member) => {
+                const delegate = member.delegate_member_id
+                  ? memberById.get(member.delegate_member_id)
+                  : null;
+                const isToggling =
+                  toggleStatusMutation.isPending && toggleStatusMutation.variables === member.id;
+                return (
+                  <tr
+                    key={member.id}
+                    data-testid={`member-row-${member.id}`}
+                    className={cn(
+                      "transition-colors hover:bg-vt-surface-subtle/60",
+                      member.status === "disabled" && "opacity-65",
+                    )}
+                  >
+                    <td className="px-4 py-3.5 align-top">
+                      <div className="flex items-start gap-2.5">
+                        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-vt-orange-mist font-brand text-xs font-bold text-vt-orange-deep">
+                          {getUserInitials(member.name)}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-semibold text-vt-graphite">{member.name}</p>
+                          <p className="font-mono text-xs text-vt-muted-text">{member.email}</p>
+                          {member.last_active_at && (
+                            <p className="vt-num mt-0.5 text-[11px] text-vt-muted-text">
+                              Último acesso: {formatDateTime(member.last_active_at)}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+
+                    <td className="px-4 py-3.5 align-top">
+                      <span className="inline-flex rounded-pill border border-vt-border-subtle bg-vt-surface-subtle px-2.5 py-0.5 text-xs font-semibold text-vt-graphite">
+                        {member.role_name}
+                      </span>
+                    </td>
+
+                    <td className="px-4 py-3.5 align-top">
+                      <div className="flex flex-wrap gap-1">
+                        {member.department_ids.length > 0 ? (
+                          member.department_ids.map((deptId) => {
+                            const dept = deptById.get(deptId);
+                            return (
+                              <span
+                                key={deptId}
+                                className="rounded-pill bg-vt-surface-hover px-2 py-0.5 text-[11px] font-medium text-vt-graphite"
+                              >
+                                {dept?.name ?? deptId}
+                              </span>
+                            );
+                          })
+                        ) : (
+                          <span className="text-xs text-vt-muted-text">Sem departamento</span>
+                        )}
+                      </div>
+                    </td>
+
+                    <td className="px-4 py-3.5 align-top">
+                      <p className="vt-num text-xs font-semibold text-vt-graphite">
+                        {formatApprovalCeiling(member.approval_ceiling_cents)}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-vt-muted-text">
+                        Substituto:{" "}
+                        <span className="font-medium text-vt-graphite">
+                          {delegate ? delegate.name : "Não definido"}
+                        </span>
+                      </p>
+                    </td>
+
+                    <td className="px-4 py-3.5 align-top">
+                      <div className="flex flex-col items-start gap-1.5">
+                        <MemberStatusPill status={member.status} />
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-[11px] font-medium",
+                            member.mfa_enabled_demo
+                              ? "bg-vt-success-bg text-vt-success"
+                              : "bg-vt-disabled-bg text-vt-muted-text",
+                          )}
+                        >
+                          {member.mfa_enabled_demo ? (
+                            <ShieldCheck aria-hidden className="size-3" />
+                          ) : (
+                            <ShieldOff aria-hidden className="size-3" />
+                          )}
+                          {member.mfa_enabled_demo ? "MFA ativo (demo)" : "MFA pendente (demo)"}
+                        </span>
+                      </div>
+                    </td>
+
+                    <td className="whitespace-nowrap px-4 py-3.5 text-right align-top">
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        {member.status === "invited" && (
+                          <VtButton
+                            size="sm"
+                            variant="secondary"
+                            data-testid={`copy-invite-${member.id}`}
+                            onClick={() => void handleCopyInviteLink(member)}
+                          >
+                            <Copy aria-hidden className="size-3.5" />
+                            Copiar link
+                          </VtButton>
+                        )}
+                        <VtButton
+                          size="sm"
+                          variant="ghost"
+                          data-testid={`edit-member-${member.id}`}
+                          onClick={() => onEditMember(member)}
+                        >
+                          <PencilLine aria-hidden className="size-3.5" />
+                          Editar
+                        </VtButton>
+                        <VtButton
+                          size="sm"
+                          variant="ghost"
+                          disabled={isToggling}
+                          data-testid={`toggle-member-${member.id}`}
+                          className={
+                            member.status === "disabled" ? "text-vt-success" : "text-vt-danger"
+                          }
+                          onClick={() => toggleStatusMutation.mutate(member.id)}
+                        >
+                          {member.status === "disabled" ? (
+                            <>
+                              <UserCheck aria-hidden className="size-3.5" />
+                              Reativar
+                            </>
+                          ) : (
+                            <>
+                              <Ban aria-hidden className="size-3.5" />
+                              Desativar
+                            </>
+                          )}
+                        </VtButton>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MemberStatusPill({ status }: { status: OrganizationMemberStatus }) {
+  const Icon =
+    status === "active" ? CheckCircle2 : status === "invited" ? Clock : Ban;
+  const tone =
+    status === "active"
+      ? "bg-vt-success-bg text-vt-success"
+      : status === "invited"
+        ? "bg-vt-warning-bg text-vt-warning"
+        : "bg-vt-disabled-bg text-vt-muted-text";
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-pill px-2.5 py-0.5 text-xs font-semibold",
+        tone,
+      )}
+    >
+      <Icon aria-hidden className="size-3" />
+      {MEMBER_STATUS_LABELS[status]}
+    </span>
+  );
+}

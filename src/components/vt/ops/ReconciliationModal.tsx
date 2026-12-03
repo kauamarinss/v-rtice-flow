@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   FlaskConical,
   KeyRound,
+  Lock,
   RotateCcw,
   Scale,
   SearchCheck,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { VtButton } from "@/components/vt/surfaces";
+import { usePermissions } from "@/components/vt/permissions";
 import { formatCentsBRL, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
@@ -87,6 +89,8 @@ export function ReconciliationModal({
   onResolved,
 }: ReconciliationModalProps) {
   const qc = useQueryClient();
+  const perms = usePermissions();
+  const canExecuteReconciliation = perms.can("reconciliation.execute");
   const remoteRefInputRef = useRef<HTMLInputElement | null>(null);
   const noteInputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -222,6 +226,31 @@ export function ReconciliationModal({
 
               {/* Corpo rolável 100% opaco (#FFFFFF) */}
               <div className="flex-1 space-y-4 overflow-y-auto bg-vt-surface px-6 py-5">
+                {!canExecuteReconciliation && (
+                  <div
+                    role="alert"
+                    data-testid="reconciliation-rbac-restriction-banner"
+                    className="flex items-start gap-2.5 rounded-inner-card border border-vt-warning/40 bg-vt-warning-bg px-4 py-3 text-xs text-vt-warning"
+                  >
+                    <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
+                    <div className="space-y-1">
+                      <p className="font-semibold">
+                        Reconciliação bloqueada por permissão RBAC
+                      </p>
+                      <p className="leading-relaxed text-vt-graphite">
+                        O papel ativo (<strong>{perms.roleName}</strong>) não possui a permissão{" "}
+                        <code className="font-mono text-[11px]">reconciliation.execute</code> para
+                        consultar ou reconciliar operações externas incertas.
+                      </p>
+                      <p className="text-[11px] text-vt-muted-text">
+                        Solicite a ação a um Gestor ou Admin da Empresa, ou ajuste a matriz RBAC em
+                        Equipe e permissões.
+                        {isMockMode && " · Simulação visual de interface (UI-HONESTY-01)."}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 <div className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4 text-xs">
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <div>
@@ -385,7 +414,11 @@ export function ReconciliationModal({
                 </VtButton>
                 <VtButton
                   variant={selectedAction === "abort" ? "destructive" : "primary"}
-                  disabled={reconcileMutation.isPending || op.status !== "uncertain"}
+                  disabled={
+                    reconcileMutation.isPending ||
+                    op.status !== "uncertain" ||
+                    !canExecuteReconciliation
+                  }
                   onClick={handleSubmit}
                 >
                   <activeSpec.icon className="size-4" />

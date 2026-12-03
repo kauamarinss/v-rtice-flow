@@ -18,6 +18,7 @@ import {
   Network,
   PlusCircle,
   Search,
+  User,
   Workflow,
   X,
   type LucideIcon,
@@ -31,7 +32,8 @@ import {
   AI_PROVIDER_KIND_LABELS,
   VARIABLE_ENVIRONMENT_LABELS,
 } from "@/lib/ai";
-import { DEPARTMENT_LABELS } from "@/lib/format";
+import { resolveDepartmentLabel } from "@/lib/format";
+import { MEMBER_STATUS_LABELS } from "@/lib/team";
 import {
   CONNECTOR_AVAILABILITY_LABELS,
   CONNECTOR_CATEGORY_LABELS,
@@ -67,6 +69,8 @@ type PaletteGroupId =
   | "variables"
   | "connections"
   | "connectors"
+  | "members"
+  | "departments"
   | "actions"
   | "organizations";
 
@@ -120,7 +124,8 @@ const NAV_SUBTITLES: Record<(typeof NAV_ITEMS)[number]["to"], string> = {
   "/integrations": "Catálogo de conectores e contas conectadas",
   "/ai-providers": "Central BYOK de provedores, modelos e política de fallback",
   "/variables": "Cofre de variáveis compartilhadas e segredos por ambiente",
-  "/settings": "Aparência, protótipo local e prontidão",
+  "/team": "Colaboradores, departamentos dinâmicos, equipes, RBAC e SoD",
+  "/settings": "Aparência, segurança, Freeze Windows e prontidão",
 };
 
 export function CommandPalette({
@@ -182,6 +187,18 @@ export function CommandPalette({
     enabled: open,
   });
 
+  const { data: members = [] } = useQuery({
+    queryKey: ["members", activeOrgId],
+    queryFn: () => getApiClient().listMembers(),
+    enabled: open,
+  });
+
+  const { data: departments = [] } = useQuery({
+    queryKey: ["departments", activeOrgId],
+    queryFn: () => getApiClient().listDepartments(),
+    enabled: open,
+  });
+
   useEffect(() => {
     if (!open) return;
     setQuery("");
@@ -217,7 +234,7 @@ export function CommandPalette({
 
     const workflowItems: PaletteItem[] = workflows
       .map((wf): PaletteItem => {
-        const deptLabel = DEPARTMENT_LABELS[wf.department];
+        const deptLabel = resolveDepartmentLabel(wf.department, departments);
         return {
           id: `wf-${wf.id}`,
           group: "workflows",
@@ -431,6 +448,32 @@ export function CommandPalette({
       })
       .filter((it) => matchesTokens(it.keywords, tokens));
 
+    const memberItems: PaletteItem[] = members
+      .map((member): PaletteItem => ({
+        id: `member-${member.id}`,
+        group: "members",
+        title: member.name,
+        subtitle: `${member.role_name} · ${member.email}`,
+        actionBadge: MEMBER_STATUS_LABELS[member.status],
+        icon: User,
+        keywords: `colaborador membro equipe rbac ${member.name} ${member.email} ${member.role_name} ${MEMBER_STATUS_LABELS[member.status]}`,
+        onSelect: () => runAction(() => void navigate({ to: "/team" })),
+      }))
+      .filter((it) => matchesTokens(it.keywords, tokens));
+
+    const departmentItems: PaletteItem[] = departments
+      .map((dept): PaletteItem => ({
+        id: `dept-${dept.id}`,
+        group: "departments",
+        title: dept.name,
+        subtitle: `Departamento organizacional · slug ${dept.slug}`,
+        monoCode: dept.slug,
+        icon: Building2,
+        keywords: `departamento area equipe ${dept.name} ${dept.slug}`,
+        onSelect: () => runAction(() => void navigate({ to: "/team" })),
+      }))
+      .filter((it) => matchesTokens(it.keywords, tokens));
+
     const allGroups: PaletteGroup[] = [
       { id: "navigation", heading: "Navegação rápida", items: navItems },
       { id: "workflows", heading: "Automações", items: workflowItems },
@@ -440,6 +483,8 @@ export function CommandPalette({
       { id: "variables", heading: "Variáveis e segredos", items: variableItems },
       { id: "connections", heading: "Conexões da organização", items: connectionItems },
       { id: "connectors", heading: "Integrações & Conectores", items: connectorItems },
+      { id: "members", heading: "Colaboradores & Equipe", items: memberItems },
+      { id: "departments", heading: "Departamentos", items: departmentItems },
       { id: "actions", heading: "Ações rápidas", items: actionItems },
       { id: "organizations", heading: "Trocar organização", items: orgItems },
     ];
@@ -454,6 +499,8 @@ export function CommandPalette({
     connections,
     aiProviders,
     variables,
+    members,
+    departments,
     reduceTransparency,
     setReduceTransparency,
     availableOrganizations,

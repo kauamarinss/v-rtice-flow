@@ -1,5 +1,6 @@
 /**
- * Contratos multi-tenant e sessão visual — Vértice (Fase 2).
+ * Contratos multi-tenant, equipe, departamentos dinâmicos, RBAC, SoD,
+ * Janelas de Congelamento e Segurança Organizacional — Vértice (Fase 2 · LV-13).
  * Regras: valores monetários e tetos de alçada sempre em centavos inteiros (`*_cents`)
  * ou `null` (ilimitado), nunca float; zero `any`.
  */
@@ -49,4 +50,175 @@ export interface SessionState {
   user: SessionUser;
   active_organization: OrganizationSummary;
   available_organizations: OrganizationSummary[];
+}
+
+/* ── Contratos de Equipe, Departamentos, RBAC, SoD, Freeze Windows & Segurança (LV-13) ── */
+
+export type PermissionKey =
+  | "inbox.view"
+  | "approvals.decide"
+  | "quarantine.resolve"
+  | "reconciliation.execute"
+  | "workflows.view"
+  | "workflows.edit"
+  | "workflows.publish"
+  | "runs.view"
+  | "integrations.manage"
+  | "ai_providers.manage"
+  | "agents.manage"
+  | "team.manage"
+  | "billing.view"
+  | "settings.manage";
+
+export type DepartmentColorHint = "neutral" | "terracotta" | "ai" | "amber" | "green";
+
+export interface DepartmentEntity {
+  id: string;
+  organization_id: string;
+  slug: string;
+  name: string;
+  color_hint: DepartmentColorHint;
+  manager_member_id: string | null;
+}
+
+export interface TeamEntity {
+  id: string;
+  organization_id: string;
+  department_id: string;
+  name: string;
+  member_ids: string[];
+}
+
+export interface CustomRoleEntity {
+  id: string;
+  organization_id: string;
+  name: string;
+  base_role: PlatformRole;
+  is_system: boolean;
+  permissions: PermissionKey[];
+  /** Teto padrão de alçada em centavos inteiros, ou `null` para ilimitado. */
+  default_approval_ceiling_cents: number | null;
+}
+
+export type OrganizationMemberStatus = "active" | "invited" | "disabled";
+
+export interface OrganizationMember {
+  id: string;
+  organization_id: string;
+  name: string;
+  email: string;
+  role_id: string;
+  role_name: string;
+  platform_role: PlatformRole;
+  department_ids: string[];
+  team_ids: string[];
+  /** Teto individual de alçada em centavos inteiros, ou `null` para ilimitado. */
+  approval_ceiling_cents: number | null;
+  delegate_member_id: string | null;
+  status: OrganizationMemberStatus;
+  mfa_enabled_demo: boolean;
+  last_active_at: string | null;
+  /** Token demonstrativo para link copiável `/invite/<token>` quando status === 'invited'. */
+  invite_token?: string | null;
+}
+
+export type FreezeWindowScope =
+  | "all_production"
+  | "financial_only"
+  | "selected_departments";
+
+export interface FreezeWindowEntity {
+  id: string;
+  organization_id: string;
+  title: string;
+  reason: string;
+  starts_at: string;
+  ends_at: string;
+  scope: FreezeWindowScope;
+  /** Slugs ou IDs de departamentos afetados quando scope === 'selected_departments'. */
+  department_ids?: string[];
+  active: boolean;
+}
+
+export type MfaPolicy = "optional" | "admins_only" | "required_all";
+
+export type SsoProvider =
+  | "none"
+  | "okta"
+  | "microsoft_entra"
+  | "google_workspace_saml";
+
+export interface OrgSecuritySettings {
+  organization_id: string;
+  sod_enforced_demo: boolean;
+  mfa_policy: MfaPolicy;
+  sso_enabled_demo: boolean;
+  sso_provider: SsoProvider;
+  sso_domain: string;
+  session_timeout_minutes: number;
+}
+
+/* ── DTOs de escrita (zero `any`, zero `float`) ───────────────────────────── */
+
+export interface UpsertDepartmentRequest {
+  id?: string;
+  slug?: string;
+  name: string;
+  color_hint: DepartmentColorHint;
+  manager_member_id?: string | null;
+}
+
+export interface UpsertTeamRequest {
+  id?: string;
+  department_id: string;
+  name: string;
+  member_ids: string[];
+}
+
+export interface UpsertRoleRequest {
+  id?: string;
+  name: string;
+  base_role: PlatformRole;
+  permissions: PermissionKey[];
+  default_approval_ceiling_cents: number | null;
+}
+
+export interface InviteMemberRequest {
+  name: string;
+  email: string;
+  role_id: string;
+  department_ids: string[];
+  team_ids?: string[];
+  approval_ceiling_cents: number | null;
+  delegate_member_id?: string | null;
+}
+
+export interface UpdateMemberRequest {
+  name?: string;
+  role_id?: string;
+  department_ids?: string[];
+  team_ids?: string[];
+  approval_ceiling_cents?: number | null;
+  delegate_member_id?: string | null;
+  mfa_enabled_demo?: boolean;
+}
+
+export interface UpsertFreezeWindowRequest {
+  id?: string;
+  title: string;
+  reason: string;
+  starts_at: string;
+  ends_at: string;
+  scope: FreezeWindowScope;
+  department_ids?: string[];
+  active: boolean;
+}
+
+export interface SaveOrgSecuritySettingsRequest {
+  sod_enforced_demo: boolean;
+  mfa_policy: MfaPolicy;
+  sso_enabled_demo: boolean;
+  sso_provider: SsoProvider;
+  sso_domain: string;
+  session_timeout_minutes: number;
 }

@@ -31,6 +31,8 @@ import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { Switch } from "@/components/ui/switch";
 import { usePreferences } from "@/components/vt/preferences";
 import { useOptionalSession } from "@/components/vt/session";
+import { FreezeWindowsSection } from "@/components/vt/settings/FreezeWindowsSection";
+import { OrgSecuritySection } from "@/components/vt/settings/OrgSecuritySection";
 import { MOCK_STORE_KEY } from "@/services/mockVerticeApiClient";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { cn } from "@/lib/utils";
@@ -380,7 +382,13 @@ export function SettingsPage() {
           </div>
         </OpaqueSurface>
 
-        {/* Seção 2 — Modo Protótipo e Regras de Governança (UI-HONESTY-01) */}
+        {/* Seção 2 — Segurança da Organização (MFA, SSO & SoD) */}
+        <OrgSecuritySection activeOrgId={activeOrgId} />
+
+        {/* Seção 3 — Janelas de Congelamento (Freeze Windows) */}
+        <FreezeWindowsSection activeOrgId={activeOrgId} />
+
+        {/* Seção 4 — Modo Protótipo e Regras de Governança (UI-HONESTY-01) */}
         <OpaqueSurface
           data-testid="settings-section-governance"
           className="space-y-5"

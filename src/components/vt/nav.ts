@@ -6,6 +6,7 @@ import {
   KeyRound,
   Plug,
   Settings,
+  Users,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -18,6 +19,7 @@ export type NavRoutePath =
   | "/integrations"
   | "/ai-providers"
   | "/variables"
+  | "/team"
   | "/settings";
 
 export interface NavItem {
@@ -56,6 +58,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     items: [
       { to: "/ai-providers", label: "Provedores de IA", icon: Cpu },
       { to: "/variables", label: "Variáveis e segredos", icon: KeyRound },
+      { to: "/team", label: "Equipe e permissões", icon: Users },
       { to: "/settings", label: "Configurações", icon: Settings },
     ],
   },

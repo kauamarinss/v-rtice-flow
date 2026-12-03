@@ -1,10 +1,11 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, Clock, Eye, FlaskConical, Server, ShieldAlert, X, XCircle } from "lucide-react";
+import { AlertTriangle, Check, Clock, Eye, FlaskConical, Lock, Server, ShieldAlert, X, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { VtButton } from "@/components/vt/surfaces";
+import { usePermissions } from "@/components/vt/permissions";
 import { GroundedEvidenceBox } from "./GroundedEvidenceBox";
 import {
   calculateBatchTotalsCents,
@@ -37,6 +38,7 @@ export function BatchApprovalDrawer({
   onResolved,
 }: BatchApprovalDrawerProps) {
   const qc = useQueryClient();
+  const perms = usePermissions();
   const justificationRef = useRef<HTMLTextAreaElement | null>(null);
 
   const { data: approval, isLoading, error } = useQuery({
@@ -204,6 +206,9 @@ export function BatchApprovalDrawer({
   const deltaCents = totals.approvedTotalCents - totals.suggestedTotalCents;
   const hasCeilingBlock = rowErrors.size > 0;
   const noItemsSelected = Boolean(approval && approval.items.length > 0 && selectedIds.size === 0);
+  const canDecideApprovals = perms.can("approvals.decide");
+  const approvalRestriction = perms.getApprovalRestriction(totals.approvedTotalCents);
+  const hasRbacApprovalBlock = !approvalRestriction.allowed;
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -330,6 +335,32 @@ export function BatchApprovalDrawer({
                     <p>
                       <strong>Modo sombra ativo:</strong> esta decisão registra o gabarito de governança na fila simulada, mas bloqueia fisicamente qualquer escrita externa em {approval.target_system}.
                     </p>
+                  </div>
+                )}
+
+                {hasRbacApprovalBlock && (
+                  <div
+                    role="alert"
+                    data-testid="approval-rbac-restriction-banner"
+                    className="flex items-start gap-2.5 rounded-inner-card border border-vt-warning/40 bg-vt-warning-bg px-4 py-3 text-xs text-vt-warning"
+                  >
+                    <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
+                    <div className="space-y-1">
+                      <p className="font-semibold">
+                        {approvalRestriction.kind === "ceiling"
+                          ? "Aprovação bloqueada por teto de alçada financeira"
+                          : "Aprovação bloqueada por permissão RBAC"}
+                      </p>
+                      <p className="leading-relaxed text-vt-graphite">
+                        {approvalRestriction.reason}
+                      </p>
+                      <p className="text-[11px] text-vt-muted-text">
+                        {approvalRestriction.kind === "ceiling"
+                          ? "Reduza os itens/quantidades para ficar dentro da sua alçada ou solicite decisão a um perfil com alçada superior (Gestor / Admin da Empresa)."
+                          : "Altere para um perfil com a permissão approvals.decide ou ajuste a matriz RBAC em Equipe e permissões."}
+                        {isMockMode && " · Simulação visual de interface (UI-HONESTY-01)."}
+                      </p>
+                    </div>
                   </div>
                 )}
 
@@ -512,7 +543,11 @@ export function BatchApprovalDrawer({
                   <VtButton
                     variant="secondary"
                     className="text-vt-danger"
-                    disabled={decideMutation.isPending || approval.status !== "pending"}
+                    disabled={
+                      decideMutation.isPending ||
+                      approval.status !== "pending" ||
+                      !canDecideApprovals
+                    }
                     onClick={() => handleSubmit("rejected")}
                   >
                     <XCircle className="size-4" />
@@ -524,6 +559,7 @@ export function BatchApprovalDrawer({
                       decideMutation.isPending ||
                       approval.status !== "pending" ||
                       hasCeilingBlock ||
+                      hasRbacApprovalBlock ||
                       noItemsSelected
                     }
                     onClick={() => handleSubmit("approved")}

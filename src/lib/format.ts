@@ -1,18 +1,97 @@
-import type { Department, QuarantineRecord } from "@/types/verticeApi";
+import type {
+  DefaultDepartmentSlug,
+  Department,
+  DepartmentEntity,
+  QuarantineRecord,
+} from "@/types/verticeApi";
 
-export const DEPARTMENT_LABELS: Record<Department, string> = {
+export const DEPARTMENT_LABELS: Record<DefaultDepartmentSlug, string> = {
   financeiro_fiscal: "Financeiro/Fiscal",
   compras: "Compras",
   operacoes: "Operações",
   comercial: "Comercial",
 };
 
-export const DEPARTMENT_ORDER: readonly Department[] = [
+export const DEPARTMENT_ORDER: readonly DefaultDepartmentSlug[] = [
   "financeiro_fiscal",
   "compras",
   "operacoes",
   "comercial",
 ];
+
+/** Resolve o nome legível de um departamento (dinâmico ou legado) sem fallback indefinido. */
+export function resolveDepartmentLabel(
+  slug: Department,
+  departments?: ReadonlyArray<Pick<DepartmentEntity, "slug" | "name">>,
+): string {
+  const fromOrg = departments?.find((d) => d.slug === slug);
+  if (fromOrg) return fromOrg.name;
+  if (slug in DEPARTMENT_LABELS) {
+    return DEPARTMENT_LABELS[slug as DefaultDepartmentSlug];
+  }
+  return slug
+    .split(/[_-]+/)
+    .filter((part) => part.length > 0)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+/**
+ * Converte entrada monetária pt-BR ou decimal em centavos inteiros exatos usando BigInt (zero float).
+ * Aceita formatos como "10000", "10.000,00", "R$ 48.230,75", "10000.50".
+ * Retorna `null` se o formato for inválido ou negativo.
+ */
+export function parseBrlInputToCents(raw: string): number | null {
+  const cleaned = raw
+    .trim()
+    .replace(/^R\$\s*/i, "")
+    .replace(/[\s\u00a0]/g, "");
+  if (!cleaned) return null;
+  if (cleaned.startsWith("-")) return null;
+
+  let intDigits = "";
+  let fracDigits = "";
+
+  if (cleaned.includes(",")) {
+    const parts = cleaned.split(",");
+    if (parts.length !== 2) return null;
+    const rawInt = (parts[0] ?? "").replace(/\./g, "");
+    const rawFrac = parts[1] ?? "";
+    if (!/^\d+$/.test(rawInt) || !/^\d{1,2}$/.test(rawFrac)) return null;
+    intDigits = rawInt;
+    fracDigits = rawFrac.padEnd(2, "0");
+  } else if (cleaned.includes(".")) {
+    const parts = cleaned.split(".");
+    const lastPart = parts[parts.length - 1] ?? "";
+    if (parts.length === 2 && /^\d+$/.test(parts[0] ?? "") && /^\d{1,2}$/.test(lastPart)) {
+      intDigits = parts[0] ?? "0";
+      fracDigits = lastPart.padEnd(2, "0");
+    } else if (parts.every((p, idx) => (idx === 0 ? /^\d{1,3}$/.test(p) : /^\d{3}$/.test(p)))) {
+      intDigits = parts.join("");
+      fracDigits = "00";
+    } else {
+      return null;
+    }
+  } else {
+    if (!/^\d+$/.test(cleaned)) return null;
+    intDigits = cleaned;
+    fracDigits = "00";
+  }
+
+  const cents = BigInt(intDigits) * 100n + BigInt(fracDigits);
+  if (cents > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  return Number(cents);
+}
+
+/** Formata centavos inteiros para valor editável pt-BR sem prefixo R$ ("10.000,00") sem float. */
+export function formatCentsForInput(cents: number | null): string {
+  if (cents === null || !Number.isInteger(cents)) return "";
+  const neg = cents < 0;
+  const abs = BigInt(neg ? -cents : cents);
+  const whole = abs / 100n;
+  const frac = String(abs % 100n).padStart(2, "0");
+  return `${neg ? "-" : ""}${intFmt.format(whole)},${frac}`;
+}
 
 const intFmt = new Intl.NumberFormat("pt-BR");
 const QTY_SCALE_DIGITS = 4;

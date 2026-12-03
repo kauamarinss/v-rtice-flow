@@ -5,13 +5,32 @@
  */
 
 import type {
+  CustomRoleEntity,
+  DepartmentColorHint,
+  DepartmentEntity,
+  FreezeWindowEntity,
+  FreezeWindowScope,
+  InviteMemberRequest,
+  MfaPolicy,
+  OrgSecuritySettings,
+  OrganizationMember,
+  OrganizationMemberStatus,
   OrganizationPlan,
   OrganizationSegment,
   OrganizationStatus,
   OrganizationSummary,
+  PermissionKey,
   PlatformRole,
+  SaveOrgSecuritySettingsRequest,
   SessionState,
   SessionUser,
+  SsoProvider,
+  TeamEntity,
+  UpdateMemberRequest,
+  UpsertDepartmentRequest,
+  UpsertFreezeWindowRequest,
+  UpsertRoleRequest,
+  UpsertTeamRequest,
 } from "./domains/tenant";
 import type {
   ConnectionEnvironment,
@@ -100,18 +119,37 @@ export type {
   ConnectorDefinition,
   CreateAgentRequest,
   CreateConnectionRequest,
+  CustomRoleEntity,
+  DepartmentColorHint,
+  DepartmentEntity,
   EnvironmentVariable,
+  FreezeWindowEntity,
+  FreezeWindowScope,
+  InviteMemberRequest,
+  MfaPolicy,
+  OrgSecuritySettings,
+  OrganizationMember,
+  OrganizationMemberStatus,
   OrganizationPlan,
   OrganizationSegment,
   OrganizationStatus,
   OrganizationSummary,
+  PermissionKey,
   PlatformRole,
   SaveAiFallbackPolicyRequest,
+  SaveOrgSecuritySettingsRequest,
   SessionState,
   SessionUser,
+  SsoProvider,
+  TeamEntity,
   UpdateAgentRequest,
   UpdateConnectionRequest,
+  UpdateMemberRequest,
   UpsertAiProviderRequest,
+  UpsertDepartmentRequest,
+  UpsertFreezeWindowRequest,
+  UpsertRoleRequest,
+  UpsertTeamRequest,
   UpsertVariableRequest,
   VariableEnvironment,
 };
@@ -258,6 +296,8 @@ export interface WorkflowDetail extends WorkflowSummary {
   assistant_starter_prompt?: string;
   /** Histórico de revisões salvas para linha do tempo e restauração (LV-12). */
   versions?: WorkflowVersionRecord[];
+  /** E-mail do último editor do rascunho (usado na demonstração visual de SoD — LV-13). */
+  last_edited_by_email?: string;
 }
 
 export type PatchOp =
@@ -556,7 +596,12 @@ export interface RunFilter {
 }
 
 export type OverviewPeriod = "today" | "7d" | "30d";
-export type Department = "financeiro_fiscal" | "compras" | "operacoes" | "comercial";
+export type DefaultDepartmentSlug =
+  | "financeiro_fiscal"
+  | "compras"
+  | "operacoes"
+  | "comercial";
+export type Department = DefaultDepartmentSlug | (string & {});
 export type QueueKind = "approval" | "quarantine" | "reconciliation";
 
 export type WorkflowCreationOrigin =
@@ -745,6 +790,22 @@ export interface IVerticeApiClient {
   duplicateAgent(id: string): Promise<AgentEntity>;
   restoreAgentVersion(id: string, version: number): Promise<AgentEntity>;
   runAgentPlaygroundDemo(id: string, prompt: string): Promise<AgentPlaygroundMessage>;
+  listDepartments(): Promise<DepartmentEntity[]>;
+  upsertDepartment(req: UpsertDepartmentRequest): Promise<DepartmentEntity>;
+  deleteDepartment(id: string): Promise<void>;
+  listTeams(): Promise<TeamEntity[]>;
+  upsertTeam(req: UpsertTeamRequest): Promise<TeamEntity>;
+  listRoles(): Promise<CustomRoleEntity[]>;
+  upsertRole(req: UpsertRoleRequest): Promise<CustomRoleEntity>;
+  listMembers(): Promise<OrganizationMember[]>;
+  inviteMember(req: InviteMemberRequest): Promise<OrganizationMember>;
+  updateMember(id: string, req: UpdateMemberRequest): Promise<OrganizationMember>;
+  toggleMemberStatus(id: string): Promise<OrganizationMember>;
+  listFreezeWindows(): Promise<FreezeWindowEntity[]>;
+  upsertFreezeWindow(req: UpsertFreezeWindowRequest): Promise<FreezeWindowEntity>;
+  deleteFreezeWindow(id: string): Promise<void>;
+  getOrgSecuritySettings(): Promise<OrgSecuritySettings>;
+  saveOrgSecuritySettings(req: SaveOrgSecuritySettingsRequest): Promise<OrgSecuritySettings>;
   exportPrototypeSnapshot(): Promise<PrototypeSnapshot>;
   resetPrototypeStore(): Promise<void>;
 }

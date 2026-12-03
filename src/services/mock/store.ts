@@ -5,11 +5,17 @@ import type {
   Approval,
   ConnectionUsageLog,
   ConnectorConnection,
+  CustomRoleEntity,
+  DepartmentEntity,
   EnvironmentVariable,
   ExternalOp,
+  FreezeWindowEntity,
+  OrgSecuritySettings,
+  OrganizationMember,
   OrganizationSummary,
   QuarantineRecord,
   RunDetail,
+  TeamEntity,
   WorkflowDetail,
 } from "@/types/verticeApi";
 import { createSeedStore } from "./seed";
@@ -33,6 +39,12 @@ export interface MockStore {
   ai_fallback_policies: Record<string, AiFallbackPolicy>;
   environment_variables: EnvironmentVariable[];
   agents: AgentEntity[];
+  departments: DepartmentEntity[];
+  teams: TeamEntity[];
+  roles: CustomRoleEntity[];
+  members: OrganizationMember[];
+  freeze_windows: FreezeWindowEntity[];
+  org_security_settings: Record<string, OrgSecuritySettings>;
   /** Instante de referência dos dados demonstrativos (ISO). */
   reference_at: string;
   /** Eventos compactos por organização: [minutos desde epoch, departamento 0..3, desfecho 0=sucesso 1=falha 2=intervenção] */
@@ -215,7 +227,14 @@ export class MockStoreRepository {
             !parsed.ai_fallback_policies ||
             typeof parsed.ai_fallback_policies !== "object" ||
             !Array.isArray(parsed.environment_variables) ||
-            !Array.isArray(parsed.agents);
+            !Array.isArray(parsed.agents) ||
+            !Array.isArray(parsed.departments) ||
+            !Array.isArray(parsed.teams) ||
+            !Array.isArray(parsed.roles) ||
+            !Array.isArray(parsed.members) ||
+            !Array.isArray(parsed.freeze_windows) ||
+            !parsed.org_security_settings ||
+            typeof parsed.org_security_settings !== "object";
 
           if (needsHydration) {
             const fresh = createSeedStore();
@@ -236,6 +255,17 @@ export class MockStoreRepository {
                 ? parsed.environment_variables
                 : fresh.environment_variables,
               agents: Array.isArray(parsed.agents) ? parsed.agents : fresh.agents,
+              departments: Array.isArray(parsed.departments) ? parsed.departments : fresh.departments,
+              teams: Array.isArray(parsed.teams) ? parsed.teams : fresh.teams,
+              roles: Array.isArray(parsed.roles) ? parsed.roles : fresh.roles,
+              members: Array.isArray(parsed.members) ? parsed.members : fresh.members,
+              freeze_windows: Array.isArray(parsed.freeze_windows)
+                ? parsed.freeze_windows
+                : fresh.freeze_windows,
+              org_security_settings:
+                parsed.org_security_settings && typeof parsed.org_security_settings === "object"
+                  ? parsed.org_security_settings
+                  : fresh.org_security_settings,
             };
             window.localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(hydrated));
             return hydrated;

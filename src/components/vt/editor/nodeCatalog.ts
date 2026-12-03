@@ -47,7 +47,7 @@ import type {
   WorkflowDetail,
   WorkflowGraph,
 } from "@/types/verticeApi";
-import { DEPARTMENT_LABELS, formatCentsBRL } from "@/lib/format";
+import { formatCentsBRL, resolveDepartmentLabel } from "@/lib/format";
 
 export interface NodeCategoryMeta {
   id: NodeCategory;
@@ -1051,7 +1051,7 @@ export function generateFlowSopMarkdown(params: {
     "## 1. Identificação e Governança",
     `- **Código:** \`${workflow.code}\``,
     `- **Revisão:** \`r${revision}\` (${workflow.active_version ?? "rascunho local"})`,
-    `- **Departamento:** ${DEPARTMENT_LABELS[workflow.department]}`,
+    `- **Departamento:** ${resolveDepartmentLabel(workflow.department)}`,
     `- **Estágio atual:** \`${workflow.status}\``,
     `- **Responsável:** ${workflow.owner}`,
     ...(workflow.budget_cap_cents !== null
