@@ -1,9 +1,11 @@
 import type {
+  AdminAuditLogEntry,
   AgentEntity,
   AiFallbackPolicy,
   AiProviderConfig,
   Approval,
   ConnectionUsageLog,
+  ConnectorAvailability,
   ConnectorConnection,
   CustomRoleEntity,
   DepartmentEntity,
@@ -15,6 +17,7 @@ import type {
   OrganizationSummary,
   QuarantineRecord,
   RunDetail,
+  SupportTicketDemo,
   TeamEntity,
   WorkflowDetail,
 } from "@/types/verticeApi";
@@ -47,6 +50,12 @@ export interface MockStore {
   org_security_settings: Record<string, OrgSecuritySettings>;
   /** IDs de notificações marcadas como lidas por organização (persistido em localStorage). */
   read_notification_ids_by_org: Record<string, string[]>;
+  /** Sobrescritas globais de disponibilidade de conectores gerenciadas pelo Super Admin (LV-15). */
+  connector_availability_overrides: Record<string, ConnectorAvailability>;
+  /** Fila demonstrativa global de chamados cross-tenant (LV-15). */
+  support_tickets: SupportTicketDemo[];
+  /** Trilha de ações administrativas realizadas no Console Super Admin (LV-15). */
+  admin_audit_logs: AdminAuditLogEntry[];
   /** Instante de referência dos dados demonstrativos (ISO). */
   reference_at: string;
   /** Eventos compactos por organização: [minutos desde epoch, departamento 0..3, desfecho 0=sucesso 1=falha 2=intervenção] */
@@ -238,7 +247,11 @@ export class MockStoreRepository {
             !parsed.org_security_settings ||
             typeof parsed.org_security_settings !== "object" ||
             !parsed.read_notification_ids_by_org ||
-            typeof parsed.read_notification_ids_by_org !== "object";
+            typeof parsed.read_notification_ids_by_org !== "object" ||
+            !parsed.connector_availability_overrides ||
+            typeof parsed.connector_availability_overrides !== "object" ||
+            !Array.isArray(parsed.support_tickets) ||
+            !Array.isArray(parsed.admin_audit_logs);
 
           if (needsHydration) {
             const fresh = createSeedStore();
@@ -275,6 +288,17 @@ export class MockStoreRepository {
                 typeof parsed.read_notification_ids_by_org === "object"
                   ? parsed.read_notification_ids_by_org
                   : {},
+              connector_availability_overrides:
+                parsed.connector_availability_overrides &&
+                typeof parsed.connector_availability_overrides === "object"
+                  ? parsed.connector_availability_overrides
+                  : {},
+              support_tickets: Array.isArray(parsed.support_tickets)
+                ? parsed.support_tickets
+                : fresh.support_tickets,
+              admin_audit_logs: Array.isArray(parsed.admin_audit_logs)
+                ? parsed.admin_audit_logs
+                : fresh.admin_audit_logs,
             };
             window.localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(hydrated));
             return hydrated;

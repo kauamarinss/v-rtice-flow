@@ -58,7 +58,7 @@ function sanitizePermissions(raw: readonly PermissionKey[]): PermissionKey[] {
   return [...unique];
 }
 
-function buildSystemRolesForOrg(orgId: string, prefix: string): CustomRoleEntity[] {
+export function buildSystemRolesForOrg(orgId: string, prefix: string): CustomRoleEntity[] {
   return [
     {
       id: `role_${prefix}_org_admin`,

@@ -5,12 +5,16 @@
  */
 
 import type {
+  AdminAuditActionKind,
+  AdminAuditLogEntry,
+  CreateOrganizationRequest,
   CustomRoleEntity,
   DepartmentColorHint,
   DepartmentEntity,
   DepartmentUsageBreakdown,
   FreezeWindowEntity,
   FreezeWindowScope,
+  GlobalReconciliationSummary,
   InviteMemberRequest,
   InvoiceDemoRecord,
   MemberUsageBreakdown,
@@ -19,6 +23,7 @@ import type {
   NotificationKind,
   NotificationSeverity,
   OrgSecuritySettings,
+  OrganizationAdminUsageRow,
   OrganizationMember,
   OrganizationMemberStatus,
   OrganizationPlan,
@@ -27,13 +32,19 @@ import type {
   OrganizationSummary,
   OrganizationUsageSummary,
   PermissionKey,
+  PlatformAdminDetails,
+  PlatformOverviewMetrics,
   PlatformRole,
   SaveOrgSecuritySettingsRequest,
   SessionState,
   SessionUser,
   SsoProvider,
+  SupportTicketDemo,
+  SupportTicketSeverity,
+  SupportTicketStatus,
   TeamEntity,
   UpdateMemberRequest,
+  UpdateOrganizationAdminRequest,
   UpsertDepartmentRequest,
   UpsertFreezeWindowRequest,
   UpsertRoleRequest,
@@ -93,6 +104,8 @@ import type {
 
 export type {
   AddAiProviderKeyRequest,
+  AdminAuditActionKind,
+  AdminAuditLogEntry,
   AgentEntity,
   AgentMemoryConfig,
   AgentPlaygroundMessage,
@@ -129,6 +142,7 @@ export type {
   ConnectorDefinition,
   CreateAgentRequest,
   CreateConnectionRequest,
+  CreateOrganizationRequest,
   CustomRoleEntity,
   DepartmentColorHint,
   DepartmentEntity,
@@ -136,6 +150,7 @@ export type {
   EnvironmentVariable,
   FreezeWindowEntity,
   FreezeWindowScope,
+  GlobalReconciliationSummary,
   InviteMemberRequest,
   InvoiceDemoRecord,
   MemberUsageBreakdown,
@@ -144,6 +159,7 @@ export type {
   NotificationKind,
   NotificationSeverity,
   OrgSecuritySettings,
+  OrganizationAdminUsageRow,
   OrganizationMember,
   OrganizationMemberStatus,
   OrganizationPlan,
@@ -152,12 +168,17 @@ export type {
   OrganizationSummary,
   OrganizationUsageSummary,
   PermissionKey,
+  PlatformAdminDetails,
+  PlatformOverviewMetrics,
   PlatformRole,
   SaveAiFallbackPolicyRequest,
   SaveOrgSecuritySettingsRequest,
   SessionState,
   SessionUser,
   SsoProvider,
+  SupportTicketDemo,
+  SupportTicketSeverity,
+  SupportTicketStatus,
   TeamEntity,
   TemplateItem,
   TemplateKind,
@@ -165,6 +186,7 @@ export type {
   UpdateAgentRequest,
   UpdateConnectionRequest,
   UpdateMemberRequest,
+  UpdateOrganizationAdminRequest,
   UpsertAiProviderRequest,
   UpsertDepartmentRequest,
   UpsertFreezeWindowRequest,
@@ -849,6 +871,22 @@ export interface IVerticeApiClient {
   markAllNotificationsRead(): Promise<NotificationItem[]>;
   getOrganizationUsage(): Promise<OrganizationUsageSummary>;
   requestPlanChangeDemo(newPlan: OrganizationPlan): Promise<OrganizationSummary>;
+  getPlatformOverview(): Promise<PlatformOverviewMetrics>;
+  getPlatformAdminDetails(): Promise<PlatformAdminDetails>;
+  createOrganization(req: CreateOrganizationRequest): Promise<OrganizationSummary>;
+  updateOrganizationAdmin(
+    orgId: string,
+    req: UpdateOrganizationAdminRequest,
+  ): Promise<OrganizationSummary>;
+  updateGlobalConnectorAvailability(
+    slug: string,
+    availability: ConnectorAvailability,
+  ): Promise<ConnectorDefinition>;
+  listGlobalSupportTickets(): Promise<SupportTicketDemo[]>;
+  resolveSupportTicketDemo(
+    ticketId: string,
+    nextStatus?: "in_progress" | "resolved",
+  ): Promise<SupportTicketDemo>;
   exportPrototypeSnapshot(): Promise<PrototypeSnapshot>;
   resetPrototypeStore(): Promise<void>;
 }

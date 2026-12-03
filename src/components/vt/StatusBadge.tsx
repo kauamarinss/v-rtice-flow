@@ -9,8 +9,11 @@ import type {
   ConnectionEnvironment,
   ConnectionStatus,
   ConnectorAvailability,
+  OrganizationStatus,
   RunMode,
   RunStatus,
+  SupportTicketSeverity,
+  SupportTicketStatus,
   VariableEnvironment,
   WorkflowStatus,
 } from "@/types/verticeApi";
@@ -92,6 +95,24 @@ export const AGENT_STATUS: Record<AgentStatus, Spec> = {
   archived: { label: "Arquivado", icon: Archive, tone: "draft" },
 };
 
+export const ORGANIZATION_STATUS: Record<OrganizationStatus, Spec> = {
+  active: { label: "Ativa", icon: CheckCircle2, tone: "success" },
+  trial: { label: "Trial", icon: Clock, tone: "info" },
+  suspended: { label: "Suspensa", icon: AlertTriangle, tone: "danger" },
+};
+
+export const TICKET_STATUS: Record<SupportTicketStatus, Spec> = {
+  open: { label: "Aberto", icon: AlertTriangle, tone: "warning" },
+  in_progress: { label: "Em andamento", icon: Loader2, tone: "info" },
+  resolved: { label: "Resolvido", icon: CheckCircle2, tone: "success" },
+};
+
+export const TICKET_SEVERITY: Record<SupportTicketSeverity, Spec> = {
+  high: { label: "Alta", icon: AlertTriangle, tone: "danger" },
+  medium: { label: "Média", icon: Clock, tone: "warning" },
+  low: { label: "Baixa", icon: CheckCircle2, tone: "info" },
+};
+
 type Props =
   | { kind: "workflow"; value: WorkflowStatus; className?: string }
   | { kind: "run"; value: RunStatus; className?: string }
@@ -101,7 +122,10 @@ type Props =
   | { kind: "connection_environment"; value: ConnectionEnvironment; className?: string }
   | { kind: "ai_provider_status"; value: AiProviderStatus; className?: string }
   | { kind: "variable_environment"; value: VariableEnvironment; className?: string }
-  | { kind: "agent_status"; value: AgentStatus; className?: string };
+  | { kind: "agent_status"; value: AgentStatus; className?: string }
+  | { kind: "organization_status"; value: OrganizationStatus; className?: string }
+  | { kind: "ticket_status"; value: SupportTicketStatus; className?: string }
+  | { kind: "ticket_severity"; value: SupportTicketSeverity; className?: string };
 
 export function StatusBadge(props: Props) {
   const spec =
@@ -113,7 +137,10 @@ export function StatusBadge(props: Props) {
     : props.kind === "connection_environment" ? CONNECTION_ENVIRONMENT[props.value]
     : props.kind === "ai_provider_status" ? AI_PROVIDER_STATUS[props.value]
     : props.kind === "variable_environment" ? VARIABLE_ENVIRONMENT[props.value]
-    : AGENT_STATUS[props.value];
+    : props.kind === "agent_status" ? AGENT_STATUS[props.value]
+    : props.kind === "organization_status" ? ORGANIZATION_STATUS[props.value]
+    : props.kind === "ticket_status" ? TICKET_STATUS[props.value]
+    : TICKET_SEVERITY[props.value];
   const Icon = spec.icon;
   return (
     <span

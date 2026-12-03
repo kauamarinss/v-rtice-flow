@@ -288,3 +288,104 @@ export interface OrganizationUsageSummary {
   by_user: MemberUsageBreakdown[];
   invoices_demo: InvoiceDemoRecord[];
 }
+
+/* ── Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15) ────────────── */
+
+export interface CreateOrganizationRequest {
+  name: string;
+  slug: string;
+  segment: OrganizationSummary["segment"];
+  cnpj: string;
+  plan: OrganizationPlan;
+  admin_name: string;
+  admin_email: string;
+  monthly_run_limit: number;
+  /** Orçamento mensal de IA em centavos inteiros exatos (zero float). */
+  monthly_ai_budget_cents: number;
+}
+
+export interface UpdateOrganizationAdminRequest {
+  status?: OrganizationStatus;
+  plan?: OrganizationPlan;
+  monthly_run_limit?: number;
+  /** Orçamento mensal de IA em centavos inteiros exatos (zero float). */
+  monthly_ai_budget_cents?: number;
+}
+
+export interface PlatformOverviewMetrics {
+  total_organizations: number;
+  active_organizations: number;
+  trial_organizations: number;
+  suspended_organizations: number;
+  total_runs_30d: number;
+  /** Gasto estimado de IA agregado em centavos inteiros exatos (zero float). */
+  total_ai_spend_cents: number;
+  open_reconciliations_global: number;
+  open_support_tickets: number;
+}
+
+export type SupportTicketSeverity = "high" | "medium" | "low";
+export type SupportTicketStatus = "open" | "in_progress" | "resolved";
+
+export interface SupportTicketDemo {
+  id: string;
+  organization_id: string;
+  organization_name: string;
+  subject: string;
+  severity: SupportTicketSeverity;
+  status: SupportTicketStatus;
+  created_at: string;
+}
+
+export interface OrganizationAdminUsageRow {
+  organization_id: string;
+  runs_30d: number;
+  /** Gasto estimado de IA em centavos inteiros exatos (zero float). */
+  ai_spend_cents: number;
+  active_members: number;
+  active_workflows: number;
+  failed_runs: number;
+  total_runs: number;
+  /** Taxa de erro em décimos inteiros (ex.: 42 = 4,2%), zero float. */
+  error_rate_tenths: number;
+  open_reconciliations: number;
+}
+
+export interface GlobalReconciliationSummary {
+  external_op_id: string;
+  run_id: string;
+  organization_id: string;
+  organization_name: string;
+  workflow_code: string;
+  target_system: string;
+  operation_label: string;
+  amount_cents: number | null;
+  dispatched_at: string;
+  failure_reason: string;
+}
+
+export type AdminAuditActionKind =
+  | "org_created"
+  | "org_updated"
+  | "org_suspended"
+  | "org_reactivated"
+  | "connector_availability_updated"
+  | "ticket_assumed"
+  | "ticket_resolved";
+
+export interface AdminAuditLogEntry {
+  id: string;
+  at: string;
+  actor: string;
+  action_kind: AdminAuditActionKind;
+  target_label: string;
+  summary: string;
+}
+
+export interface PlatformAdminDetails {
+  org_usage: OrganizationAdminUsageRow[];
+  /** Quantidade de empresas distintas com conexão não desconectada por slug de conector. */
+  connector_active_orgs: Record<string, number>;
+  open_reconciliations: GlobalReconciliationSummary[];
+  audit_logs: AdminAuditLogEntry[];
+}

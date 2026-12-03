@@ -8,10 +8,12 @@ import {
   LayoutTemplate,
   Plug,
   Settings,
+  ShieldCheck,
   Users,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
+import type { PlatformRole } from "@/types/verticeApi";
 
 export type NavRoutePath =
   | "/inbox"
@@ -24,7 +26,8 @@ export type NavRoutePath =
   | "/variables"
   | "/team"
   | "/billing"
-  | "/settings";
+  | "/settings"
+  | "/admin";
 
 export interface NavItem {
   to: NavRoutePath;
@@ -33,8 +36,9 @@ export interface NavItem {
 }
 
 export interface NavSection {
-  id: "operation" | "ecosystem" | "organization";
+  id: "operation" | "ecosystem" | "organization" | "platform";
   label: string;
+  requiredRole?: PlatformRole;
   items: readonly NavItem[];
 }
 
@@ -68,9 +72,25 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       { to: "/settings", label: "Configurações", icon: Settings },
     ],
   },
+  {
+    id: "platform",
+    label: "Plataforma",
+    requiredRole: "super_admin",
+    items: [{ to: "/admin", label: "Console Super Admin", icon: ShieldCheck }],
+  },
 ];
 
 export const NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((section) => [...section.items]);
+
+export function getVisibleNavSections(role?: PlatformRole | null): readonly NavSection[] {
+  return NAV_SECTIONS.filter(
+    (section) => !section.requiredRole || section.requiredRole === role,
+  );
+}
+
+export function getVisibleNavItems(role?: PlatformRole | null): NavItem[] {
+  return getVisibleNavSections(role).flatMap((section) => [...section.items]);
+}
 
 export function isPublicAuthPath(pathname: string): boolean {
   return (

@@ -53,7 +53,7 @@ function getOrgCycleBaseRuns(orgId: string, activityCount30d: number): number {
   if (orgId === DEFAULT_ORG_ID) return 19_480 + activityCount30d;
   if (orgId === PRISMA_ORG_ID) return 4_820 + activityCount30d;
   if (orgId === VANGUARDA_ORG_ID) return 1_440 + activityCount30d;
-  return 1_200 + activityCount30d;
+  return activityCount30d;
 }
 
 export function getOrganizationUsageOp(store: MockStore): OrganizationUsageSummary {
@@ -228,7 +228,7 @@ export function requestPlanChangeDemoOp(
 
 /* ── Central de Notificações Dinâmica por Organização ─────────────────────── */
 
-function computeQuotaTotalsForOrg(store: MockStore, activeOrgId: string): {
+export function computeQuotaTotalsForOrg(store: MockStore, activeOrgId: string): {
   runsUsed: number;
   runsLimit: number;
   aiSpendCents: number;

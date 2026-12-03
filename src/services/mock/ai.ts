@@ -717,6 +717,134 @@ export function buildSeedAiData(): {
   return { providers, fallbackPolicies };
 }
 
+/** Inicializa provedores BYOK limpos (0 gasto, prontos para configuração) para novas organizações. */
+export function buildDefaultAiDataForNewOrg(
+  orgId: string,
+  prefix: string,
+  budgetCents: number,
+): {
+  providers: AiProviderConfig[];
+  fallbackPolicy: AiFallbackPolicy;
+} {
+  const safeBudget = Math.max(0, Math.trunc(budgetCents));
+  const providers: AiProviderConfig[] = [
+    {
+      id: `aip_${prefix}_openai`,
+      organization_id: orgId,
+      kind: "openai",
+      display_name: "OpenAI",
+      status: "disabled",
+      base_url: null,
+      is_default_provider: true,
+      default_model_id: "gpt-4.1-mini",
+      available_models: clone([...AI_PROVIDER_MODEL_CATALOG.openai]),
+      keys: [],
+      monthly_token_limit: 50_000_000,
+      monthly_budget_cents: safeBudget,
+      estimated_tokens_30d: 0,
+      estimated_spend_cents: 0,
+      latency_p50_ms_demo: null,
+    },
+    {
+      id: `aip_${prefix}_anthropic`,
+      organization_id: orgId,
+      kind: "anthropic",
+      display_name: "Anthropic",
+      status: "disabled",
+      base_url: null,
+      is_default_provider: false,
+      default_model_id: "claude-sonnet-4",
+      available_models: clone([...AI_PROVIDER_MODEL_CATALOG.anthropic]),
+      keys: [],
+      monthly_token_limit: 30_000_000,
+      monthly_budget_cents: safeBudget,
+      estimated_tokens_30d: 0,
+      estimated_spend_cents: 0,
+      latency_p50_ms_demo: null,
+    },
+    {
+      id: `aip_${prefix}_gemini`,
+      organization_id: orgId,
+      kind: "google_gemini",
+      display_name: "Google Gemini",
+      status: "disabled",
+      base_url: null,
+      is_default_provider: false,
+      default_model_id: "gemini-2.5-flash",
+      available_models: clone([...AI_PROVIDER_MODEL_CATALOG.google_gemini]),
+      keys: [],
+      monthly_token_limit: 50_000_000,
+      monthly_budget_cents: safeBudget,
+      estimated_tokens_30d: 0,
+      estimated_spend_cents: 0,
+      latency_p50_ms_demo: null,
+    },
+    {
+      id: `aip_${prefix}_deepseek`,
+      organization_id: orgId,
+      kind: "deepseek",
+      display_name: "DeepSeek",
+      status: "disabled",
+      base_url: "https://api.deepseek.com/v1",
+      is_default_provider: false,
+      default_model_id: "deepseek-chat",
+      available_models: clone([...AI_PROVIDER_MODEL_CATALOG.deepseek]),
+      keys: [],
+      monthly_token_limit: 20_000_000,
+      monthly_budget_cents: safeBudget,
+      estimated_tokens_30d: 0,
+      estimated_spend_cents: 0,
+      latency_p50_ms_demo: null,
+    },
+    {
+      id: `aip_${prefix}_openrouter`,
+      organization_id: orgId,
+      kind: "openrouter",
+      display_name: "OpenRouter",
+      status: "disabled",
+      base_url: "https://openrouter.ai/api/v1",
+      is_default_provider: false,
+      default_model_id: "openrouter/auto",
+      available_models: clone([...AI_PROVIDER_MODEL_CATALOG.openrouter]),
+      keys: [],
+      monthly_token_limit: 20_000_000,
+      monthly_budget_cents: safeBudget,
+      estimated_tokens_30d: 0,
+      estimated_spend_cents: 0,
+      latency_p50_ms_demo: null,
+    },
+    {
+      id: `aip_${prefix}_local`,
+      organization_id: orgId,
+      kind: "local_self_hosted",
+      display_name: "Modelos Locais (vLLM / Ollama)",
+      status: "planned_local",
+      base_url: null,
+      is_default_provider: false,
+      default_model_id: "llama-3.3-70b-instruct",
+      available_models: clone([...AI_PROVIDER_MODEL_CATALOG.local_self_hosted]),
+      keys: [],
+      monthly_token_limit: 50_000_000,
+      monthly_budget_cents: 0,
+      estimated_tokens_30d: 0,
+      estimated_spend_cents: 0,
+      latency_p50_ms_demo: null,
+    },
+  ];
+
+  const fallbackPolicy: AiFallbackPolicy = {
+    organization_id: orgId,
+    enabled: false,
+    trigger_on: ["rate_limit_429", "timeout"],
+    ordered_chain: [
+      { provider_id: `aip_${prefix}_openai`, model_id: "gpt-4.1-mini" },
+      { provider_id: `aip_${prefix}_anthropic`, model_id: "claude-sonnet-4" },
+    ],
+  };
+
+  return { providers, fallbackPolicy };
+}
+
 function findOrgProviderOrThrow(store: MockStore, providerId: string): AiProviderConfig {
   const activeOrgId = getActiveOrgId(store);
   const found = store.ai_providers.find(

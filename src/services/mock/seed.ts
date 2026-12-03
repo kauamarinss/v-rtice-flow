@@ -17,7 +17,9 @@ import {
   PRISMA_ORG_ID,
   VANGUARDA_ORG_ID,
   buildDefaultSession,
+  buildSeedAdminAuditLogs,
   buildSeedOrganizations,
+  buildSeedSupportTickets,
 } from "./tenants";
 import { buildSeedConnections, buildSeedVariables } from "./integrations";
 import { buildSeedAgents, buildSeedAiData } from "./ai";
@@ -1871,6 +1873,9 @@ export function createSeedStore(): MockStore {
     freeze_windows: seededTeam.freeze_windows,
     org_security_settings: seededTeam.org_security_settings,
     read_notification_ids_by_org: {},
+    connector_availability_overrides: {},
+    support_tickets: buildSeedSupportTickets(),
+    admin_audit_logs: buildSeedAdminAuditLogs(),
     reference_at: DEMO_REFERENCE_AT,
     activity_by_org: {
       [DEFAULT_ORG_ID]: createActivity(DEMO_REFERENCE_AT, 20261129, 1),

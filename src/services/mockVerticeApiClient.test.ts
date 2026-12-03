@@ -1643,3 +1643,169 @@ describe("Templates Multi-Segmento, Central de Notificações e Consumo/Plano (E
     expect(usageAfter.workflows_limit).toBe(5);
   });
 });
+
+describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
+  let api: MockVerticeApiClient;
+  beforeEach(() => {
+    api = new MockVerticeApiClient(0);
+    api.resetStore();
+  });
+
+  it("creates new organizations with segment-specific departments, initial org_admin, immediate session availability and reload persistence", async () => {
+    await api.switchDemoRole("super_admin");
+
+    // Reject float AI budget and invalid CNPJ
+    await expect(
+      api.createOrganization({
+        name: "Empresa Float Ltda.",
+        slug: "empresa-float",
+        segment: "varejo",
+        cnpj: "12.345.678/0001-90",
+        plan: "growth",
+        admin_name: "Ana Paula",
+        admin_email: "ana@float.com.br",
+        monthly_run_limit: 10_000,
+        monthly_ai_budget_cents: 1234.56,
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+
+    await expect(
+      api.createOrganization({
+        name: "Empresa CNPJ Curto",
+        slug: "empresa-cnpj-curto",
+        segment: "varejo",
+        cnpj: "1234",
+        plan: "starter",
+        admin_name: "Ana Paula",
+        admin_email: "ana@curto.com.br",
+        monthly_run_limit: 3_000,
+        monthly_ai_budget_cents: 250_000,
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+
+    // Create Varejo organization
+    const varejoOrg = await api.createOrganization({
+      name: "Supermercados Horizonte",
+      slug: "supermercados-horizonte",
+      segment: "varejo",
+      cnpj: "12345678000190",
+      plan: "growth",
+      admin_name: "Carlos Eduardo",
+      admin_email: "carlos@horizonte.com.br",
+      monthly_run_limit: 12_000,
+      monthly_ai_budget_cents: 750_000,
+    });
+    expect(varejoOrg.cnpj).toBe("12.345.678/0001-90");
+    expect(varejoOrg.status).toBe("active");
+    expect(varejoOrg.monthly_run_limit).toBe(12_000);
+    expect(varejoOrg.monthly_ai_budget_cents).toBe(750_000);
+
+    // Create Contabil organization
+    const contabilOrg = await api.createOrganization({
+      name: "Escritório Ápice Contábil",
+      slug: "apice-contabil",
+      segment: "contabil",
+      cnpj: "98.765.432/0001-10",
+      plan: "starter",
+      admin_name: "Juliana Prado",
+      admin_email: "juliana@apicecontabil.com.br",
+      monthly_run_limit: 4_000,
+      monthly_ai_budget_cents: 300_000,
+    });
+
+    // Both appear immediately in available_organizations
+    const session = await api.getSession();
+    expect(session.available_organizations.some((o) => o.id === varejoOrg.id)).toBe(true);
+    expect(session.available_organizations.some((o) => o.id === contabilOrg.id)).toBe(true);
+
+    // Switch into Supermercados Horizonte -> verify Varejo departments & initial org_admin
+    await api.switchOrganization(varejoOrg.id);
+    const varejoDepts = await api.listDepartments();
+    expect(varejoDepts.map((d) => d.name)).toEqual([
+      "Compras",
+      "Prevenção de Perdas",
+      "Operações",
+    ]);
+    const varejoMembers = await api.listMembers();
+    expect(varejoMembers).toHaveLength(1);
+    expect(varejoMembers[0]?.platform_role).toBe("org_admin");
+    expect(varejoMembers[0]?.email).toBe("carlos@horizonte.com.br");
+    expect(await api.listWorkflows()).toHaveLength(0);
+
+    // Switch into Escritório Ápice Contábil -> verify Contábil departments
+    await api.switchOrganization(contabilOrg.id);
+    const contabilDepts = await api.listDepartments();
+    expect(contabilDepts.map((d) => d.name)).toEqual(["Fiscal", "Contábil", "Folha"]);
+
+    // Survives F5 reload
+    const reloaded = new MockVerticeApiClient(0);
+    const reloadedOrgs = await reloaded.listOrganizations();
+    expect(reloadedOrgs.some((o) => o.id === varejoOrg.id)).toBe(true);
+    expect(reloadedOrgs.some((o) => o.id === contabilOrg.id)).toBe(true);
+  });
+
+  it("updates organization limits/plan/status, computes exact integer platform overview, updates global connector availability and resolves support tickets with persistence", async () => {
+    await api.switchDemoRole("super_admin");
+
+    const overviewBefore = await api.getPlatformOverview();
+    expect(overviewBefore.total_organizations).toBe(3);
+    expect(overviewBefore.active_organizations).toBe(2);
+    expect(overviewBefore.trial_organizations).toBe(1);
+    expect(overviewBefore.suspended_organizations).toBe(0);
+    expect(Number.isInteger(overviewBefore.total_runs_30d)).toBe(true);
+    expect(Number.isInteger(overviewBefore.total_ai_spend_cents)).toBe(true);
+    expect(overviewBefore.open_reconciliations_global).toBe(1);
+    expect(overviewBefore.open_support_tickets).toBe(3);
+
+    // Update limits and suspend Vanguarda
+    const updatedVanguarda = await api.updateOrganizationAdmin("org_vanguarda_comercial", {
+      status: "suspended",
+      plan: "growth",
+      monthly_run_limit: 8_500,
+      monthly_ai_budget_cents: 500_000,
+    });
+    expect(updatedVanguarda.status).toBe("suspended");
+    expect(updatedVanguarda.plan).toBe("growth");
+    expect(updatedVanguarda.monthly_run_limit).toBe(8_500);
+    expect(updatedVanguarda.monthly_ai_budget_cents).toBe(500_000);
+
+    const overviewAfterSuspend = await api.getPlatformOverview();
+    expect(overviewAfterSuspend.suspended_organizations).toBe(1);
+    expect(overviewAfterSuspend.trial_organizations).toBe(0);
+
+    // Global connector availability update: promote bigquery from 'planned' to 'beta_preview'
+    const beforeBq = await api.getConnector("bigquery");
+    expect(beforeBq.availability).toBe("planned");
+
+    const updatedBq = await api.updateGlobalConnectorAvailability("bigquery", "beta_preview");
+    expect(updatedBq.availability).toBe("beta_preview");
+
+    // Reflects across all organizations (e.g. switching to Prisma Contábil)
+    await api.switchOrganization("org_prisma_contabil");
+    const prismaConnectors = await api.listConnectors();
+    expect(prismaConnectors.find((c) => c.slug === "bigquery")?.availability).toBe("beta_preview");
+
+    // Support tickets: assume and resolve
+    const ticketsBefore = await api.listGlobalSupportTickets();
+    const openTicket = ticketsBefore.find((t) => t.status === "open")!;
+    expect(openTicket).toBeTruthy();
+
+    const assumed = await api.resolveSupportTicketDemo(openTicket.id, "in_progress");
+    expect(assumed.status).toBe("in_progress");
+
+    const resolved = await api.resolveSupportTicketDemo(openTicket.id);
+    expect(resolved.status).toBe("resolved");
+
+    // Reload persistence (F5)
+    const reloaded = new MockVerticeApiClient(0);
+    const reloadedOverview = await reloaded.getPlatformOverview();
+    expect(reloadedOverview.suspended_organizations).toBe(1);
+    expect(reloadedOverview.open_support_tickets).toBe(2);
+    expect((await reloaded.getConnector("bigquery")).availability).toBe("beta_preview");
+
+    const details = await reloaded.getPlatformAdminDetails();
+    expect(details.audit_logs.length).toBeGreaterThanOrEqual(4);
+    expect(details.connector_active_orgs["sap-s4hana"]).toBe(1);
+    expect(details.connector_active_orgs["slack"]).toBe(2);
+  });
+});

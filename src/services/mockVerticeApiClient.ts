@@ -8,10 +8,12 @@ import type {
   Approval,
   ApprovalStatus,
   ConnectionUsageLog,
+  ConnectorAvailability,
   ConnectorConnection,
   ConnectorDefinition,
   CreateAgentRequest,
   CreateConnectionRequest,
+  CreateOrganizationRequest,
   CreateWorkflowRequest,
   CustomRoleEntity,
   DecideApprovalRequest,
@@ -31,6 +33,8 @@ import type {
   OrganizationUsageSummary,
   OverviewPeriod,
   PatchDraftRequest,
+  PlatformAdminDetails,
+  PlatformOverviewMetrics,
   PlatformRole,
   PrototypeSnapshot,
   QuarantineRecord,
@@ -44,6 +48,7 @@ import type {
   SaveOrgSecuritySettingsRequest,
   SessionState,
   StartRunRequest,
+  SupportTicketDemo,
   TeamEntity,
   TemplateItem,
   TemplateKind,
@@ -52,6 +57,7 @@ import type {
   UpdateAgentRequest,
   UpdateConnectionRequest,
   UpdateMemberRequest,
+  UpdateOrganizationAdminRequest,
   UpsertAiProviderRequest,
   UpsertDepartmentRequest,
   UpsertFreezeWindowRequest,
@@ -74,12 +80,18 @@ import {
   scopeStoreForOrg,
 } from "./mock/store";
 import {
+  createOrganizationOp,
+  getPlatformAdminDetailsOp,
+  getPlatformOverviewOp,
+  listGlobalSupportTicketsOp,
   listOrganizationsOp,
   loginDemoOp,
   logoutDemoOp,
   resolveSessionState,
+  resolveSupportTicketDemoOp,
   switchDemoRoleOp,
   switchOrganizationOp,
+  updateOrganizationAdminOp,
 } from "./mock/tenants";
 import {
   createWorkflowOp,
@@ -118,6 +130,7 @@ import {
   reconnectConnectionDemoOp,
   testConnectionDemoOp,
   updateConnectionOp,
+  updateGlobalConnectorAvailabilityOp,
   upsertVariableOp,
 } from "./mock/integrations";
 import {
@@ -393,12 +406,12 @@ export class MockVerticeApiClient implements IVerticeApiClient {
 
   async listConnectors(): Promise<ConnectorDefinition[]> {
     await this.tick();
-    return listConnectorsOp();
+    return listConnectorsOp(this.repo.load());
   }
 
   async getConnector(slug: string): Promise<ConnectorDefinition> {
     await this.tick();
-    return getConnectorOp(slug);
+    return getConnectorOp(slug, this.repo.load());
   }
 
   async listConnections(connectorSlug?: string): Promise<ConnectorConnection[]> {
@@ -748,6 +761,64 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     await this.tick();
     const store = this.repo.load();
     const updated = requestPlanChangeDemoOp(store, newPlan);
+    this.repo.save(store);
+    return updated;
+  }
+
+  /* ── Console Super Admin Multi-Tenant (LV-15) ──────────────────────────── */
+
+  async getPlatformOverview(): Promise<PlatformOverviewMetrics> {
+    await this.tick();
+    return getPlatformOverviewOp(this.repo.load());
+  }
+
+  async getPlatformAdminDetails(): Promise<PlatformAdminDetails> {
+    await this.tick();
+    return getPlatformAdminDetailsOp(this.repo.load());
+  }
+
+  async createOrganization(req: CreateOrganizationRequest): Promise<OrganizationSummary> {
+    await this.tick();
+    const store = this.repo.load();
+    const created = createOrganizationOp(store, req);
+    this.repo.save(store);
+    return created;
+  }
+
+  async updateOrganizationAdmin(
+    orgId: string,
+    req: UpdateOrganizationAdminRequest,
+  ): Promise<OrganizationSummary> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = updateOrganizationAdminOp(store, orgId, req);
+    this.repo.save(store);
+    return updated;
+  }
+
+  async updateGlobalConnectorAvailability(
+    slug: string,
+    availability: ConnectorAvailability,
+  ): Promise<ConnectorDefinition> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = updateGlobalConnectorAvailabilityOp(store, slug, availability);
+    this.repo.save(store);
+    return updated;
+  }
+
+  async listGlobalSupportTickets(): Promise<SupportTicketDemo[]> {
+    await this.tick();
+    return listGlobalSupportTicketsOp(this.repo.load());
+  }
+
+  async resolveSupportTicketDemo(
+    ticketId: string,
+    nextStatus: "in_progress" | "resolved" = "resolved",
+  ): Promise<SupportTicketDemo> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = resolveSupportTicketDemoOp(store, ticketId, nextStatus);
     this.repo.save(store);
     return updated;
   }

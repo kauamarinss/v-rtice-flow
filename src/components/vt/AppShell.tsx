@@ -15,7 +15,7 @@ import { getApiClient, isMockMode } from "@/services/apiClient";
 import { Switch } from "@/components/ui/switch";
 import { CreateWorkflowModal } from "@/components/vt/flows/CreateWorkflowModal";
 import { CommandPalette } from "./CommandPalette";
-import { NAV_ITEMS, NAV_SECTIONS } from "./nav";
+import { NAV_ITEMS, getVisibleNavSections } from "./nav";
 import { NotificationCenterPopover } from "./NotificationCenterPopover";
 import { OrgSwitcherPopover } from "./OrgSwitcherPopover";
 import { EnsurePreferencesProvider, usePreferences } from "./preferences";
@@ -118,8 +118,9 @@ function ShellInner({ children }: { children: ReactNode }) {
 function FloatingSidebar() {
   const { sidebarCollapsed: c, toggleSidebar, reduceTransparency, setReduceTransparency } =
     usePreferences();
-  const { activeOrgId } = useSession();
+  const { activeOrgId, user } = useSession();
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const visibleSections = getVisibleNavSections(user?.platform_role);
 
   const { data: overview } = useQuery({
     queryKey: ["overview", "7d", activeOrgId],
@@ -168,7 +169,7 @@ function FloatingSidebar() {
       <OrgSwitcherPopover collapsed={c} />
 
       <nav className="mt-4 flex flex-1 flex-col gap-4 overflow-y-auto">
-        {NAV_SECTIONS.map((section, sectionIdx) => (
+        {visibleSections.map((section, sectionIdx) => (
           <div key={section.id} className="flex flex-col gap-1">
             {!c ? (
               <p className="px-2.5 pb-0.5 text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text">
@@ -185,6 +186,7 @@ function FloatingSidebar() {
                 <Link
                   key={item.to}
                   to={item.to}
+                  data-testid={`sidebar-nav-${item.to.slice(1)}`}
                   title={c ? (badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label) : undefined}
                   aria-current={active ? "page" : undefined}
                   className={cn(

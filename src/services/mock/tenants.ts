@@ -1,11 +1,34 @@
 import {
   VerticeApiError,
+  type AdminAuditLogEntry,
+  type CreateOrganizationRequest,
+  type DepartmentColorHint,
+  type DepartmentEntity,
+  type GlobalReconciliationSummary,
+  type OrganizationAdminUsageRow,
+  type OrganizationMember,
+  type OrganizationPlan,
+  type OrganizationSegment,
+  type OrganizationStatus,
   type OrganizationSummary,
+  type PlatformAdminDetails,
+  type PlatformOverviewMetrics,
   type PlatformRole,
   type SessionState,
   type SessionUser,
+  type SupportTicketDemo,
+  type UpdateOrganizationAdminRequest,
 } from "@/types/verticeApi";
-import { ROLE_DEMO_META } from "@/lib/tenant";
+import { formatCentsBRL } from "@/lib/format";
+import {
+  ORGANIZATION_PLAN_LABELS,
+  ORGANIZATION_STATUS_LABELS,
+  ROLE_DEMO_META,
+} from "@/lib/tenant";
+import { buildDefaultAiDataForNewOrg } from "./ai";
+import { computeQuotaTotalsForOrg } from "./notificationsAndBilling";
+import type { MockStore } from "./store";
+import { buildSystemRolesForOrg } from "./team";
 
 export const DEFAULT_ORG_ID = "org_atlas_varejo";
 export const PRISMA_ORG_ID = "org_prisma_contabil";
@@ -194,4 +217,579 @@ export function logoutDemoOp(
 ): SessionState {
   session.authenticated = false;
   return resolveSessionState(organizations, session);
+}
+
+/* ── Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15) ────────────── */
+
+const VALID_SEGMENTS = new Set<OrganizationSegment>([
+  "varejo",
+  "contabil",
+  "comercial",
+  "financeiro",
+  "servicos",
+]);
+const VALID_PLANS = new Set<OrganizationPlan>(["starter", "growth", "enterprise"]);
+const VALID_ORG_STATUSES = new Set<OrganizationStatus>(["active", "trial", "suspended"]);
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+interface DefaultDepartmentTemplate {
+  slug: string;
+  name: string;
+  color_hint: DepartmentColorHint;
+}
+
+export const SEGMENT_DEFAULT_DEPARTMENTS: Record<
+  OrganizationSegment,
+  readonly DefaultDepartmentTemplate[]
+> = {
+  varejo: [
+    { slug: "compras", name: "Compras", color_hint: "amber" },
+    { slug: "prevencao_de_perdas", name: "Prevenção de Perdas", color_hint: "terracotta" },
+    { slug: "operacoes", name: "Operações", color_hint: "green" },
+  ],
+  contabil: [
+    { slug: "fiscal", name: "Fiscal", color_hint: "terracotta" },
+    { slug: "contabil", name: "Contábil", color_hint: "amber" },
+    { slug: "folha", name: "Folha", color_hint: "green" },
+  ],
+  comercial: [
+    { slug: "comercial", name: "Comercial", color_hint: "terracotta" },
+    { slug: "pre_vendas", name: "Pré-vendas", color_hint: "amber" },
+    { slug: "sucesso_do_cliente", name: "Sucesso do Cliente", color_hint: "green" },
+  ],
+  financeiro: [
+    { slug: "financeiro", name: "Financeiro", color_hint: "terracotta" },
+    { slug: "controladoria", name: "Controladoria", color_hint: "amber" },
+    { slug: "tesouraria", name: "Tesouraria", color_hint: "green" },
+  ],
+  servicos: [
+    { slug: "operacoes", name: "Operações", color_hint: "green" },
+    { slug: "atendimento", name: "Atendimento", color_hint: "terracotta" },
+    { slug: "faturamento", name: "Faturamento", color_hint: "amber" },
+  ],
+};
+
+function slugifyOrg(raw: string): string {
+  return raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+}
+
+function normalizeCnpj(raw: string): string | null {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length !== 14) return null;
+  return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12, 14)}`;
+}
+
+export function buildSeedSupportTickets(): SupportTicketDemo[] {
+  return [
+    {
+      id: "tkt_901",
+      organization_id: DEFAULT_ORG_ID,
+      organization_name: "Grupo Atlas Varejo",
+      subject: "Timeout no gateway SAP MIRO (run_1040) exigindo verificação de reconciliação",
+      severity: "high",
+      status: "open",
+      created_at: "2026-11-29T11:32:00Z",
+    },
+    {
+      id: "tkt_902",
+      organization_id: PRISMA_ORG_ID,
+      organization_name: "Contabilidade Prisma Ltda.",
+      subject: "Solicitação de habilitação do conector Omie ERP para clientes de BPO contábil",
+      severity: "medium",
+      status: "in_progress",
+      created_at: "2026-11-28T16:15:00Z",
+    },
+    {
+      id: "tkt_903",
+      organization_id: VANGUARDA_ORG_ID,
+      organization_name: "Vanguarda Comercial B2B",
+      subject: "Dúvida sobre renovação de escopos OAuth no WhatsApp Business durante Trial",
+      severity: "low",
+      status: "open",
+      created_at: "2026-11-28T10:40:00Z",
+    },
+    {
+      id: "tkt_904",
+      organization_id: DEFAULT_ORG_ID,
+      organization_name: "Grupo Atlas Varejo",
+      subject: "Revisão de cota mensal de execuções para pico de fechamento de novembro",
+      severity: "medium",
+      status: "resolved",
+      created_at: "2026-11-25T14:05:00Z",
+    },
+  ];
+}
+
+export function buildSeedAdminAuditLogs(): AdminAuditLogEntry[] {
+  return [
+    {
+      id: "aud_seed_001",
+      at: "2026-11-28T18:10:00Z",
+      actor: "Helena Moraes",
+      action_kind: "org_updated",
+      target_label: "Grupo Atlas Varejo",
+      summary: "Orçamento de IA validado em R$ 15.000,00/mês e limite de 25.000 execuções (Enterprise).",
+    },
+    {
+      id: "aud_seed_002",
+      at: "2026-11-27T14:22:00Z",
+      actor: "Helena Moraes",
+      action_kind: "connector_availability_updated",
+      target_label: "SAP S/4HANA",
+      summary: "Conector mantido como Demonstrativo global para tenants Enterprise e Growth.",
+    },
+    {
+      id: "aud_seed_003",
+      at: "2026-11-25T15:00:00Z",
+      actor: "Helena Moraes",
+      action_kind: "ticket_resolved",
+      target_label: "tkt_904 · Grupo Atlas Varejo",
+      summary: "Chamado de revisão de cota concluído com orientação sobre alertas preventivos em 80%.",
+    },
+  ];
+}
+
+function appendAdminAudit(
+  store: MockStore,
+  actionKind: AdminAuditLogEntry["action_kind"],
+  targetLabel: string,
+  summary: string,
+): void {
+  store.admin_audit_logs.unshift({
+    id: `aud_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    at: new Date().toISOString(),
+    actor: store.session.user.name || "Super Admin",
+    action_kind: actionKind,
+    target_label: targetLabel,
+    summary,
+  });
+}
+
+export function getPlatformOverviewOp(store: MockStore): PlatformOverviewMetrics {
+  let active = 0;
+  let trial = 0;
+  let suspended = 0;
+  let totalRuns30d = 0;
+  let totalAiSpendCents = 0;
+
+  for (const org of store.organizations) {
+    if (org.status === "active") active += 1;
+    else if (org.status === "trial") trial += 1;
+    else if (org.status === "suspended") suspended += 1;
+
+    const totals = computeQuotaTotalsForOrg(store, org.id);
+    totalRuns30d += Math.trunc(totals.runsUsed);
+    totalAiSpendCents += Math.trunc(totals.aiSpendCents);
+  }
+
+  const openReconciliationsGlobal = store.external_ops.filter(
+    (op) => op.status === "uncertain",
+  ).length;
+  const openSupportTickets = store.support_tickets.filter(
+    (tkt) => tkt.status !== "resolved",
+  ).length;
+
+  return {
+    total_organizations: store.organizations.length,
+    active_organizations: active,
+    trial_organizations: trial,
+    suspended_organizations: suspended,
+    total_runs_30d: totalRuns30d,
+    total_ai_spend_cents: totalAiSpendCents,
+    open_reconciliations_global: openReconciliationsGlobal,
+    open_support_tickets: openSupportTickets,
+  };
+}
+
+export function getPlatformAdminDetailsOp(store: MockStore): PlatformAdminDetails {
+  const orgNameById = new Map(store.organizations.map((o) => [o.id, o.name]));
+
+  const orgUsage: OrganizationAdminUsageRow[] = store.organizations.map((org) => {
+    const totals = computeQuotaTotalsForOrg(store, org.id);
+    const orgRuns = store.runs.filter((r) => (r.organization_id ?? DEFAULT_ORG_ID) === org.id);
+    const failedRuns = orgRuns.filter(
+      (r) => r.status === "failed" || r.status === "expired" || r.status === "requires_reconciliation",
+    ).length;
+    const totalRuns = orgRuns.length;
+    const errorRateTenths =
+      totalRuns > 0
+        ? Number((BigInt(failedRuns) * 1000n + BigInt(totalRuns) / 2n) / BigInt(totalRuns))
+        : 0;
+    const activeMembers = store.members.filter(
+      (m) => m.organization_id === org.id && m.status === "active",
+    ).length;
+    const activeWorkflows = store.workflows.filter(
+      (w) =>
+        (w.organization_id ?? DEFAULT_ORG_ID) === org.id &&
+        (w.status === "shadow" || w.status === "published"),
+    ).length;
+    const openReconciliations = store.external_ops.filter(
+      (op) => (op.organization_id ?? DEFAULT_ORG_ID) === org.id && op.status === "uncertain",
+    ).length;
+
+    return {
+      organization_id: org.id,
+      runs_30d: Math.trunc(totals.runsUsed),
+      ai_spend_cents: Math.trunc(totals.aiSpendCents),
+      active_members: activeMembers,
+      active_workflows: activeWorkflows,
+      failed_runs: failedRuns,
+      total_runs: totalRuns,
+      error_rate_tenths: errorRateTenths,
+      open_reconciliations: openReconciliations,
+    };
+  });
+
+  // Empresas distintas por conector com ao menos 1 conexão não desconectada
+  const orgSetsByConnector = new Map<string, Set<string>>();
+  for (const conn of store.connections) {
+    if (conn.status === "disconnected") continue;
+    const set = orgSetsByConnector.get(conn.connector_slug) ?? new Set<string>();
+    set.add(conn.organization_id);
+    orgSetsByConnector.set(conn.connector_slug, set);
+  }
+  const connectorActiveOrgs: Record<string, number> = {};
+  for (const [slug, orgSet] of orgSetsByConnector.entries()) {
+    connectorActiveOrgs[slug] = orgSet.size;
+  }
+
+  const openReconciliations: GlobalReconciliationSummary[] = store.external_ops
+    .filter((op) => op.status === "uncertain")
+    .map((op) => {
+      const orgId = op.organization_id ?? DEFAULT_ORG_ID;
+      return {
+        external_op_id: op.id,
+        run_id: op.run_id,
+        organization_id: orgId,
+        organization_name: orgNameById.get(orgId) ?? orgId,
+        workflow_code: op.workflow_code,
+        target_system: op.target_system,
+        operation_label: op.operation_label,
+        amount_cents: op.amount_cents,
+        dispatched_at: op.dispatched_at,
+        failure_reason: op.failure_reason,
+      };
+    })
+    .sort((a, b) => Date.parse(b.dispatched_at) - Date.parse(a.dispatched_at));
+
+  const auditLogs = [...store.admin_audit_logs].sort(
+    (a, b) => Date.parse(b.at) - Date.parse(a.at),
+  );
+
+  return cloneValue({
+    org_usage: orgUsage,
+    connector_active_orgs: connectorActiveOrgs,
+    open_reconciliations: openReconciliations,
+    audit_logs: auditLogs,
+  });
+}
+
+export function createOrganizationOp(
+  store: MockStore,
+  req: CreateOrganizationRequest,
+): OrganizationSummary {
+  const name = req.name.trim();
+  if (name.length < 3) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "Informe a razão social ou nome fantasia da empresa (mínimo 3 caracteres).",
+    );
+  }
+
+  const cleanSlug = slugifyOrg(req.slug.trim() || name);
+  if (cleanSlug.length < 2) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "Informe um identificador (slug) válido para a organização.",
+    );
+  }
+  if (store.organizations.some((o) => o.slug === cleanSlug)) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      `Já existe uma empresa cadastrada com o slug "${cleanSlug}".`,
+    );
+  }
+
+  if (!VALID_SEGMENTS.has(req.segment)) {
+    throw new VerticeApiError("VALIDATION_FAILED", 422, `Segmento inválido: "${String(req.segment)}".`);
+  }
+
+  const formattedCnpj = normalizeCnpj(req.cnpj);
+  if (!formattedCnpj) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "Informe um CNPJ válido com 14 dígitos (ex.: 12.345.678/0001-90).",
+    );
+  }
+
+  if (!VALID_PLANS.has(req.plan)) {
+    throw new VerticeApiError("VALIDATION_FAILED", 422, `Plano inválido: "${String(req.plan)}".`);
+  }
+
+  const adminName = req.admin_name.trim();
+  if (adminName.length < 3) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "Informe o nome completo do administrador inicial (mínimo 3 caracteres).",
+    );
+  }
+
+  const adminEmail = req.admin_email.trim().toLowerCase();
+  if (!EMAIL_RE.test(adminEmail)) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "Informe um e-mail corporativo válido para o administrador inicial.",
+    );
+  }
+
+  if (!Number.isInteger(req.monthly_run_limit) || req.monthly_run_limit <= 0) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "O limite mensal de execuções deve ser um número inteiro maior que zero.",
+    );
+  }
+
+  if (!Number.isInteger(req.monthly_ai_budget_cents) || req.monthly_ai_budget_cents < 0) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "O orçamento mensal de IA deve ser um valor inteiro em centavos >= 0.",
+    );
+  }
+
+  const now = new Date().toISOString();
+  const basePrefix = cleanSlug.replace(/-/g, "_");
+  let orgId = `org_${basePrefix}`;
+  let suffix = 2;
+  while (store.organizations.some((o) => o.id === orgId)) {
+    orgId = `org_${basePrefix}_${suffix}`;
+    suffix += 1;
+  }
+
+  const createdOrg: OrganizationSummary = {
+    id: orgId,
+    slug: cleanSlug,
+    name,
+    segment: req.segment,
+    cnpj: formattedCnpj,
+    status: "active",
+    plan: req.plan,
+    monthly_run_limit: req.monthly_run_limit,
+    monthly_ai_budget_cents: req.monthly_ai_budget_cents,
+    created_at: now,
+  };
+  store.organizations.push(createdOrg);
+
+  // 1. Papéis RBAC de sistema da nova organização
+  const systemRoles = buildSystemRolesForOrg(orgId, basePrefix);
+  store.roles.push(...systemRoles);
+  const orgAdminRole = systemRoles.find((r) => r.base_role === "org_admin")!;
+
+  // 2. Primeiro colaborador `org_admin`
+  const adminMemberId = `mem_${basePrefix}_001`;
+
+  // 3. Departamentos padrão conforme o segmento escolhido
+  const deptTemplates = SEGMENT_DEFAULT_DEPARTMENTS[req.segment];
+  const createdDepartments: DepartmentEntity[] = deptTemplates.map((tpl) => ({
+    id: `dept_${basePrefix}_${tpl.slug}`,
+    organization_id: orgId,
+    slug: tpl.slug,
+    name: tpl.name,
+    color_hint: tpl.color_hint,
+    manager_member_id: adminMemberId,
+  }));
+  store.departments.push(...createdDepartments);
+
+  const adminMember: OrganizationMember = {
+    id: adminMemberId,
+    organization_id: orgId,
+    name: adminName,
+    email: adminEmail,
+    role_id: orgAdminRole.id,
+    role_name: orgAdminRole.name,
+    platform_role: "org_admin",
+    department_ids: createdDepartments.map((d) => d.id),
+    team_ids: [],
+    approval_ceiling_cents: null,
+    delegate_member_id: null,
+    status: "active",
+    mfa_enabled_demo: true,
+    last_active_at: now,
+  };
+  store.members.push(adminMember);
+
+  // 4. Segurança organizacional, provedores BYOK limpos e série de atividade zerada
+  const emailDomain = adminEmail.split("@")[1] ?? `${cleanSlug}.com.br`;
+  store.org_security_settings[orgId] = {
+    organization_id: orgId,
+    sod_enforced_demo: false,
+    mfa_policy: "admins_only",
+    sso_enabled_demo: false,
+    sso_provider: "none",
+    sso_domain: emailDomain,
+    session_timeout_minutes: 480,
+  };
+  store.activity_by_org[orgId] = [];
+
+  const aiSeed = buildDefaultAiDataForNewOrg(orgId, basePrefix, req.monthly_ai_budget_cents);
+  store.ai_providers.push(...aiSeed.providers);
+  store.ai_fallback_policies[orgId] = aiSeed.fallbackPolicy;
+
+  // 5. Disponibilizar imediatamente no seletor de organização da sessão ativa
+  if (!store.session.user.organization_ids.includes(orgId)) {
+    store.session.user.organization_ids.push(orgId);
+  }
+
+  appendAdminAudit(
+    store,
+    "org_created",
+    createdOrg.name,
+    `Nova empresa cadastrada (${ORGANIZATION_PLAN_LABELS[createdOrg.plan]}, ${createdDepartments.length} departamentos padrão, admin ${adminEmail}).`,
+  );
+
+  return cloneValue(createdOrg);
+}
+
+export function updateOrganizationAdminOp(
+  store: MockStore,
+  orgId: string,
+  req: UpdateOrganizationAdminRequest,
+): OrganizationSummary {
+  const org = store.organizations.find((o) => o.id === orgId);
+  if (!org) {
+    throw new VerticeApiError("NOT_FOUND", 404, `Organização "${orgId}" não encontrada.`);
+  }
+
+  if (req.status !== undefined && !VALID_ORG_STATUSES.has(req.status)) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      `Status organizacional inválido: "${String(req.status)}".`,
+    );
+  }
+  if (req.plan !== undefined && !VALID_PLANS.has(req.plan)) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      `Plano inválido: "${String(req.plan)}".`,
+    );
+  }
+  if (
+    req.monthly_run_limit !== undefined &&
+    (!Number.isInteger(req.monthly_run_limit) || req.monthly_run_limit <= 0)
+  ) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "O limite mensal de execuções deve ser um número inteiro maior que zero.",
+    );
+  }
+  if (
+    req.monthly_ai_budget_cents !== undefined &&
+    (!Number.isInteger(req.monthly_ai_budget_cents) || req.monthly_ai_budget_cents < 0)
+  ) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "O orçamento mensal de IA deve ser um valor inteiro em centavos >= 0.",
+    );
+  }
+
+  const prevStatus = org.status;
+  const changes: string[] = [];
+
+  if (req.status !== undefined && req.status !== org.status) {
+    org.status = req.status;
+    changes.push(`status: ${ORGANIZATION_STATUS_LABELS[org.status]}`);
+  }
+  if (req.plan !== undefined && req.plan !== org.plan) {
+    org.plan = req.plan;
+    changes.push(`plano: ${ORGANIZATION_PLAN_LABELS[org.plan]}`);
+  }
+  if (req.monthly_run_limit !== undefined && req.monthly_run_limit !== org.monthly_run_limit) {
+    org.monthly_run_limit = req.monthly_run_limit;
+    changes.push(`limite: ${org.monthly_run_limit.toLocaleString("pt-BR")} execuções/mês`);
+  }
+  if (
+    req.monthly_ai_budget_cents !== undefined &&
+    req.monthly_ai_budget_cents !== org.monthly_ai_budget_cents
+  ) {
+    org.monthly_ai_budget_cents = req.monthly_ai_budget_cents;
+    changes.push(`orçamento IA: ${formatCentsBRL(org.monthly_ai_budget_cents)}`);
+  }
+
+  if (changes.length > 0) {
+    const kind: AdminAuditLogEntry["action_kind"] =
+      req.status === "suspended" && prevStatus !== "suspended"
+        ? "org_suspended"
+        : prevStatus === "suspended" && req.status === "active"
+          ? "org_reactivated"
+          : "org_updated";
+    appendAdminAudit(store, kind, org.name, `Configuração atualizada (${changes.join(" · ")}).`);
+  }
+
+  return cloneValue(org);
+}
+
+export function listGlobalSupportTicketsOp(store: MockStore): SupportTicketDemo[] {
+  const rank: Record<SupportTicketDemo["status"], number> = {
+    open: 0,
+    in_progress: 1,
+    resolved: 2,
+  };
+  const sevRank: Record<SupportTicketDemo["severity"], number> = {
+    high: 0,
+    medium: 1,
+    low: 2,
+  };
+  const sorted = [...store.support_tickets].sort(
+    (a, b) =>
+      rank[a.status] - rank[b.status] ||
+      sevRank[a.severity] - sevRank[b.severity] ||
+      Date.parse(b.created_at) - Date.parse(a.created_at),
+  );
+  return cloneValue(sorted);
+}
+
+export function resolveSupportTicketDemoOp(
+  store: MockStore,
+  ticketId: string,
+  nextStatus: "in_progress" | "resolved" = "resolved",
+): SupportTicketDemo {
+  const ticket = store.support_tickets.find((t) => t.id === ticketId);
+  if (!ticket) {
+    throw new VerticeApiError("NOT_FOUND", 404, `Chamado "${ticketId}" não encontrado.`);
+  }
+  if (nextStatus !== "in_progress" && nextStatus !== "resolved") {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      `Status de chamado inválido: "${String(nextStatus)}".`,
+    );
+  }
+  ticket.status = nextStatus;
+
+  appendAdminAudit(
+    store,
+    nextStatus === "resolved" ? "ticket_resolved" : "ticket_assumed",
+    `${ticket.id} · ${ticket.organization_name}`,
+    nextStatus === "resolved"
+      ? `Chamado resolvido: "${ticket.subject}".`
+      : `Chamado assumido para atendimento: "${ticket.subject}".`,
+  );
+
+  return cloneValue(ticket);
 }

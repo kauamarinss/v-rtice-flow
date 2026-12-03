@@ -43,7 +43,7 @@ import {
 } from "@/lib/integrations";
 import { ORGANIZATION_SEGMENT_LABELS, ORGANIZATION_STATUS_LABELS } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
-import { NAV_ITEMS } from "./nav";
+import { NAV_ITEMS, getVisibleNavItems } from "./nav";
 import { usePreferences } from "./preferences";
 import { useOptionalSession } from "./session";
 import type {
@@ -131,6 +131,7 @@ const NAV_SUBTITLES: Record<(typeof NAV_ITEMS)[number]["to"], string> = {
   "/team": "Colaboradores, departamentos dinâmicos, equipes, RBAC e SoD",
   "/billing": "Consumo de execuções, orçamento de IA, ROI simulado e planos",
   "/settings": "Aparência, segurança, Freeze Windows e prontidão",
+  "/admin": "Console Super Admin multi-tenant, limites, conectores e suporte",
 };
 
 export function CommandPalette({
@@ -230,7 +231,8 @@ export function CommandPalette({
       fn();
     };
 
-    const navItems: PaletteItem[] = NAV_ITEMS.map(
+    const visibleNavItems = getVisibleNavItems(session?.user?.platform_role);
+    const navItems: PaletteItem[] = visibleNavItems.map(
       (item): PaletteItem => ({
         id: `nav-${item.to}`,
         group: "navigation",

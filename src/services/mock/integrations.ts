@@ -1,6 +1,7 @@
 import {
   VerticeApiError,
   type ConnectionUsageLog,
+  type ConnectorAvailability,
   type ConnectorConnection,
   type ConnectorDefinition,
   type CreateConnectionRequest,
@@ -10,6 +11,7 @@ import {
   type VariableEnvironment,
 } from "@/types/verticeApi";
 import { ENV_VAR_KEY_REGEX } from "@/lib/ai";
+import { CONNECTOR_AVAILABILITY_LABELS } from "@/lib/integrations";
 import { CONNECTOR_CATALOG } from "./connectorsCatalog";
 import { clone, getActiveOrgId, type MockStore } from "./store";
 import { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID } from "./tenants";
@@ -484,12 +486,27 @@ export function buildSeedConnections(): {
   return { connections, usageLogs };
 }
 
-function findConnectorOrThrow(slug: string): ConnectorDefinition {
+const VALID_CONNECTOR_AVAILABILITIES = new Set<ConnectorAvailability>([
+  "available_demo",
+  "beta_preview",
+  "planned",
+]);
+
+function applyAvailabilityOverride(
+  def: ConnectorDefinition,
+  store?: MockStore,
+): ConnectorDefinition {
+  const override = store?.connector_availability_overrides?.[def.slug];
+  if (!override) return def;
+  return { ...def, availability: override };
+}
+
+function findConnectorOrThrow(slug: string, store?: MockStore): ConnectorDefinition {
   const found = CONNECTOR_CATALOG.find((c) => c.slug === slug);
   if (!found) {
     throw new VerticeApiError("NOT_FOUND", 404, `Conector "${slug}" não encontrado no catálogo.`);
   }
-  return found;
+  return applyAvailabilityOverride(found, store);
 }
 
 function findOrgConnectionOrThrow(store: MockStore, id: string): ConnectorConnection {
@@ -503,12 +520,44 @@ function findOrgConnectionOrThrow(store: MockStore, id: string): ConnectorConnec
   return found;
 }
 
-export function listConnectorsOp(): ConnectorDefinition[] {
-  return clone([...CONNECTOR_CATALOG]);
+export function listConnectorsOp(store?: MockStore): ConnectorDefinition[] {
+  return clone(CONNECTOR_CATALOG.map((def) => applyAvailabilityOverride(def, store)));
 }
 
-export function getConnectorOp(slug: string): ConnectorDefinition {
-  return clone(findConnectorOrThrow(slug));
+export function getConnectorOp(slug: string, store?: MockStore): ConnectorDefinition {
+  return clone(findConnectorOrThrow(slug, store));
+}
+
+export function updateGlobalConnectorAvailabilityOp(
+  store: MockStore,
+  slug: string,
+  availability: ConnectorAvailability,
+): ConnectorDefinition {
+  if (!VALID_CONNECTOR_AVAILABILITIES.has(availability)) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      `Disponibilidade inválida: "${String(availability)}".`,
+    );
+  }
+  const base = CONNECTOR_CATALOG.find((c) => c.slug === slug);
+  if (!base) {
+    throw new VerticeApiError("NOT_FOUND", 404, `Conector "${slug}" não encontrado no catálogo.`);
+  }
+  const previous = store.connector_availability_overrides[slug] ?? base.availability;
+  store.connector_availability_overrides[slug] = availability;
+
+  const updated = applyAvailabilityOverride(base, store);
+  store.admin_audit_logs.unshift({
+    id: `aud_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    at: new Date().toISOString(),
+    actor: store.session.user.name || "Super Admin",
+    action_kind: "connector_availability_updated",
+    target_label: base.name,
+    summary: `Disponibilidade global alterada de ${CONNECTOR_AVAILABILITY_LABELS[previous]} para ${CONNECTOR_AVAILABILITY_LABELS[availability]}.`,
+  });
+
+  return clone(updated);
 }
 
 export function listConnectionsOp(
@@ -529,7 +578,7 @@ export function createConnectionOp(
   store: MockStore,
   req: CreateConnectionRequest,
 ): ConnectorConnection {
-  const connector = findConnectorOrThrow(req.connector_slug);
+  const connector = findConnectorOrThrow(req.connector_slug, store);
   if (connector.availability === "planned") {
     throw new VerticeApiError(
       "INVALID_STATE",
@@ -599,7 +648,7 @@ export function updateConnectionOp(
   req: UpdateConnectionRequest,
 ): ConnectorConnection {
   const existing = findOrgConnectionOrThrow(store, id);
-  const connector = findConnectorOrThrow(existing.connector_slug);
+  const connector = findConnectorOrThrow(existing.connector_slug, store);
 
   if (req.account_label !== undefined) {
     const trimmed = req.account_label.trim();
@@ -637,7 +686,7 @@ export function updateConnectionOp(
 
 export function testConnectionDemoOp(store: MockStore, id: string): ConnectorConnection {
   const existing = findOrgConnectionOrThrow(store, id);
-  const connector = findConnectorOrThrow(existing.connector_slug);
+  const connector = findConnectorOrThrow(existing.connector_slug, store);
 
   if (existing.status === "disconnected") {
     throw new VerticeApiError(
@@ -667,7 +716,7 @@ export function disconnectConnectionOp(store: MockStore, id: string): ConnectorC
 
 export function reconnectConnectionDemoOp(store: MockStore, id: string): ConnectorConnection {
   const existing = findOrgConnectionOrThrow(store, id);
-  const connector = findConnectorOrThrow(existing.connector_slug);
+  const connector = findConnectorOrThrow(existing.connector_slug, store);
   if (connector.availability === "planned") {
     throw new VerticeApiError(
       "INVALID_STATE",
