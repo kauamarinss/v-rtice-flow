@@ -20,11 +20,15 @@ import type {
   ExternalOp,
   FreezeWindowEntity,
   IVerticeApiClient,
+  InstalledTemplateResult,
   InviteMemberRequest,
   NodeDemoTestResult,
+  NotificationItem,
   OrgSecuritySettings,
   OrganizationMember,
+  OrganizationPlan,
   OrganizationSummary,
+  OrganizationUsageSummary,
   OverviewPeriod,
   PatchDraftRequest,
   PlatformRole,
@@ -41,6 +45,9 @@ import type {
   SessionState,
   StartRunRequest,
   TeamEntity,
+  TemplateItem,
+  TemplateKind,
+  TemplateSegment,
   TransitionWorkflowStatusRequest,
   UpdateAgentRequest,
   UpdateConnectionRequest,
@@ -148,6 +155,14 @@ import {
   upsertRoleOp,
   upsertTeamOp,
 } from "./mock/team";
+import { installTemplateOp, listTemplatesOp } from "./mock/templates";
+import {
+  getOrganizationUsageOp,
+  listNotificationsOp,
+  markAllNotificationsReadOp,
+  markNotificationReadOp,
+  requestPlanChangeDemoOp,
+} from "./mock/notificationsAndBilling";
 
 export { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY };
 
@@ -686,6 +701,55 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     const saved = saveOrgSecuritySettingsOp(store, req);
     this.repo.save(store);
     return saved;
+  }
+
+  /* ── Templates Multi-Segmento, Notificações & Consumo/Plano (LV-14) ────── */
+
+  async listTemplates(kind?: TemplateKind, segment?: TemplateSegment): Promise<TemplateItem[]> {
+    await this.tick();
+    return listTemplatesOp(kind, segment);
+  }
+
+  async installTemplate(templateId: string): Promise<InstalledTemplateResult> {
+    await this.tick();
+    const store = this.repo.load();
+    const installed = installTemplateOp(store, templateId);
+    this.repo.save(store);
+    return installed;
+  }
+
+  async listNotifications(): Promise<NotificationItem[]> {
+    await this.tick();
+    return listNotificationsOp(this.repo.load());
+  }
+
+  async markNotificationRead(id: string): Promise<NotificationItem> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = markNotificationReadOp(store, id);
+    this.repo.save(store);
+    return updated;
+  }
+
+  async markAllNotificationsRead(): Promise<NotificationItem[]> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = markAllNotificationsReadOp(store);
+    this.repo.save(store);
+    return updated;
+  }
+
+  async getOrganizationUsage(): Promise<OrganizationUsageSummary> {
+    await this.tick();
+    return getOrganizationUsageOp(this.repo.load());
+  }
+
+  async requestPlanChangeDemo(newPlan: OrganizationPlan): Promise<OrganizationSummary> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = requestPlanChangeDemoOp(store, newPlan);
+    this.repo.save(store);
+    return updated;
   }
 
   /* ── Visão Executiva & Snapshot ────────────────────────────────────────── */

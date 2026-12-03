@@ -222,3 +222,69 @@ export interface SaveOrgSecuritySettingsRequest {
   sso_domain: string;
   session_timeout_minutes: number;
 }
+
+/* ── Central de Notificações & Painel de Consumo e Plano (Etapa 14 / PROMPT-LV-14) ── */
+
+export type NotificationSeverity = "critical" | "warning" | "info";
+
+export type NotificationKind =
+  | "reconciliation"
+  | "approval_sla"
+  | "quarantine"
+  | "quota_alert"
+  | "system";
+
+export interface NotificationItem {
+  id: string;
+  organization_id: string;
+  severity: NotificationSeverity;
+  kind: NotificationKind;
+  title: string;
+  description: string;
+  target_route: string;
+  read: boolean;
+  created_at: string;
+}
+
+export interface DepartmentUsageBreakdown {
+  department_name: string;
+  runs: number;
+  /** Gasto estimado de IA em centavos inteiros exatos (zero float). */
+  ai_spend_cents: number;
+}
+
+export interface MemberUsageBreakdown {
+  member_name: string;
+  runs_triggered: number;
+  approvals_decided: number;
+  /** Gasto estimado de IA em centavos inteiros exatos (zero float). */
+  ai_spend_cents: number;
+}
+
+export interface InvoiceDemoRecord {
+  id: string;
+  month_label: string;
+  /** Valor demonstrativo da fatura em centavos inteiros exatos (zero float). */
+  amount_cents: number;
+  status: "paid_demo" | "open_demo";
+}
+
+export interface OrganizationUsageSummary {
+  organization_id: string;
+  plan: OrganizationPlan;
+  billing_cycle_label: string;
+  runs_used: number;
+  runs_limit: number;
+  ai_tokens_used: number;
+  /** Gasto estimado de IA no ciclo em centavos inteiros exatos (zero float). */
+  ai_spend_cents: number;
+  /** Orçamento mensal de IA do plano em centavos inteiros exatos (zero float). */
+  ai_budget_cents: number;
+  active_members: number;
+  members_limit: number;
+  active_workflows: number;
+  workflows_limit: number;
+  by_department: DepartmentUsageBreakdown[];
+  by_user: MemberUsageBreakdown[];
+  invoices_demo: InvoiceDemoRecord[];
+}

@@ -2,8 +2,10 @@ import {
   Activity,
   Bot,
   Cpu,
+  CreditCard,
   Inbox,
   KeyRound,
+  LayoutTemplate,
   Plug,
   Settings,
   Users,
@@ -16,10 +18,12 @@ export type NavRoutePath =
   | "/flows"
   | "/runs"
   | "/agents"
+  | "/templates"
   | "/integrations"
   | "/ai-providers"
   | "/variables"
   | "/team"
+  | "/billing"
   | "/settings";
 
 export interface NavItem {
@@ -49,6 +53,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     label: "Construção & Ecossistema",
     items: [
       { to: "/agents", label: "Agentes de IA", icon: Bot },
+      { to: "/templates", label: "Templates", icon: LayoutTemplate },
       { to: "/integrations", label: "Integrações", icon: Plug },
     ],
   },
@@ -59,6 +64,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       { to: "/ai-providers", label: "Provedores de IA", icon: Cpu },
       { to: "/variables", label: "Variáveis e segredos", icon: KeyRound },
       { to: "/team", label: "Equipe e permissões", icon: Users },
+      { to: "/billing", label: "Consumo e plano", icon: CreditCard },
       { to: "/settings", label: "Configurações", icon: Settings },
     ],
   },

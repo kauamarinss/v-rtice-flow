@@ -45,6 +45,8 @@ export interface MockStore {
   members: OrganizationMember[];
   freeze_windows: FreezeWindowEntity[];
   org_security_settings: Record<string, OrgSecuritySettings>;
+  /** IDs de notificações marcadas como lidas por organização (persistido em localStorage). */
+  read_notification_ids_by_org: Record<string, string[]>;
   /** Instante de referência dos dados demonstrativos (ISO). */
   reference_at: string;
   /** Eventos compactos por organização: [minutos desde epoch, departamento 0..3, desfecho 0=sucesso 1=falha 2=intervenção] */
@@ -234,7 +236,9 @@ export class MockStoreRepository {
             !Array.isArray(parsed.members) ||
             !Array.isArray(parsed.freeze_windows) ||
             !parsed.org_security_settings ||
-            typeof parsed.org_security_settings !== "object";
+            typeof parsed.org_security_settings !== "object" ||
+            !parsed.read_notification_ids_by_org ||
+            typeof parsed.read_notification_ids_by_org !== "object";
 
           if (needsHydration) {
             const fresh = createSeedStore();
@@ -266,6 +270,11 @@ export class MockStoreRepository {
                 parsed.org_security_settings && typeof parsed.org_security_settings === "object"
                   ? parsed.org_security_settings
                   : fresh.org_security_settings,
+              read_notification_ids_by_org:
+                parsed.read_notification_ids_by_org &&
+                typeof parsed.read_notification_ids_by_org === "object"
+                  ? parsed.read_notification_ids_by_org
+                  : {},
             };
             window.localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(hydrated));
             return hydrated;

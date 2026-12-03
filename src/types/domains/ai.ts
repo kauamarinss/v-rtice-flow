@@ -256,3 +256,28 @@ export interface UpdateAgentRequest {
   memory_config?: AgentMemoryConfig;
   shared_with?: AgentShareScope;
 }
+
+/* ── Biblioteca Corporativa de Templates Multi-Segmento (Etapa 14 / PROMPT-LV-14) ── */
+
+export type TemplateKind = "workflow" | "agent";
+
+export type TemplateSegment =
+  | "varejo"
+  | "contabil"
+  | "comercial"
+  | "financeiro"
+  | "operacoes";
+
+export interface TemplateItem {
+  id: string;
+  kind: TemplateKind;
+  segment: TemplateSegment;
+  name: string;
+  short_description: string;
+  required_connector_slugs: string[];
+  estimated_setup_minutes: number;
+  deterministic_nodes_count: number;
+  ai_nodes_count: number;
+  highlights: string[];
+  preview_steps: string[];
+}

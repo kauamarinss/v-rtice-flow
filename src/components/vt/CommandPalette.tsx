@@ -13,6 +13,7 @@ import {
   EyeOff,
   FlaskConical,
   KeyRound,
+  LayoutTemplate,
   Link2,
   Lock,
   Network,
@@ -34,6 +35,7 @@ import {
 } from "@/lib/ai";
 import { resolveDepartmentLabel } from "@/lib/format";
 import { MEMBER_STATUS_LABELS } from "@/lib/team";
+import { TEMPLATE_KIND_LABELS, TEMPLATE_SEGMENT_LABELS } from "@/lib/templates";
 import {
   CONNECTOR_AVAILABILITY_LABELS,
   CONNECTOR_CATEGORY_LABELS,
@@ -64,6 +66,7 @@ type PaletteGroupId =
   | "navigation"
   | "workflows"
   | "agents"
+  | "templates"
   | "runs"
   | "ai_providers"
   | "variables"
@@ -121,10 +124,12 @@ const NAV_SUBTITLES: Record<(typeof NAV_ITEMS)[number]["to"], string> = {
   "/flows": "Biblioteca de automações híbridas",
   "/runs": "Histórico operacional e trilha auditável",
   "/agents": "Estúdio de agentes especialistas, coordenadores e playground",
+  "/templates": "Biblioteca multi-segmento de workflows e agentes prontos",
   "/integrations": "Catálogo de conectores e contas conectadas",
   "/ai-providers": "Central BYOK de provedores, modelos e política de fallback",
   "/variables": "Cofre de variáveis compartilhadas e segredos por ambiente",
   "/team": "Colaboradores, departamentos dinâmicos, equipes, RBAC e SoD",
+  "/billing": "Consumo de execuções, orçamento de IA, ROI simulado e planos",
   "/settings": "Aparência, segurança, Freeze Windows e prontidão",
 };
 
@@ -196,6 +201,12 @@ export function CommandPalette({
   const { data: departments = [] } = useQuery({
     queryKey: ["departments", activeOrgId],
     queryFn: () => getApiClient().listDepartments(),
+    enabled: open,
+  });
+
+  const { data: templates = [] } = useQuery({
+    queryKey: ["templates"],
+    queryFn: () => getApiClient().listTemplates(),
     enabled: open,
   });
 
@@ -474,10 +485,29 @@ export function CommandPalette({
       }))
       .filter((it) => matchesTokens(it.keywords, tokens));
 
+    const templateItems: PaletteItem[] = templates
+      .map((tpl): PaletteItem => {
+        const segLabel = TEMPLATE_SEGMENT_LABELS[tpl.segment];
+        const kindLabel = TEMPLATE_KIND_LABELS[tpl.kind];
+        return {
+          id: `template-${tpl.id}`,
+          group: "templates",
+          title: tpl.name,
+          subtitle: `${kindLabel} · ${segLabel} · ~${tpl.estimated_setup_minutes} min`,
+          actionBadge: segLabel,
+          icon: tpl.kind === "agent" ? Bot : LayoutTemplate,
+          keywords: `template biblioteca modelo ${tpl.name} ${tpl.short_description} ${segLabel} ${kindLabel} ${tpl.required_connector_slugs.join(" ")}`,
+          onSelect: () => runAction(() => void navigate({ to: "/templates" })),
+        };
+      })
+      .filter((it) => matchesTokens(it.keywords, tokens))
+      .slice(0, tokens.length === 0 ? 4 : 12);
+
     const allGroups: PaletteGroup[] = [
       { id: "navigation", heading: "Navegação rápida", items: navItems },
       { id: "workflows", heading: "Automações", items: workflowItems },
       { id: "agents", heading: "Agentes de IA", items: agentItems },
+      { id: "templates", heading: "Templates corporativos", items: templateItems },
       { id: "runs", heading: "Execuções", items: runItems },
       { id: "ai_providers", heading: "Provedores de IA (BYOK)", items: aiProviderItems },
       { id: "variables", heading: "Variáveis e segredos", items: variableItems },
@@ -501,6 +531,7 @@ export function CommandPalette({
     variables,
     members,
     departments,
+    templates,
     reduceTransparency,
     setReduceTransparency,
     availableOrganizations,

@@ -1,11 +1,14 @@
 import * as Dialog from "@radix-ui/react-dialog";
+import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowRight,
   Bot,
   Cog,
   FileCheck2,
   FlaskConical,
+  LayoutTemplate,
   MessageSquarePlus,
   PackageCheck,
   Sparkles,
@@ -132,6 +135,7 @@ export function CreateWorkflowModal({
   onOpenChange,
   onCreated,
 }: CreateWorkflowModalProps) {
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const session = useOptionalSession();
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
@@ -255,9 +259,24 @@ export function CreateWorkflowModal({
             {/* Corpo rolável 100% opaco (#FFFFFF) */}
             <div className="flex-1 space-y-5 overflow-y-auto bg-vt-surface px-6 py-5">
               <div>
-                <p className="mb-2.5 text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
-                  Ponto de partida
-                </p>
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
+                    Ponto de partida
+                  </p>
+                  <button
+                    type="button"
+                    data-testid="open-full-templates-library-btn"
+                    onClick={() => {
+                      onOpenChange(false);
+                      void navigate({ to: "/templates" });
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-vt-orange-deep hover:underline"
+                  >
+                    <LayoutTemplate aria-hidden className="size-3.5" />
+                    Ver biblioteca completa de templates
+                    <ArrowRight aria-hidden className="size-3.5" />
+                  </button>
+                </div>
                 <div
                   role="radiogroup"
                   aria-label="Modo de criação da automação"

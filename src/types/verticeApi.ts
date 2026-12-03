@@ -8,10 +8,16 @@ import type {
   CustomRoleEntity,
   DepartmentColorHint,
   DepartmentEntity,
+  DepartmentUsageBreakdown,
   FreezeWindowEntity,
   FreezeWindowScope,
   InviteMemberRequest,
+  InvoiceDemoRecord,
+  MemberUsageBreakdown,
   MfaPolicy,
+  NotificationItem,
+  NotificationKind,
+  NotificationSeverity,
   OrgSecuritySettings,
   OrganizationMember,
   OrganizationMemberStatus,
@@ -19,6 +25,7 @@ import type {
   OrganizationSegment,
   OrganizationStatus,
   OrganizationSummary,
+  OrganizationUsageSummary,
   PermissionKey,
   PlatformRole,
   SaveOrgSecuritySettingsRequest,
@@ -77,6 +84,9 @@ import type {
   AiProviderStatus,
   CreateAgentRequest,
   SaveAiFallbackPolicyRequest,
+  TemplateItem,
+  TemplateKind,
+  TemplateSegment,
   UpdateAgentRequest,
   UpsertAiProviderRequest,
 } from "./domains/ai";
@@ -122,11 +132,17 @@ export type {
   CustomRoleEntity,
   DepartmentColorHint,
   DepartmentEntity,
+  DepartmentUsageBreakdown,
   EnvironmentVariable,
   FreezeWindowEntity,
   FreezeWindowScope,
   InviteMemberRequest,
+  InvoiceDemoRecord,
+  MemberUsageBreakdown,
   MfaPolicy,
+  NotificationItem,
+  NotificationKind,
+  NotificationSeverity,
   OrgSecuritySettings,
   OrganizationMember,
   OrganizationMemberStatus,
@@ -134,6 +150,7 @@ export type {
   OrganizationSegment,
   OrganizationStatus,
   OrganizationSummary,
+  OrganizationUsageSummary,
   PermissionKey,
   PlatformRole,
   SaveAiFallbackPolicyRequest,
@@ -142,6 +159,9 @@ export type {
   SessionUser,
   SsoProvider,
   TeamEntity,
+  TemplateItem,
+  TemplateKind,
+  TemplateSegment,
   UpdateAgentRequest,
   UpdateConnectionRequest,
   UpdateMemberRequest,
@@ -722,6 +742,22 @@ export interface PrototypeSnapshot {
   };
 }
 
+export type InstalledTemplateResult =
+  | {
+      kind: "workflow";
+      template_id: string;
+      created_id: string;
+      target_route: string;
+      workflow: WorkflowDetail;
+    }
+  | {
+      kind: "agent";
+      template_id: string;
+      created_id: string;
+      target_route: string;
+      agent: AgentEntity;
+    };
+
 export interface IVerticeApiClient {
   readonly isMockMode: boolean;
   getSession(): Promise<SessionState>;
@@ -806,6 +842,13 @@ export interface IVerticeApiClient {
   deleteFreezeWindow(id: string): Promise<void>;
   getOrgSecuritySettings(): Promise<OrgSecuritySettings>;
   saveOrgSecuritySettings(req: SaveOrgSecuritySettingsRequest): Promise<OrgSecuritySettings>;
+  listTemplates(kind?: TemplateKind, segment?: TemplateSegment): Promise<TemplateItem[]>;
+  installTemplate(templateId: string): Promise<InstalledTemplateResult>;
+  listNotifications(): Promise<NotificationItem[]>;
+  markNotificationRead(id: string): Promise<NotificationItem>;
+  markAllNotificationsRead(): Promise<NotificationItem[]>;
+  getOrganizationUsage(): Promise<OrganizationUsageSummary>;
+  requestPlanChangeDemo(newPlan: OrganizationPlan): Promise<OrganizationSummary>;
   exportPrototypeSnapshot(): Promise<PrototypeSnapshot>;
   resetPrototypeStore(): Promise<void>;
 }

@@ -16,6 +16,7 @@ import { Switch } from "@/components/ui/switch";
 import { CreateWorkflowModal } from "@/components/vt/flows/CreateWorkflowModal";
 import { CommandPalette } from "./CommandPalette";
 import { NAV_ITEMS, NAV_SECTIONS } from "./nav";
+import { NotificationCenterPopover } from "./NotificationCenterPopover";
 import { OrgSwitcherPopover } from "./OrgSwitcherPopover";
 import { EnsurePreferencesProvider, usePreferences } from "./preferences";
 import { EnsureSessionProvider, useSession } from "./session";
@@ -281,19 +282,22 @@ function FloatingHeader({ onOpenPalette }: { onOpenPalette: () => void }) {
             <FlaskConical aria-hidden className="size-3.5" /> Modo Protótipo (Mocks Locais)
           </span>
         )}
-        <button
-          type="button"
-          onClick={onOpenPalette}
-          data-testid="command-palette-trigger"
-          aria-label="Buscar… (⌘K ou Ctrl+K)"
-          className="ml-auto flex h-9 w-full max-w-[280px] items-center gap-2 rounded-control border border-vt-border bg-vt-surface/70 px-3 text-sm text-vt-muted-text transition-colors hover:bg-vt-surface"
-        >
-          <Search aria-hidden className="size-4" />
-          <span className="flex-1 text-left">Buscar…</span>
-          <kbd className="inline-flex items-center gap-0.5 rounded-md border border-vt-border px-1.5 font-mono text-[11px]">
-            <CommandIcon aria-hidden className="size-3" />K
-          </kbd>
-        </button>
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenPalette}
+            data-testid="command-palette-trigger"
+            aria-label="Buscar… (⌘K ou Ctrl+K)"
+            className="flex h-9 w-[220px] items-center gap-2 rounded-control border border-vt-border bg-vt-surface/70 px-3 text-sm text-vt-muted-text transition-colors hover:bg-vt-surface sm:w-[260px]"
+          >
+            <Search aria-hidden className="size-4 shrink-0" />
+            <span className="flex-1 truncate text-left">Buscar…</span>
+            <kbd className="inline-flex items-center gap-0.5 rounded-md border border-vt-border px-1.5 font-mono text-[11px]">
+              <CommandIcon aria-hidden className="size-3" />K
+            </kbd>
+          </button>
+          <NotificationCenterPopover />
+        </div>
       </header>
     </div>
   );

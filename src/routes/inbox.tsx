@@ -138,7 +138,20 @@ export function OperationsPage() {
           value={<>{formatTenths(o.simulated_hours.value_tenths)} h</>}
           sub={<>Custo IA estimado {formatCentsBRL(o.simulated_hours.ai_cost_cents)}</>}
           spark={o.simulated_hours.spark}
-          foot={<span className="text-vt-muted-text">Estimativa simulada (12 min/execução). Não é economia homologada.</span>}
+          foot={
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-vt-muted-text">
+                Estimativa simulada (12 min/execução). Não é economia homologada.
+              </span>
+              <Link
+                to="/billing"
+                data-testid="inbox-billing-link"
+                className="font-semibold text-vt-orange-deep hover:underline"
+              >
+                Ver consumo e plano →
+              </Link>
+            </div>
+          }
         />
         <MetricCard
           title="Pendências humanas"

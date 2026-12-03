@@ -1501,3 +1501,145 @@ describe("Equipe, Departamentos Dinâmicos, RBAC, SoD, Freeze Windows e Seguran�
     );
   });
 });
+
+describe("Templates Multi-Segmento, Central de Notificações e Consumo/Plano (Etapa 14 / PROMPT-LV-14)", () => {
+  let api: MockVerticeApiClient;
+  beforeEach(() => {
+    api = new MockVerticeApiClient(0);
+    api.resetStore();
+  });
+
+  it("lists 12+ multi-segment templates, filters by kind/segment and installs both workflow and agent templates with reload persistence", async () => {
+    const allTemplates = await api.listTemplates();
+    expect(allTemplates.length).toBeGreaterThanOrEqual(12);
+
+    const segments = new Set(allTemplates.map((t) => t.segment));
+    expect([...segments].sort()).toEqual([
+      "comercial",
+      "contabil",
+      "financeiro",
+      "operacoes",
+      "varejo",
+    ]);
+
+    const contabilWorkflows = await api.listTemplates("workflow", "contabil");
+    expect(contabilWorkflows.length).toBeGreaterThanOrEqual(2);
+    expect(contabilWorkflows.every((t) => t.kind === "workflow" && t.segment === "contabil")).toBe(
+      true,
+    );
+
+    const agentsOnly = await api.listTemplates("agent");
+    expect(agentsOnly.length).toBeGreaterThanOrEqual(3);
+    expect(agentsOnly.every((t) => t.kind === "agent")).toBe(true);
+
+    // Install a contabil workflow template
+    const wfResult = await api.installTemplate("tpl_contabil_triagem_nfe");
+    expect(wfResult.kind).toBe("workflow");
+    if (wfResult.kind === "workflow") {
+      expect(wfResult.workflow.status).toBe("draft_only");
+      expect(wfResult.workflow.name).toContain("Triagem e Extração de NFe/NFS-e");
+      expect(wfResult.workflow.graph.nodes.length).toBeGreaterThanOrEqual(6);
+      expect(wfResult.target_route).toBe(`/flows/${wfResult.workflow.id}`);
+    }
+
+    // Install a comercial agent template
+    const agtResult = await api.installTemplate("tpl_comercial_agente_b2b");
+    expect(agtResult.kind).toBe("agent");
+    if (agtResult.kind === "agent") {
+      expect(agtResult.agent.status).toBe("draft");
+      expect(agtResult.agent.name).toBe("Agente Qualificador B2B");
+      expect(agtResult.target_route).toBe(`/agents/${agtResult.agent.id}`);
+    }
+
+    // Reload persistence (F5)
+    const reloaded = new MockVerticeApiClient(0);
+    const workflowsAfter = await reloaded.listWorkflows();
+    const agentsAfter = await reloaded.listAgents();
+    expect(workflowsAfter.some((w) => w.id === wfResult.created_id)).toBe(true);
+    expect(agentsAfter.some((a) => a.id === agtResult.created_id)).toBe(true);
+
+    // Multi-tenant isolation: switching to Prisma must not leak Atlas installed workflow/agent
+    await reloaded.switchOrganization("org_prisma_contabil");
+    expect((await reloaded.listWorkflows()).some((w) => w.id === wfResult.created_id)).toBe(false);
+    expect((await reloaded.listAgents()).some((a) => a.id === agtResult.created_id)).toBe(false);
+
+    // Unknown template throws 404
+    await expect(api.installTemplate("tpl_inexistente")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+  });
+
+  it("derives dynamic notifications per org, persists single and bulk read states across reload", async () => {
+    const initial = await api.listNotifications();
+    expect(initial.length).toBeGreaterThanOrEqual(4);
+    expect(initial.some((n) => n.kind === "reconciliation" && n.severity === "critical")).toBe(
+      true,
+    );
+    expect(initial.some((n) => n.kind === "approval_sla")).toBe(true);
+    expect(initial.some((n) => n.kind === "quarantine")).toBe(true);
+    expect(initial.some((n) => n.kind === "quota_alert" && n.target_route === "/billing")).toBe(
+      true,
+    );
+    expect(initial.every((n) => n.read === false)).toBe(true);
+
+    // Mark single notification as read
+    const firstId = initial[0]!.id;
+    const marked = await api.markNotificationRead(firstId);
+    expect(marked.read).toBe(true);
+
+    const afterOne = await api.listNotifications();
+    expect(afterOne.find((n) => n.id === firstId)?.read).toBe(true);
+    expect(afterOne.filter((n) => !n.read).length).toBe(initial.length - 1);
+
+    // Survives F5 reload
+    const reloaded = new MockVerticeApiClient(0);
+    expect((await reloaded.listNotifications()).find((n) => n.id === firstId)?.read).toBe(true);
+
+    // Mark all as read
+    const afterAll = await reloaded.markAllNotificationsRead();
+    expect(afterAll.every((n) => n.read === true)).toBe(true);
+
+    const reloadedAgain = new MockVerticeApiClient(0);
+    expect((await reloadedAgain.listNotifications()).every((n) => n.read === true)).toBe(true);
+  });
+
+  it("computes exact integer usage/cost breakdown (zero float) and simulates plan change with quota update across reload", async () => {
+    const usage = await api.getOrganizationUsage();
+    expect(usage.organization_id).toBe("org_atlas_varejo");
+    expect(usage.plan).toBe("enterprise");
+    expect(usage.runs_limit).toBe(25_000);
+    expect(usage.ai_budget_cents).toBe(1_500_000);
+
+    // Exact integer checks (zero float)
+    expect(Number.isInteger(usage.runs_used)).toBe(true);
+    expect(Number.isInteger(usage.ai_tokens_used)).toBe(true);
+    expect(Number.isInteger(usage.ai_spend_cents)).toBe(true);
+    expect(Number.isInteger(usage.ai_budget_cents)).toBe(true);
+
+    // Department & user sums reconcile exactly to org totals
+    const deptRunsSum = usage.by_department.reduce((a, d) => a + d.runs, 0);
+    const deptSpendSum = usage.by_department.reduce((a, d) => a + d.ai_spend_cents, 0);
+    expect(deptRunsSum).toBe(usage.runs_used);
+    expect(deptSpendSum).toBe(usage.ai_spend_cents);
+
+    const userSpendSum = usage.by_user.reduce((a, u) => a + u.ai_spend_cents, 0);
+    expect(userSpendSum).toBe(usage.ai_spend_cents);
+    expect(usage.invoices_demo.length).toBeGreaterThanOrEqual(3);
+    expect(usage.invoices_demo.every((inv) => Number.isInteger(inv.amount_cents))).toBe(true);
+
+    // Simulate plan downgrade to Starter -> updates limits immediately
+    const updatedOrg = await api.requestPlanChangeDemo("starter");
+    expect(updatedOrg.plan).toBe("starter");
+    expect(updatedOrg.monthly_run_limit).toBe(3_000);
+    expect(updatedOrg.monthly_ai_budget_cents).toBe(250_000);
+
+    const reloaded = new MockVerticeApiClient(0);
+    const usageAfter = await reloaded.getOrganizationUsage();
+    expect(usageAfter.plan).toBe("starter");
+    expect(usageAfter.runs_limit).toBe(3_000);
+    expect(usageAfter.ai_budget_cents).toBe(250_000);
+    expect(usageAfter.members_limit).toBe(5);
+    expect(usageAfter.workflows_limit).toBe(5);
+  });
+});

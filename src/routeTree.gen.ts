@@ -11,11 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AiProvidersRouteImport } from './routes/ai-providers'
+import { Route as BillingRouteImport } from './routes/billing'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TeamRouteImport } from './routes/team'
+import { Route as TemplatesRouteImport } from './routes/templates'
 import { Route as VariablesRouteImport } from './routes/variables'
 import { Route as AgentsIndexRouteImport } from './routes/agents.index'
 import { Route as AgentsIdRouteImport } from './routes/agents.$id'
@@ -35,6 +37,11 @@ const IndexRoute = IndexRouteImport.update({
 const AiProvidersRoute = AiProvidersRouteImport.update({
   id: '/ai-providers',
   path: '/ai-providers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BillingRoute = BillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InboxRoute = InboxRouteImport.update({
@@ -60,6 +67,11 @@ const SettingsRoute = SettingsRouteImport.update({
 const TeamRoute = TeamRouteImport.update({
   id: '/team',
   path: '/team',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TemplatesRoute = TemplatesRouteImport.update({
+  id: '/templates',
+  path: '/templates',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VariablesRoute = VariablesRouteImport.update({
@@ -116,11 +128,13 @@ const RunsIdRoute = RunsIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ai-providers': typeof AiProvidersRoute
+  '/billing': typeof BillingRoute
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/team': typeof TeamRoute
+  '/templates': typeof TemplatesRoute
   '/variables': typeof VariablesRoute
   '/agents/$id': typeof AgentsIdRoute
   '/flows/$id': typeof FlowsIdRoute
@@ -135,11 +149,13 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ai-providers': typeof AiProvidersRoute
+  '/billing': typeof BillingRoute
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/team': typeof TeamRoute
+  '/templates': typeof TemplatesRoute
   '/variables': typeof VariablesRoute
   '/agents/$id': typeof AgentsIdRoute
   '/flows/$id': typeof FlowsIdRoute
@@ -155,11 +171,13 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/ai-providers': typeof AiProvidersRoute
+  '/billing': typeof BillingRoute
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/team': typeof TeamRoute
+  '/templates': typeof TemplatesRoute
   '/variables': typeof VariablesRoute
   '/agents/$id': typeof AgentsIdRoute
   '/flows/$id': typeof FlowsIdRoute
@@ -176,11 +194,13 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/ai-providers'
+    | '/billing'
     | '/inbox'
     | '/login'
     | '/reset-password'
     | '/settings'
     | '/team'
+    | '/templates'
     | '/variables'
     | '/agents/$id'
     | '/flows/$id'
@@ -195,11 +215,13 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/ai-providers'
+    | '/billing'
     | '/inbox'
     | '/login'
     | '/reset-password'
     | '/settings'
     | '/team'
+    | '/templates'
     | '/variables'
     | '/agents/$id'
     | '/flows/$id'
@@ -214,11 +236,13 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/ai-providers'
+    | '/billing'
     | '/inbox'
     | '/login'
     | '/reset-password'
     | '/settings'
     | '/team'
+    | '/templates'
     | '/variables'
     | '/agents/$id'
     | '/flows/$id'
@@ -234,11 +258,13 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AiProvidersRoute: typeof AiProvidersRoute
+  BillingRoute: typeof BillingRoute
   InboxRoute: typeof InboxRoute
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SettingsRoute: typeof SettingsRoute
   TeamRoute: typeof TeamRoute
+  TemplatesRoute: typeof TemplatesRoute
   VariablesRoute: typeof VariablesRoute
   AgentsIdRoute: typeof AgentsIdRoute
   FlowsIdRoute: typeof FlowsIdRoute
@@ -265,6 +291,13 @@ declare module '@tanstack/react-router' {
       path: '/ai-providers'
       fullPath: '/ai-providers'
       preLoaderRoute: typeof AiProvidersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/billing': {
+      id: '/billing'
+      path: '/billing'
+      fullPath: '/billing'
+      preLoaderRoute: typeof BillingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inbox': {
@@ -300,6 +333,13 @@ declare module '@tanstack/react-router' {
       path: '/team'
       fullPath: '/team'
       preLoaderRoute: typeof TeamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/templates': {
+      id: '/templates'
+      path: '/templates'
+      fullPath: '/templates'
+      preLoaderRoute: typeof TemplatesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/variables': {
@@ -378,11 +418,13 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AiProvidersRoute: AiProvidersRoute,
+  BillingRoute: BillingRoute,
   InboxRoute: InboxRoute,
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SettingsRoute: SettingsRoute,
   TeamRoute: TeamRoute,
+  TemplatesRoute: TemplatesRoute,
   VariablesRoute: VariablesRoute,
   AgentsIdRoute: AgentsIdRoute,
   FlowsIdRoute: FlowsIdRoute,

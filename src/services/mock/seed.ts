@@ -1870,6 +1870,7 @@ export function createSeedStore(): MockStore {
     members: seededTeam.members,
     freeze_windows: seededTeam.freeze_windows,
     org_security_settings: seededTeam.org_security_settings,
+    read_notification_ids_by_org: {},
     reference_at: DEMO_REFERENCE_AT,
     activity_by_org: {
       [DEFAULT_ORG_ID]: createActivity(DEMO_REFERENCE_AT, 20261129, 1),
