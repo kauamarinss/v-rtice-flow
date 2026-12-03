@@ -9,6 +9,7 @@ import {
   Cog,
   ExternalLink,
   FlaskConical,
+  History,
   Play,
   RefreshCw,
   Rocket,
@@ -33,9 +34,12 @@ import {
   type WorkflowStatus,
 } from "@/types/verticeApi";
 import { HybridGraphCanvas } from "@/components/vt/editor/HybridGraphCanvas";
+import { AccessibleFlowList } from "@/components/vt/editor/AccessibleFlowList";
+import { NodeCatalogDrawer } from "@/components/vt/editor/NodeCatalogDrawer";
 import { NodeInspectorPanel } from "@/components/vt/editor/NodeInspectorPanel";
 import { AssistantPanel } from "@/components/vt/editor/AssistantPanel";
 import { StageTransitionModal } from "@/components/vt/editor/StageTransitionModal";
+import { WorkflowVersionHistoryModal } from "@/components/vt/editor/WorkflowVersionHistoryModal";
 import {
   cloneGraph,
   createNewNodeAndEdge,
@@ -43,6 +47,10 @@ import {
   graphsEqual,
   type AssistantProposal,
 } from "@/components/vt/editor/graphUtils";
+import {
+  createNodeFromCatalogTemplate,
+  type CatalogNodeTemplate,
+} from "@/components/vt/editor/nodeCatalog";
 
 export const Route = createFileRoute("/flows/$id")({
   head: () => ({
@@ -50,12 +58,12 @@ export const Route = createFileRoute("/flows/$id")({
       { title: "Editor de Fluxo Híbrido — Vértice" },
       {
         name: "description",
-        content: "Editor visual de automações híbridas com pré-checagem, simulação e governança.",
+        content: "Editor visual de automações híbridas com catálogo de nós, mapeamento visual de dados, POP e governança.",
       },
       { property: "og:title", content: "Editor de Fluxo Híbrido — Vértice" },
       {
         property: "og:description",
-        content: "Editor visual de automações híbridas com pré-checagem, simulação e governança.",
+        content: "Editor visual de automações híbridas com catálogo de nós, mapeamento visual de dados, POP e governança.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -81,6 +89,31 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
     queryFn: () => getApiClient().getWorkflow(workflowId),
   });
 
+  const { data: connectors = [] } = useQuery({
+    queryKey: ["connectors"],
+    queryFn: () => getApiClient().listConnectors(),
+  });
+
+  const { data: connections = [] } = useQuery({
+    queryKey: ["connections"],
+    queryFn: () => getApiClient().listConnections(),
+  });
+
+  const { data: agents = [] } = useQuery({
+    queryKey: ["agents"],
+    queryFn: () => getApiClient().listAgents(),
+  });
+
+  const { data: aiProviders = [] } = useQuery({
+    queryKey: ["ai-providers"],
+    queryFn: () => getApiClient().listAiProviders(),
+  });
+
+  const { data: variables = [] } = useQuery({
+    queryKey: ["variables"],
+    queryFn: () => getApiClient().listVariables(),
+  });
+
   const [savedSnapshot, setSavedSnapshot] = useState<WorkflowDetail | null>(null);
   const [draftName, setDraftName] = useState("");
   const [draftDescription, setDraftDescription] = useState("");
@@ -89,6 +122,9 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [rightTab, setRightTab] = useState<"inspector" | "assistant">("inspector");
+  const [viewMode, setViewMode] = useState<"canvas" | "list">("canvas");
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [versionsModalOpen, setVersionsModalOpen] = useState(false);
   const [stageModalOpen, setStageModalOpen] = useState(false);
   const [stageError, setStageError] = useState<string | null>(null);
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
@@ -193,7 +229,12 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   const saveDraftMutation = useMutation({
     mutationFn: async () => {
       if (!savedSnapshot) throw new Error("Fluxo ainda não carregado.");
-      const ops = diffWorkflowToPatchOps(savedSnapshot, draftName.trim() || savedSnapshot.name, draftDescription, draftGraph);
+      const ops = diffWorkflowToPatchOps(
+        savedSnapshot,
+        draftName.trim() || savedSnapshot.name,
+        draftDescription,
+        draftGraph,
+      );
       return getApiClient().patchWorkflowDraft(workflowId, {
         expected_revision: baseRevision,
         ops,
@@ -214,6 +255,29 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
         return;
       }
       toast.error(err instanceof Error ? err.message : "Erro ao salvar rascunho.");
+    },
+  });
+
+  const restoreVersionMutation = useMutation({
+    mutationFn: (targetRevision: number) =>
+      getApiClient().restoreWorkflowVersion(workflowId, targetRevision, baseRevision),
+    onSuccess: (updated) => {
+      qc.setQueryData(["workflow", workflowId], updated);
+      void qc.invalidateQueries({ queryKey: ["workflows"] });
+      hydrateFromWorkflow(updated, false);
+      setSelectedNodeId(null);
+      setSimulatedRun(null);
+      setVersionsModalOpen(false);
+      toast.success(`Revisão restaurada como novo rascunho (r${updated.revision}).`);
+    },
+    onError: (err: unknown) => {
+      if (err instanceof VerticeApiError && err.code === "REVISION_CONFLICT") {
+        setVersionsModalOpen(false);
+        setConflictMessage(err.message);
+        toast.error("Conflito de revisão (409 REVISION_CONFLICT) ao restaurar versão.");
+        return;
+      }
+      toast.error(err instanceof Error ? err.message : "Não foi possível restaurar a revisão.");
     },
   });
 
@@ -287,6 +351,19 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
     setSimulatedRun(null);
   };
 
+  const handleSelectCatalogTemplate = (template: CatalogNodeTemplate) => {
+    const { node, edge } = createNodeFromCatalogTemplate(template, draftGraph, selectedNodeId);
+    setDraftGraph((prev) => ({
+      nodes: [...prev.nodes, node],
+      edges: edge ? [...prev.edges, edge] : prev.edges,
+    }));
+    setSelectedNodeId(node.id);
+    setRightTab("inspector");
+    setSimulatedRun(null);
+    setFitRequestKey((k) => k + 1);
+    toast.success(`Etapa "${node.label}" inserida no rascunho.`);
+  };
+
   const handleUpdateNode = (nodeId: string, updater: (prev: GraphNode) => GraphNode) => {
     setDraftGraph((prev) => ({
       ...prev,
@@ -326,9 +403,13 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
     }));
   };
 
-  const handleApplyAssistantProposal = (proposal: AssistantProposal) => {
+  const handleApplyAssistantProposal = (
+    proposal: AssistantProposal,
+    overrideMode?: "replace" | "append",
+  ) => {
+    const effectiveMode = overrideMode ?? proposal.mode;
     setDraftGraph((prev) => {
-      if (proposal.mode === "replace" || prev.nodes.length === 0) {
+      if (effectiveMode === "replace" || prev.nodes.length === 0) {
         return {
           nodes: proposal.nodes,
           edges: proposal.edges,
@@ -409,6 +490,16 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
 
             {/* Ações do topo — único CTA primário #B84A1A é "Alterar estágio / Publicar" */}
             <div className="flex flex-wrap items-center gap-2">
+              <VtButton
+                variant="secondary"
+                size="sm"
+                data-testid="open-versions-modal-btn"
+                onClick={() => setVersionsModalOpen(true)}
+              >
+                <History aria-hidden className="size-4" />
+                Versões & POP (r{baseRevision})
+              </VtButton>
+
               <VtButton
                 variant="secondary"
                 size="sm"
@@ -626,22 +717,45 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
         </OpaqueSurface>
       )}
 
-      {/* 2 & 3. Área Principal: Canvas Híbrido + Painel Lateral 100% Opaco (#FFFFFF, raio 22px) */}
-      <div className="grid grid-cols-1 gap-[18px] xl:grid-cols-[minmax(0,1fr)_368px]">
-        <HybridGraphCanvas
-          graph={draftGraph}
-          selectedNodeId={selectedNodeId}
-          onSelectNode={handleSelectNode}
-          onMoveNode={handleMoveNode}
-          onAddNode={handleAddNode}
-          onToggleAssistant={() =>
-            setRightTab((prev) => (prev === "assistant" ? "inspector" : "assistant"))
-          }
-          assistantOpen={rightTab === "assistant"}
-          simulatedNodeIds={simulatedNodeIds}
-          validationIssues={validationReport?.issues ?? []}
-          fitRequestKey={fitRequestKey}
-        />
+      {/* 2 & 3. Área Principal: Canvas Híbrido (ou Lista acessível) + Painel Lateral 100% Opaco (#FFFFFF, raio 22px) */}
+      <div className="grid grid-cols-1 gap-[18px] xl:grid-cols-[minmax(0,1fr)_384px]">
+        {viewMode === "canvas" ? (
+          <HybridGraphCanvas
+            graph={draftGraph}
+            selectedNodeId={selectedNodeId}
+            onSelectNode={handleSelectNode}
+            onMoveNode={handleMoveNode}
+            onAddNode={handleAddNode}
+            onOpenCatalog={() => setCatalogOpen(true)}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            onToggleAssistant={() =>
+              setRightTab((prev) => (prev === "assistant" ? "inspector" : "assistant"))
+            }
+            assistantOpen={rightTab === "assistant"}
+            connections={connections}
+            connectors={connectors}
+            agents={agents}
+            aiProviders={aiProviders}
+            simulatedNodeIds={simulatedNodeIds}
+            validationIssues={validationReport?.issues ?? []}
+            fitRequestKey={fitRequestKey}
+          />
+        ) : (
+          <AccessibleFlowList
+            graph={draftGraph}
+            selectedNodeId={selectedNodeId}
+            onSelectNode={(id) => handleSelectNode(id)}
+            onOpenCatalog={() => setCatalogOpen(true)}
+            onSwitchToCanvas={() => setViewMode("canvas")}
+            onToggleAssistant={() =>
+              setRightTab((prev) => (prev === "assistant" ? "inspector" : "assistant"))
+            }
+            assistantOpen={rightTab === "assistant"}
+            connections={connections}
+            validationIssues={validationReport?.issues ?? []}
+          />
+        )}
 
         {/* Painel Lateral Direito — 100% Branco Opaco (#FFFFFF, rounded-card 22px, zero blur) */}
         <OpaqueSurface
@@ -662,9 +776,15 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
           <div className="flex-1">
             {rightTab === "inspector" ? (
               <NodeInspectorPanel
+                workflowId={savedSnapshot.id}
                 node={selectedNode}
                 allNodes={draftGraph.nodes}
                 edges={draftGraph.edges}
+                connections={connections}
+                connectors={connectors}
+                agents={agents}
+                aiProviders={aiProviders}
+                variables={variables}
                 onUpdateNode={handleUpdateNode}
                 onRemoveNode={handleRemoveNode}
                 onAddEdge={handleAddEdge}
@@ -677,6 +797,10 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
                   ? { starterPrompt: savedSnapshot.assistant_starter_prompt }
                   : {})}
                 currentGraph={draftGraph}
+                connectors={connectors}
+                connections={connections}
+                agents={agents}
+                providers={aiProviders}
                 onApplyProposal={handleApplyAssistantProposal}
               />
             )}
@@ -708,11 +832,42 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
 
           {savedSnapshot.budget_cap_cents !== null && (
             <p className="vt-num mt-2 text-center text-[11px] text-vt-muted-text">
-              Teto por execução: <span className="font-semibold text-vt-graphite">{formatCentsBRL(savedSnapshot.budget_cap_cents)}</span>
+              Teto por execução:{" "}
+              <span className="font-semibold text-vt-graphite">
+                {formatCentsBRL(savedSnapshot.budget_cap_cents)}
+              </span>
             </p>
           )}
         </OpaqueSurface>
       </div>
+
+      {/* Paleta Categorizada de Nós (100% Opaca #FFFFFF) */}
+      <NodeCatalogDrawer
+        open={catalogOpen}
+        onOpenChange={setCatalogOpen}
+        connections={connections}
+        connectors={connectors}
+        agents={agents}
+        aiProviders={aiProviders}
+        onSelectTemplate={handleSelectCatalogTemplate}
+      />
+
+      {/* Modal 100% Opaco de Histórico de Versões & POP Operacional (Flow-to-SOP) */}
+      <WorkflowVersionHistoryModal
+        open={versionsModalOpen}
+        onOpenChange={setVersionsModalOpen}
+        workflow={savedSnapshot}
+        draftName={draftName}
+        draftDescription={draftDescription}
+        draftGraph={draftGraph}
+        baseRevision={baseRevision}
+        hasUnsavedChanges={hasUnsavedChanges}
+        isRestoring={restoreVersionMutation.isPending}
+        connections={connections}
+        connectors={connectors}
+        agents={agents}
+        onRestoreVersion={(rev) => restoreVersionMutation.mutate(rev)}
+      />
 
       {/* Modal 100% Opaco de Alteração de Estágio / Publicação */}
       <StageTransitionModal

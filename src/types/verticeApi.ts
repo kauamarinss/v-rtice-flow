@@ -144,6 +144,27 @@ export type NodeKind =
   | "action"
   | "terminal";
 
+export type NodeCategory =
+  | "trigger"
+  | "logic"
+  | "data"
+  | "action"
+  | "ai"
+  | "governance";
+
+export interface NodeInputMapping {
+  target_field: string;
+  expression: string;
+  source_node_id?: string;
+}
+
+export interface NodeOutputField {
+  key: string;
+  label: string;
+  type: string;
+  example: string;
+}
+
 /** ISO-8601 UTC string */
 export type IsoDateTime = string;
 
@@ -158,6 +179,17 @@ export interface GraphNode {
   /** Configuração livre serializável em JSON */
   config: Record<string, string | number | boolean | null>;
   position: { x: number; y: number };
+  /** Metadados estruturados v2 do Construtor Visual (PROMPT-LV-12) */
+  category?: NodeCategory;
+  subtype?: string;
+  connection_id?: string | null;
+  connector_slug?: string | null;
+  capability_key?: string | null;
+  agent_id?: string | null;
+  provider_id?: string | null;
+  model_id?: string | null;
+  input_mappings?: NodeInputMapping[];
+  output_schema?: NodeOutputField[];
 }
 
 export interface GraphEdge {
@@ -170,6 +202,28 @@ export interface GraphEdge {
 export interface WorkflowGraph {
   nodes: GraphNode[];
   edges: GraphEdge[];
+}
+
+export interface WorkflowVersionRecord {
+  revision: number;
+  saved_at: IsoDateTime;
+  summary: string;
+  status: WorkflowStatus;
+  graph: WorkflowGraph;
+}
+
+export interface NodeDemoTestResult {
+  workflow_id: string;
+  node_id: string;
+  node_label: string;
+  tested_at: IsoDateTime;
+  /** Duração simulada em milissegundos inteiros (zero float). */
+  duration_ms: number;
+  status: "succeeded" | "warning";
+  resolved_input: Record<string, JsonValue>;
+  output_payload: Record<string, JsonValue>;
+  warnings: string[];
+  simulation_notice: string;
 }
 
 export interface WorkflowSummary {
@@ -202,6 +256,8 @@ export interface WorkflowDetail extends WorkflowSummary {
   currency: "BRL";
   created_from?: WorkflowCreationOrigin;
   assistant_starter_prompt?: string;
+  /** Histórico de revisões salvas para linha do tempo e restauração (LV-12). */
+  versions?: WorkflowVersionRecord[];
 }
 
 export type PatchOp =
@@ -636,6 +692,16 @@ export interface IVerticeApiClient {
   patchWorkflowDraft(id: string, req: PatchDraftRequest): Promise<WorkflowDetail>;
   transitionWorkflowStatus(id: string, req: TransitionWorkflowStatusRequest): Promise<WorkflowDetail>;
   validateWorkflow(id: string, draftGraph?: WorkflowGraph): Promise<ValidationReport>;
+  restoreWorkflowVersion(
+    id: string,
+    revision: number,
+    expectedRevision: number,
+  ): Promise<WorkflowDetail>;
+  testWorkflowNodeDemo(
+    workflowId: string,
+    nodeId: string,
+    draftGraph: WorkflowGraph,
+  ): Promise<NodeDemoTestResult>;
   listRuns(filter?: RunFilter): Promise<RunSummary[]>;
   getRun(id: string): Promise<RunDetail>;
   startRun(req: StartRunRequest): Promise<RunDetail>;

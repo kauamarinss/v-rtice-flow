@@ -17,6 +17,7 @@ import type {
   EnvironmentVariable,
   ExternalOp,
   IVerticeApiClient,
+  NodeDemoTestResult,
   OrganizationSummary,
   OverviewPeriod,
   PatchDraftRequest,
@@ -66,6 +67,8 @@ import {
   getWorkflowOp,
   listWorkflowsOp,
   patchWorkflowDraftOp,
+  restoreWorkflowVersionOp,
+  testWorkflowNodeDemoOp,
   transitionWorkflowStatusOp,
   validateWorkflowOp,
 } from "./mock/workflows";
@@ -234,6 +237,27 @@ export class MockVerticeApiClient implements IVerticeApiClient {
   async validateWorkflow(id: string, draftGraph?: WorkflowGraph): Promise<ValidationReport> {
     await this.tick();
     return validateWorkflowOp(this.repo.load(), id, draftGraph);
+  }
+
+  async restoreWorkflowVersion(
+    id: string,
+    revision: number,
+    expectedRevision: number,
+  ): Promise<WorkflowDetail> {
+    await this.tick();
+    const store = this.repo.load();
+    const restored = restoreWorkflowVersionOp(store, id, revision, expectedRevision);
+    this.repo.save(store);
+    return restored;
+  }
+
+  async testWorkflowNodeDemo(
+    workflowId: string,
+    nodeId: string,
+    draftGraph: WorkflowGraph,
+  ): Promise<NodeDemoTestResult> {
+    await this.tick();
+    return testWorkflowNodeDemoOp(this.repo.load(), workflowId, nodeId, draftGraph);
   }
 
   /* ── Execuções, Aprovações, Quarentena e Reconciliação ─────────────────── */

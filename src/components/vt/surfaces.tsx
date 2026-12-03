@@ -144,6 +144,8 @@ export function GlassPopover({
 export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
+  ariaLabel?: string;
+  title?: string;
   badge?: string | number;
   icon?: LucideIcon;
 }
@@ -210,15 +212,17 @@ export function SegmentedControl<T extends string>({
             role="tab"
             type="button"
             aria-selected={active}
+            aria-label={opt.ariaLabel}
+            title={opt.title ?? opt.ariaLabel ?? opt.label}
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "relative z-10 inline-flex min-h-[34px] items-center justify-center gap-1.5 whitespace-nowrap px-3 py-1 text-[13px] rounded-segment-thumb transition-colors duration-150",
+              "relative z-10 inline-flex min-h-[34px] min-w-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap px-2 py-1 text-[12px] sm:text-[13px] rounded-segment-thumb transition-colors duration-150",
               active ? "font-semibold text-vt-graphite" : "font-medium text-vt-muted-text hover:text-vt-graphite",
             )}
           >
             {Icon && <Icon aria-hidden className="size-3.5 shrink-0" />}
-            <span>{opt.label}</span>
+            <span className="truncate">{opt.label}</span>
             {opt.badge !== undefined && (
               <span
                 className={cn(

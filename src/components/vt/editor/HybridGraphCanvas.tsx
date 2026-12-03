@@ -4,7 +4,10 @@ import {
   Bot,
   CheckCircle2,
   Cog,
+  LayoutGrid,
+  List,
   Maximize2,
+  Plus,
   ShieldAlert,
   Sparkles,
   UserCheck,
@@ -14,8 +17,17 @@ import {
 } from "lucide-react";
 import { GlassChrome } from "@/components/vt/surfaces";
 import { EmptyState } from "@/components/vt/EmptyState";
+import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { cn } from "@/lib/utils";
-import type { GraphNode, ValidationIssue, WorkflowGraph } from "@/types/verticeApi";
+import type {
+  AgentEntity,
+  AiProviderConfig,
+  ConnectorConnection,
+  ConnectorDefinition,
+  GraphNode,
+  ValidationIssue,
+  WorkflowGraph,
+} from "@/types/verticeApi";
 import {
   NODE_HEIGHT,
   NODE_KIND_META,
@@ -23,6 +35,11 @@ import {
   formatEdgeCondition,
   hasQuarantinePort,
 } from "./graphUtils";
+import {
+  NODE_CATEGORY_META,
+  getNodeDependencyWarning,
+  resolveNodeCategory,
+} from "./nodeCatalog";
 
 export interface HybridGraphCanvasProps {
   graph: WorkflowGraph;
@@ -30,8 +47,15 @@ export interface HybridGraphCanvasProps {
   onSelectNode: (nodeId: string | null) => void;
   onMoveNode: (nodeId: string, pos: { x: number; y: number }) => void;
   onAddNode: (kind: "deterministic" | "ai_agent" | "approval") => void;
+  onOpenCatalog: () => void;
+  viewMode: "canvas" | "list";
+  onViewModeChange: (next: "canvas" | "list") => void;
   onToggleAssistant: () => void;
   assistantOpen: boolean;
+  connections?: readonly ConnectorConnection[];
+  connectors?: readonly ConnectorDefinition[];
+  agents?: readonly AgentEntity[];
+  aiProviders?: readonly AiProviderConfig[];
   simulatedNodeIds: readonly string[];
   validationIssues: readonly ValidationIssue[];
   fitRequestKey: number;
@@ -47,8 +71,15 @@ export function HybridGraphCanvas({
   onSelectNode,
   onMoveNode,
   onAddNode,
+  onOpenCatalog,
+  viewMode,
+  onViewModeChange,
   onToggleAssistant,
   assistantOpen,
+  connections = [],
+  connectors = [],
+  agents = [],
+  aiProviders = [],
   simulatedNodeIds,
   validationIssues,
   fitRequestKey,
@@ -217,9 +248,15 @@ export function HybridGraphCanvas({
     >
       {/* Legenda discreta no topo esquerdo do canvas */}
       <div className="pointer-events-none absolute left-4 top-3.5 z-10 flex flex-wrap items-center gap-2 text-[11px] font-medium text-vt-muted-text">
+        <span className="inline-flex items-center gap-1.5 rounded-pill border border-vt-info/25 bg-vt-surface px-2.5 py-1 text-vt-info shadow-vt-xs">
+          Gatilho
+        </span>
         <span className="inline-flex items-center gap-1.5 rounded-pill border border-vt-border-subtle bg-vt-surface px-2.5 py-1 text-vt-graphite shadow-vt-xs">
           <Cog aria-hidden className="size-3 text-vt-muted-text" />
-          Determinística
+          Lógica / Dados
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-pill border border-vt-orange-deep/25 bg-vt-surface px-2.5 py-1 text-vt-orange-deep shadow-vt-xs">
+          Ação / Integração
         </span>
         <span className="inline-flex items-center gap-1.5 rounded-pill border border-vt-ai/25 bg-vt-surface px-2.5 py-1 text-vt-ai shadow-vt-xs">
           <Bot aria-hidden className="size-3" />
@@ -227,7 +264,7 @@ export function HybridGraphCanvas({
         </span>
         <span className="inline-flex items-center gap-1.5 rounded-pill border border-vt-warning/30 bg-vt-surface px-2.5 py-1 text-vt-warning shadow-vt-xs">
           <UserCheck aria-hidden className="size-3" />
-          Aprovação
+          Governança
         </span>
         <span className="inline-flex items-center gap-1.5 rounded-pill border border-dashed border-vt-reconciliation/40 bg-vt-surface px-2.5 py-1 text-vt-reconciliation shadow-vt-xs">
           <ShieldAlert aria-hidden className="size-3" />
@@ -241,7 +278,7 @@ export function HybridGraphCanvas({
             <EmptyState
               icon={Workflow}
               title="Canvas pronto para desenhar"
-              description="Adicione etapas pelo dock flutuante abaixo ou peça ao Assistente Vértice para estruturar o primeiro rascunho no grafo."
+              description="Abra o catálogo (+ Adicionar etapa) no dock abaixo ou peça ao Assistente Vértice para estruturar o primeiro rascunho no grafo."
             />
           </div>
         </div>
@@ -344,13 +381,44 @@ export function HybridGraphCanvas({
           {/* Camada HTML de Nós 100% Opacos (#FFFFFF, raio 12px, zero backdrop-filter) */}
           {graph.nodes.map((node) => {
             const meta = NODE_KIND_META[node.kind];
-            const Icon = meta.icon;
+            const category = resolveNodeCategory(node);
+            const catMeta = NODE_CATEGORY_META[category];
+            const Icon = node.category ? catMeta.icon : meta.icon;
+            const iconBoxClass = node.category ? catMeta.iconBoxClass : meta.iconBoxClass;
+            const pillClass = node.category ? catMeta.pillClass : meta.pillClass;
+            const pillText = node.category ? catMeta.shortLabel : meta.shortLabel;
+            const accentBorderClass = node.category ? catMeta.accentBorderClass : meta.accentBorderClass;
+
             const selected = node.id === selectedNodeId;
             const simOrder = simulatedIndexMap.get(node.id);
             const issue = issueByNodeId.get(node.id);
             const quarantine = hasQuarantinePort(node);
+            const depWarning = getNodeDependencyWarning(node, connections);
             const stepKey =
               typeof node.config["step_key"] === "string" ? node.config["step_key"] : null;
+
+            const boundConn = node.connection_id
+              ? connections.find((c) => c.id === node.connection_id)
+              : undefined;
+            const resolvedConnectorSlug = node.connector_slug ?? boundConn?.connector_slug ?? null;
+            const resolvedConnectorDef = resolvedConnectorSlug
+              ? connectors.find((c) => c.slug === resolvedConnectorSlug)
+              : undefined;
+            const boundAgent = node.agent_id
+              ? agents.find((a) => a.id === node.agent_id)
+              : undefined;
+            const resolvedProviderId = node.provider_id ?? boundAgent?.provider_id ?? null;
+            const resolvedProvider = resolvedProviderId
+              ? aiProviders.find((p) => p.id === resolvedProviderId)
+              : undefined;
+            const nodeBrand: { key: string; name: string } | null = resolvedConnectorSlug
+              ? {
+                  key: resolvedConnectorSlug,
+                  name: resolvedConnectorDef?.name ?? boundConn?.account_label ?? resolvedConnectorSlug,
+                }
+              : resolvedProvider
+                ? { key: resolvedProvider.kind, name: resolvedProvider.display_name }
+                : null;
 
             return (
               <div
@@ -381,7 +449,7 @@ export function HybridGraphCanvas({
                       ? "border-vt-orange-deep ring-2 ring-vt-orange-deep/25 shadow-vt-md"
                       : simOrder
                         ? "border-vt-success ring-2 ring-vt-success/20 shadow-vt-sm"
-                        : cn(meta.accentBorderClass, "hover:border-vt-border-control hover:shadow-vt-sm"),
+                        : cn(accentBorderClass, "hover:border-vt-border-control hover:shadow-vt-sm"),
                   )}
                 >
                   {/* Conector de entrada/saída visual */}
@@ -433,7 +501,7 @@ export function HybridGraphCanvas({
                     <span
                       className={cn(
                         "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-[9px]",
-                        meta.iconBoxClass,
+                        iconBoxClass,
                       )}
                     >
                       <Icon aria-hidden className="size-4" />
@@ -443,13 +511,20 @@ export function HybridGraphCanvas({
                         {node.label}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-1">
+                        {nodeBrand && (
+                          <ProviderLogo
+                            brandKey={nodeBrand.key}
+                            name={nodeBrand.name}
+                            size="xs"
+                          />
+                        )}
                         <span
                           className={cn(
                             "rounded-pill px-1.5 py-0.5 text-[10px] font-semibold leading-none",
-                            meta.pillClass,
+                            pillClass,
                           )}
                         >
-                          {meta.shortLabel}
+                          {pillText}
                         </span>
                         {stepKey && (
                           <code className="rounded bg-vt-surface-subtle px-1.5 py-0.5 font-mono text-[10px] font-medium text-vt-graphite">
@@ -460,6 +535,17 @@ export function HybridGraphCanvas({
                     </div>
                   </div>
                 </button>
+
+                {/* Badge de dependência pendente em ações sem conexão ativa */}
+                {depWarning && (
+                  <div
+                    data-testid={`dep-warning-${node.id}`}
+                    className="mt-1.5 flex items-center gap-1 rounded-[9px] border border-vt-warning/40 bg-vt-warning-bg px-2 py-1 text-[10px] font-semibold text-vt-warning"
+                  >
+                    <AlertTriangle aria-hidden className="size-3 shrink-0" />
+                    <span className="truncate">{depWarning}</span>
+                  </div>
+                )}
 
                 {/* Porta de Quarentena / Exceção lateral — indica isolamento sem travar fluxo principal */}
                 {quarantine && (
@@ -491,11 +577,23 @@ export function HybridGraphCanvas({
         className="absolute bottom-3.5 left-1/2 z-20 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1"
       >
         <DockButton
+          onClick={onOpenCatalog}
+          ariaLabel="Adicionar etapa do catálogo"
+          tone="orange"
+          testId="dock-open-catalog"
+        >
+          <Plus aria-hidden className="size-3.5" />
+          <span>Adicionar etapa</span>
+        </DockButton>
+
+        <span aria-hidden className="mx-0.5 h-5 w-px bg-vt-border" />
+
+        <DockButton
           onClick={() => onAddNode("deterministic")}
           ariaLabel="Adicionar etapa determinística"
         >
           <Cog aria-hidden className="size-3.5 text-vt-muted-text" />
-          <span>+ Etapa determinística</span>
+          <span>+ Determinística</span>
         </DockButton>
 
         <DockButton
@@ -504,7 +602,7 @@ export function HybridGraphCanvas({
           tone="ai"
         >
           <Bot aria-hidden className="size-3.5" />
-          <span>+ Agente de IA</span>
+          <span>+ IA</span>
         </DockButton>
 
         <DockButton
@@ -513,7 +611,30 @@ export function HybridGraphCanvas({
           tone="warning"
         >
           <UserCheck aria-hidden className="size-3.5" />
-          <span>+ Aprovação humana</span>
+          <span>+ Aprovação</span>
+        </DockButton>
+
+        <span aria-hidden className="mx-0.5 h-5 w-px bg-vt-border" />
+
+        {/* Alternador Canvas | Lista acessível */}
+        <DockButton
+          onClick={() => onViewModeChange("canvas")}
+          ariaLabel="Modo Canvas"
+          active={viewMode === "canvas"}
+          testId="view-mode-canvas"
+        >
+          <LayoutGrid aria-hidden className="size-3.5" />
+          <span>Canvas</span>
+        </DockButton>
+
+        <DockButton
+          onClick={() => onViewModeChange("list")}
+          ariaLabel="Modo Lista acessível"
+          active={viewMode === "list"}
+          testId="view-mode-list"
+        >
+          <List aria-hidden className="size-3.5" />
+          <span>Lista acessível</span>
         </DockButton>
 
         <span aria-hidden className="mx-0.5 h-5 w-px bg-vt-border" />
@@ -525,7 +646,7 @@ export function HybridGraphCanvas({
 
         <span
           data-testid="canvas-zoom-level"
-          className="vt-num min-w-[44px] px-1 text-center font-mono text-[11px] font-semibold text-vt-muted-text"
+          className="vt-num min-w-[40px] px-0.5 text-center font-mono text-[11px] font-semibold text-vt-muted-text"
         >
           {zoomPercent}%
         </span>
@@ -537,7 +658,7 @@ export function HybridGraphCanvas({
 
         <DockButton onClick={fitView} ariaLabel="Centralizar" title="Centralizar grafo (Fit)">
           <Maximize2 aria-hidden className="size-3.5" />
-          <span>Centralizar</span>
+          <span className="sr-only">Centralizar</span>
         </DockButton>
 
         <span aria-hidden className="mx-0.5 h-5 w-px bg-vt-border" />
@@ -549,7 +670,7 @@ export function HybridGraphCanvas({
           tone="ai"
         >
           <Sparkles aria-hidden className="size-3.5" />
-          <span>Assistente Vértice</span>
+          <span>Assistente</span>
         </DockButton>
       </GlassChrome>
     </div>
@@ -563,17 +684,20 @@ function DockButton({
   title,
   active = false,
   tone = "neutral",
+  testId,
 }: {
   children: React.ReactNode;
   onClick: () => void;
   ariaLabel: string;
   title?: string;
   active?: boolean;
-  tone?: "neutral" | "ai" | "warning";
+  tone?: "neutral" | "ai" | "warning" | "orange";
+  testId?: string;
 }) {
   return (
     <button
       type="button"
+      data-testid={testId}
       onClick={onClick}
       aria-label={ariaLabel}
       aria-pressed={active || undefined}
@@ -585,11 +709,13 @@ function DockButton({
           ? tone === "ai"
             ? "bg-vt-ai-bg text-vt-ai"
             : "bg-vt-orange-mist text-vt-orange-deep"
-          : tone === "ai"
-            ? "text-vt-ai hover:bg-vt-ai-bg/75"
-            : tone === "warning"
-              ? "text-vt-warning hover:bg-vt-warning-bg/80"
-              : "text-vt-graphite hover:bg-vt-surface-hover",
+          : tone === "orange"
+            ? "bg-vt-orange-mist/80 text-vt-orange-deep hover:bg-vt-orange-mist"
+            : tone === "ai"
+              ? "text-vt-ai hover:bg-vt-ai-bg/75"
+              : tone === "warning"
+                ? "text-vt-warning hover:bg-vt-warning-bg/80"
+                : "text-vt-graphite hover:bg-vt-surface-hover",
       )}
     >
       {children}
