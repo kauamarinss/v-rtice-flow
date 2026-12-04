@@ -1,4 +1,5 @@
 import type {
+  AcceptInviteRequest,
   AddAiProviderKeyRequest,
   AgentEntity,
   AgentPlaygroundMessage,
@@ -24,6 +25,7 @@ import type {
   IVerticeApiClient,
   InstalledTemplateResult,
   InviteMemberRequest,
+  InviteTokenResolution,
   NodeDemoTestResult,
   NotificationItem,
   OrgSecuritySettings,
@@ -80,6 +82,7 @@ import {
   scopeStoreForOrg,
 } from "./mock/store";
 import {
+  acceptInviteDemoOp,
   createOrganizationOp,
   getPlatformAdminDetailsOp,
   getPlatformOverviewOp,
@@ -87,10 +90,12 @@ import {
   listOrganizationsOp,
   loginDemoOp,
   logoutDemoOp,
+  resolveInviteTokenOp,
   resolveSessionState,
   resolveSupportTicketDemoOp,
   switchDemoRoleOp,
   switchOrganizationOp,
+  unlockCeoTestModeOp,
   updateOrganizationAdminOp,
 } from "./mock/tenants";
 import {
@@ -229,6 +234,14 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return next;
   }
 
+  async unlockCeoTestMode(passcode: string): Promise<SessionState> {
+    await this.tick();
+    const store = this.repo.load();
+    const next = unlockCeoTestModeOp(store.organizations, store.session, passcode);
+    this.repo.save(store);
+    return next;
+  }
+
   async loginDemo(email: string): Promise<SessionState> {
     await this.tick();
     const store = this.repo.load();
@@ -241,6 +254,20 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     await this.tick();
     const store = this.repo.load();
     const next = logoutDemoOp(store.organizations, store.session);
+    this.repo.save(store);
+    return next;
+  }
+
+  async resolveInviteToken(token: string): Promise<InviteTokenResolution> {
+    await this.tick();
+    const store = this.repo.load();
+    return resolveInviteTokenOp(store, token);
+  }
+
+  async acceptInviteDemo(token: string, req: AcceptInviteRequest): Promise<SessionState> {
+    await this.tick();
+    const store = this.repo.load();
+    const next = acceptInviteDemoOp(store, token, req);
     this.repo.save(store);
     return next;
   }
@@ -765,7 +792,7 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return updated;
   }
 
-  /* ── Console Super Admin Multi-Tenant (LV-15) ──────────────────────────── */
+  /* ── Painel Executivo Vértice Multi-Tenant (LV-15 / LV-16) ─────────────── */
 
   async getPlatformOverview(): Promise<PlatformOverviewMetrics> {
     await this.tick();

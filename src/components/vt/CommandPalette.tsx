@@ -131,7 +131,7 @@ const NAV_SUBTITLES: Record<(typeof NAV_ITEMS)[number]["to"], string> = {
   "/team": "Colaboradores, departamentos dinâmicos, equipes, RBAC e SoD",
   "/billing": "Consumo de execuções, orçamento de IA, ROI simulado e planos",
   "/settings": "Aparência, segurança, Freeze Windows e prontidão",
-  "/admin": "Console Super Admin multi-tenant, limites, conectores e suporte",
+  "/admin": "Painel Executivo Vértice — empresas clientes, cotas, conectores e suporte",
 };
 
 export function CommandPalette({

@@ -1,10 +1,11 @@
 import {
   VerticeApiError,
+  type AcceptInviteRequest,
   type AdminAuditLogEntry,
   type CreateOrganizationRequest,
-  type DepartmentColorHint,
   type DepartmentEntity,
   type GlobalReconciliationSummary,
+  type InviteTokenResolution,
   type OrganizationAdminUsageRow,
   type OrganizationMember,
   type OrganizationPlan,
@@ -21,21 +22,28 @@ import {
 } from "@/types/verticeApi";
 import { formatCentsBRL } from "@/lib/format";
 import {
+  CEO_DEMO_EMAIL,
+  CEO_DEMO_NAME,
+  CEO_DEMO_PASSCODE,
+  DEFAULT_ORG_ID,
   ORGANIZATION_PLAN_LABELS,
   ORGANIZATION_STATUS_LABELS,
+  PLATFORM_ROLE_LABELS,
+  PRISMA_ORG_ID,
   ROLE_DEMO_META,
+  SEGMENT_DEFAULT_DEPARTMENTS,
+  VANGUARDA_ORG_ID,
 } from "@/lib/tenant";
 import { buildDefaultAiDataForNewOrg } from "./ai";
 import { computeQuotaTotalsForOrg } from "./notificationsAndBilling";
 import type { MockStore } from "./store";
 import { buildSystemRolesForOrg } from "./team";
 
-export const DEFAULT_ORG_ID = "org_atlas_varejo";
-export const PRISMA_ORG_ID = "org_prisma_contabil";
-export const VANGUARDA_ORG_ID = "org_vanguarda_comercial";
+export { DEFAULT_ORG_ID, PRISMA_ORG_ID, SEGMENT_DEFAULT_DEPARTMENTS, VANGUARDA_ORG_ID };
 
 export interface StoredSession {
   authenticated: boolean;
+  ceo_session_unlocked?: boolean;
   user: SessionUser;
 }
 
@@ -84,6 +92,7 @@ export function buildDefaultSession(): StoredSession {
   const preset = ROLE_DEMO_META.org_admin;
   return {
     authenticated: true,
+    ceo_session_unlocked: false,
     user: {
       id: "usr_demo_01",
       name: preset.demoName,
@@ -137,6 +146,10 @@ export function resolveSessionState(
 
   return cloneValue({
     authenticated: session.authenticated,
+    ceo_session_unlocked: Boolean(
+      session.authenticated &&
+        (session.ceo_session_unlocked || session.user.platform_role === "super_admin"),
+    ),
     user: {
       ...session.user,
       active_organization_id: active.id,
@@ -181,6 +194,37 @@ export function switchDemoRoleOp(
   }
   session.user.platform_role = role;
   session.user.approval_ceiling_cents = preset.approvalCeilingCents;
+  if (role === "super_admin") {
+    session.user.name = CEO_DEMO_NAME;
+    session.user.email = CEO_DEMO_EMAIL;
+    session.ceo_session_unlocked = true;
+    session.user.organization_ids = organizations.map((o) => o.id);
+  } else if (session.ceo_session_unlocked) {
+    session.user.name = preset.demoName;
+    session.user.email = preset.demoEmail;
+  }
+  return resolveSessionState(organizations, session);
+}
+
+export function unlockCeoTestModeOp(
+  organizations: OrganizationSummary[],
+  session: StoredSession,
+  passcode: string,
+): SessionState {
+  if (passcode.trim() !== CEO_DEMO_PASSCODE) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      401,
+      `Senha demonstrativa do CEO inválida. Utilize "${CEO_DEMO_PASSCODE}" no ambiente de teste.`,
+    );
+  }
+  session.authenticated = true;
+  session.ceo_session_unlocked = true;
+  session.user.name = CEO_DEMO_NAME;
+  session.user.email = CEO_DEMO_EMAIL;
+  session.user.platform_role = "super_admin";
+  session.user.approval_ceiling_cents = null;
+  session.user.organization_ids = organizations.map((o) => o.id);
   return resolveSessionState(organizations, session);
 }
 
@@ -200,12 +244,21 @@ export function loginDemoOp(
   const matchedRole = findRoleByDemoEmail(trimmed);
   session.authenticated = true;
   session.user.email = trimmed;
-  if (matchedRole) {
+  if (matchedRole === "super_admin") {
+    const preset = ROLE_DEMO_META.super_admin;
+    session.ceo_session_unlocked = true;
+    session.user.platform_role = "super_admin";
+    session.user.name = preset.demoName;
+    session.user.approval_ceiling_cents = preset.approvalCeilingCents;
+    session.user.organization_ids = organizations.map((o) => o.id);
+  } else if (matchedRole) {
     const preset = ROLE_DEMO_META[matchedRole];
+    session.ceo_session_unlocked = false;
     session.user.platform_role = matchedRole;
     session.user.name = preset.demoName;
     session.user.approval_ceiling_cents = preset.approvalCeilingCents;
   } else {
+    session.ceo_session_unlocked = false;
     session.user.name = deriveNameFromEmail(trimmed);
   }
   return resolveSessionState(organizations, session);
@@ -216,10 +269,178 @@ export function logoutDemoOp(
   session: StoredSession,
 ): SessionState {
   session.authenticated = false;
+  session.ceo_session_unlocked = false;
   return resolveSessionState(organizations, session);
 }
 
-/* ── Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15) ────────────── */
+export function resolveInviteTokenOp(store: MockStore, rawToken: string): InviteTokenResolution {
+  const token = rawToken.trim();
+  const lower = token.toLowerCase();
+
+  if (!token) {
+    return { status: "invalid", token: "" };
+  }
+
+  // Tokens de teste documentados para estados expirado e já utilizado
+  if (
+    lower === "expirado" ||
+    lower === "expired" ||
+    lower === "token-expirado" ||
+    lower.includes("expirad") ||
+    lower.includes("expired")
+  ) {
+    return { status: "expired", token };
+  }
+
+  if (
+    lower === "usado" ||
+    lower === "used" ||
+    lower === "token-usado" ||
+    lower === "aceito" ||
+    lower.includes("usado") ||
+    lower.includes("used")
+  ) {
+    return { status: "used", token };
+  }
+
+  // Procura convite real entre os colaboradores cadastrados no store
+  const matchedMember = store.members.find(
+    (m) => m.invite_token && m.invite_token.toLowerCase() === lower,
+  );
+  if (matchedMember) {
+    const org = store.organizations.find((o) => o.id === matchedMember.organization_id);
+    if (matchedMember.status === "active") {
+      return {
+        status: "used",
+        token,
+        ...(org ? { organization_id: org.id, organization_name: org.name, segment: org.segment } : {}),
+        invited_email: matchedMember.email,
+      };
+    }
+    if (matchedMember.status === "disabled") {
+      return {
+        status: "expired",
+        token,
+        ...(org ? { organization_id: org.id, organization_name: org.name, segment: org.segment } : {}),
+        invited_email: matchedMember.email,
+      };
+    }
+    return {
+      status: "valid",
+      token,
+      organization_id: matchedMember.organization_id,
+      organization_name: org?.name ?? "Organização Vértice",
+      segment: org?.segment ?? "varejo",
+      role: matchedMember.platform_role,
+      role_name: matchedMember.role_name || PLATFORM_ROLE_LABELS[matchedMember.platform_role],
+      approval_ceiling_cents: matchedMember.approval_ceiling_cents,
+      invited_name: matchedMember.name,
+      invited_email: matchedMember.email,
+    };
+  }
+
+  // Tokens demonstrativos oficiais documentados para visualização rápida no protótipo
+  const demoPresets: Record<
+    string,
+    { orgId: string; role: PlatformRole; email: string; name: string }
+  > = {
+    "demo-token": {
+      orgId: DEFAULT_ORG_ID,
+      role: "manager",
+      email: "camila.nogueira@atlasvarejo.com.br",
+      name: "Camila Nogueira",
+    },
+    "demo-prisma": {
+      orgId: PRISMA_ORG_ID,
+      role: "manager",
+      email: "patricia.lima@prismacontabil.com.br",
+      name: "Patrícia Lima",
+    },
+    "demo-vanguarda": {
+      orgId: VANGUARDA_ORG_ID,
+      role: "operator",
+      email: "fernanda.rocha@vanguardab2b.com.br",
+      name: "Fernanda Rocha",
+    },
+  };
+
+  const preset = demoPresets[lower];
+  if (preset) {
+    const org = store.organizations.find((o) => o.id === preset.orgId);
+    if (org) {
+      return {
+        status: "valid",
+        token,
+        organization_id: org.id,
+        organization_name: org.name,
+        segment: org.segment,
+        role: preset.role,
+        role_name: PLATFORM_ROLE_LABELS[preset.role],
+        approval_ceiling_cents: ROLE_DEMO_META[preset.role].approvalCeilingCents,
+        invited_name: preset.name,
+        invited_email: preset.email,
+      };
+    }
+  }
+
+  return { status: "invalid", token };
+}
+
+export function acceptInviteDemoOp(
+  store: MockStore,
+  token: string,
+  req: AcceptInviteRequest,
+): SessionState {
+  const resolution = resolveInviteTokenOp(store, token);
+  if (resolution.status !== "valid" || !resolution.organization_id || !resolution.role) {
+    throw new VerticeApiError(
+      "INVALID_STATE",
+      422,
+      resolution.status === "expired"
+        ? "Este convite expirou. Solicite um novo convite ao administrador da organização."
+        : resolution.status === "used"
+          ? "Este convite já foi aceito anteriormente. Faça login com suas credenciais."
+          : "O token de convite informado é inválido ou não foi encontrado.",
+    );
+  }
+
+  const trimmedName = req.name.trim();
+  const trimmedEmail = req.email.trim().toLowerCase();
+  if (trimmedName.length < 3) {
+    throw new VerticeApiError("VALIDATION_FAILED", 422, "Informe seu nome completo (mínimo 3 caracteres).");
+  }
+  if (!EMAIL_RE.test(trimmedEmail)) {
+    throw new VerticeApiError("VALIDATION_FAILED", 422, "Informe um e-mail corporativo válido.");
+  }
+
+  const lower = token.trim().toLowerCase();
+  const matchedMember = store.members.find(
+    (m) => m.invite_token && m.invite_token.toLowerCase() === lower,
+  );
+  if (matchedMember) {
+    matchedMember.status = "active";
+    matchedMember.name = trimmedName;
+    matchedMember.email = trimmedEmail;
+    matchedMember.last_active_at = new Date().toISOString();
+  }
+
+  const orgId = resolution.organization_id;
+  if (!store.session.user.organization_ids.includes(orgId)) {
+    store.session.user.organization_ids.push(orgId);
+  }
+  store.session.authenticated = true;
+  store.session.ceo_session_unlocked = false;
+  store.session.user.active_organization_id = orgId;
+  store.session.user.name = trimmedName;
+  store.session.user.email = trimmedEmail;
+  store.session.user.platform_role = resolution.role;
+  store.session.user.approval_ceiling_cents =
+    resolution.approval_ceiling_cents ?? ROLE_DEMO_META[resolution.role].approvalCeilingCents;
+
+  return resolveSessionState(store.organizations, store.session);
+}
+
+/* ── Painel Executivo Vértice Multi-Tenant (Fundador & CEO · Kauã Marins) ─── */
 
 const VALID_SEGMENTS = new Set<OrganizationSegment>([
   "varejo",
@@ -231,43 +452,6 @@ const VALID_SEGMENTS = new Set<OrganizationSegment>([
 const VALID_PLANS = new Set<OrganizationPlan>(["starter", "growth", "enterprise"]);
 const VALID_ORG_STATUSES = new Set<OrganizationStatus>(["active", "trial", "suspended"]);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-interface DefaultDepartmentTemplate {
-  slug: string;
-  name: string;
-  color_hint: DepartmentColorHint;
-}
-
-export const SEGMENT_DEFAULT_DEPARTMENTS: Record<
-  OrganizationSegment,
-  readonly DefaultDepartmentTemplate[]
-> = {
-  varejo: [
-    { slug: "compras", name: "Compras", color_hint: "amber" },
-    { slug: "prevencao_de_perdas", name: "Prevenção de Perdas", color_hint: "terracotta" },
-    { slug: "operacoes", name: "Operações", color_hint: "green" },
-  ],
-  contabil: [
-    { slug: "fiscal", name: "Fiscal", color_hint: "terracotta" },
-    { slug: "contabil", name: "Contábil", color_hint: "amber" },
-    { slug: "folha", name: "Folha", color_hint: "green" },
-  ],
-  comercial: [
-    { slug: "comercial", name: "Comercial", color_hint: "terracotta" },
-    { slug: "pre_vendas", name: "Pré-vendas", color_hint: "amber" },
-    { slug: "sucesso_do_cliente", name: "Sucesso do Cliente", color_hint: "green" },
-  ],
-  financeiro: [
-    { slug: "financeiro", name: "Financeiro", color_hint: "terracotta" },
-    { slug: "controladoria", name: "Controladoria", color_hint: "amber" },
-    { slug: "tesouraria", name: "Tesouraria", color_hint: "green" },
-  ],
-  servicos: [
-    { slug: "operacoes", name: "Operações", color_hint: "green" },
-    { slug: "atendimento", name: "Atendimento", color_hint: "terracotta" },
-    { slug: "faturamento", name: "Faturamento", color_hint: "amber" },
-  ],
-};
 
 function slugifyOrg(raw: string): string {
   return raw
@@ -331,7 +515,7 @@ export function buildSeedAdminAuditLogs(): AdminAuditLogEntry[] {
     {
       id: "aud_seed_001",
       at: "2026-11-28T18:10:00Z",
-      actor: "Helena Moraes",
+      actor: CEO_DEMO_NAME,
       action_kind: "org_updated",
       target_label: "Grupo Atlas Varejo",
       summary: "Orçamento de IA validado em R$ 15.000,00/mês e limite de 25.000 execuções (Enterprise).",
@@ -339,7 +523,7 @@ export function buildSeedAdminAuditLogs(): AdminAuditLogEntry[] {
     {
       id: "aud_seed_002",
       at: "2026-11-27T14:22:00Z",
-      actor: "Helena Moraes",
+      actor: CEO_DEMO_NAME,
       action_kind: "connector_availability_updated",
       target_label: "SAP S/4HANA",
       summary: "Conector mantido como Demonstrativo global para tenants Enterprise e Growth.",
@@ -347,7 +531,7 @@ export function buildSeedAdminAuditLogs(): AdminAuditLogEntry[] {
     {
       id: "aud_seed_003",
       at: "2026-11-25T15:00:00Z",
-      actor: "Helena Moraes",
+      actor: CEO_DEMO_NAME,
       action_kind: "ticket_resolved",
       target_label: "tkt_904 · Grupo Atlas Varejo",
       summary: "Chamado de revisão de cota concluído com orientação sobre alertas preventivos em 80%.",
@@ -364,7 +548,7 @@ function appendAdminAudit(
   store.admin_audit_logs.unshift({
     id: `aud_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     at: new Date().toISOString(),
-    actor: store.session.user.name || "Super Admin",
+    actor: store.session.user.name || CEO_DEMO_NAME,
     action_kind: actionKind,
     target_label: targetLabel,
     summary,

@@ -12,7 +12,6 @@ import {
   Plug,
   Plus,
   Scale,
-  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AdminOrganizationsTable } from "@/components/vt/admin/AdminOrganizationsTable";
@@ -32,17 +31,17 @@ import type { GlobalReconciliationSummary, OrganizationSummary } from "@/types/v
 export const Route = createFileRoute("/admin")({
   head: () => ({
     meta: [
-      { title: "Console Super Admin — Vértice" },
+      { title: "Painel Executivo Vértice — Vértice" },
       {
         name: "description",
         content:
-          "Gestão multi-tenant de organizações clientes, planos, limites mensais, catálogo global de conectores e monitoramento operacional.",
+          "Gestão executiva multi-tenant de organizações clientes, planos, limites mensais, catálogo global de conectores e monitoramento operacional.",
       },
-      { property: "og:title", content: "Console Super Admin — Vértice" },
+      { property: "og:title", content: "Painel Executivo Vértice — Vértice" },
       {
         property: "og:description",
         content:
-          "Console global da plataforma Vértice para onboarding de empresas clientes, governança de cotas e suporte cross-tenant.",
+          "Painel Executivo da plataforma Vértice para onboarding de empresas clientes, governança de cotas e suporte cross-tenant.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -57,51 +56,42 @@ const nf = new Intl.NumberFormat("pt-BR");
 
 export function SuperAdminPage() {
   const navigate = useNavigate();
-  const { user, activeOrgId, switchOrganization, switchDemoRole, isSwitchingRole } = useSession();
+  const { user, activeOrgId, switchOrganization } = useSession();
   const [activeTab, setActiveTab] = useState<AdminTab>("organizations");
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editingOrg, setEditingOrg] = useState<OrganizationSummary | null>(null);
 
-  const isSuperAdmin = user?.platform_role === "super_admin";
+  const isExecutiveCeo = user?.platform_role === "super_admin";
 
   const { data: overview, isLoading: loadingOverview } = useQuery({
     queryKey: ["admin-overview"],
     queryFn: () => getApiClient().getPlatformOverview(),
-    enabled: isSuperAdmin,
+    enabled: isExecutiveCeo,
   });
 
   const { data: organizations = [] } = useQuery({
     queryKey: ["admin-organizations"],
     queryFn: () => getApiClient().listOrganizations(),
-    enabled: isSuperAdmin,
+    enabled: isExecutiveCeo,
   });
 
   const { data: details } = useQuery({
     queryKey: ["admin-details"],
     queryFn: () => getApiClient().getPlatformAdminDetails(),
-    enabled: isSuperAdmin,
+    enabled: isExecutiveCeo,
   });
 
   const { data: connectors = [] } = useQuery({
     queryKey: ["connectors"],
     queryFn: () => getApiClient().listConnectors(),
-    enabled: isSuperAdmin,
+    enabled: isExecutiveCeo,
   });
 
   const { data: tickets = [] } = useQuery({
     queryKey: ["admin-tickets"],
     queryFn: () => getApiClient().listGlobalSupportTickets(),
-    enabled: isSuperAdmin,
+    enabled: isExecutiveCeo,
   });
-
-  const handleSwitchToSuperAdmin = async () => {
-    try {
-      await switchDemoRole("super_admin");
-      toast.success("Perfil visual alternado para Super Admin (Modo Protótipo).");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Não foi possível alternar o perfil.");
-    }
-  };
 
   const handleAccessEnvironment = async (org: OrganizationSummary) => {
     try {
@@ -124,8 +114,8 @@ export function SuperAdminPage() {
     }
   };
 
-  /* ── Guarda visual de acesso para perfis não-Super Admin ─────────────────── */
-  if (!isSuperAdmin) {
+  /* ── Guarda visual de acesso exclusivo ao Fundador & CEO · Vértice ───────── */
+  if (!isExecutiveCeo) {
     const currentRoleLabel = user
       ? PLATFORM_ROLE_LABELS[user.platform_role]
       : "Admin da Empresa";
@@ -139,12 +129,13 @@ export function SuperAdminPage() {
             </span>
             <div className="space-y-1.5">
               <h1 className="font-brand text-2xl font-bold tracking-h2 text-vt-graphite">
-                Acesso restrito ao Super Admin da plataforma
+                Acesso restrito ao Fundador &amp; CEO · Vértice
               </h1>
               <p className="text-sm leading-relaxed text-vt-muted-text">
-                O Console Super Admin (<span className="font-mono text-xs text-vt-graphite">/admin</span>)
-                gerencia empresas clientes, cotas globais, catálogo de conectores e monitoramento
-                cross-tenant. Seu perfil ativo no momento é{" "}
+                O Painel Executivo Vértice (<span className="font-mono text-xs text-vt-graphite">/admin</span>)
+                é exclusivo da diretoria da plataforma (Kauã Marins) para gerenciar empresas
+                clientes, cotas globais, catálogo de conectores e monitoramento cross-tenant. Seu
+                perfil ativo no momento é{" "}
                 <strong className="font-semibold text-vt-graphite">{currentRoleLabel}</strong>.
               </p>
             </div>
@@ -157,34 +148,22 @@ export function SuperAdminPage() {
             >
               <FlaskConical aria-hidden className="mt-0.5 size-4 shrink-0 text-vt-warning" />
               <p className="leading-relaxed">
-                <strong className="font-semibold">Modo Protótipo (Mocks Locais):</strong> esta
-                guarda é uma simulação visual de perfil no navegador. Em produção, a autorização é
-                validada exclusivamente pelo backend FastAPI.
+                <strong className="font-semibold">Modo Protótipo (Mocks Locais):</strong> perfis de
+                empresas clientes não podem escalar privilégio nesta tela. Em produção, a
+                autorização executiva é validada exclusivamente pelo backend FastAPI.
               </p>
             </div>
           )}
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <VtButton
-              variant="secondary"
+              variant="primary"
               data-testid="admin-restricted-back-inbox"
               onClick={() => void navigate({ to: "/inbox" })}
             >
               <ArrowLeft aria-hidden className="size-4" />
               Voltar à Central de operações
             </VtButton>
-
-            {isMockMode && (
-              <VtButton
-                variant="primary"
-                data-testid="admin-switch-super-admin-btn"
-                disabled={isSwitchingRole}
-                onClick={() => void handleSwitchToSuperAdmin()}
-              >
-                <ShieldCheck aria-hidden className="size-4" />
-                Alternar para Super Admin (Modo Protótipo)
-              </VtButton>
-            )}
           </div>
         </OpaqueSurface>
       </div>
@@ -197,8 +176,8 @@ export function SuperAdminPage() {
   return (
     <div data-testid="super-admin-page" className="space-y-6">
       <PageHeader
-        title="Console Super Admin"
-        description="Gestão global multi-tenant de empresas clientes, limites comerciais, catálogo de conectores e suporte operacional."
+        title="Painel Executivo Vértice"
+        description="Gestão executiva multi-tenant de empresas clientes, limites comerciais, catálogo de conectores e suporte operacional — Kauã Marins (Fundador & CEO · Vértice)."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {isMockMode && (
@@ -297,7 +276,7 @@ export function SuperAdminPage() {
 
       {/* 4 Abas internas em SegmentedControl */}
       <SegmentedControl<AdminTab>
-        ariaLabel="Seções do Console Super Admin"
+        ariaLabel="Seções do Painel Executivo Vértice"
         value={activeTab}
         onChange={setActiveTab}
         className="w-full max-w-[820px]"

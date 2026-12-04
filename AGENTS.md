@@ -30,7 +30,9 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Data access goes only through `IVerticeApiClient` (`src/types/verticeApi.ts`); `getApiClient()` returns `MockVerticeApiClient` (localStorage) while mock mode is on — keeps the UI swappable for the future FastAPI backend.
+- Este arquivo (`AGENTS.md`) é a **única fonte de instruções de engenharia** do repositório para o fluxo de desenvolvimento no **Antigravity**.
+- Data access goes **strictly** through `IVerticeApiClient` (`src/types/verticeApi.ts`); `getApiClient()` (`src/services/apiClient.ts`) lazy-loads `MockVerticeApiClient` via dynamic `import()` while mock mode is on — keeps the initial bundle lean and the UI swappable for the future FastAPI backend.
+- **PROIBIDO importar `src/services/mock/*` ou `src/services/mockVerticeApiClient` em `src/routes/*` ou `src/components/*`.** Constantes compartilhadas de domínio (IDs padrão, departamentos por segmento, chaves de storage, rótulos de papéis/planos) vivem exclusivamente em `src/lib/*`.
 - Design tokens live in `src/styles/tokens.css` inside `@layer base`, mapped to Tailwind in `src/styles.css` `@theme inline` — unlayered globals would override utilities.
 - Glass classes (`vt-glass-*`) only on nav/header/toolbar/popovers; data surfaces use `OpaqueSurface` — per the project's visual constitution.
 - Never hand-write `-webkit-backdrop-filter` next to the standard property — the production CSS build drops the standard one.
@@ -45,8 +47,8 @@ Você está construindo o frontend web da **Vértice** (`Vértice Flow`), plataf
 Inspire-se na clareza óptica, fluidez cinética, hierarquia espacial, raios concêntricos e acabamento artesanal do macOS e iPadOS da Apple — adaptados para conforto corporativo em jornadas de 8h+, mantendo identidade 100% própria da Vértice (NÃO copie ícones proprietários do iOS, NÃO use azul `#007AFF` como cor primária, NÃO use SF Pro/SF Symbols e NÃO crie modo escuro).
 
 ### A. Logotipos Institucionais e Uso Controlado do Laranja (~65% branco, ~20% neutros claros, ~10% grafite, ~5% laranja)
-- Use exclusivamente os SVGs institucionais em `/brand/vertice-horizontal-fundo-claro.svg` (sidebar expandida `240px`) e `/brand/vertice-simbolo-fundo-claro.svg` (sidebar recolhida `68px`), compostos pelos dois vértices concêntricos e ponto `#C65A2D`, sem distorção, sem reconstrução em HTML e sem slogans.
-- O ícone quadrado laranja (`vertice-icone-plano.png`) é estritamente restrito a redes sociais e PROIBIDO na interface web. Jamais tinja ícones ou componentes indiscriminadamente de laranja.
+- Use exclusivamente os SVGs institucionais em `/brand/vertice-horizontal-fundo-claro.svg` (sidebar expandida `256px` e telas de autenticação) e `/brand/vertice-simbolo-fundo-claro.svg` (sidebar recolhida `68px`), compostos pelos dois vértices concêntricos e ponto `#C65A2D`, sem distorção, sem reconstrução em HTML e sem slogans.
+- O ícone quadrado laranja (`app-icon.svg` / `vertice-icone-plano.png`) é estritamente restrito a redes sociais/app store e PROIBIDO na interface web. Jamais tinja ícones ou componentes indiscriminadamente de laranja.
 - `#B84A1A` (`--vt-color-orange-deep`, hover `#9D3E14`, active `#873511`): CTA primário com texto branco (`5,21:1` AA) e sutil luz interna superior, indicador ativo e anel de foco duplo suave (`2px #B84A1A` + halo `4px rgba(184,74,26,0.22)`). Máximo 1 CTA primário dominante por seção.
 - `#C65A2D` (`--vt-color-orange`): ponto do logo e série primária de gráficos (nunca texto pequeno sobre branco).
 - `#F9EDE5` (`--vt-color-orange-mist`): seleção ativa e preenchimento suave de área em gráficos.
@@ -54,14 +56,14 @@ Inspire-se na clareza óptica, fluidez cinética, hierarquia espacial, raios con
 
 ### B. Separação Estrita de Materiais: Dados Opacos vs. Liquid Glass Seletivo
 1. **Superfícies Operacionais 100% OPACAS (`.vt-surface-opaque` — `#FFFFFF` sobre canvas `#F5F5F3`):**
-   - Tabelas (`DataTable`), formulários, documentos, prévias de aprovação em lote, cards de KPI (`MetricCard`), gráficos (`ChartCard`), painel do Assistente e nós do grafo (`GraphNode`) DEVEM permanecer 100% opacos com borda sutil `1px solid rgba(34,35,33,0.07)` e sombra difusa `--vt-shadow-xs`. Jamais aplique vidro fosco atrás de tabelas, números financeiros ou formulários.
+   - Tabelas (`DataTable`), formulários, documentos, prévias de aprovação em lote, cards de KPI (`MetricCard`), gráficos (`ChartCard`), painel do Assistente, drawers/modais e nós do grafo (`GraphNode`) DEVEM permanecer 100% opacos com borda sutil `1px solid rgba(34,35,33,0.07)` e sombra difusa `--vt-shadow-xs`. Jamais aplique vidro fosco atrás de tabelas, números financeiros ou formulários.
 2. **Camadas Flutuantes em *Liquid Glass* Seletivo (`.vt-glass-nav`, `.vt-glass-toolbar`, `.vt-glass-popover`):**
    - Vidro fosco (`rgba(252,252,251,0.76)` a `rgba(255,255,255,0.86)` + `backdrop-filter: blur(20px–24px) saturate(180%)` + borda externa `rgba(34,35,33,0.08)` + brilho especular interno superior `inset 0 1px 0 rgba(255,255,255,0.88)`) é **ESTRITAMENTE RESTRITO** a: Sidebar flutuante, Header sticky (`60px`), Dock flutuante de ferramentas do canvas, menus dropdown, `CommandPalette (⌘K)`, popovers e scrims leves de modal (`blur(6px)`).
    - Máximo de 2 camadas `backdrop-filter` simultâneas; zero blur em listas longas ou nós do grafo.
    - Suporte obrigatório a `@media (prefers-reduced-transparency: reduce)` e ao toggle `"Reduzir transparência"` (`.vt-reduce-transparency`) convertendo todo `.vt-glass-*` em `#FFFFFF`/`#FCFCFB` sólido.
 
 ### C. Tipografia, Geometria Concêntrica, Evolução Sistemática e Estados Semânticos
-- **Evolução por primitivos:** centralize ajustes em `src/styles/tokens.css`, `tailwind.config.ts` e `src/components/vt/*` (`OpaqueSurface`, `GlassChrome`, `VtButton`, `SegmentedControl`, `StatusBadge`), evitando overrides isolados por tela.
+- **Evolução por primitivos:** centralize ajustes em `src/styles/tokens.css`, `src/styles.css` e `src/components/vt/*` (`OpaqueSurface`, `GlassPopover`, `VtButton`, `SegmentedControl`, `StatusBadge`, `ProviderLogo`), evitando overrides isolados por tela.
 - **Fontes:** `Manrope` (`600–700`, tracking `-0.022em` em `H1`), `Inter` (`400–600`, `font-variant-numeric: tabular-nums` / `.vt-num` obrigatório em KPIs, moedas e tabelas em `pt-BR`) e `JetBrains Mono` (IDs, chaves NFe, SHA-256, JSON).
 - **Raios concêntricos:** Shell `26px`, Gráficos/Modais `24px`, Cards/Tabelas/Assistente `22px` (filhos internos `14px`), Toolbars/Popovers `16px` (`padding 4px` + botões `12px`), Botões/Inputs (`40px`) e `GraphNode` (`208×76px`) `12px`, `SegmentedControl` `12px` com `padding 3px` e thumb branco deslizante de `9px`.
 - **Cinética e acessibilidade:** curva fluida `cubic-bezier(0.22, 1, 0.36, 1)`, feedback tátil `active:scale-[0.985]`, respeito a `@media (prefers-reduced-motion: reduce)` e foco de teclado visível em todos os controles (inclusive `SegmentedControl`).
@@ -75,10 +77,49 @@ Inspire-se na clareza óptica, fluidez cinética, hierarquia espacial, raios con
   - Rascunho (`#62645F` / `#EFEFEC`)
   - Modo sombra (`#245A8D` / `#EAF3FA` com contorno tracejado)
 
-## 2. Regras de Contratos FastAPI, Precisão e Honestidade de Simulação (`UI-HONESTY-01`)
-- **Rotas fixas:** mantenha exclusivamente as 6 rotas aprovadas (`/inbox`, `/flows`, `/flows/:id`, `/runs`, `/runs/:id`, `/settings`). Rótulos oficiais da navegação: `/inbox` = **Central de operações**, `/flows` = **Automações**, `/runs` = **Execuções**, `/settings` = **Configurações**.
-- **Camada de serviço única:** toda leitura e mutação deve passar pela interface tipada `IVerticeApiClient` (`VITE_USE_MOCK_API=true` por padrão), com persistência no `MockVerticeApiClient` em `localStorage` sob a chave `vertice_mock_store_v2_1_1` para que mutações reflitam em todas as telas e sobrevivam a reload (`F5`).
-- **Aritmética exata e tipagem estrita:** **PROIBIDO `float`** para cálculos monetários ou quantidades fiscais (use centavos inteiros ou strings decimais exatas). Elimine `any` explícito ou implícito.
+## 2. Arquitetura Real de Rotas (19 Rotas Navegáveis)
+Mantenha todas as **19 rotas oficiais** da plataforma organizadas por grupo de navegação e escopo de autenticação (`/` redireciona para `/inbox`):
+
+| Grupo | Rota | Rótulo / Função |
+| --- | --- | --- |
+| **Operação** | `/inbox` | **Central de operações** — KPIs, saúde operacional e fila humana unificada |
+| **Operação** | `/flows` | **Automações** — biblioteca híbrida, filtros por departamento e criação assistida |
+| **Operação** | `/flows/$id` | **Editor Visual de Fluxo Híbrido** — canvas, catálogo de nós, Data Mapper I/O, POP e simulação |
+| **Operação** | `/runs` | **Execuções** — histórico consolidado, filtros e pendências operacionais |
+| **Operação** | `/runs/$id` | **Detalhe da Execução** — linha do tempo por etapa, inspetor de payload e exportação auditável |
+| **Construção & Ecossistema** | `/agents` | **Agentes de IA** — diretório de especialistas e coordenadores multi-agente |
+| **Construção & Ecossistema** | `/agents/$id` | **Estúdio do Agente** — instruções, modelo BYOK, ferramentas, memória, versões e Playground |
+| **Construção & Ecossistema** | `/templates` | **Templates** — hub multi-segmento com prévia de conectores e instalação em 1 clique |
+| **Construção & Ecossistema** | `/integrations` | **Integrações** — catálogo extensível de conectores e contas conectadas |
+| **Construção & Ecossistema** | `/integrations/$slug` | **Detalhe da Integração** — contas multi-tenant, capacidades e uso derivado dos grafos/agentes |
+| **Organização & Governança** | `/ai-providers` | **Provedores de IA** — central BYOK, chaves mascaradas, fallback e orçamento unificado |
+| **Organização & Governança** | `/variables` | **Variáveis e segredos** — cofre por ambiente (`all`, `production`, `shadow`, `draft`) |
+| **Organização & Governança** | `/team` | **Equipe e permissões** — colaboradores, departamentos dinâmicos, equipes, RBAC e SoD |
+| **Organização & Governança** | `/billing` | **Consumo e plano** — cotas do ciclo, ROI simulado e comparação comercial |
+| **Organização & Governança** | `/settings` | **Configurações** — acessibilidade visual, MFA/SSO, Freeze Windows, backup e prontidão |
+| **Plataforma Vértice** | `/admin` | **Painel Executivo Vértice** — exclusivo do Fundador & CEO (Kauã Marins) |
+| **Acesso Público** | `/login` | **Entrar** — autenticação corporativa e portal de acesso de teste CEO |
+| **Acesso Público** | `/reset-password` | **Redefinir senha** — etapas 1 (solicitação) e 2 (nova senha com validação de força) |
+| **Acesso Público** | `/invite/$token` | **Aceitar convite** — validação de token (`valid`, `invalid`, `expired`, `used`) e onboarding |
+
+## 3. Hierarquia Executiva (Fundador & CEO · Kauã Marins) e Modelo Comercial Unitário
+- **Hierarquia oficial da plataforma:**
+  - O dono único da plataforma é **Kauã Marins** (`kaua.marins@vertice.ai`), **Fundador & CEO · Vértice** (badge curto: `CEO · Vértice`; valor interno retrocompatível `PlatformRole = "super_admin"`). Jamais exiba os rótulos legados `"Super Admin"` ou `"Console Super Admin"` na interface visível.
+  - O acesso ao **Painel Executivo Vértice** (`/admin`, grupo da sidebar **Plataforma Vértice**) é restrito exclusivamente ao Fundador & CEO.
+  - **Proibição de personificação e escalonamento para clientes:** usuários de empresas clientes (`org_admin` — Admin da Empresa, `manager` — Gestor, `operator` — Operador) **nunca** podem alternar livremente para contas de outros funcionários nem escalar para CEO em `/admin`.
+  - **Modo de avaliação multi-perfil (ambiente de teste):** apenas mediante autenticação com a senha demonstrativa do CEO Kauã Marins (`vertice-ceo`, restrita ao modo protótipo) libera-se o switcher de visualização de perfis/empresas para testar a plataforma e retornar ao Painel Executivo em 1 clique.
+- **Modelo comercial unitário / multi-tenant:**
+  - Estrutura comercial oficial baseada em **Agente ativo + Fluxo ativo + Créditos + Setup**, com **plataforma e usuários sem custo adicional** (todos os valores, tetos e créditos calculados em inteiros exatos / centavos inteiros, nunca `float`).
+  - Planos e cotas operacionais em `src/lib/billing.ts` (`starter`, `growth`, `enterprise`) mantêm compatibilidade estrutural enquanto o consumo de execuções, orçamento de IA, assentos e automações é expresso em inteiros exatos / centavos inteiros.
+  - Orçamento e gasto de IA de cada organização possuem **fonte única de verdade** sincronizada entre `/ai-providers`, `/billing` e `/admin`.
+  - Teto padrão de alçada financeira unificado em centavos inteiros (`DEFAULT_RBAC_CEILING_CENTS` e `ROLE_DEMO_META`): **Admin da Empresa / CEO** = Ilimitada (`null`), **Gestor** = R$ 250.000,00 (`25_000_000`), **Operador** = R$ 10.000,00 (`1_000_000`).
+
+## 4. Regras de Contratos FastAPI, Precisão e Honestidade de Simulação (`UI-HONESTY-01`)
+- **Camada de serviço única:** toda leitura e mutação deve passar exclusivamente pela interface tipada `IVerticeApiClient` (`VITE_USE_MOCK_API=true` por padrão), com carregamento lazy do `MockVerticeApiClient` em `src/services/apiClient.ts` e persistência em `localStorage` sob `MOCK_STORE_KEY` (`vertice_mock_store_v2_2_0`, com migração segura da chave legada `vertice_mock_store_v2_1_1`).
+- **Aritmética exata e tipagem estrita:** **PROIBIDO `float`** para cálculos monetários, porcentagens financeiras ou quantidades fiscais (use centavos inteiros, `BigInt` ou strings decimais exatas). **Zero `any`** explícito ou implícito.
+- **Proteção de sessão e rascunhos:**
+  - Logout (`logoutDemo`) persiste `authenticated: false` e o guarda de autenticação redireciona rotas privadas para `/login?redirect=<rota>`.
+  - Editores com estado mutável (`/flows/$id`, `/agents/$id`) bloqueiam saída acidental com alterações não salvas (`useBlocker` + `beforeunload`) e desabilitam salvamento quando não há alterações (`!hasUnsavedChanges`).
 - **Enums canônicos obrigatórios:**
   - `WorkflowStatus`: `'draft_only' | 'shadow' | 'published' | 'archived'`
   - `RunMode`: `'simulation' | 'shadow' | 'production'`
@@ -90,9 +131,22 @@ Inspire-se na clareza óptica, fluidez cinética, hierarquia espacial, raios con
   - Controle otimista de rascunho sempre pelo campo **`expected_revision`** (retornando conflito estruturado `409 REVISION_CONFLICT` se divergir).
   - `AUTO-01` (Auditoria 3-Way Match) deve conter sempre as **3 fontes reais** (`parse_nfe`, `fetch_po`, `fetch_receipt`) e as **4 ramificações terminais** (match limpo, liberação aprovada, rejeição/glosa e SLA expirado).
   - `Modo sombra` (`shadow`) bloqueia fisicamente escritas externas; apenas execuções em `production` podem gerar `requires_reconciliation`, e reconciliação nunca pode ter retry cego.
+  - O uso de conexões (`usage_workflow_ids` e `listConnectionUsage`) deve derivar dinamicamente dos nós (`connection_id`/`connector_slug`) nos grafos e dos vínculos reais de ferramentas nos agentes da organização ativa.
 - **Honestidade Estrita (`UI-HONESTY-01`):** enquanto `isMockMode === true`, NUNCA apresente segurança, governança, criptografia ou execução externa como homologadas pelo servidor. Rotule explicitamente como `"Modo Protótipo (Mocks Locais)"`, `"Pré-checagem estrutural simulada no cliente"` e `"Simulação visual de interface"`.
 
-## 3. Regras de Sincronização Local ↔ GitHub ↔ Lovable
+## 5. Regras de Sincronização Local ↔ GitHub ↔ Lovable
 - **Proibido backend paralelo:** não ative Lovable Cloud, Supabase, chaves reais de LLM nem mova regras de negócio/mocks para `src/server.ts`.
 - **Arquivos estruturais protegidos:** não altere `vite.config.ts`, `src/server.ts` nem `.lovable/project.json`. Mantenha `bun` como gerenciador de pacotes para preservar compatibilidade com `bun.lock`.
-- **Licenças e validação:** use apenas dependências sob licenças permissivas (`MIT`, `Apache-2.0` pura, `BSD`, `ISC`). Ao concluir cada etapa, rode `bun run test` e `bun run build` e corrija qualquer erro antes do commit.
+- **Licenças e validação:** use apenas dependências sob licenças permissivas (`MIT`, `Apache-2.0` pura, `BSD`, `ISC`). Ao concluir cada etapa, rode em sequência `bunx tsc --noEmit`, `bun run test` e `bun run build` e corrija qualquer erro antes de encerrar.
+
+## 6. Protocolo Obrigatório de Encerramento (Git / GitHub)
+Ao finalizar **toda** tarefa ou etapa concluída com sucesso (`bunx tsc --noEmit`, `bun run test` e `bun run build` verdes), é **OBRIGATÓRIO** encerrar o relatório de conclusão com a seção **"Comandos Git para subir ao GitHub"** contendo um bloco **PowerShell** pronto para copiar e colar, utilizando a branch real ativa do repositório (verificada via `git branch --show-current`) e uma mensagem seguindo **Conventional Commits** (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`) que resuma objetivamente a entrega:
+
+```powershell
+git status --short --branch
+git add -A
+git commit -m "feat(escopo): resumo objetivo da entrega"
+git push origin <branch-real>
+```
+
+> Nunca reescreva histórico já publicado (`--force`, `rebase` ou `amend` em commits enviados) para preservar a sincronização com o Lovable.

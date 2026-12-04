@@ -186,7 +186,9 @@ describe("Central de Integrações (/integrations e /integrations/$slug — PROM
 
     fireEvent.click(screen.getByRole("tab", { name: /Histórico de utilização/i }));
     const usageTable = await screen.findByTestId("connection-usage-table");
-    expect(within(usageTable).getByText("AUTO-01")).toBeInTheDocument();
+    // Derived dynamically from real graph nodes & agent bindings (AUTO-03 uses Google Sheets, AUTO-01 does NOT)
+    expect(within(usageTable).getByText("AUTO-03")).toBeInTheDocument();
+    expect(within(usageTable).queryByText("AUTO-01")).not.toBeInTheDocument();
 
     // Simulate reload (F5): unmount and remount fresh router + QueryClient
     first.unmount();

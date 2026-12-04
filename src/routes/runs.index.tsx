@@ -177,17 +177,17 @@ export function RunsPage() {
         <OpaqueSurface data-testid="runs-kpi-active" className="flex flex-col justify-between gap-2.5 p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
-              Em andamento / Aguardando ação
+              Execuções pendentes
             </p>
             <Hourglass aria-hidden className="size-4 text-vt-warning" />
           </div>
           <div>
             <p className="vt-num text-[30px] font-semibold leading-none text-vt-graphite">
-              {nf.format(metrics.inProgressOrWaiting)}
+              {nf.format(metrics.pendingAttention)}
             </p>
             <p className="vt-num mt-1.5 text-xs text-vt-muted-text">
-              {metrics.waitingApproval} aprovação · {metrics.runningOrQueued} em curso ·{" "}
-              {metrics.reconciliation} reconciliação
+              {metrics.waitingApproval} aprovação · {metrics.reconciliation} reconciliação
+              {metrics.runningOrQueued > 0 ? ` · ${metrics.runningOrQueued} em curso` : ""}
             </p>
           </div>
         </OpaqueSurface>

@@ -201,11 +201,25 @@ describe("Etapa 8 — Multi-Tenant (Seletor de Organização), Sessão Visual e 
     ).toBeInTheDocument();
   }, 15_000);
 
-  it("supports demo role switch, logout -> /login (outside AppShell), form validation and login back to /inbox", async () => {
+  it("restricts role switching to CEO session, blocks /inbox after logout (redirecting to /login), validates login form and restores session", async () => {
     const { router } = renderMultiTenantApp("/inbox");
     expect(await screen.findByTestId("user-session-trigger")).toBeInTheDocument();
 
-    // Switch demo role to Gestor via UserSessionPopover
+    // Client org_admin must NOT see free role switcher; must unlock CEO test mode with passcode
+    fireEvent.click(screen.getByTestId("user-session-trigger"));
+    expect(screen.queryByTestId("role-option-manager")).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByTestId("open-ceo-access-modal-btn"));
+    const ceoModal = await screen.findByTestId("ceo-access-modal");
+    fireEvent.change(within(ceoModal).getByTestId("ceo-passcode-input"), {
+      target: { value: "vertice-ceo" },
+    });
+    fireEvent.click(within(ceoModal).getByTestId("ceo-passcode-submit-btn"));
+    await waitFor(() => {
+      expect(screen.queryByTestId("ceo-access-modal")).not.toBeInTheDocument();
+      expect(screen.getByTestId("user-session-name")).toHaveTextContent("Kauã Marins");
+    });
+
+    // Now CEO can switch evaluation role to Gestor via UserSessionPopover
     fireEvent.click(screen.getByTestId("user-session-trigger"));
     const managerRole = await screen.findByTestId("role-option-manager");
     fireEvent.click(managerRole);
@@ -224,6 +238,15 @@ describe("Etapa 8 — Multi-Tenant (Seletor de Organização), Sessão Visual e 
     });
     expect(await screen.findByTestId("login-page")).toBeInTheDocument();
 
+    // Attempting to navigate directly to /inbox after logout must redirect back to /login
+    await act(async () => {
+      await router.navigate({ to: "/inbox" });
+    });
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/login");
+    });
+    expect(await screen.findByTestId("login-page")).toBeInTheDocument();
+
     // Sidebar must NOT render on /login
     expect(screen.queryByLabelText("Navegação principal")).not.toBeInTheDocument();
 
@@ -233,6 +256,9 @@ describe("Etapa 8 — Multi-Tenant (Seletor de Organização), Sessão Visual e 
     expect(screen.getByTestId("auth-honesty-notice")).toHaveTextContent(
       /Autenticação simulada localmente/i,
     );
+
+    // Operator demo hint displays unified R$ 10.000,00 ceiling
+    expect(screen.getByTestId("demo-account-hint-operator")).toHaveTextContent("10.000,00");
 
     // Empty submit triggers accessible validation errors
     fireEvent.click(screen.getByTestId("login-submit-btn"));
@@ -256,7 +282,7 @@ describe("Etapa 8 — Multi-Tenant (Seletor de Organização), Sessão Visual e 
     expect(screen.getByTestId("user-session-role")).toHaveTextContent("Admin da Empresa");
   }, 15_000);
 
-  it("renders /reset-password outside AppShell, validates email and shows honest confirmation state", async () => {
+  it("renders /reset-password outside AppShell, validates email, transitions to stage 2 (new password strength) and completes", async () => {
     renderMultiTenantApp("/reset-password");
 
     expect(await screen.findByTestId("reset-password-page")).toBeInTheDocument();
@@ -280,6 +306,31 @@ describe("Etapa 8 — Multi-Tenant (Seletor de Organização), Sessão Visual e 
     const confirmation = await screen.findByTestId("reset-password-confirmation");
     expect(confirmation).toHaveTextContent("financeiro@atlasvarejo.com.br");
     expect(confirmation).toHaveTextContent(/Nenhum envio real foi realizado/i);
+
+    // Proceed to Stage 2 (new password creation + strength validation)
+    fireEvent.click(screen.getByTestId("reset-password-proceed-step2-btn"));
+    expect(await screen.findByTestId("reset-password-step2-form")).toBeInTheDocument();
+
+    // Weak password rejected
+    fireEvent.change(screen.getByLabelText("Nova senha"), { target: { value: "abc" } });
+    fireEvent.change(screen.getByLabelText("Confirmar nova senha"), { target: { value: "abc" } });
+    fireEvent.click(screen.getByTestId("reset-password-confirm-btn"));
+    expect(await screen.findByText(/mínimo 8 caracteres/i)).toBeInTheDocument();
+
+    // Mismatch rejected
+    fireEvent.change(screen.getByLabelText("Nova senha"), { target: { value: "Vertice2026" } });
+    fireEvent.change(screen.getByLabelText("Confirmar nova senha"), {
+      target: { value: "Outra2026" },
+    });
+    fireEvent.click(screen.getByTestId("reset-password-confirm-btn"));
+    expect(await screen.findByText(/não coincide/i)).toBeInTheDocument();
+
+    // Matching strong password succeeds
+    fireEvent.change(screen.getByLabelText("Confirmar nova senha"), {
+      target: { value: "Vertice2026" },
+    });
+    fireEvent.click(screen.getByTestId("reset-password-confirm-btn"));
+    expect(await screen.findByTestId("reset-password-success")).toBeInTheDocument();
   });
 
   it("renders /invite/demo-token outside AppShell with inviting org, assigned role, validation and entry flow", async () => {
@@ -287,7 +338,7 @@ describe("Etapa 8 — Multi-Tenant (Seletor de Organização), Sessão Visual e 
 
     expect(await screen.findByTestId("invite-page")).toBeInTheDocument();
     expect(screen.queryByLabelText("Navegação principal")).not.toBeInTheDocument();
-    expect(screen.getByTestId("invite-org-summary")).toHaveTextContent("Grupo Atlas Varejo");
+    expect(await screen.findByTestId("invite-org-summary")).toHaveTextContent("Grupo Atlas Varejo");
     expect(screen.getByTestId("invite-assigned-role")).toHaveTextContent("Gestor");
     expect(screen.getByTestId("invite-token-value")).toHaveTextContent("demo-token");
     expect(screen.getByTestId("auth-honesty-notice")).toHaveTextContent(
@@ -315,6 +366,20 @@ describe("Etapa 8 — Multi-Tenant (Seletor de Organização), Sessão Visual e 
     });
     expect(await screen.findByLabelText("Navegação principal")).toBeInTheDocument();
   }, 15_000);
+
+  it("renders dedicated invalid, expired and used states on /invite/$token", async () => {
+    const inv = renderMultiTenantApp("/invite/token-invalido");
+    expect(await screen.findByTestId("invite-state-invalid")).toHaveTextContent("Convite inválido");
+    inv.unmount();
+
+    const exp = renderMultiTenantApp("/invite/expirado");
+    expect(await screen.findByTestId("invite-state-expired")).toHaveTextContent("Convite expirado");
+    exp.unmount();
+
+    const used = renderMultiTenantApp("/invite/usado");
+    expect(await screen.findByTestId("invite-state-used")).toHaveTextContent("Convite já aceito");
+    used.unmount();
+  });
 
   it("displays an informative banner at the top of main content when the active organization is suspended", async () => {
     // Seed store first, then mark active org as suspended to validate banner behavior

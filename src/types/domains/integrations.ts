@@ -91,6 +91,8 @@ export interface ConnectorConnection {
   last_test_note: string | null;
   created_at: string;
   usage_workflow_ids: string[];
+  /** IDs de agentes da organização que vinculam ferramentas nesta conexão (derivado dinamicamente). */
+  usage_agent_ids?: string[];
 }
 
 export interface ConnectionUsageLog {
@@ -99,6 +101,9 @@ export interface ConnectionUsageLog {
   workflow_id: string;
   workflow_code: string;
   workflow_name: string;
+  /** Origem do uso: fluxo do editor ou agente de IA (padrão: "workflow"). */
+  source_kind?: "workflow" | "agent";
+  agent_id?: string;
   capability_key: string;
   last_used_at: string;
   calls_7d: number;

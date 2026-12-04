@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getApiClient } from "@/services/apiClient";
-import { DEFAULT_ORG_ID } from "@/services/mock/tenants";
+import { DEFAULT_ORG_ID, PLATFORM_ROLE_LABELS } from "@/lib/tenant";
 import { formatCentsBRL } from "@/lib/format";
 import {
   ALL_PERMISSION_KEYS,
@@ -9,7 +9,6 @@ import {
   DEFAULT_ROLE_PERMISSIONS,
   isFreezeWindowCurrentlyActive,
 } from "@/lib/team";
-import { PLATFORM_ROLE_LABELS } from "@/lib/tenant";
 import type {
   CustomRoleEntity,
   Department,

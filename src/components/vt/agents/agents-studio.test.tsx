@@ -230,4 +230,42 @@ describe("Estúdio de Agentes de IA (/agents e /agents/$id) — PROMPT-LV-11", (
 
     studio.unmount();
   });
+
+  it("disables 'Salvar versão' until an edit is made and blocks navigation with unsaved changes dialog", async () => {
+    const { router, unmount } = renderAgentsApp("/agents/agt_atlas_01");
+
+    expect(await screen.findByTestId("agent-studio-revision")).toHaveTextContent("r2");
+
+    // Save button MUST start disabled when there are no edits (prevents empty r2 -> r3 revisions)
+    const saveBtn = screen.getByTestId("studio-save-agent-btn");
+    expect(saveBtn).toBeDisabled();
+
+    // Edit agent name -> save button becomes enabled
+    fireEvent.change(screen.getByTestId("agent-studio-name-input"), {
+      target: { value: "Analista de Divergências Fiscais (Editado)" },
+    });
+    expect(saveBtn).not.toBeDisabled();
+
+    // Attempting to navigate back to /agents triggers the opaque unsaved changes dialog
+    fireEvent.click(screen.getByLabelText("Voltar para biblioteca de Agentes de IA"));
+    const dialog = await screen.findByTestId("unsaved-changes-dialog");
+    expect(dialog).toHaveTextContent("Descartar alterações não salvas?");
+
+    // Stay editing keeps us on /agents/agt_atlas_01
+    fireEvent.click(within(dialog).getByTestId("unsaved-stay-btn"));
+    await waitFor(() => {
+      expect(screen.queryByTestId("unsaved-changes-dialog")).not.toBeInTheDocument();
+    });
+    expect(router.state.location.pathname).toBe("/agents/agt_atlas_01");
+
+    // Discard and leave navigates cleanly to /agents
+    fireEvent.click(screen.getByLabelText("Voltar para biblioteca de Agentes de IA"));
+    const dialog2 = await screen.findByTestId("unsaved-changes-dialog");
+    fireEvent.click(within(dialog2).getByTestId("unsaved-discard-btn"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/agents");
+    });
+
+    unmount();
+  });
 });

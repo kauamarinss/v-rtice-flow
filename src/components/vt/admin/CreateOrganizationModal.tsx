@@ -7,9 +7,11 @@ import { SESSION_QUERY_KEY } from "@/components/vt/session";
 import { VtButton } from "@/components/vt/surfaces";
 import { PLAN_TIER_ORDER, PLAN_TIER_SPECS } from "@/lib/billing";
 import { formatCentsBRL, formatCentsForInput, parseBrlInputToCents } from "@/lib/format";
-import { ORGANIZATION_SEGMENT_LABELS } from "@/lib/tenant";
+import {
+  ORGANIZATION_SEGMENT_LABELS,
+  SEGMENT_DEFAULT_DEPARTMENTS,
+} from "@/lib/tenant";
 import { getApiClient, isMockMode } from "@/services/apiClient";
-import { SEGMENT_DEFAULT_DEPARTMENTS } from "@/services/mock/tenants";
 import type {
   CreateOrganizationRequest,
   OrganizationPlan,

@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
+import { UnsavedChangesDialog } from "@/components/vt/UnsavedChangesDialog";
 import { formatCentsBRL, resolveDepartmentLabel } from "@/lib/format";
 import {
   VerticeApiError,
@@ -176,6 +177,22 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
       !graphsEqual(draftGraph, savedSnapshot.graph)
     );
   }, [savedSnapshot, draftName, draftDescription, draftGraph]);
+
+  const navigationBlocker = useBlocker({
+    shouldBlockFn: () => hasUnsavedChanges,
+    withResolver: true,
+    enableBeforeUnload: () => hasUnsavedChanges,
+  });
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handleBeforeUnload = (ev: BeforeUnloadEvent) => {
+      ev.preventDefault();
+      ev.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges]);
 
   const selectedNode = useMemo(
     () => draftGraph.nodes.find((n) => n.id === selectedNodeId) ?? null,
@@ -889,6 +906,14 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
         onConfirmTransition={(targetStatus, note) =>
           transitionStageMutation.mutate({ targetStatus, note })
         }
+      />
+
+      {/* Diálogo 100% opaco contra perda acidental de alterações não salvas */}
+      <UnsavedChangesDialog
+        open={navigationBlocker.status === "blocked"}
+        entityLabel={`a automação ${savedSnapshot.code}`}
+        onStay={() => navigationBlocker.reset?.()}
+        onDiscard={() => navigationBlocker.proceed?.()}
       />
     </div>
   );

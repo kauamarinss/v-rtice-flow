@@ -499,10 +499,10 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
           ) : (
             <OpaqueSurface variant="table" data-testid="connection-usage-table">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-vt-border-subtle bg-vt-surface-subtle px-6 py-3 text-xs text-vt-muted-text">
-                <span>Automações da organização que utilizam este conector</span>
+                <span>Automações e agentes da organização que utilizam este conector</span>
                 {isMockMode && (
                   <span className="font-medium text-vt-warning">
-                    Volumes demonstrativos (Mocks Locais · 7d)
+                    Volumes demonstrativos derivados dos grafos e agentes (Mocks Locais · 7d)
                   </span>
                 )}
               </div>
@@ -511,7 +511,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
                   <thead className="bg-vt-surface-subtle text-left text-xs uppercase tracking-caps text-vt-muted-text">
                     <tr>
                       <th className="px-6 py-3 font-semibold">Conta conectada</th>
-                      <th className="px-4 py-3 font-semibold">Automação</th>
+                      <th className="px-4 py-3 font-semibold">Automação / Agente</th>
                       <th className="px-4 py-3 font-semibold">Gatilho / Ação</th>
                       <th className="px-4 py-3 font-semibold">Último uso</th>
                       <th className="px-6 py-3 text-right font-semibold">Chamadas (7d)</th>
@@ -524,16 +524,29 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
                           {connectionLabelById.get(log.connection_id) ?? log.connection_id}
                         </td>
                         <td className="px-4 py-3.5">
-                          <Link
-                            to="/flows/$id"
-                            params={{ id: log.workflow_id }}
-                            className="inline-flex items-center gap-1.5 font-semibold text-vt-graphite hover:text-vt-orange-deep"
-                          >
-                            <span className="rounded bg-vt-surface-hover px-1.5 py-0.5 font-mono text-[11px]">
-                              {log.workflow_code}
-                            </span>
-                            <span>{log.workflow_name}</span>
-                          </Link>
+                          {log.source_kind === "agent" ? (
+                            <Link
+                              to="/agents/$id"
+                              params={{ id: log.agent_id ?? log.workflow_id }}
+                              className="inline-flex items-center gap-1.5 font-semibold text-vt-graphite hover:text-vt-orange-deep"
+                            >
+                              <span className="rounded bg-vt-ai-bg px-1.5 py-0.5 font-mono text-[11px] text-vt-ai">
+                                {log.workflow_code}
+                              </span>
+                              <span>{log.workflow_name}</span>
+                            </Link>
+                          ) : (
+                            <Link
+                              to="/flows/$id"
+                              params={{ id: log.workflow_id }}
+                              className="inline-flex items-center gap-1.5 font-semibold text-vt-graphite hover:text-vt-orange-deep"
+                            >
+                              <span className="rounded bg-vt-surface-hover px-1.5 py-0.5 font-mono text-[11px]">
+                                {log.workflow_code}
+                              </span>
+                              <span>{log.workflow_name}</span>
+                            </Link>
+                          )}
                         </td>
                         <td className="px-4 py-3.5">
                           <span className="rounded-md border border-vt-border-subtle bg-vt-surface-subtle px-2 py-0.5 font-mono text-xs text-vt-graphite">

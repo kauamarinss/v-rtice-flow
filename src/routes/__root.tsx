@@ -10,38 +10,63 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { AlertTriangle, ArrowLeft, Compass, RefreshCw } from "lucide-react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "../components/vt/AppShell";
+import { AuthGuard } from "../components/vt/AuthGuard";
 import { isPublicAuthPath } from "../components/vt/nav";
 import { PreferencesProvider } from "../components/vt/preferences";
 import { SessionProvider } from "../components/vt/session";
+import { OpaqueSurface, VtButton } from "../components/vt/surfaces";
 import { Toaster } from "../components/ui/sonner";
 
-function NotFoundComponent() {
+export function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
-        </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Go home
+    <div
+      data-testid="not-found-page"
+      className="flex min-h-screen items-center justify-center bg-vt-canvas px-4 py-10 text-vt-graphite"
+    >
+      <OpaqueSurface className="w-full max-w-[460px] space-y-6 p-7 text-center sm:p-9">
+        <div className="flex flex-col items-center gap-4">
+          <img
+            src="/brand/vertice-horizontal-fundo-claro.svg"
+            alt="Vértice"
+            className="h-7 w-auto"
+          />
+          <span className="flex size-12 items-center justify-center rounded-card bg-vt-orange-mist text-vt-orange-deep">
+            <Compass aria-hidden className="size-6" />
+          </span>
+        </div>
+
+        <div className="space-y-2">
+          <p className="vt-num font-mono text-xs font-semibold uppercase tracking-caps text-vt-orange-deep">
+            Erro 404
+          </p>
+          <h1 className="font-brand text-2xl font-bold tracking-h2 text-vt-graphite">
+            Página não encontrada
+          </h1>
+          <p className="text-sm leading-relaxed text-vt-muted-text">
+            O endereço que você tentou acessar não existe, foi movido ou não está disponível neste
+            ambiente.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+          <Link to="/inbox">
+            <VtButton variant="primary" data-testid="not-found-back-inbox">
+              <ArrowLeft aria-hidden className="size-4" />
+              Voltar para a Central de operações
+            </VtButton>
           </Link>
         </div>
-      </div>
+      </OpaqueSurface>
     </div>
   );
 }
 
-function ErrorComponent({ error, reset }: ErrorComponentProps) {
+export function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
@@ -49,32 +74,52 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
+    <div
+      data-testid="error-boundary-page"
+      className="flex min-h-screen items-center justify-center bg-vt-canvas px-4 py-10 text-vt-graphite"
+    >
+      <OpaqueSurface className="w-full max-w-[480px] space-y-6 p-7 text-center sm:p-9">
+        <div className="flex flex-col items-center gap-4">
+          <img
+            src="/brand/vertice-horizontal-fundo-claro.svg"
+            alt="Vértice"
+            className="h-7 w-auto"
+          />
+          <span className="flex size-12 items-center justify-center rounded-card bg-vt-danger-bg text-vt-danger">
+            <AlertTriangle aria-hidden className="size-6" />
+          </span>
+        </div>
+
+        <div className="space-y-2">
+          <h1 className="font-brand text-2xl font-bold tracking-h2 text-vt-graphite">
+            Não foi possível carregar esta página
+          </h1>
+          <p className="text-sm leading-relaxed text-vt-muted-text">
+            Ocorreu um erro inesperado ao exibir este conteúdo. Você pode tentar recarregar ou
+            retornar à Central de operações.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+          <VtButton
+            variant="primary"
+            data-testid="error-retry-btn"
             onClick={() => {
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Try again
-          </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
-            Go home
+            <RefreshCw aria-hidden className="size-4" />
+            Tentar novamente
+          </VtButton>
+          <a href="/inbox">
+            <VtButton variant="secondary" data-testid="error-back-inbox">
+              <ArrowLeft aria-hidden className="size-4" />
+              Ir para a Central de operações
+            </VtButton>
           </a>
         </div>
-      </div>
+      </OpaqueSurface>
     </div>
   );
 }
@@ -99,6 +144,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
+      { rel: "icon", href: "/brand/vertice-simbolo-fundo-claro.svg", type: "image/svg+xml" },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
@@ -137,14 +183,16 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <PreferencesProvider>
         <SessionProvider>
-          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-          {isPublicAuth ? (
-            <Outlet />
-          ) : (
-            <AppShell>
+          <AuthGuard>
+            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            {isPublicAuth ? (
               <Outlet />
-            </AppShell>
-          )}
+            ) : (
+              <AppShell>
+                <Outlet />
+              </AppShell>
+            )}
+          </AuthGuard>
           <Toaster position="bottom-right" />
         </SessionProvider>
       </PreferencesProvider>

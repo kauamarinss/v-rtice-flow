@@ -99,7 +99,21 @@ function renderSuperAdminApp(initialPath = "/admin") {
   };
 }
 
-describe("Etapa 15 — Console Super Admin Multi-Tenant (/admin)", () => {
+async function unlockCeoViaSidebar() {
+  fireEvent.click(await screen.findByTestId("user-session-trigger"));
+  const ceoBtn = await screen.findByTestId("open-ceo-access-modal-btn");
+  fireEvent.click(ceoBtn);
+  const ceoModal = await screen.findByTestId("ceo-access-modal");
+  fireEvent.change(within(ceoModal).getByTestId("ceo-passcode-input"), {
+    target: { value: "vertice-ceo" },
+  });
+  fireEvent.click(within(ceoModal).getByTestId("ceo-passcode-submit-btn"));
+  await waitFor(() => {
+    expect(screen.queryByTestId("ceo-access-modal")).not.toBeInTheDocument();
+  });
+}
+
+describe("Etapa 15/16 — Painel Executivo Vértice Multi-Tenant (/admin)", () => {
   beforeEach(() => {
     window.localStorage.removeItem(MOCK_STORE_KEY);
     window.localStorage.removeItem("vertice_reduce_transparency");
@@ -107,15 +121,16 @@ describe("Etapa 15 — Console Super Admin Multi-Tenant (/admin)", () => {
     document.documentElement.classList.remove("vt-reduce-transparency");
   });
 
-  it("blocks /admin visually for org_admin, hides it from Sidebar and CommandPalette, and unlocks when switching to super_admin", async () => {
+  it("blocks /admin visually for org_admin without privilege escalation button, validates CEO passcode, and unlocks Painel Executivo Vértice", async () => {
     renderSuperAdminApp("/admin");
 
-    // Default seeded role is org_admin -> restricted access screen shown
+    // Default seeded role is org_admin -> restricted access screen shown WITHOUT escalation CTA
     const restricted = await screen.findByTestId("admin-access-restricted");
-    expect(restricted).toHaveTextContent("Acesso restrito ao Super Admin da plataforma");
+    expect(restricted).toHaveTextContent("Acesso restrito ao Fundador & CEO · Vértice");
     expect(restricted).toHaveTextContent("Admin da Empresa");
+    expect(screen.queryByTestId("admin-switch-super-admin-btn")).not.toBeInTheDocument();
 
-    // Sidebar must NOT show Plataforma / Console Super Admin for org_admin
+    // Sidebar must NOT show Plataforma Vértice / Painel Executivo Vértice for org_admin
     expect(screen.queryByTestId("sidebar-nav-admin")).not.toBeInTheDocument();
 
     // CommandPalette must NOT index /admin for org_admin
@@ -124,18 +139,36 @@ describe("Etapa 15 — Console Super Admin Multi-Tenant (/admin)", () => {
     expect(within(paletteOrgAdmin).queryByTestId("command-item-nav-/admin")).not.toBeInTheDocument();
     fireEvent.keyDown(paletteOrgAdmin, { key: "Escape" });
 
-    // Click prototype switch to Super Admin button
-    fireEvent.click(screen.getByTestId("admin-switch-super-admin-btn"));
+    // Open CEO access modal from UserSessionPopover and verify invalid passcode is rejected
+    fireEvent.click(screen.getByTestId("user-session-trigger"));
+    expect(screen.queryByTestId("role-option-super_admin")).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByTestId("open-ceo-access-modal-btn"));
+    const ceoModal = await screen.findByTestId("ceo-access-modal");
+    fireEvent.change(within(ceoModal).getByTestId("ceo-passcode-input"), {
+      target: { value: "senha-incorreta" },
+    });
+    fireEvent.click(within(ceoModal).getByTestId("ceo-passcode-submit-btn"));
+    expect(await within(ceoModal).findByTestId("ceo-passcode-error")).toHaveTextContent(
+      /Senha demonstrativa do CEO inválida/i,
+    );
 
-    // Console Super Admin unlocks and Sidebar exposes /admin
+    // Valid CEO passcode unlocks Kauã Marins (Fundador & CEO · Vértice)
+    fireEvent.change(within(ceoModal).getByTestId("ceo-passcode-input"), {
+      target: { value: "vertice-ceo" },
+    });
+    fireEvent.click(within(ceoModal).getByTestId("ceo-passcode-submit-btn"));
+
+    // Painel Executivo Vértice unlocks and Sidebar exposes /admin
     expect(await screen.findByTestId("super-admin-page")).toBeInTheDocument();
     expect(await screen.findByTestId("sidebar-nav-admin")).toBeInTheDocument();
+    expect(screen.getByTestId("user-session-name")).toHaveTextContent("Kauã Marins");
+    expect(screen.getByTestId("user-session-role")).toHaveTextContent("CEO · Vértice");
     expect(screen.getByTestId("admin-prototype-badge")).toHaveTextContent(
       "Modo Protótipo (Mocks Locais)",
     );
     expect(screen.getByTestId("admin-kpi-orgs")).toHaveTextContent("3");
 
-    // CommandPalette now indexes /admin for super_admin
+    // CommandPalette now indexes /admin for CEO
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     const paletteSuperAdmin = await screen.findByTestId("command-palette-dialog");
     expect(
@@ -146,8 +179,8 @@ describe("Etapa 15 — Console Super Admin Multi-Tenant (/admin)", () => {
   it("creates a new client organization (Varejo), updates OrgSwitcher immediately, and accesses its clean environment with Varejo departments", async () => {
     const { router } = renderSuperAdminApp("/admin");
 
-    // Switch to Super Admin
-    fireEvent.click(await screen.findByTestId("admin-switch-super-admin-btn"));
+    // Unlock CEO mode via passcode modal
+    await unlockCeoViaSidebar();
     expect(await screen.findByTestId("super-admin-page")).toBeInTheDocument();
 
     // Open "+ Nova empresa cliente" modal
@@ -213,7 +246,7 @@ describe("Etapa 15 — Console Super Admin Multi-Tenant (/admin)", () => {
   it("edits organization limits, suspends an organization (persisting suspended banner), toggles global connector availability and resolves support tickets", async () => {
     const { router } = renderSuperAdminApp("/admin");
 
-    fireEvent.click(await screen.findByTestId("admin-switch-super-admin-btn"));
+    await unlockCeoViaSidebar();
     expect(await screen.findByTestId("super-admin-page")).toBeInTheDocument();
 
     // 1. Edit Vanguarda limits via EditOrgLimitsModal

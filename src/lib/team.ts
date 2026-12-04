@@ -225,7 +225,7 @@ export const MFA_POLICY_LABELS: Record<MfaPolicy, { label: string; description: 
   },
   admins_only: {
     label: "Apenas administradores",
-    description: "Exigido para Admin da Empresa e Super Admin antes de alterar governança.",
+    description: "Exigido para Admin da Empresa e Fundador & CEO · Vértice antes de alterar governança.",
   },
   required_all: {
     label: "Obrigatório para todos",

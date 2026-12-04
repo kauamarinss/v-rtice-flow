@@ -66,6 +66,7 @@ export function matchesRunStatusFilter(run: RunSummary, filter: RunStatusFilter)
 
 export interface RunsMetrics {
   total: number;
+  pendingAttention: number;
   inProgressOrWaiting: number;
   waitingApproval: number;
   runningOrQueued: number;
@@ -73,6 +74,19 @@ export interface RunsMetrics {
   succeeded: number;
   completionRateTenths: number | null;
   byMode: Record<RunMode, number>;
+}
+
+/** Regra canônica compartilhada entre o badge da Sidebar e o KPI de `/runs`. */
+export function isRunPendingAttention(run: RunSummary): boolean {
+  return run.status === "waiting_approval" || run.status === "requires_reconciliation";
+}
+
+export function countPendingAttentionRuns(runs: readonly RunSummary[]): number {
+  let count = 0;
+  for (const run of runs) {
+    if (isRunPendingAttention(run)) count += 1;
+  }
+  return count;
 }
 
 /** Deriva métricas de resumo de `/runs` sem aritmética de float. */
@@ -95,9 +109,12 @@ export function computeRunsMetrics(runs: readonly RunSummary[]): RunsMetrics {
     if (run.status === "succeeded") succeeded += 1;
   }
 
+  const pendingAttention = waitingApproval + reconciliation;
+
   return {
     total: runs.length,
-    inProgressOrWaiting: waitingApproval + runningOrQueued + reconciliation,
+    pendingAttention,
+    inProgressOrWaiting: pendingAttention + runningOrQueued,
     waitingApproval,
     runningOrQueued,
     reconciliation,

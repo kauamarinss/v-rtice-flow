@@ -5,6 +5,7 @@
  */
 
 import type {
+  AcceptInviteRequest,
   AdminAuditActionKind,
   AdminAuditLogEntry,
   CreateOrganizationRequest,
@@ -16,6 +17,8 @@ import type {
   FreezeWindowScope,
   GlobalReconciliationSummary,
   InviteMemberRequest,
+  InviteTokenResolution,
+  InviteTokenStatus,
   InvoiceDemoRecord,
   MemberUsageBreakdown,
   MfaPolicy,
@@ -103,6 +106,7 @@ import type {
 } from "./domains/ai";
 
 export type {
+  AcceptInviteRequest,
   AddAiProviderKeyRequest,
   AdminAuditActionKind,
   AdminAuditLogEntry,
@@ -152,6 +156,8 @@ export type {
   FreezeWindowScope,
   GlobalReconciliationSummary,
   InviteMemberRequest,
+  InviteTokenResolution,
+  InviteTokenStatus,
   InvoiceDemoRecord,
   MemberUsageBreakdown,
   MfaPolicy,
@@ -785,8 +791,11 @@ export interface IVerticeApiClient {
   getSession(): Promise<SessionState>;
   switchOrganization(orgId: string): Promise<SessionState>;
   switchDemoRole(role: PlatformRole): Promise<SessionState>;
+  unlockCeoTestMode(passcode: string): Promise<SessionState>;
   loginDemo(email: string): Promise<SessionState>;
   logoutDemo(): Promise<SessionState>;
+  resolveInviteToken(token: string): Promise<InviteTokenResolution>;
+  acceptInviteDemo(token: string, req: AcceptInviteRequest): Promise<SessionState>;
   listOrganizations(): Promise<OrganizationSummary[]>;
   listWorkflows(): Promise<WorkflowSummary[]>;
   getWorkflow(id: string): Promise<WorkflowDetail>;

@@ -47,9 +47,31 @@ export interface SessionUser {
 
 export interface SessionState {
   authenticated: boolean;
+  /** Indica se o modo de avaliação multi-perfil do Fundador & CEO (Kauã Marins) foi desbloqueado no ambiente de teste. */
+  ceo_session_unlocked?: boolean;
   user: SessionUser;
   active_organization: OrganizationSummary;
   available_organizations: OrganizationSummary[];
+}
+
+export type InviteTokenStatus = "valid" | "invalid" | "expired" | "used";
+
+export interface InviteTokenResolution {
+  status: InviteTokenStatus;
+  token: string;
+  organization_id?: string;
+  organization_name?: string;
+  segment?: OrganizationSegment;
+  role?: PlatformRole;
+  role_name?: string;
+  approval_ceiling_cents?: number | null;
+  invited_name?: string;
+  invited_email?: string;
+}
+
+export interface AcceptInviteRequest {
+  name: string;
+  email: string;
 }
 
 /* ── Contratos de Equipe, Departamentos, RBAC, SoD, Freeze Windows & Segurança (LV-13) ── */
@@ -289,7 +311,7 @@ export interface OrganizationUsageSummary {
   invoices_demo: InvoiceDemoRecord[];
 }
 
-/* ── Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15) ────────────── */
+/* ── Painel Executivo Vértice Multi-Tenant (Fundador & CEO · Kauã Marins) ─── */
 
 export interface CreateOrganizationRequest {
   name: string;

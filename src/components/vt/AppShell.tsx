@@ -14,6 +14,8 @@ import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { Switch } from "@/components/ui/switch";
 import { CreateWorkflowModal } from "@/components/vt/flows/CreateWorkflowModal";
+import { countPendingAttentionRuns } from "@/components/vt/runs/runUtils";
+import { AuthGuard } from "./AuthGuard";
 import { CommandPalette } from "./CommandPalette";
 import { NAV_ITEMS, getVisibleNavSections } from "./nav";
 import { NotificationCenterPopover } from "./NotificationCenterPopover";
@@ -26,7 +28,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <EnsurePreferencesProvider>
       <EnsureSessionProvider>
-        <ShellInner>{children}</ShellInner>
+        <AuthGuard>
+          <ShellInner>{children}</ShellInner>
+        </AuthGuard>
       </EnsureSessionProvider>
     </EnsurePreferencesProvider>
   );
@@ -134,9 +138,7 @@ function FloatingSidebar() {
   });
 
   const inboxPending = overview?.human_pending.value ?? 0;
-  const runsAttention = runs.filter(
-    (r) => r.status === "waiting_approval" || r.status === "requires_reconciliation",
-  ).length;
+  const runsAttention = countPendingAttentionRuns(runs);
 
   const badgeByRoute: Partial<Record<(typeof NAV_ITEMS)[number]["to"], number>> = {
     "/inbox": inboxPending,

@@ -33,7 +33,7 @@ import { usePreferences } from "@/components/vt/preferences";
 import { useOptionalSession } from "@/components/vt/session";
 import { FreezeWindowsSection } from "@/components/vt/settings/FreezeWindowsSection";
 import { OrgSecuritySection } from "@/components/vt/settings/OrgSecuritySection";
-import { MOCK_STORE_KEY } from "@/services/mockVerticeApiClient";
+import { MOCK_STORE_KEY } from "@/lib/storage";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { cn } from "@/lib/utils";
 

@@ -12,6 +12,7 @@ import {
 } from "@/types/verticeApi";
 import { ENV_VAR_KEY_REGEX } from "@/lib/ai";
 import { CONNECTOR_AVAILABILITY_LABELS } from "@/lib/integrations";
+import { CEO_DEMO_NAME } from "@/lib/tenant";
 import { CONNECTOR_CATALOG } from "./connectorsCatalog";
 import { clone, getActiveOrgId, type MockStore } from "./store";
 import { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID } from "./tenants";
@@ -184,7 +185,7 @@ export function buildSeedConnections(): {
       last_test_note:
         "Simulação local concluída com sucesso para Google Sheets — validação OAuth real ocorrerá no servidor.",
       created_at: "2026-10-05T11:30:00Z",
-      usage_workflow_ids: ["wf_auto_01"],
+      usage_workflow_ids: ["wf_auto_03"],
     },
 
     /* ── Contabilidade Prisma Ltda. ────────────────────────────────────────── */
@@ -410,12 +411,12 @@ export function buildSeedConnections(): {
     {
       id: "usg_atlas_10",
       connection_id: "conn_atlas_sheets_01",
-      workflow_id: "wf_auto_01",
-      workflow_code: "AUTO-01",
-      workflow_name: "Auditoria 3-Way Match NFe × Pedido × Recebimento Físico",
-      capability_key: "sheets_append_row",
-      last_used_at: "2026-11-29T12:41:00Z",
-      calls_7d: 184,
+      workflow_id: "wf_auto_03",
+      workflow_code: "AUTO-03",
+      workflow_name: "Conciliação Fiscal de CT-e e Frete Contratado TMS × ERP",
+      capability_key: "sheets_lookup_rows",
+      last_used_at: "2026-11-29T09:30:00Z",
+      calls_7d: 312,
     },
 
     /* Prisma */
@@ -551,7 +552,7 @@ export function updateGlobalConnectorAvailabilityOp(
   store.admin_audit_logs.unshift({
     id: `aud_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     at: new Date().toISOString(),
-    actor: store.session.user.name || "Super Admin",
+    actor: store.session.user.name || CEO_DEMO_NAME,
     action_kind: "connector_availability_updated",
     target_label: base.name,
     summary: `Disponibilidade global alterada de ${CONNECTOR_AVAILABILITY_LABELS[previous]} para ${CONNECTOR_AVAILABILITY_LABELS[availability]}.`,
@@ -560,16 +561,53 @@ export function updateGlobalConnectorAvailabilityOp(
   return clone(updated);
 }
 
+/** Deriva dinamicamente quais workflows e agentes da organização realmente usam cada conexão (Fix I8). */
+function deriveConnectionBindings(
+  store: MockStore,
+  activeOrgId: string,
+  connectionId: string,
+): { workflowIds: string[]; agentIds: string[] } {
+  const workflowIdSet = new Set<string>();
+  for (const wf of store.workflows) {
+    if ((wf.organization_id ?? DEFAULT_ORG_ID) !== activeOrgId) continue;
+    if (wf.graph.nodes.some((node) => node.connection_id === connectionId)) {
+      workflowIdSet.add(wf.id);
+    }
+  }
+
+  const agentIdSet = new Set<string>();
+  for (const agt of store.agents) {
+    if (agt.organization_id !== activeOrgId || agt.status === "archived") continue;
+    if (agt.tool_bindings.some((binding) => binding.connection_id === connectionId)) {
+      agentIdSet.add(agt.id);
+    }
+  }
+
+  return {
+    workflowIds: [...workflowIdSet],
+    agentIds: [...agentIdSet],
+  };
+}
+
 export function listConnectionsOp(
   store: MockStore,
   connectorSlug?: string,
 ): ConnectorConnection[] {
   const activeOrgId = getActiveOrgId(store);
-  const filtered = store.connections.filter(
-    (conn) =>
-      conn.organization_id === activeOrgId &&
-      (!connectorSlug || conn.connector_slug === connectorSlug),
-  );
+  const filtered = store.connections
+    .filter(
+      (conn) =>
+        conn.organization_id === activeOrgId &&
+        (!connectorSlug || conn.connector_slug === connectorSlug),
+    )
+    .map((conn) => {
+      const derived = deriveConnectionBindings(store, activeOrgId, conn.id);
+      return {
+        ...conn,
+        usage_workflow_ids: derived.workflowIds,
+        usage_agent_ids: derived.agentIds,
+      };
+    });
   filtered.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   return clone(filtered);
 }
@@ -738,16 +776,70 @@ export function listConnectionUsageOp(
 ): ConnectionUsageLog[] {
   const existing = findOrgConnectionOrThrow(store, connectionId);
   const activeOrgId = getActiveOrgId(store);
-  const orgWorkflowIds = new Set(
-    store.workflows
-      .filter((w) => (w.organization_id ?? DEFAULT_ORG_ID) === activeOrgId)
-      .map((w) => w.id),
-  );
-  const logs = store.connection_usage_logs.filter(
-    (log) => log.connection_id === existing.id && orgWorkflowIds.has(log.workflow_id),
-  );
-  logs.sort((a, b) => Date.parse(b.last_used_at) - Date.parse(a.last_used_at));
-  return clone(logs);
+
+  const seedLogByKey = new Map<string, ConnectionUsageLog>();
+  for (const log of store.connection_usage_logs) {
+    if (log.connection_id === existing.id) {
+      seedLogByKey.set(`${log.workflow_id}::${log.capability_key}`, log);
+    }
+  }
+
+  const derivedLogs: ConnectionUsageLog[] = [];
+  const seenKeys = new Set<string>();
+
+  // 1. Deriva dinamicamente a partir dos nós reais nos grafos da organização (Fix I8)
+  for (const wf of store.workflows) {
+    if ((wf.organization_id ?? DEFAULT_ORG_ID) !== activeOrgId) continue;
+    for (const node of wf.graph.nodes) {
+      if (node.connection_id !== existing.id) continue;
+      const capKey =
+        node.capability_key ||
+        (typeof node.config["step_key"] === "string" ? node.config["step_key"] : node.id);
+      const dedupeKey = `wf::${wf.id}::${capKey}`;
+      if (seenKeys.has(dedupeKey)) continue;
+      seenKeys.add(dedupeKey);
+
+      const seeded = seedLogByKey.get(`${wf.id}::${capKey}`);
+      derivedLogs.push({
+        id: seeded?.id ?? `usg_dyn_${existing.id}_${wf.id}_${capKey}`,
+        connection_id: existing.id,
+        workflow_id: wf.id,
+        workflow_code: wf.code,
+        workflow_name: wf.name,
+        source_kind: "workflow",
+        capability_key: capKey,
+        last_used_at: seeded?.last_used_at ?? wf.updated_at,
+        calls_7d: seeded?.calls_7d ?? wf.runs_7d_count,
+      });
+    }
+  }
+
+  // 2. Deriva dinamicamente a partir dos vínculos reais de ferramentas nos agentes ativos da organização
+  for (const agent of store.agents) {
+    if (agent.organization_id !== activeOrgId || agent.status === "archived") continue;
+    for (const binding of agent.tool_bindings) {
+      if (binding.connection_id !== existing.id) continue;
+      const dedupeKey = `agt::${agent.id}::${binding.capability_key}`;
+      if (seenKeys.has(dedupeKey)) continue;
+      seenKeys.add(dedupeKey);
+
+      derivedLogs.push({
+        id: `usg_agt_${existing.id}_${agent.id}_${binding.capability_key}`,
+        connection_id: existing.id,
+        workflow_id: agent.id,
+        workflow_code: agent.code,
+        workflow_name: agent.name,
+        source_kind: "agent",
+        agent_id: agent.id,
+        capability_key: binding.capability_key,
+        last_used_at: agent.updated_at,
+        calls_7d: Math.max(1, agent.versions.length * 14),
+      });
+    }
+  }
+
+  derivedLogs.sort((a, b) => Date.parse(b.last_used_at) - Date.parse(a.last_used_at));
+  return clone(derivedLogs);
 }
 
 /* ── Cofre de Variáveis e Segredos por Organização e Ambiente (LV-10) ─────── */

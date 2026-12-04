@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -29,6 +29,7 @@ import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
+import { UnsavedChangesDialog } from "@/components/vt/UnsavedChangesDialog";
 import { Switch } from "@/components/ui/switch";
 import {
   AGENT_ROLE_KIND_DESCRIPTIONS,
@@ -249,6 +250,22 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
     draftDelegatedIds,
     draftMemory,
   ]);
+
+  const navigationBlocker = useBlocker({
+    shouldBlockFn: () => hasUnsavedChanges,
+    withResolver: true,
+    enableBeforeUnload: () => hasUnsavedChanges,
+  });
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handleBeforeUnload = (ev: BeforeUnloadEvent) => {
+      ev.preventDefault();
+      ev.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges]);
 
   const selectableProviders = useMemo(
     () => aiProviders.filter((p) => p.status !== "planned_local" && p.status !== "disabled"),
@@ -545,7 +562,7 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
               variant="primary"
               size="md"
               data-testid="studio-save-agent-btn"
-              disabled={saveMutation.isPending}
+              disabled={saveMutation.isPending || !hasUnsavedChanges}
               onClick={() => saveMutation.mutate()}
             >
               <Save aria-hidden className="size-4" />
@@ -1375,6 +1392,14 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
           />
         </div>
       </div>
+
+      {/* Diálogo 100% opaco contra perda acidental de alterações não salvas */}
+      <UnsavedChangesDialog
+        open={navigationBlocker.status === "blocked"}
+        entityLabel={`o agente ${savedSnapshot.code}`}
+        onStay={() => navigationBlocker.reset?.()}
+        onDiscard={() => navigationBlocker.proceed?.()}
+      />
     </div>
   );
 }

@@ -74,9 +74,9 @@ export const NAV_SECTIONS: readonly NavSection[] = [
   },
   {
     id: "platform",
-    label: "Plataforma",
+    label: "Plataforma Vértice",
     requiredRole: "super_admin",
-    items: [{ to: "/admin", label: "Console Super Admin", icon: ShieldCheck }],
+    items: [{ to: "/admin", label: "Painel Executivo Vértice", icon: ShieldCheck }],
   },
 ];
 

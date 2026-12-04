@@ -1,32 +1,32 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
   Building2,
+  CheckCircle2,
+  Clock,
+  Loader2,
   Lock,
   Mail,
+  ShieldAlert,
   ShieldCheck,
   User,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AuthCardLayout } from "@/components/vt/auth/AuthCardLayout";
+import { SESSION_QUERY_KEY, useOptionalSession } from "@/components/vt/session";
 import { VtButton } from "@/components/vt/surfaces";
-import { useOptionalSession } from "@/components/vt/session";
-import { getApiClient } from "@/services/apiClient";
 import {
-  DEFAULT_ORG_ID,
-  PRISMA_ORG_ID,
-  VANGUARDA_ORG_ID,
-} from "@/services/mock/tenants";
-import {
+  ORGANIZATION_SEGMENT_LABELS,
   PLATFORM_ROLE_LABELS,
   ROLE_DEMO_META,
   formatApprovalCeiling,
 } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
-import type { PlatformRole } from "@/types/verticeApi";
+import { getApiClient } from "@/services/apiClient";
 
 export const Route = createFileRoute("/invite/$token")({
   head: () => ({
@@ -53,53 +53,20 @@ function InviteRouteComponent() {
   return <InviteAcceptPage token={token} />;
 }
 
-interface InvitePreview {
-  orgId: string;
-  orgName: string;
-  segmentLabel: string;
-  role: PlatformRole;
-  defaultEmail: string;
-}
-
-function resolveDemoInvite(token: string): InvitePreview {
-  const lower = token.toLowerCase();
-  if (lower.includes("prisma")) {
-    return {
-      orgId: PRISMA_ORG_ID,
-      orgName: "Contabilidade Prisma Ltda.",
-      segmentLabel: "Contábil",
-      role: "manager",
-      defaultEmail: "patricia.lima@prismacontabil.com.br",
-    };
-  }
-  if (lower.includes("vanguarda")) {
-    return {
-      orgId: VANGUARDA_ORG_ID,
-      orgName: "Vanguarda Comercial B2B",
-      segmentLabel: "Comercial B2B",
-      role: "operator",
-      defaultEmail: "bruno.souza@vanguardab2b.com.br",
-    };
-  }
-  return {
-    orgId: DEFAULT_ORG_ID,
-    orgName: "Grupo Atlas Varejo",
-    segmentLabel: "Varejo",
-    role: "manager",
-    defaultEmail: "camila.nogueira@atlasvarejo.com.br",
-  };
-}
-
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function InviteAcceptPage({ token }: { token: string }) {
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const session = useOptionalSession();
-  const invite = useMemo(() => resolveDemoInvite(token), [token]);
-  const roleMeta = ROLE_DEMO_META[invite.role];
+
+  const { data: invite, isLoading } = useQuery({
+    queryKey: ["invite-token", token],
+    queryFn: () => getApiClient().resolveInviteToken(token),
+  });
 
   const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState(invite.defaultEmail);
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errors, setErrors] = useState<{
@@ -110,8 +77,16 @@ export function InviteAcceptPage({ token }: { token: string }) {
   }>({});
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (invite?.status === "valid") {
+      setEmail(invite.invited_email ?? "");
+    }
+  }, [invite?.status, invite?.invited_email, token]);
+
   const handleSubmit = async (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
+    if (!invite || invite.status !== "valid") return;
+
     const nextErrors: typeof errors = {};
 
     if (fullName.trim().length < 3) {
@@ -136,22 +111,371 @@ export function InviteAcceptPage({ token }: { token: string }) {
     setSubmitting(true);
     try {
       const api = getApiClient();
+      const nextSession = await api.acceptInviteDemo(token, {
+        name: fullName.trim(),
+        email: email.trim(),
+      });
+      qc.setQueryData(SESSION_QUERY_KEY, nextSession);
+      await qc.invalidateQueries({
+        predicate: (query) => query.queryKey[0] !== SESSION_QUERY_KEY[0],
+      });
       if (session) {
-        await session.switchOrganization(invite.orgId);
-        await session.switchDemoRole(invite.role);
-        await session.login(email.trim());
-      } else {
-        await api.switchOrganization(invite.orgId);
-        await api.switchDemoRole(invite.role);
-        await api.loginDemo(email.trim());
+        await session.refreshSession();
       }
-      toast.success(`Convite aceito em simulação local para ${invite.orgName}.`);
+      toast.success(
+        `Convite aceito em simulação local para ${invite.organization_name ?? "sua organização"}.`,
+      );
       void navigate({ to: "/inbox" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível aceitar o convite.");
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const renderContent = () => {
+    if (isLoading || !invite) {
+      return (
+        <div className="flex items-center justify-center gap-2 py-8 text-sm text-vt-muted-text">
+          <Loader2 aria-hidden className="size-4 animate-spin text-vt-orange-deep motion-reduce:animate-none" />
+          Validando convite organizacional…
+        </div>
+      );
+    }
+
+    if (invite.status === "invalid") {
+      return (
+        <div
+          data-testid="invite-state-invalid"
+          className="space-y-4 rounded-inner-card border border-vt-danger/30 bg-vt-danger-bg/55 p-5 text-center"
+        >
+          <span className="mx-auto flex size-11 items-center justify-center rounded-card bg-vt-surface text-vt-danger shadow-vt-xs">
+            <ShieldAlert aria-hidden className="size-5" />
+          </span>
+          <div className="space-y-1.5">
+            <h2 className="font-brand text-base font-bold text-vt-graphite">Convite inválido</h2>
+            <p className="text-xs leading-relaxed text-vt-muted-text">
+              Não encontramos nenhum convite organizacional correspondente ao token{" "}
+              <code className="rounded bg-vt-surface px-1.5 py-0.5 font-mono text-[11px] text-vt-graphite">
+                {token}
+              </code>
+              . Verifique se o link foi copiado por completo ou peça um novo convite ao
+              administrador da sua empresa.
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-2 pt-1">
+            <Link to="/login" search={{}}>
+              <VtButton variant="primary" size="sm">
+                Ir para o login
+              </VtButton>
+            </Link>
+          </div>
+        </div>
+      );
+    }
+
+    if (invite.status === "expired") {
+      return (
+        <div
+          data-testid="invite-state-expired"
+          className="space-y-4 rounded-inner-card border border-vt-warning/35 bg-vt-warning-bg/65 p-5 text-center"
+        >
+          <span className="mx-auto flex size-11 items-center justify-center rounded-card bg-vt-surface text-vt-warning shadow-vt-xs">
+            <Clock aria-hidden className="size-5" />
+          </span>
+          <div className="space-y-1.5">
+            <h2 className="font-brand text-base font-bold text-vt-graphite">Convite expirado</h2>
+            <p className="text-xs leading-relaxed text-vt-muted-text">
+              O link de convite{" "}
+              <code className="rounded bg-vt-surface px-1.5 py-0.5 font-mono text-[11px] text-vt-graphite">
+                {token}
+              </code>{" "}
+              expirou ou foi revogado. Solicite um novo convite na tela de{" "}
+              <strong className="font-semibold text-vt-graphite">Equipe e permissões</strong> ao
+              administrador da organização.
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-2 pt-1">
+            <Link to="/login" search={{}}>
+              <VtButton variant="primary" size="sm">
+                Ir para o login
+              </VtButton>
+            </Link>
+          </div>
+        </div>
+      );
+    }
+
+    if (invite.status === "used") {
+      return (
+        <div
+          data-testid="invite-state-used"
+          className="space-y-4 rounded-inner-card border border-vt-info/30 bg-vt-info-bg/65 p-5 text-center"
+        >
+          <span className="mx-auto flex size-11 items-center justify-center rounded-card bg-vt-surface text-vt-info shadow-vt-xs">
+            <CheckCircle2 aria-hidden className="size-5" />
+          </span>
+          <div className="space-y-1.5">
+            <h2 className="font-brand text-base font-bold text-vt-graphite">Convite já aceito</h2>
+            <p className="text-xs leading-relaxed text-vt-muted-text">
+              Este convite (
+              <code className="rounded bg-vt-surface px-1.5 py-0.5 font-mono text-[11px] text-vt-graphite">
+                {token}
+              </code>
+              ) já foi utilizado anteriormente. Entre na plataforma com seu e-mail corporativo e
+              senha cadastrada.
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-2 pt-1">
+            <Link to="/login" search={{}}>
+              <VtButton variant="primary" size="sm">
+                Acessar tela de login
+              </VtButton>
+            </Link>
+          </div>
+        </div>
+      );
+    }
+
+    const assignedRole = invite.role ?? "manager";
+    const roleLabel = invite.role_name ?? PLATFORM_ROLE_LABELS[assignedRole];
+    const ceilingCents =
+      invite.approval_ceiling_cents !== undefined
+        ? invite.approval_ceiling_cents
+        : ROLE_DEMO_META[assignedRole].approvalCeilingCents;
+    const segmentLabel = invite.segment ? ORGANIZATION_SEGMENT_LABELS[invite.segment] : "Varejo";
+
+    return (
+      <>
+        {/* Resumo do convite (100% opaco interno concêntrico 14px) */}
+        <div
+          data-testid="invite-org-summary"
+          className="mb-5 space-y-2 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-vt-surface text-vt-graphite shadow-vt-xs">
+                <Building2 aria-hidden className="size-4" />
+              </span>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text">
+                  Organização convidante
+                </p>
+                <p className="font-brand text-sm font-bold text-vt-graphite">
+                  {invite.organization_name}
+                </p>
+              </div>
+            </div>
+            <span className="rounded-pill border border-vt-border-subtle bg-vt-surface px-2 py-0.5 text-[11px] font-medium text-vt-muted-text">
+              {segmentLabel}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-vt-border-subtle pt-2.5 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-vt-graphite">
+              <ShieldCheck aria-hidden className="size-3.5 text-vt-orange-deep" />
+              Papel atribuído:{" "}
+              <span data-testid="invite-assigned-role" className="text-vt-orange-deep">
+                {roleLabel}
+              </span>
+            </span>
+            <span className="vt-num text-[11px] text-vt-muted-text">
+              Alçada: {formatApprovalCeiling(ceilingCents)}
+            </span>
+          </div>
+
+          <p className="font-mono text-[11px] text-vt-muted-text">
+            Token: <span data-testid="invite-token-value">{token}</span>
+          </p>
+        </div>
+
+        <form onSubmit={(ev) => void handleSubmit(ev)} noValidate className="space-y-3.5">
+          <div>
+            <label
+              htmlFor="invite-name"
+              className="mb-1.5 block text-[13px] font-semibold text-vt-graphite"
+            >
+              Nome completo
+            </label>
+            <div className="relative">
+              <User
+                aria-hidden
+                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
+              />
+              <input
+                id="invite-name"
+                name="fullName"
+                type="text"
+                value={fullName}
+                onChange={(ev) => {
+                  setFullName(ev.target.value);
+                  if (errors.fullName) setErrors((prev) => ({ ...prev, fullName: undefined }));
+                }}
+                aria-invalid={Boolean(errors.fullName)}
+                aria-describedby={errors.fullName ? "invite-name-error" : undefined}
+                placeholder={invite.invited_name ? `Ex.: ${invite.invited_name}` : "Ex.: Camila Nogueira"}
+                className={cn(
+                  "h-10 w-full rounded-control border bg-vt-surface pl-10 pr-3.5 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
+                  errors.fullName ? "border-vt-danger" : "border-vt-border-control",
+                )}
+              />
+            </div>
+            {errors.fullName && (
+              <p
+                id="invite-name-error"
+                role="alert"
+                className="mt-1 flex items-center gap-1.5 text-xs font-medium text-vt-danger"
+              >
+                <AlertCircle aria-hidden className="size-3.5 shrink-0" />
+                {errors.fullName}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="invite-email"
+              className="mb-1.5 block text-[13px] font-semibold text-vt-graphite"
+            >
+              E-mail corporativo
+            </label>
+            <div className="relative">
+              <Mail
+                aria-hidden
+                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
+              />
+              <input
+                id="invite-email"
+                name="email"
+                type="email"
+                value={email}
+                onChange={(ev) => {
+                  setEmail(ev.target.value);
+                  if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+                }}
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? "invite-email-error" : undefined}
+                className={cn(
+                  "h-10 w-full rounded-control border bg-vt-surface pl-10 pr-3.5 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
+                  errors.email ? "border-vt-danger" : "border-vt-border-control",
+                )}
+              />
+            </div>
+            {errors.email && (
+              <p
+                id="invite-email-error"
+                role="alert"
+                className="mt-1 flex items-center gap-1.5 text-xs font-medium text-vt-danger"
+              >
+                <AlertCircle aria-hidden className="size-3.5 shrink-0" />
+                {errors.email}
+              </p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="invite-password"
+                className="mb-1.5 block text-[13px] font-semibold text-vt-graphite"
+              >
+                Criar senha
+              </label>
+              <div className="relative">
+                <Lock
+                  aria-hidden
+                  className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
+                />
+                <input
+                  id="invite-password"
+                  name="password"
+                  type="password"
+                  value={password}
+                  onChange={(ev) => {
+                    setPassword(ev.target.value);
+                    if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+                  }}
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? "invite-password-error" : undefined}
+                  placeholder="Mín. 6 caracteres"
+                  className={cn(
+                    "h-10 w-full rounded-control border bg-vt-surface pl-9 pr-3 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
+                    errors.password ? "border-vt-danger" : "border-vt-border-control",
+                  )}
+                />
+              </div>
+              {errors.password && (
+                <p
+                  id="invite-password-error"
+                  role="alert"
+                  className="mt-1 flex items-center gap-1 text-xs font-medium text-vt-danger"
+                >
+                  <AlertCircle aria-hidden className="size-3.5 shrink-0" />
+                  {errors.password}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="invite-confirm-password"
+                className="mb-1.5 block text-[13px] font-semibold text-vt-graphite"
+              >
+                Confirmar senha
+              </label>
+              <div className="relative">
+                <Lock
+                  aria-hidden
+                  className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
+                />
+                <input
+                  id="invite-confirm-password"
+                  name="confirmPassword"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(ev) => {
+                    setConfirmPassword(ev.target.value);
+                    if (errors.confirmPassword) {
+                      setErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                    }
+                  }}
+                  aria-invalid={Boolean(errors.confirmPassword)}
+                  aria-describedby={
+                    errors.confirmPassword ? "invite-confirm-password-error" : undefined
+                  }
+                  placeholder="Repita a senha"
+                  className={cn(
+                    "h-10 w-full rounded-control border bg-vt-surface pl-9 pr-3 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
+                    errors.confirmPassword ? "border-vt-danger" : "border-vt-border-control",
+                  )}
+                />
+              </div>
+              {errors.confirmPassword && (
+                <p
+                  id="invite-confirm-password-error"
+                  role="alert"
+                  className="mt-1 flex items-center gap-1 text-xs font-medium text-vt-danger"
+                >
+                  <AlertCircle aria-hidden className="size-3.5 shrink-0" />
+                  {errors.confirmPassword}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <VtButton
+            type="submit"
+            variant="primary"
+            disabled={submitting}
+            data-testid="invite-submit-btn"
+            className="mt-1 w-full"
+          >
+            <span>{submitting ? "Configurando acesso…" : "Aceitar convite e entrar"}</span>
+            <ArrowRight aria-hidden className="size-4" />
+          </VtButton>
+        </form>
+      </>
+    );
   };
 
   return (
@@ -163,6 +487,7 @@ export function InviteAcceptPage({ token }: { token: string }) {
       footer={
         <Link
           to="/login"
+          search={{}}
           className="inline-flex items-center gap-1.5 font-semibold text-vt-graphite hover:text-vt-orange-deep"
         >
           <ArrowLeft aria-hidden className="size-3.5" />
@@ -170,231 +495,7 @@ export function InviteAcceptPage({ token }: { token: string }) {
         </Link>
       }
     >
-      {/* Resumo do convite (100% opaco interno concêntrico 14px) */}
-      <div
-        data-testid="invite-org-summary"
-        className="mb-5 space-y-2 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4"
-      >
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-vt-surface text-vt-graphite shadow-vt-xs">
-              <Building2 aria-hidden className="size-4" />
-            </span>
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text">
-                Organização convidante
-              </p>
-              <p className="font-brand text-sm font-bold text-vt-graphite">{invite.orgName}</p>
-            </div>
-          </div>
-          <span className="rounded-pill bg-vt-surface px-2 py-0.5 text-[11px] font-medium text-vt-muted-text border border-vt-border-subtle">
-            {invite.segmentLabel}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-vt-border-subtle pt-2.5 text-xs">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-vt-graphite">
-            <ShieldCheck aria-hidden className="size-3.5 text-vt-orange-deep" />
-            Papel atribuído:{" "}
-            <span data-testid="invite-assigned-role" className="text-vt-orange-deep">
-              {PLATFORM_ROLE_LABELS[invite.role]}
-            </span>
-          </span>
-          <span className="vt-num text-[11px] text-vt-muted-text">
-            Alçada: {formatApprovalCeiling(roleMeta.approvalCeilingCents)}
-          </span>
-        </div>
-
-        <p className="font-mono text-[11px] text-vt-muted-text">
-          Token: <span data-testid="invite-token-value">{token}</span>
-        </p>
-      </div>
-
-      <form onSubmit={(ev) => void handleSubmit(ev)} noValidate className="space-y-3.5">
-        <div>
-          <label
-            htmlFor="invite-name"
-            className="mb-1.5 block text-[13px] font-semibold text-vt-graphite"
-          >
-            Nome completo
-          </label>
-          <div className="relative">
-            <User
-              aria-hidden
-              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
-            />
-            <input
-              id="invite-name"
-              name="fullName"
-              type="text"
-              value={fullName}
-              onChange={(ev) => {
-                setFullName(ev.target.value);
-                if (errors.fullName) setErrors((prev) => ({ ...prev, fullName: undefined }));
-              }}
-              aria-invalid={Boolean(errors.fullName)}
-              aria-describedby={errors.fullName ? "invite-name-error" : undefined}
-              placeholder="Ex.: Camila Nogueira"
-              className={cn(
-                "h-10 w-full rounded-control border bg-vt-surface pl-10 pr-3.5 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
-                errors.fullName ? "border-vt-danger" : "border-vt-border-control",
-              )}
-            />
-          </div>
-          {errors.fullName && (
-            <p
-              id="invite-name-error"
-              role="alert"
-              className="mt-1 flex items-center gap-1.5 text-xs font-medium text-vt-danger"
-            >
-              <AlertCircle aria-hidden className="size-3.5 shrink-0" />
-              {errors.fullName}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label
-            htmlFor="invite-email"
-            className="mb-1.5 block text-[13px] font-semibold text-vt-graphite"
-          >
-            E-mail corporativo
-          </label>
-          <div className="relative">
-            <Mail
-              aria-hidden
-              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
-            />
-            <input
-              id="invite-email"
-              name="email"
-              type="email"
-              value={email}
-              onChange={(ev) => {
-                setEmail(ev.target.value);
-                if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
-              }}
-              aria-invalid={Boolean(errors.email)}
-              aria-describedby={errors.email ? "invite-email-error" : undefined}
-              className={cn(
-                "h-10 w-full rounded-control border bg-vt-surface pl-10 pr-3.5 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
-                errors.email ? "border-vt-danger" : "border-vt-border-control",
-              )}
-            />
-          </div>
-          {errors.email && (
-            <p
-              id="invite-email-error"
-              role="alert"
-              className="mt-1 flex items-center gap-1.5 text-xs font-medium text-vt-danger"
-            >
-              <AlertCircle aria-hidden className="size-3.5 shrink-0" />
-              {errors.email}
-            </p>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="invite-password"
-              className="mb-1.5 block text-[13px] font-semibold text-vt-graphite"
-            >
-              Criar senha
-            </label>
-            <div className="relative">
-              <Lock
-                aria-hidden
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
-              />
-              <input
-                id="invite-password"
-                name="password"
-                type="password"
-                value={password}
-                onChange={(ev) => {
-                  setPassword(ev.target.value);
-                  if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
-                }}
-                aria-invalid={Boolean(errors.password)}
-                aria-describedby={errors.password ? "invite-password-error" : undefined}
-                placeholder="Mín. 6 caracteres"
-                className={cn(
-                  "h-10 w-full rounded-control border bg-vt-surface pl-9 pr-3 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
-                  errors.password ? "border-vt-danger" : "border-vt-border-control",
-                )}
-              />
-            </div>
-            {errors.password && (
-              <p
-                id="invite-password-error"
-                role="alert"
-                className="mt-1 flex items-center gap-1 text-xs font-medium text-vt-danger"
-              >
-                <AlertCircle aria-hidden className="size-3 shrink-0" />
-                {errors.password}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="invite-confirm-password"
-              className="mb-1.5 block text-[13px] font-semibold text-vt-graphite"
-            >
-              Confirmar senha
-            </label>
-            <div className="relative">
-              <Lock
-                aria-hidden
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
-              />
-              <input
-                id="invite-confirm-password"
-                name="confirmPassword"
-                type="password"
-                value={confirmPassword}
-                onChange={(ev) => {
-                  setConfirmPassword(ev.target.value);
-                  if (errors.confirmPassword) {
-                    setErrors((prev) => ({ ...prev, confirmPassword: undefined }));
-                  }
-                }}
-                aria-invalid={Boolean(errors.confirmPassword)}
-                aria-describedby={
-                  errors.confirmPassword ? "invite-confirm-password-error" : undefined
-                }
-                placeholder="Repita a senha"
-                className={cn(
-                  "h-10 w-full rounded-control border bg-vt-surface pl-9 pr-3 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
-                  errors.confirmPassword ? "border-vt-danger" : "border-vt-border-control",
-                )}
-              />
-            </div>
-            {errors.confirmPassword && (
-              <p
-                id="invite-confirm-password-error"
-                role="alert"
-                className="mt-1 flex items-center gap-1 text-xs font-medium text-vt-danger"
-              >
-                <AlertCircle aria-hidden className="size-3 shrink-0" />
-                {errors.confirmPassword}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <VtButton
-          type="submit"
-          variant="primary"
-          disabled={submitting}
-          data-testid="invite-submit-btn"
-          className="mt-1 w-full"
-        >
-          <span>{submitting ? "Configurando acesso…" : "Aceitar convite e entrar"}</span>
-          <ArrowRight aria-hidden className="size-4" />
-        </VtButton>
-      </form>
+      {renderContent()}
     </AuthCardLayout>
   );
 }

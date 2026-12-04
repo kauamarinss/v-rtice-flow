@@ -76,6 +76,12 @@ export function AiProvidersPage() {
     placeholderData: (prev) => prev,
   });
 
+  const { data: orgUsage } = useQuery({
+    queryKey: ["billing-usage", activeOrgId],
+    queryFn: () => getApiClient().getOrganizationUsage(),
+    placeholderData: (prev) => prev,
+  });
+
   const selectedProvider = useMemo(
     () => providers.find((p) => p.id === selectedProviderId) ?? null,
     [providers, selectedProviderId],
@@ -103,22 +109,33 @@ export function AiProvidersPage() {
   );
 
   // KPIs agregados estritamente em inteiros / centavos inteiros (zero float)
+  // Orçamento e gasto da organização usam a fonte única de verdade (`getOrganizationUsage`)
+  // garantindo 100% de consistência entre `/ai-providers` e `/billing`.
   const summary = useMemo(() => {
     let activeProviders = 0;
     let totalTokens = 0;
-    let totalSpendCents = 0;
-    let totalBudgetCents = 0;
+    let providersSpendCents = 0;
+    let providersBudgetCents = 0;
 
     for (const p of providers) {
       if (p.status === "configured_demo" || p.status === "degraded_demo") {
         activeProviders += 1;
       }
       totalTokens += Math.trunc(p.estimated_tokens_30d);
-      totalSpendCents += Math.trunc(p.estimated_spend_cents);
+      providersSpendCents += Math.trunc(p.estimated_spend_cents);
       if (p.status !== "planned_local" && p.status !== "disabled") {
-        totalBudgetCents += Math.trunc(p.monthly_budget_cents);
+        providersBudgetCents += Math.trunc(p.monthly_budget_cents);
       }
     }
+
+    const totalSpendCents =
+      orgUsage !== undefined ? Math.trunc(orgUsage.ai_spend_cents) : providersSpendCents;
+    const totalBudgetCents =
+      orgUsage !== undefined
+        ? Math.trunc(orgUsage.ai_budget_cents)
+        : session?.activeOrganization
+          ? Math.trunc(session.activeOrganization.monthly_ai_budget_cents)
+          : providersBudgetCents;
 
     const remainingBudgetCents = totalBudgetCents - totalSpendCents;
     const budgetTone = getBudgetThresholdTone(totalSpendCents, totalBudgetCents);
@@ -133,7 +150,7 @@ export function AiProvidersPage() {
       budgetTone,
       budgetUsagePct,
     };
-  }, [providers]);
+  }, [providers, orgUsage, session?.activeOrganization]);
 
   const fallbackChainPreview = useMemo(() => {
     if (!fallbackPolicy || fallbackPolicy.ordered_chain.length === 0) return "Sem cadeia definida";

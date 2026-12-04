@@ -213,7 +213,18 @@ describe("Etapa 13 — Equipe (/team), Departamentos Dinâmicos, RBAC, Alçadas 
       await screen.findByText(/Divergência de preço unitário — Fornecedor Atlas Embalagens/i),
     ).toBeInTheDocument();
 
-    // Switch demo role in Sidebar to Operador (ceiling R$ 10.000,00, without reconciliation.execute)
+    // Unlock CEO evaluation mode to switch active role to Operador (ceiling R$ 10.000,00, without reconciliation.execute)
+    fireEvent.click(screen.getByTestId("user-session-trigger"));
+    fireEvent.click(await screen.findByTestId("open-ceo-access-modal-btn"));
+    const ceoModal = await screen.findByTestId("ceo-access-modal");
+    fireEvent.change(within(ceoModal).getByTestId("ceo-passcode-input"), {
+      target: { value: "vertice-ceo" },
+    });
+    fireEvent.click(within(ceoModal).getByTestId("ceo-passcode-submit-btn"));
+    await waitFor(() => {
+      expect(screen.queryByTestId("ceo-access-modal")).not.toBeInTheDocument();
+    });
+
     fireEvent.click(screen.getByTestId("user-session-trigger"));
     const operatorOption = await screen.findByTestId("role-option-operator");
     fireEvent.click(operatorOption);

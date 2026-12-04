@@ -21,11 +21,11 @@ import type {
   TeamEntity,
   WorkflowDetail,
 } from "@/types/verticeApi";
+import { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY } from "@/lib/storage";
 import { createSeedStore } from "./seed";
 import { DEFAULT_ORG_ID, type StoredSession } from "./tenants";
 
-export const LEGACY_MOCK_STORE_KEY = "vertice_mock_store_v2_1_1";
-export const MOCK_STORE_KEY = "vertice_mock_store_v2_2_0";
+export { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY };
 
 export interface MockStore {
   version: "2.2.0";
@@ -50,11 +50,11 @@ export interface MockStore {
   org_security_settings: Record<string, OrgSecuritySettings>;
   /** IDs de notificações marcadas como lidas por organização (persistido em localStorage). */
   read_notification_ids_by_org: Record<string, string[]>;
-  /** Sobrescritas globais de disponibilidade de conectores gerenciadas pelo Super Admin (LV-15). */
+  /** Sobrescritas globais de disponibilidade de conectores gerenciadas pelo Fundador & CEO · Vértice (LV-15). */
   connector_availability_overrides: Record<string, ConnectorAvailability>;
   /** Fila demonstrativa global de chamados cross-tenant (LV-15). */
   support_tickets: SupportTicketDemo[];
-  /** Trilha de ações administrativas realizadas no Console Super Admin (LV-15). */
+  /** Trilha de ações administrativas realizadas no Painel Executivo Vértice (LV-15). */
   admin_audit_logs: AdminAuditLogEntry[];
   /** Instante de referência dos dados demonstrativos (ISO). */
   reference_at: string;

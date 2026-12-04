@@ -1,4 +1,5 @@
 import type {
+  DepartmentColorHint,
   OrganizationPlan,
   OrganizationSegment,
   OrganizationStatus,
@@ -6,8 +7,54 @@ import type {
 } from "@/types/verticeApi";
 import { formatCentsBRL } from "./format";
 
+export const DEFAULT_ORG_ID = "org_atlas_varejo";
+export const PRISMA_ORG_ID = "org_prisma_contabil";
+export const VANGUARDA_ORG_ID = "org_vanguarda_comercial";
+
+export const CEO_DEMO_NAME = "Kauã Marins";
+export const CEO_DEMO_EMAIL = "kaua.marins@vertice.ai";
+/** Senha demonstrativa de ambiente de teste para desbloquear o modo multi-perfil do CEO (UI-HONESTY-01). */
+export const CEO_DEMO_PASSCODE = "vertice-ceo";
+
+export interface DefaultDepartmentTemplate {
+  slug: string;
+  name: string;
+  color_hint: DepartmentColorHint;
+}
+
+export const SEGMENT_DEFAULT_DEPARTMENTS: Record<
+  OrganizationSegment,
+  readonly DefaultDepartmentTemplate[]
+> = {
+  varejo: [
+    { slug: "compras", name: "Compras", color_hint: "amber" },
+    { slug: "prevencao_de_perdas", name: "Prevenção de Perdas", color_hint: "terracotta" },
+    { slug: "operacoes", name: "Operações", color_hint: "green" },
+  ],
+  contabil: [
+    { slug: "fiscal", name: "Fiscal", color_hint: "terracotta" },
+    { slug: "contabil", name: "Contábil", color_hint: "amber" },
+    { slug: "folha", name: "Folha", color_hint: "green" },
+  ],
+  comercial: [
+    { slug: "comercial", name: "Comercial", color_hint: "terracotta" },
+    { slug: "pre_vendas", name: "Pré-vendas", color_hint: "amber" },
+    { slug: "sucesso_do_cliente", name: "Sucesso do Cliente", color_hint: "green" },
+  ],
+  financeiro: [
+    { slug: "financeiro", name: "Financeiro", color_hint: "terracotta" },
+    { slug: "controladoria", name: "Controladoria", color_hint: "amber" },
+    { slug: "tesouraria", name: "Tesouraria", color_hint: "green" },
+  ],
+  servicos: [
+    { slug: "operacoes", name: "Operações", color_hint: "green" },
+    { slug: "atendimento", name: "Atendimento", color_hint: "terracotta" },
+    { slug: "faturamento", name: "Faturamento", color_hint: "amber" },
+  ],
+};
+
 export const PLATFORM_ROLE_LABELS: Record<PlatformRole, string> = {
-  super_admin: "Super Admin",
+  super_admin: "Fundador & CEO · Vértice",
   org_admin: "Admin da Empresa",
   manager: "Gestor",
   operator: "Operador",
@@ -25,6 +72,7 @@ export interface RoleDemoMeta {
   label: string;
   shortLabel: string;
   description: string;
+  /** Teto de alçada em centavos inteiros exatos (ou `null` para ilimitado). */
   approvalCeilingCents: number | null;
   demoEmail: string;
   demoName: string;
@@ -33,12 +81,13 @@ export interface RoleDemoMeta {
 export const ROLE_DEMO_META: Record<PlatformRole, RoleDemoMeta> = {
   super_admin: {
     role: "super_admin",
-    label: "Super Admin",
-    shortLabel: "Super Admin",
-    description: "Acesso global entre organizações demonstrativas e alçada ilimitada.",
+    label: "Fundador & CEO · Vértice",
+    shortLabel: "CEO · Vértice",
+    description:
+      "Painel executivo global da Vértice, gestão de todas as empresas clientes e avaliação multi-perfil com alçada ilimitada.",
     approvalCeilingCents: null,
-    demoEmail: "helena.moraes@verticeflow.com.br",
-    demoName: "Helena Moraes",
+    demoEmail: CEO_DEMO_EMAIL,
+    demoName: CEO_DEMO_NAME,
   },
   org_admin: {
     role: "org_admin",
@@ -62,8 +111,8 @@ export const ROLE_DEMO_META: Record<PlatformRole, RoleDemoMeta> = {
     role: "operator",
     label: "Operador",
     shortLabel: "Operador",
-    description: "Execução, acompanhamento e aprovação de lotes até R$ 50.000,00.",
-    approvalCeilingCents: 5_000_000,
+    description: "Execução, acompanhamento e aprovação de lotes até R$ 10.000,00.",
+    approvalCeilingCents: 1_000_000,
     demoEmail: "lucas.ferreira@atlasvarejo.com.br",
     demoName: "Lucas Ferreira",
   },

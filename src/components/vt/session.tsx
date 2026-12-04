@@ -6,8 +6,8 @@ import {
   type ReactNode,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { getApiClient } from "@/services/apiClient";
-import { DEFAULT_ORG_ID } from "@/services/mock/tenants";
 import type {
   OrganizationSummary,
   PlatformRole,
@@ -24,11 +24,13 @@ export interface SessionContextValue {
   availableOrganizations: OrganizationSummary[];
   activeOrgId: string;
   authenticated: boolean;
+  ceoUnlocked: boolean;
   isLoading: boolean;
   isSwitchingOrganization: boolean;
   isSwitchingRole: boolean;
   switchOrganization: (orgId: string) => Promise<SessionState>;
   switchDemoRole: (role: PlatformRole) => Promise<SessionState>;
+  unlockCeoTestMode: (passcode: string) => Promise<SessionState>;
   login: (email: string) => Promise<SessionState>;
   logout: () => Promise<SessionState>;
   refreshSession: () => Promise<void>;
@@ -65,6 +67,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
   });
 
+  const unlockCeoMutation = useMutation({
+    mutationFn: (passcode: string) => getApiClient().unlockCeoTestMode(passcode),
+    onSuccess: async (nextSession) => {
+      qc.setQueryData(SESSION_QUERY_KEY, nextSession);
+      await invalidateOrgScopedQueries();
+    },
+  });
+
   const loginMutation = useMutation({
     mutationFn: (email: string) => getApiClient().loginDemo(email),
     onSuccess: async (nextSession) => {
@@ -90,6 +100,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [switchRoleMutation],
   );
 
+  const unlockCeoTestMode = useCallback(
+    (passcode: string) => unlockCeoMutation.mutateAsync(passcode),
+    [unlockCeoMutation],
+  );
+
   const login = useCallback(
     (email: string) => loginMutation.mutateAsync(email),
     [loginMutation],
@@ -103,18 +118,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<SessionContextValue>(() => {
     const session = sessionQuery.data ?? null;
+    const authenticated = session !== null ? session.authenticated : false;
+    const ceoUnlocked = Boolean(
+      session &&
+        session.authenticated &&
+        (session.ceo_session_unlocked || session.user.platform_role === "super_admin"),
+    );
+
     return {
       session,
       user: session?.user ?? null,
       activeOrganization: session?.active_organization ?? null,
       availableOrganizations: session?.available_organizations ?? [],
       activeOrgId: session?.active_organization.id ?? DEFAULT_ORG_ID,
-      authenticated: session?.authenticated ?? true,
+      authenticated,
+      ceoUnlocked,
       isLoading: sessionQuery.isLoading,
       isSwitchingOrganization: switchOrgMutation.isPending,
-      isSwitchingRole: switchRoleMutation.isPending,
+      isSwitchingRole: switchRoleMutation.isPending || unlockCeoMutation.isPending,
       switchOrganization,
       switchDemoRole,
+      unlockCeoTestMode,
       login,
       logout,
       refreshSession,
@@ -124,8 +148,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     sessionQuery.isLoading,
     switchOrgMutation.isPending,
     switchRoleMutation.isPending,
+    unlockCeoMutation.isPending,
     switchOrganization,
     switchDemoRole,
+    unlockCeoTestMode,
     login,
     logout,
     refreshSession,

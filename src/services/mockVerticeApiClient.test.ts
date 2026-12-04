@@ -750,7 +750,7 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
 
     const operatorSession = await api.switchDemoRole("operator");
     expect(operatorSession.user.platform_role).toBe("operator");
-    expect(operatorSession.user.approval_ceiling_cents).toBe(5_000_000);
+    expect(operatorSession.user.approval_ceiling_cents).toBe(1_000_000);
 
     // Survives reload
     const reloaded = new MockVerticeApiClient(0);
@@ -763,10 +763,12 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
     const reloadedAfterLogout = new MockVerticeApiClient(0);
     expect((await reloadedAfterLogout.getSession()).authenticated).toBe(false);
 
-    const loggedIn = await reloadedAfterLogout.loginDemo("helena.moraes@verticeflow.com.br");
+    const loggedIn = await reloadedAfterLogout.loginDemo("kaua.marins@vertice.ai");
     expect(loggedIn.authenticated).toBe(true);
     expect(loggedIn.user.platform_role).toBe("super_admin");
+    expect(loggedIn.user.name).toBe("Kauã Marins");
     expect(loggedIn.user.approval_ceiling_cents).toBeNull();
+    expect(loggedIn.ceo_session_unlocked).toBe(true);
   });
 });
 

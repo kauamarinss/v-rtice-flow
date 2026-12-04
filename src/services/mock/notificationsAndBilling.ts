@@ -80,18 +80,14 @@ export function getOrganizationUsageOp(store: MockStore): OrganizationUsageSumma
   const runsUsed = getOrgCycleBaseRuns(activeOrgId, activity30d) + scoped.runs.length;
   const runsLimit = org.monthly_run_limit;
 
-  // Consumo exato de tokens e gasto de IA (centavos inteiros) a partir dos provedores da organização
+  // Consumo exato de tokens e gasto de IA (centavos inteiros) — fonte única de verdade
+  // sincronizada com `/ai-providers` e `/admin` (sem dupla contagem de execuções avulsas).
   const orgProviders = store.ai_providers.filter((p) => p.organization_id === activeOrgId);
   const aiTokensUsed = orgProviders.reduce((acc, p) => acc + Math.trunc(p.estimated_tokens_30d), 0);
-  const aiSpendFromProviders = orgProviders.reduce(
+  const aiSpendCents = orgProviders.reduce(
     (acc, p) => acc + Math.trunc(p.estimated_spend_cents),
     0,
   );
-  const extraRunsAiCents = scoped.runs.reduce(
-    (acc, r) => acc + Math.trunc(r.estimated_ai_cost_cents ?? 0),
-    0,
-  );
-  const aiSpendCents = aiSpendFromProviders + extraRunsAiCents;
   const aiBudgetCents = org.monthly_ai_budget_cents;
 
   const orgMembers = store.members.filter((m) => m.organization_id === activeOrgId);
@@ -250,19 +246,15 @@ export function computeQuotaTotalsForOrg(store: MockStore, activeOrgId: string):
     (r) => (r.organization_id ?? DEFAULT_ORG_ID) === activeOrgId,
   );
   const runsUsed = getOrgCycleBaseRuns(activeOrgId, activity30d) + orgRuns.length;
-  const aiSpendFromProviders = store.ai_providers.reduce(
+  const aiSpendCents = store.ai_providers.reduce(
     (acc, p) =>
       p.organization_id === activeOrgId ? acc + Math.trunc(p.estimated_spend_cents) : acc,
-    0,
-  );
-  const extraRunsAiCents = orgRuns.reduce(
-    (acc, r) => acc + Math.trunc(r.estimated_ai_cost_cents ?? 0),
     0,
   );
   return {
     runsUsed,
     runsLimit: org.monthly_run_limit,
-    aiSpendCents: aiSpendFromProviders + extraRunsAiCents,
+    aiSpendCents,
     aiBudgetCents: org.monthly_ai_budget_cents,
   };
 }
