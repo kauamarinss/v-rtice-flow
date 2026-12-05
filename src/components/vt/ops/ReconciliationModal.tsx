@@ -143,9 +143,20 @@ export function ReconciliationModal({
   const activeSpec =
     RECONCILE_OPTIONS.find((item) => item.action === selectedAction) ?? RECONCILE_OPTIONS[0]!;
 
+  const hasRemoteVerification = Boolean(op?.last_verification);
+  const isRetryBlockedWithoutVerification =
+    selectedAction === "authorize_single_retry" && !hasRemoteVerification;
+
   const handleSubmit = () => {
     if (!op) return;
     setFormError(null);
+
+    if (selectedAction === "authorize_single_retry" && !op.last_verification) {
+      setFormError(
+        "Política Zero Retry Cego: execute primeiro \"Verificar no sistema remoto\" antes de autorizar 1 única tentativa.",
+      );
+      return;
+    }
 
     const trimmedRemoteRef = remoteRef.trim();
     const trimmedNote = note.trim();
@@ -308,6 +319,8 @@ export function ReconciliationModal({
                   <div role="radiogroup" aria-label="Ações de reconciliação" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {RECONCILE_OPTIONS.map((opt) => {
                       const active = selectedAction === opt.action;
+                      const isDisabledOption =
+                        opt.action === "authorize_single_retry" && !hasRemoteVerification;
                       const Icon = opt.icon;
                       return (
                         <button
@@ -315,15 +328,25 @@ export function ReconciliationModal({
                           type="button"
                           role="radio"
                           aria-checked={active}
+                          disabled={isDisabledOption}
+                          data-testid={`reconcile-option-${opt.action}`}
+                          title={
+                            isDisabledOption
+                              ? "Execute primeiro 'Verificar no sistema remoto' para desbloquear esta opção."
+                              : undefined
+                          }
                           onClick={() => {
+                            if (isDisabledOption) return;
                             setFormError(null);
                             setSelectedAction(opt.action);
                           }}
                           className={cn(
                             "flex flex-col items-start rounded-inner-card border p-3.5 text-left transition-colors",
-                            active
-                              ? "border-vt-orange-deep bg-vt-orange-mist/60"
-                              : "border-vt-border-subtle bg-vt-surface hover:bg-vt-surface-hover",
+                            isDisabledOption
+                              ? "cursor-not-allowed border-vt-border-subtle bg-vt-disabled-bg/70 opacity-65"
+                              : active
+                                ? "border-vt-orange-deep bg-vt-orange-mist/60"
+                                : "border-vt-border-subtle bg-vt-surface hover:bg-vt-surface-hover",
                           )}
                         >
                           <div className="flex w-full items-center justify-between gap-2">
@@ -337,6 +360,12 @@ export function ReconciliationModal({
                             <span className="font-mono text-[10px] text-vt-muted-text">{opt.action}</span>
                           </div>
                           <p className="mt-1 text-xs text-vt-muted-text">{opt.description}</p>
+                          {isDisabledOption && (
+                            <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-vt-warning">
+                              <Lock aria-hidden className="size-3 shrink-0" />
+                              Requer consulta remota prévia (verify_remote)
+                            </p>
+                          )}
                         </button>
                       );
                     })}
@@ -417,7 +446,8 @@ export function ReconciliationModal({
                   disabled={
                     reconcileMutation.isPending ||
                     op.status !== "uncertain" ||
-                    !canExecuteReconciliation
+                    !canExecuteReconciliation ||
+                    isRetryBlockedWithoutVerification
                   }
                   onClick={handleSubmit}
                 >

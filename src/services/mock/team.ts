@@ -4,6 +4,8 @@ import {
   type DepartmentEntity,
   type FreezeWindowEntity,
   type InviteMemberRequest,
+  type MemberActivityEvent,
+  type MemberActivitySummary,
   type OrgSecuritySettings,
   type OrganizationMember,
   type PermissionKey,
@@ -21,7 +23,9 @@ import {
   DEFAULT_ROLE_PERMISSIONS,
   slugifyDepartment,
 } from "@/lib/team";
-import { clone, getActiveOrgId, type MockStore } from "./store";
+import { decimalToCents } from "@/lib/format";
+import { getOrganizationUsageOp } from "./notificationsAndBilling";
+import { clone, getActiveOrgId, scopeStoreForOrg, type MockStore } from "./store";
 import { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID } from "./tenants";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -1020,4 +1024,154 @@ export function saveOrgSecuritySettingsOp(
   };
   store.org_security_settings[orgId] = next;
   return clone(next);
+}
+
+/* ── Supervisão Gerencial sem Personificação (LV-18) ──────────────────────── */
+
+export function getMemberActivitySummaryOp(
+  store: MockStore,
+  memberId: string,
+): MemberActivitySummary {
+  const orgId = getActiveOrgId(store);
+  const member = store.members.find((m) => m.id === memberId && m.organization_id === orgId);
+  if (!member) {
+    throw new VerticeApiError("NOT_FOUND", 404, `Colaborador ${memberId} não encontrado.`);
+  }
+
+  const usage = getOrganizationUsageOp(store);
+  const memberUsage = usage.by_user.find((u) => u.member_name === member.name);
+  const scoped = scopeStoreForOrg(store, orgId);
+
+  const runsTriggered = memberUsage?.runs_triggered ?? 0;
+  const approvalsDecidedBase = memberUsage?.approvals_decided ?? 0;
+  const aiSpendCents = memberUsage?.ai_spend_cents ?? 0;
+
+  // Proporção exata de tokens em inteiros (BigInt) sem float
+  const aiTokensUsed =
+    usage.ai_spend_cents > 0
+      ? Number(
+          (BigInt(usage.ai_tokens_used) * BigInt(aiSpendCents) + BigInt(usage.ai_spend_cents) / 2n) /
+            BigInt(usage.ai_spend_cents),
+        )
+      : 0;
+
+  const events: MemberActivityEvent[] = [];
+
+  // 1. Coleta eventos reais registrados nas trilhas de auditoria das etapas da organização
+  const memberNameLower = member.name.toLowerCase();
+  let realQuarantines = 0;
+  let realReconciliations = 0;
+  let realApprovals = 0;
+
+  for (const run of scoped.runs) {
+    for (const step of run.steps) {
+      for (const note of step.audit_notes ?? []) {
+        if (note.actor.toLowerCase().includes(memberNameLower)) {
+          const kind: MemberActivityEvent["kind"] =
+            note.kind === "quarantine"
+              ? "quarantine_resolved"
+              : note.kind === "reconciliation"
+                ? "reconciliation_executed"
+                : note.summary.toLowerCase().includes("encaminhado")
+                  ? "approval_escalated"
+                  : "approval_decided";
+          if (kind === "quarantine_resolved") realQuarantines += 1;
+          if (kind === "reconciliation_executed") realReconciliations += 1;
+          if (kind === "approval_decided") realApprovals += 1;
+          events.push({
+            id: `evt_note_${run.id}_${step.node_id}_${events.length}`,
+            at: note.at,
+            kind,
+            title: note.summary,
+            detail: note.justification ?? `${run.workflow_code} · ${run.reference}`,
+            run_id: run.id,
+            workflow_code: run.workflow_code,
+            amount_cents: run.amount_decimal ? decimalToCents(run.amount_decimal) : null,
+          });
+        }
+      }
+    }
+  }
+
+  // 2. Complementa com eventos demonstrativos coerentes com as execuções/aprovações/quarentenas da org
+  const orgRuns = scoped.runs.slice(0, 6);
+  const memberIndex = Math.max(
+    0,
+    store.members
+      .filter((m) => m.organization_id === orgId)
+      .findIndex((m) => m.id === member.id),
+  );
+
+  if (member.status === "active" && orgRuns.length > 0) {
+    const primaryRun = orgRuns[memberIndex % orgRuns.length]!;
+    const secondaryRun = orgRuns[(memberIndex + 1) % orgRuns.length];
+
+    if (!events.some((e) => e.kind === "run_triggered" && e.run_id === primaryRun.id)) {
+      events.push({
+        id: `evt_run_${member.id}_${primaryRun.id}`,
+        at: primaryRun.started_at,
+        kind: "run_triggered",
+        title: `Execução acompanhada · ${primaryRun.workflow_code}`,
+        detail: `${primaryRun.workflow_name} — ${primaryRun.reference}`,
+        run_id: primaryRun.id,
+        workflow_code: primaryRun.workflow_code,
+        amount_cents: primaryRun.amount_decimal ? decimalToCents(primaryRun.amount_decimal) : null,
+      });
+    }
+
+    if (secondaryRun && secondaryRun.id !== primaryRun.id) {
+      const isOperator = member.platform_role === "operator";
+      events.push({
+        id: `evt_hitl_${member.id}_${secondaryRun.id}`,
+        at: member.last_active_at ?? secondaryRun.started_at,
+        kind: isOperator ? "quarantine_resolved" : "approval_decided",
+        title: isOperator
+          ? `Triagem operacional em Quarentena · ${secondaryRun.workflow_code}`
+          : `Decisão de alçada registrada · ${secondaryRun.workflow_code}`,
+        detail: `${secondaryRun.reference} · trilha auditável vinculada à organização`,
+        run_id: secondaryRun.id,
+        workflow_code: secondaryRun.workflow_code,
+        amount_cents: secondaryRun.amount_decimal ? decimalToCents(secondaryRun.amount_decimal) : null,
+      });
+    }
+
+    if (member.platform_role === "manager" || member.platform_role === "org_admin") {
+      const extOp = scoped.external_ops[0];
+      if (extOp && !events.some((e) => e.kind === "reconciliation_executed")) {
+        events.push({
+          id: `evt_rec_${member.id}_${extOp.id}`,
+          at: extOp.dispatched_at,
+          kind: "reconciliation_executed",
+          title: `Verificação remota de reconciliação · ${extOp.workflow_code}`,
+          detail: `${extOp.target_system} · ${extOp.operation_label}`,
+          run_id: extOp.run_id,
+          workflow_code: extOp.workflow_code,
+          amount_cents: extOp.amount_cents,
+        });
+      }
+    }
+  }
+
+  events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+
+  const quarantinesResolved =
+    realQuarantines + (member.status === "active" ? Math.max(1, Math.trunc(runsTriggered / 1200)) : 0);
+  const reconciliationsExecuted =
+    realReconciliations +
+    (member.status === "active" && member.platform_role !== "operator" ? 1 : 0);
+
+  return clone({
+    member_id: member.id,
+    member_name: member.name,
+    member_email: member.email,
+    role_name: member.role_name,
+    platform_role: member.platform_role,
+    runs_triggered: runsTriggered,
+    approvals_decided: Math.max(approvalsDecidedBase, realApprovals),
+    quarantines_resolved: quarantinesResolved,
+    reconciliations_executed: reconciliationsExecuted,
+    ai_tokens_used: aiTokensUsed,
+    ai_spend_cents: aiSpendCents,
+    recent_events: events.slice(0, 8),
+  });
 }

@@ -10,10 +10,13 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
+import { usePermissions } from "@/components/vt/permissions";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { useOptionalSession } from "@/components/vt/session";
 import { DepartmentsTeamsManager } from "@/components/vt/team/DepartmentsTeamsManager";
 import { InviteMemberModal } from "@/components/vt/team/InviteMemberModal";
+import { MemberActivityDrawer } from "@/components/vt/team/MemberActivityDrawer";
 import { MembersTable } from "@/components/vt/team/MembersTable";
 import { RbacMatrixEditor } from "@/components/vt/team/RbacMatrixEditor";
 import { getApiClient, isMockMode } from "@/services/apiClient";
@@ -47,39 +50,47 @@ const nf = new Intl.NumberFormat("pt-BR");
 
 export function TeamPage() {
   const session = useOptionalSession();
+  const perms = usePermissions();
+  const canManageTeam = perms.can("team.manage");
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
 
   const [activeTab, setActiveTab] = useState<TeamTab>("members");
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<OrganizationMember | null>(null);
+  const [auditingMember, setAuditingMember] = useState<OrganizationMember | null>(null);
 
   const { data: members = [], isLoading: loadingMembers } = useQuery({
     queryKey: ["members", activeOrgId],
     queryFn: () => getApiClient().listMembers(),
+    enabled: canManageTeam,
     placeholderData: (prev) => prev,
   });
 
   const { data: departments = [] } = useQuery({
     queryKey: ["departments", activeOrgId],
     queryFn: () => getApiClient().listDepartments(),
+    enabled: canManageTeam,
     placeholderData: (prev) => prev,
   });
 
   const { data: teams = [] } = useQuery({
     queryKey: ["teams", activeOrgId],
     queryFn: () => getApiClient().listTeams(),
+    enabled: canManageTeam,
     placeholderData: (prev) => prev,
   });
 
   const { data: roles = [] } = useQuery({
     queryKey: ["roles", activeOrgId],
     queryFn: () => getApiClient().listRoles(),
+    enabled: canManageTeam,
     placeholderData: (prev) => prev,
   });
 
   const { data: securitySettings = null } = useQuery({
     queryKey: ["org-security-settings", activeOrgId],
     queryFn: () => getApiClient().getOrgSecuritySettings(),
+    enabled: canManageTeam,
     placeholderData: (prev) => prev,
   });
 
@@ -95,6 +106,15 @@ export function TeamPage() {
     setEditingMember(member);
     setInviteModalOpen(true);
   };
+
+  if (!canManageTeam) {
+    return (
+      <AccessDeniedView
+        areaLabel="Equipe e permissões"
+        requiredPermissions={["team.manage"]}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6" data-testid="team-page">
@@ -207,7 +227,9 @@ export function TeamPage() {
           <MembersTable
             members={members}
             departments={departments}
+            activePlatformRole={perms.platformRole}
             onEditMember={openEditModal}
+            onInspectActivity={(member) => setAuditingMember(member)}
             onInviteClick={openInviteModal}
           />
         ) : activeTab === "departments" ? (
@@ -232,6 +254,14 @@ export function TeamPage() {
         departments={departments}
         teams={teams}
         members={members}
+      />
+
+      <MemberActivityDrawer
+        member={auditingMember}
+        open={auditingMember !== null}
+        onOpenChange={(open) => {
+          if (!open) setAuditingMember(null);
+        }}
       />
     </div>
   );

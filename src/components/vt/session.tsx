@@ -13,6 +13,7 @@ import type {
   PlatformRole,
   SessionState,
   SessionUser,
+  SupportSessionState,
 } from "@/types/verticeApi";
 
 export const SESSION_QUERY_KEY = ["session"] as const;
@@ -25,10 +26,13 @@ export interface SessionContextValue {
   activeOrgId: string;
   authenticated: boolean;
   ceoUnlocked: boolean;
+  supportSession: SupportSessionState | null;
   isLoading: boolean;
   isSwitchingOrganization: boolean;
   isSwitchingRole: boolean;
   switchOrganization: (orgId: string) => Promise<SessionState>;
+  enterCeoSupportMode: (orgId: string, reason: string) => Promise<SessionState>;
+  exitCeoSupportMode: () => Promise<SessionState>;
   switchDemoRole: (role: PlatformRole) => Promise<SessionState>;
   unlockCeoTestMode: (passcode: string) => Promise<SessionState>;
   login: (email: string) => Promise<SessionState>;
@@ -54,6 +58,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const switchOrgMutation = useMutation({
     mutationFn: (orgId: string) => getApiClient().switchOrganization(orgId),
+    onSuccess: async (nextSession) => {
+      qc.setQueryData(SESSION_QUERY_KEY, nextSession);
+      await invalidateOrgScopedQueries();
+    },
+  });
+
+  const enterSupportMutation = useMutation({
+    mutationFn: ({ orgId, reason }: { orgId: string; reason: string }) =>
+      getApiClient().enterCeoSupportMode(orgId, reason),
+    onSuccess: async (nextSession) => {
+      qc.setQueryData(SESSION_QUERY_KEY, nextSession);
+      await invalidateOrgScopedQueries();
+    },
+  });
+
+  const exitSupportMutation = useMutation({
+    mutationFn: () => getApiClient().exitCeoSupportMode(),
     onSuccess: async (nextSession) => {
       qc.setQueryData(SESSION_QUERY_KEY, nextSession);
       await invalidateOrgScopedQueries();
@@ -95,6 +116,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [switchOrgMutation],
   );
 
+  const enterCeoSupportMode = useCallback(
+    (orgId: string, reason: string) => enterSupportMutation.mutateAsync({ orgId, reason }),
+    [enterSupportMutation],
+  );
+
+  const exitCeoSupportMode = useCallback(
+    () => exitSupportMutation.mutateAsync(),
+    [exitSupportMutation],
+  );
+
   const switchDemoRole = useCallback(
     (role: PlatformRole) => switchRoleMutation.mutateAsync(role),
     [switchRoleMutation],
@@ -125,6 +156,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         (session.ceo_session_unlocked || session.user.platform_role === "super_admin"),
     );
 
+    const supportSession =
+      session && session.authenticated && session.support_session?.active
+        ? session.support_session
+        : null;
+
     return {
       session,
       user: session?.user ?? null,
@@ -133,10 +169,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       activeOrgId: session?.active_organization.id ?? DEFAULT_ORG_ID,
       authenticated,
       ceoUnlocked,
+      supportSession,
       isLoading: sessionQuery.isLoading,
-      isSwitchingOrganization: switchOrgMutation.isPending,
+      isSwitchingOrganization:
+        switchOrgMutation.isPending ||
+        enterSupportMutation.isPending ||
+        exitSupportMutation.isPending,
       isSwitchingRole: switchRoleMutation.isPending || unlockCeoMutation.isPending,
       switchOrganization,
+      enterCeoSupportMode,
+      exitCeoSupportMode,
       switchDemoRole,
       unlockCeoTestMode,
       login,
@@ -147,9 +189,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     sessionQuery.data,
     sessionQuery.isLoading,
     switchOrgMutation.isPending,
+    enterSupportMutation.isPending,
+    exitSupportMutation.isPending,
     switchRoleMutation.isPending,
     unlockCeoMutation.isPending,
     switchOrganization,
+    enterCeoSupportMode,
+    exitCeoSupportMode,
     switchDemoRole,
     unlockCeoTestMode,
     login,

@@ -1,9 +1,21 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Download, FlaskConical, Server, ShieldAlert, Trash2, X } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  FlaskConical,
+  Lock,
+  RotateCcw,
+  Server,
+  ShieldAlert,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { VtButton } from "@/components/vt/surfaces";
+import { usePermissions } from "@/components/vt/permissions";
 import { buildQuarantineCsv, formatCentsBRL, formatDateTime, formatDecimalBRL } from "@/lib/format";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import type { QuarantineRecord } from "@/types/verticeApi";
@@ -24,6 +36,8 @@ export function QuarantineDrawer({
   onResolved,
 }: QuarantineDrawerProps) {
   const qc = useQueryClient();
+  const perms = usePermissions();
+  const canResolveQuarantine = perms.can("quarantine.resolve");
   const justificationRef = useRef<HTMLTextAreaElement | null>(null);
 
   const { data: record, isLoading, error } = useQuery({
@@ -41,17 +55,21 @@ export function QuarantineDrawer({
     setFormError(null);
   }, [record?.id, record?.revision]);
 
-  const discardMutation = useMutation({
-    mutationFn: (text: string) => {
+  const resolveMutation = useMutation({
+    mutationFn: ({ action, text }: { action: "release" | "discard"; text: string }) => {
       if (!record) throw new Error("Quarentena não carregada.");
       return getApiClient().resolveQuarantine(record.id, {
-        action: "discard",
+        action,
         justification: text,
         expected_revision: record.revision,
       });
     },
-    onSuccess: (updated) => {
-      toast.success(`Linhas em quarentena descartadas${isMockMode ? " (simulação local)" : ""}`);
+    onSuccess: (updated, variables) => {
+      toast.success(
+        variables.action === "release"
+          ? `Linhas da Quarentena liberadas para reprocessamento${isMockMode ? " (simulação local)" : ""}`
+          : `Linhas em Quarentena descartadas${isMockMode ? " (simulação local)" : ""}`,
+      );
       void qc.invalidateQueries();
       onResolved?.(updated);
       onOpenChange(false);
@@ -77,16 +95,20 @@ export function QuarantineDrawer({
     toast.success("CSV das linhas retidas exportado com proteção contra fórmulas");
   };
 
-  const handleDiscard = () => {
-    if (!record) return;
+  const handleResolve = (action: "release" | "discard") => {
+    if (!record || !canResolveQuarantine) return;
     const trimmed = justification.trim();
     if (!trimmed) {
-      setFormError("Informe uma justificativa auditável para descartar as linhas retidas na porta quarantined.");
+      setFormError(
+        action === "release"
+          ? "Informe uma justificativa auditável confirmando a correção na origem para liberar para reprocessamento."
+          : "Informe uma justificativa auditável para descartar as linhas retidas na Quarentena.",
+      );
       justificationRef.current?.focus();
       return;
     }
     setFormError(null);
-    discardMutation.mutate(trimmed);
+    resolveMutation.mutate({ action, text: trimmed });
   };
 
   return (
@@ -95,15 +117,16 @@ export function QuarantineDrawer({
         <Dialog.Overlay className="vt-scrim vt-scrim-motion fixed inset-0 z-50" />
         <Dialog.Content
           aria-describedby={undefined}
+          data-testid="quarantine-drawer"
           className="vt-drawer-panel fixed inset-y-0 right-0 z-50 flex w-full max-w-[920px] flex-col border-l border-vt-border bg-vt-surface text-vt-graphite shadow-vt-overlay outline-none"
         >
           {isLoading ? (
             <div className="flex flex-1 items-center justify-center p-8 text-sm text-vt-muted-text">
-              Carregando registros em quarentena…
+              Carregando registros em Quarentena…
             </div>
           ) : error || !record ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8">
-              <p className="text-sm text-vt-danger">Não foi possível carregar este lote em quarentena.</p>
+              <p className="text-sm text-vt-danger">Não foi possível carregar este lote em Quarentena.</p>
               <VtButton size="sm" onClick={() => onOpenChange(false)}>
                 Fechar
               </VtButton>
@@ -120,7 +143,7 @@ export function QuarantineDrawer({
                       </span>
                       <span className="inline-flex items-center gap-1.5 rounded-pill bg-vt-warning-bg px-2.5 py-0.5 text-xs font-semibold text-vt-warning">
                         <ShieldAlert aria-hidden className="size-3.5" />
-                        Porta quarantined
+                        Quarentena
                       </span>
                       {isMockMode && (
                         <span className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-warning">
@@ -130,12 +153,12 @@ export function QuarantineDrawer({
                       )}
                     </div>
                     <Dialog.Title className="font-brand text-xl font-bold leading-snug tracking-h2 text-vt-graphite">
-                      {record.title}
+                      {record.title.replace(/porta\s+quarantined/gi, "Quarentena")}
                     </Dialog.Title>
                     <p className="mt-1 text-sm text-vt-muted-text">{record.reason}</p>
                   </div>
                   <Dialog.Close asChild>
-                    <VtButton size="icon" variant="ghost" aria-label="Fechar tratamento de quarentena">
+                    <VtButton size="icon" variant="ghost" aria-label="Fechar tratamento de Quarentena">
                       <X className="size-5" />
                     </VtButton>
                   </Dialog.Close>
@@ -151,7 +174,7 @@ export function QuarantineDrawer({
                           {nf.format(record.valid_rows_forwarded)} de {nf.format(record.total_rows_ingested)} linhas válidas seguiram normalmente
                         </p>
                         <p className="mt-0.5 text-xs">
-                          O isolamento seletivo na porta <span className="font-mono">quarantined</span> preservou o processamento contínuo do lote válido sem interromper a execução principal.
+                          O isolamento seletivo na Quarentena preservou o processamento contínuo do lote válido sem interromper a execução principal.
                         </p>
                       </div>
                     </div>
@@ -177,9 +200,29 @@ export function QuarantineDrawer({
 
               {/* Corpo rolável 100% opaco (#FFFFFF) */}
               <div className="flex-1 space-y-5 overflow-y-auto bg-vt-surface px-6 py-5">
+                {!canResolveQuarantine && (
+                  <div
+                    role="alert"
+                    data-testid="quarantine-rbac-restriction-banner"
+                    className="flex items-start gap-2.5 rounded-inner-card border border-vt-warning/40 bg-vt-warning-bg px-4 py-3 text-xs text-vt-warning"
+                  >
+                    <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
+                    <div className="space-y-1">
+                      <p className="font-semibold">
+                        Resolução de Quarentena bloqueada por permissão RBAC
+                      </p>
+                      <p className="leading-relaxed text-vt-graphite">
+                        O papel ativo (<strong>{perms.roleName}</strong>) não possui a permissão{" "}
+                        <code className="font-mono text-[11px]">quarantine.resolve</code> para
+                        liberar ou descartar linhas retidas.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h3 className="text-sm font-semibold text-vt-graphite">
-                    Linhas retidas na porta <span className="font-mono">quarantined</span> ({record.rows.length})
+                    Linhas retidas na Quarentena ({record.rows.length})
                   </h3>
                   <VtButton size="sm" variant="secondary" onClick={handleExportCsv}>
                     <Download className="size-4" />
@@ -194,7 +237,7 @@ export function QuarantineDrawer({
                         <tr className="h-10 border-b border-vt-border-subtle">
                           <th className="px-4 font-medium">Linha / Origem</th>
                           <th className="px-3 font-medium">SKU</th>
-                          <th className="px-3 font-medium">Campo & Valor recebido</th>
+                          <th className="px-3 font-medium">Campo &amp; Valor recebido</th>
                           <th className="px-3 font-medium">Anomalia detectada</th>
                           <th className="px-4 text-right font-medium">Impacto</th>
                         </tr>
@@ -239,23 +282,29 @@ export function QuarantineDrawer({
                       htmlFor="quarantine-justification"
                       className="text-sm font-semibold text-vt-graphite"
                     >
-                      Justificativa de descarte auditado
+                      Justificativa auditável da tratativa
                     </label>
                     <span className="rounded-pill bg-vt-warning-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-warning">
-                      Obrigatória para descartar linhas retidas
+                      Obrigatória para liberar ou descartar linhas retidas
                     </span>
                   </div>
+                  <p className="mt-1 text-xs text-vt-muted-text">
+                    Escolha <strong>Liberar para reprocessamento</strong> quando o cadastro/documento
+                    já tiver sido corrigido na origem, ou <strong>Descartar linhas justificadamente</strong>{" "}
+                    para encerrar definitivamente as linhas retidas.
+                  </p>
                   <textarea
                     id="quarantine-justification"
                     ref={justificationRef}
                     rows={3}
                     value={justification}
+                    disabled={!canResolveQuarantine}
                     onChange={(ev) => {
                       setFormError(null);
                       setJustification(ev.target.value);
                     }}
-                    placeholder="Ex.: Fornecedor notificado para emissão de carta de correção / NFe complementar referente aos 3 itens inválidos…"
-                    className="mt-2 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 py-2 text-sm text-vt-graphite placeholder:text-vt-muted-text"
+                    placeholder="Ex.: Cadastro fiscal corrigido no ERP de origem — liberando para reprocessamento; ou fornecedor notificado para emissão de carta de correção…"
+                    className="mt-2 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 py-2 text-sm text-vt-graphite placeholder:text-vt-muted-text disabled:bg-vt-disabled-bg disabled:text-vt-disabled-text"
                   />
                   {formError && (
                     <p role="alert" className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-vt-danger">
@@ -266,19 +315,37 @@ export function QuarantineDrawer({
                 </div>
               </div>
 
-              {/* Rodapé 100% opaco */}
+              {/* Rodapé 100% opaco com 1 CTA primário dominante + ação secundária de descarte */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-vt-border-subtle bg-vt-surface px-6 py-4">
-                <VtButton variant="ghost" onClick={() => onOpenChange(false)} disabled={discardMutation.isPending}>
+                <VtButton variant="ghost" onClick={() => onOpenChange(false)} disabled={resolveMutation.isPending}>
                   Cancelar
                 </VtButton>
-                <VtButton
-                  variant="primary"
-                  disabled={discardMutation.isPending || record.status !== "open"}
-                  onClick={handleDiscard}
-                >
-                  <Trash2 className="size-4" />
-                  Descartar linhas justificadamente
-                </VtButton>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <VtButton
+                    variant="secondary"
+                    data-testid="quarantine-discard-btn"
+                    className="text-vt-danger"
+                    disabled={
+                      resolveMutation.isPending || record.status !== "open" || !canResolveQuarantine
+                    }
+                    onClick={() => handleResolve("discard")}
+                  >
+                    <Trash2 className="size-4" />
+                    Descartar linhas justificadamente
+                  </VtButton>
+                  <VtButton
+                    variant="primary"
+                    data-testid="quarantine-release-btn"
+                    title="Liberar para reprocessamento após correção na origem"
+                    disabled={
+                      resolveMutation.isPending || record.status !== "open" || !canResolveQuarantine
+                    }
+                    onClick={() => handleResolve("release")}
+                  >
+                    <RotateCcw className="size-4" />
+                    Liberar para reprocessamento
+                  </VtButton>
+                </div>
               </div>
             </>
           )}

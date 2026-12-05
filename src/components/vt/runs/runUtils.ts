@@ -16,6 +16,7 @@ export type RunStatusFilter =
   | "failed_other";
 
 export type RunModeFilter = "all" | RunMode;
+export type RunPeriodFilter = "today" | "7d" | "30d" | "all";
 
 export const RUN_MODE_FILTER_LABELS: Record<RunModeFilter, string> = {
   all: "Todos os modos",
@@ -24,17 +25,38 @@ export const RUN_MODE_FILTER_LABELS: Record<RunModeFilter, string> = {
   simulation: "Simulação",
 };
 
+function normalizeRunText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
 export function matchesRunSearch(run: RunSummary, rawQuery: string): boolean {
-  const q = rawQuery.trim().toLowerCase();
+  const q = normalizeRunText(rawQuery);
   if (!q) return true;
-  return (
-    run.id.toLowerCase().includes(q) ||
-    run.workflow_code.toLowerCase().includes(q) ||
-    run.workflow_name.toLowerCase().includes(q) ||
-    (run.workflow_version ?? "").toLowerCase().includes(q) ||
-    run.reference.toLowerCase().includes(q) ||
-    (run.pending_summary ?? "").toLowerCase().includes(q)
+  const haystack = normalizeRunText(
+    `${run.id} ${run.workflow_code} ${run.workflow_name} ${run.workflow_version ?? ""} ${run.reference} ${run.pending_summary ?? ""}`,
   );
+  return haystack.includes(q);
+}
+
+const PERIOD_WINDOW_MS: Record<Exclude<RunPeriodFilter, "all">, number> = {
+  today: 24 * 60 * 60 * 1000,
+  "7d": 7 * 24 * 60 * 60 * 1000,
+  "30d": 30 * 24 * 60 * 60 * 1000,
+};
+
+export function matchesRunPeriodFilter(
+  run: RunSummary,
+  period: RunPeriodFilter,
+  referenceMs: number,
+): boolean {
+  if (period === "all") return true;
+  const startedMs = Date.parse(run.started_at);
+  if (Number.isNaN(startedMs)) return true;
+  return referenceMs - startedMs <= PERIOD_WINDOW_MS[period];
 }
 
 export function matchesRunStatusFilter(run: RunSummary, filter: RunStatusFilter): boolean {

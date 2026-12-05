@@ -18,9 +18,11 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { CreateAgentModal } from "@/components/vt/agents/CreateAgentModal";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
@@ -103,6 +105,8 @@ export function AgentsPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const session = useOptionalSession();
+  const perms = usePermissions();
+  const canManageAgents = perms.can("agents.manage");
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -174,6 +178,15 @@ export function AgentsPage() {
   const openStudio = (agentId: string) => {
     void navigate({ to: "/agents/$id", params: { id: agentId } });
   };
+
+  if (!canManageAgents) {
+    return (
+      <AccessDeniedView
+        areaLabel="Agentes de IA"
+        requiredPermissions={["agents.manage"]}
+      />
+    );
+  }
 
   return (
     <>

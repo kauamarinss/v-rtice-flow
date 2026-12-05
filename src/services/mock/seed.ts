@@ -1355,7 +1355,7 @@ function createAtlasVarejoSeed(): {
       organization_id: DEFAULT_ORG_ID,
       run_id: "run_1041",
       workflow_code: "AUTO-01",
-      title: "Registros retidos na porta quarantined — Lote NFe 0398",
+      title: "Registros retidos na Quarentena — Lote NFe 0398",
       reason: "3 de 48 linhas apresentaram anomalias cadastrais/fiscais e foram isoladas sem interromper as 45 linhas válidas.",
       target_system: "SAP S/4HANA · Entrada Fiscal (MIRO / J1B1N)",
       total_rows_ingested: 48,

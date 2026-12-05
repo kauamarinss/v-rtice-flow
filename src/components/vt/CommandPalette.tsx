@@ -44,6 +44,7 @@ import {
 import { ORGANIZATION_SEGMENT_LABELS, ORGANIZATION_STATUS_LABELS } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS, getVisibleNavItems } from "./nav";
+import { usePermissions } from "./permissions";
 import { usePreferences } from "./preferences";
 import { useOptionalSession } from "./session";
 import type {
@@ -143,6 +144,7 @@ export function CommandPalette({
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { reduceTransparency, setReduceTransparency } = usePreferences();
   const session = useOptionalSession();
+  const perms = usePermissions();
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
   const availableOrganizations = session?.availableOrganizations ?? [];
 
@@ -231,7 +233,7 @@ export function CommandPalette({
       fn();
     };
 
-    const visibleNavItems = getVisibleNavItems(session?.user?.platform_role);
+    const visibleNavItems = getVisibleNavItems(session?.user?.platform_role, perms.permissions);
     const navItems: PaletteItem[] = visibleNavItems.map(
       (item): PaletteItem => ({
         id: `nav-${item.to}`,
@@ -302,17 +304,21 @@ export function CommandPalette({
             );
           }),
       },
-      {
-        id: "action-new-workflow",
-        group: "actions",
-        title: "Nova automação",
-        subtitle: "Iniciar com o Assistente Vértice ou instanciar um template",
-        actionBadge: "Criar",
-        icon: PlusCircle,
-        keywords:
-          "nova automacao criar fluxo assistente template 3-way match anti-ruptura curva a",
-        onSelect: () => runAction(onOpenCreateWorkflow),
-      },
+      ...(perms.can("workflows.edit")
+        ? [
+            {
+              id: "action-new-workflow",
+              group: "actions" as const,
+              title: "Nova automação",
+              subtitle: "Iniciar com o Assistente Vértice ou instanciar um template",
+              actionBadge: "Criar",
+              icon: PlusCircle,
+              keywords:
+                "nova automacao criar fluxo assistente template 3-way match anti-ruptura curva a",
+              onSelect: () => runAction(onOpenCreateWorkflow),
+            },
+          ]
+        : []),
     ];
     const actionItems: PaletteItem[] = allActionItems.filter((it) =>
       matchesTokens(it.keywords, tokens),
@@ -507,16 +513,52 @@ export function CommandPalette({
 
     const allGroups: PaletteGroup[] = [
       { id: "navigation", heading: "Navegação rápida", items: navItems },
-      { id: "workflows", heading: "Automações", items: workflowItems },
-      { id: "agents", heading: "Agentes de IA", items: agentItems },
-      { id: "templates", heading: "Templates corporativos", items: templateItems },
-      { id: "runs", heading: "Execuções", items: runItems },
-      { id: "ai_providers", heading: "Provedores de IA (BYOK)", items: aiProviderItems },
-      { id: "variables", heading: "Variáveis e segredos", items: variableItems },
-      { id: "connections", heading: "Conexões da organização", items: connectionItems },
-      { id: "connectors", heading: "Integrações & Conectores", items: connectorItems },
-      { id: "members", heading: "Colaboradores & Equipe", items: memberItems },
-      { id: "departments", heading: "Departamentos", items: departmentItems },
+      {
+        id: "workflows",
+        heading: "Automações",
+        items: perms.can("workflows.view") ? workflowItems : [],
+      },
+      {
+        id: "agents",
+        heading: "Agentes de IA",
+        items: perms.can("agents.manage") ? agentItems : [],
+      },
+      {
+        id: "templates",
+        heading: "Templates corporativos",
+        items: perms.canAny(["workflows.edit", "agents.manage"]) ? templateItems : [],
+      },
+      { id: "runs", heading: "Execuções", items: perms.can("runs.view") ? runItems : [] },
+      {
+        id: "ai_providers",
+        heading: "Provedores de IA (BYOK)",
+        items: perms.can("ai_providers.manage") ? aiProviderItems : [],
+      },
+      {
+        id: "variables",
+        heading: "Variáveis e segredos",
+        items: perms.canAny(["settings.manage", "integrations.manage"]) ? variableItems : [],
+      },
+      {
+        id: "connections",
+        heading: "Conexões da organização",
+        items: perms.can("integrations.manage") ? connectionItems : [],
+      },
+      {
+        id: "connectors",
+        heading: "Integrações & Conectores",
+        items: perms.can("integrations.manage") ? connectorItems : [],
+      },
+      {
+        id: "members",
+        heading: "Colaboradores & Equipe",
+        items: perms.can("team.manage") ? memberItems : [],
+      },
+      {
+        id: "departments",
+        heading: "Departamentos",
+        items: perms.can("team.manage") ? departmentItems : [],
+      },
       { id: "actions", heading: "Ações rápidas", items: actionItems },
       { id: "organizations", heading: "Trocar organização", items: orgItems },
     ];
@@ -539,6 +581,7 @@ export function CommandPalette({
     availableOrganizations,
     activeOrgId,
     session,
+    perms,
     pathname,
     navigate,
     onOpenChange,

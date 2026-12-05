@@ -1,7 +1,20 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, Clock, Eye, FlaskConical, Lock, Server, ShieldAlert, X, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Check,
+  Clock,
+  Eye,
+  FlaskConical,
+  Lock,
+  Send,
+  Server,
+  ShieldAlert,
+  X,
+  XCircle,
+} from "lucide-react";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { VtButton } from "@/components/vt/surfaces";
@@ -132,6 +145,28 @@ export function BatchApprovalDrawer({
     },
   });
 
+  const escalateMutation = useMutation({
+    mutationFn: () => {
+      if (!approval) throw new Error("Aprovação não carregada.");
+      return getApiClient().escalateApproval(approval.id, {
+        expected_revision: approval.revision,
+        ...(justification.trim() ? { reason: justification.trim() } : {}),
+      });
+    },
+    onSuccess: (updated) => {
+      const targetName = updated.escalated_to_name ?? "alçada superior";
+      toast.success(
+        `Lote encaminhado para ${targetName} e registrado na trilha auditável${isMockMode ? " (simulação local)" : ""}.`,
+      );
+      void qc.invalidateQueries();
+      onResolved?.(updated);
+    },
+    onError: (err: Error) => {
+      setFormError(err.message);
+      toast.error(err.message);
+    },
+  });
+
   const handleToggleItem = (itemId: string, checked: boolean) => {
     setFormError(null);
     setSelectedIds((prev) => {
@@ -237,9 +272,18 @@ export function BatchApprovalDrawer({
                   <div className="min-w-0 flex-1">
                     <div className="mb-2 flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs font-semibold text-vt-muted-text">
-                        {approval.workflow_code} · {approval.run_id} · {approval.id}
+                        {approval.workflow_code}
                       </span>
                       <StatusBadge kind="mode" value={approval.mode} />
+                      {approval.escalated_at && (
+                        <span
+                          data-testid="approval-escalated-badge"
+                          className="inline-flex items-center gap-1 rounded-pill bg-vt-info-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-info"
+                        >
+                          <ArrowUpRight aria-hidden className="size-3" />
+                          Encaminhado para {approval.escalated_to_name ?? "alçada superior"}
+                        </span>
+                      )}
                       {isMockMode && (
                         <span className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-warning">
                           <FlaskConical aria-hidden className="size-3" />
@@ -278,14 +322,29 @@ export function BatchApprovalDrawer({
                         </dd>
                       </div>
                     </dl>
-                    <div className="mt-2.5 border-t border-vt-border-subtle pt-2.5">
-                      <p className="text-[11px] font-medium text-vt-muted-text">
-                        Hash demonstrativo da prévia (<span className="font-mono">expected_preview_sha256</span> · simulação local sem assinatura criptográfica do servidor):
-                      </p>
-                      <p className="mt-0.5 break-all font-mono text-[11px] text-vt-graphite">
-                        {approval.expected_preview_sha256}
-                      </p>
-                    </div>
+                    <details
+                      data-testid="approval-technical-details"
+                      className="mt-2.5 border-t border-vt-border-subtle pt-2"
+                    >
+                      <summary className="cursor-pointer select-none text-[11px] font-semibold text-vt-muted-text hover:text-vt-graphite">
+                        Detalhes técnicos de auditoria
+                      </summary>
+                      <div className="mt-2 space-y-1.5 text-[11px]">
+                        <p className="font-mono text-vt-muted-text">
+                          IDs: <span className="text-vt-graphite">{approval.id}</span> ·{" "}
+                          <span className="text-vt-graphite">{approval.run_id}</span> · rev.{" "}
+                          <span className="vt-num text-vt-graphite">r{approval.revision}</span>
+                        </p>
+                        <p className="font-medium text-vt-muted-text">
+                          Hash demonstrativo da prévia (
+                          <span className="font-mono">expected_preview_sha256</span> · simulação
+                          local sem assinatura criptográfica do servidor):
+                        </p>
+                        <p className="break-all font-mono text-vt-graphite">
+                          {approval.expected_preview_sha256}
+                        </p>
+                      </div>
+                    </details>
                   </div>
 
                   <div className="flex flex-col justify-between rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3.5 md:col-span-5">
@@ -342,25 +401,50 @@ export function BatchApprovalDrawer({
                   <div
                     role="alert"
                     data-testid="approval-rbac-restriction-banner"
-                    className="flex items-start gap-2.5 rounded-inner-card border border-vt-warning/40 bg-vt-warning-bg px-4 py-3 text-xs text-vt-warning"
+                    className="flex flex-wrap items-start justify-between gap-3 rounded-inner-card border border-vt-warning/40 bg-vt-warning-bg px-4 py-3 text-xs text-vt-warning"
                   >
-                    <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
-                    <div className="space-y-1">
-                      <p className="font-semibold">
-                        {approvalRestriction.kind === "ceiling"
-                          ? "Aprovação bloqueada por teto de alçada financeira"
-                          : "Aprovação bloqueada por permissão RBAC"}
-                      </p>
-                      <p className="leading-relaxed text-vt-graphite">
-                        {approvalRestriction.reason}
-                      </p>
-                      <p className="text-[11px] text-vt-muted-text">
-                        {approvalRestriction.kind === "ceiling"
-                          ? "Reduza os itens/quantidades para ficar dentro da sua alçada ou solicite decisão a um perfil com alçada superior (Gestor / Admin da Empresa)."
-                          : "Altere para um perfil com a permissão approvals.decide ou ajuste a matriz RBAC em Equipe e permissões."}
-                        {isMockMode && " · Simulação visual de interface (UI-HONESTY-01)."}
-                      </p>
+                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                      <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
+                      <div className="space-y-1">
+                        <p className="font-semibold">
+                          {approvalRestriction.kind === "ceiling"
+                            ? "Aprovação bloqueada por teto de alçada financeira"
+                            : "Aprovação bloqueada por permissão RBAC"}
+                        </p>
+                        <p className="leading-relaxed text-vt-graphite">
+                          {approvalRestriction.reason}
+                        </p>
+                        <p className="text-[11px] text-vt-muted-text">
+                          {approvalRestriction.kind === "ceiling"
+                            ? "Reduza os itens/quantidades para ficar dentro da sua alçada ou encaminhe imediatamente para a alçada superior (Gestor / Admin da Empresa)."
+                            : "Altere para um perfil com a permissão approvals.decide ou ajuste a matriz RBAC em Equipe e permissões."}
+                          {isMockMode && " · Simulação visual de interface (UI-HONESTY-01)."}
+                        </p>
+                        {approval.escalated_at && (
+                          <p
+                            data-testid="approval-escalated-notice"
+                            className="vt-num pt-1 text-[11px] font-semibold text-vt-info"
+                          >
+                            Encaminhado para {approval.escalated_to_name ?? "alçada superior"} em{" "}
+                            {formatDateTime(approval.escalated_at)}.
+                          </p>
+                        )}
+                      </div>
                     </div>
+                    {approvalRestriction.kind === "ceiling" && approval.status === "pending" && (
+                      <VtButton
+                        size="sm"
+                        variant="secondary"
+                        data-testid="escalate-approval-btn"
+                        disabled={escalateMutation.isPending}
+                        onClick={() => escalateMutation.mutate()}
+                      >
+                        <Send aria-hidden className="size-3.5" />
+                        {approval.escalated_at
+                          ? "Reencaminhar para alçada superior"
+                          : "Encaminhar para alçada superior"}
+                      </VtButton>
+                    )}
                   </div>
                 )}
 

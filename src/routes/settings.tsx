@@ -27,6 +27,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
+import { usePermissions } from "@/components/vt/permissions";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { Switch } from "@/components/ui/switch";
 import { usePreferences } from "@/components/vt/preferences";
@@ -220,6 +222,8 @@ function triggerJsonDownload(filename: string, payload: unknown) {
 export function SettingsPage() {
   const { reduceTransparency, setReduceTransparency } = usePreferences();
   const session = useOptionalSession();
+  const perms = usePermissions();
+  const canManageSettings = perms.can("settings.manage");
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
   const qc = useQueryClient();
   const [resetModalOpen, setResetModalOpen] = useState(false);
@@ -227,6 +231,7 @@ export function SettingsPage() {
   const { data: snapshot, isLoading: isLoadingSnapshot } = useQuery({
     queryKey: ["prototype-snapshot", activeOrgId],
     queryFn: () => getApiClient().exportPrototypeSnapshot(),
+    enabled: canManageSettings,
     placeholderData: (prev) => prev,
   });
 
@@ -255,6 +260,15 @@ export function SettingsPage() {
   });
 
   const counts = snapshot?.counts;
+
+  if (!canManageSettings) {
+    return (
+      <AccessDeniedView
+        areaLabel="Configurações"
+        requiredPermissions={["settings.manage"]}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">

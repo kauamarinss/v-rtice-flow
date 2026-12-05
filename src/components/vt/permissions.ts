@@ -33,6 +33,7 @@ export interface PermissionsContextValue {
   isSodEnforced: boolean;
   activeFreezeWindows: FreezeWindowEntity[];
   can: (permission: PermissionKey) => boolean;
+  canAny: (permissions: readonly PermissionKey[]) => boolean;
   canApproveAmountCents: (amountCents: number) => boolean;
   getApprovalRestriction: (amountCents: number) => ApprovalRestrictionResult;
   getPublishFreezeBlock: (workflowDepartment: Department) => FreezeWindowEntity | null;
@@ -75,18 +76,21 @@ export function usePermissions(): PermissionsContextValue {
   const rolesQuery = useQuery({
     queryKey: ["roles", activeOrgId],
     queryFn: () => getApiClient().listRoles(),
+    staleTime: 5_000,
     placeholderData: (prev) => prev,
   });
 
   const securityQuery = useQuery({
     queryKey: ["org-security-settings", activeOrgId],
     queryFn: () => getApiClient().getOrgSecuritySettings(),
+    staleTime: 5_000,
     placeholderData: (prev) => prev,
   });
 
   const freezeQuery = useQuery({
     queryKey: ["freeze-windows", activeOrgId],
     queryFn: () => getApiClient().listFreezeWindows(),
+    staleTime: 5_000,
     placeholderData: (prev) => prev,
   });
 
@@ -122,6 +126,9 @@ export function usePermissions(): PermissionsContextValue {
     );
 
     const can = (permission: PermissionKey): boolean => permissions.has(permission);
+
+    const canAny = (required: readonly PermissionKey[]): boolean =>
+      required.length === 0 || required.some((perm) => permissions.has(perm));
 
     const canApproveAmountCents = (amountCents: number): boolean => {
       if (!permissions.has("approvals.decide")) return false;
@@ -172,6 +179,7 @@ export function usePermissions(): PermissionsContextValue {
       isSodEnforced,
       activeFreezeWindows,
       can,
+      canAny,
       canApproveAmountCents,
       getApprovalRestriction,
       getPublishFreezeBlock,

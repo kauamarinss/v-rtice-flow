@@ -11,6 +11,7 @@ import {
   Copy,
   LayoutGrid,
   List,
+  Lock,
   RotateCcw,
   Search,
   Workflow,
@@ -25,8 +26,10 @@ import {
   VtButton,
 } from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
+import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { usePermissions } from "@/components/vt/permissions";
 import { useOptionalSession } from "@/components/vt/session";
 import { Sparkline } from "@/components/vt/ops/charts";
 import { CreateWorkflowModal } from "@/components/vt/flows/CreateWorkflowModal";
@@ -87,6 +90,9 @@ export function FlowsPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const session = useOptionalSession();
+  const perms = usePermissions();
+  const canViewWorkflows = perms.can("workflows.view");
+  const canEditWorkflows = perms.can("workflows.edit");
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -203,17 +209,50 @@ export function FlowsPage() {
     void navigate({ to: "/flows/$id", params: { id: workflowId } });
   };
 
+  if (!canViewWorkflows) {
+    return (
+      <AccessDeniedView
+        areaLabel="Automações"
+        requiredPermissions={["workflows.view"]}
+      />
+    );
+  }
+
   return (
     <>
       <PageHeader
         title="Automações"
         description={`Biblioteca de fluxos híbridos com etapas determinísticas e agentes de IA${isMockMode ? " · Modo Protótipo (Mocks Locais)" : ""}`}
         actions={
-          <VtButton variant="primary" onClick={() => setCreateModalOpen(true)}>
+          <VtButton
+            variant="primary"
+            disabled={!canEditWorkflows}
+            title={
+              canEditWorkflows
+                ? undefined
+                : `O papel ativo (${perms.roleName}) não possui permissão workflows.edit para criar automações.`
+            }
+            onClick={() => setCreateModalOpen(true)}
+          >
             + Nova automação
           </VtButton>
         }
       />
+
+      {!canEditWorkflows && (
+        <div
+          role="note"
+          data-testid="flows-readonly-notice"
+          className="mb-4 flex items-center gap-2.5 rounded-inner-card border border-vt-border bg-vt-surface px-4 py-2.5 text-xs text-vt-muted-text shadow-vt-xs"
+        >
+          <Lock aria-hidden className="size-3.5 shrink-0 text-vt-warning" />
+          <span>
+            <strong className="font-semibold text-vt-graphite">Modo leitura ({perms.roleName}):</strong>{" "}
+            você pode inspecionar fluxos (<code className="font-mono text-[11px]">workflows.view</code>),
+            mas criação e duplicação exigem <code className="font-mono text-[11px]">workflows.edit</code>.
+          </span>
+        </div>
+      )}
 
       {/* Barra superior de busca, status, departamento e modo de exibição */}
       <section aria-label="Filtros e visualização de automações" className="mb-6 space-y-3">
@@ -359,7 +398,17 @@ export function FlowsPage() {
                   Limpar filtros
                 </VtButton>
               ) : (
-                <VtButton variant="secondary" size="sm" onClick={() => setCreateModalOpen(true)}>
+                <VtButton
+                  variant="secondary"
+                  size="sm"
+                  disabled={!canEditWorkflows}
+                  title={
+                    canEditWorkflows
+                      ? undefined
+                      : "Requer permissão workflows.edit para criar automações."
+                  }
+                  onClick={() => setCreateModalOpen(true)}
+                >
                   Criar primeira automação
                 </VtButton>
               )
@@ -376,6 +425,7 @@ export function FlowsPage() {
               key={wf.id}
               workflow={wf}
               departmentLabel={resolveDepartmentLabel(wf.department, orgDepartments)}
+              canEdit={canEditWorkflows}
               isDuplicating={duplicateMutation.isPending && duplicateMutation.variables === wf.id}
               onOpenEditor={() => openEditor(wf.id)}
               onDuplicate={() => duplicateMutation.mutate(wf.id)}
@@ -402,6 +452,7 @@ export function FlowsPage() {
                     key={wf.id}
                     workflow={wf}
                     departmentLabel={resolveDepartmentLabel(wf.department, orgDepartments)}
+                    canEdit={canEditWorkflows}
                     isDuplicating={
                       duplicateMutation.isPending && duplicateMutation.variables === wf.id
                     }
@@ -490,12 +541,14 @@ function HybridNodeBadges({
 function WorkflowCard({
   workflow: wf,
   departmentLabel,
+  canEdit,
   isDuplicating,
   onOpenEditor,
   onDuplicate,
 }: {
   workflow: WorkflowSummary;
   departmentLabel: string;
+  canEdit: boolean;
   isDuplicating: boolean;
   onOpenEditor: () => void;
   onDuplicate: () => void;
@@ -584,7 +637,8 @@ function WorkflowCard({
             size="sm"
             variant="ghost"
             onClick={onDuplicate}
-            disabled={isDuplicating}
+            disabled={isDuplicating || !canEdit}
+            title={canEdit ? undefined : "Requer permissão workflows.edit para duplicar automações."}
           >
             <Copy aria-hidden className="size-3.5" />
             Duplicar
@@ -602,12 +656,14 @@ function WorkflowCard({
 function WorkflowListRow({
   workflow: wf,
   departmentLabel,
+  canEdit,
   isDuplicating,
   onOpenEditor,
   onDuplicate,
 }: {
   workflow: WorkflowSummary;
   departmentLabel: string;
+  canEdit: boolean;
   isDuplicating: boolean;
   onOpenEditor: () => void;
   onDuplicate: () => void;
@@ -669,7 +725,8 @@ function WorkflowListRow({
             size="sm"
             variant="ghost"
             onClick={onDuplicate}
-            disabled={isDuplicating}
+            disabled={isDuplicating || !canEdit}
+            title={canEdit ? undefined : "Requer permissão workflows.edit para duplicar automações."}
           >
             <Copy aria-hidden className="size-3.5" />
             Duplicar

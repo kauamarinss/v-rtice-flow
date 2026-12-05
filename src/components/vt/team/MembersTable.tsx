@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
+  Activity,
   Ban,
   Building2,
   CheckCircle2,
@@ -26,27 +27,49 @@ import type {
   DepartmentEntity,
   OrganizationMember,
   OrganizationMemberStatus,
+  PlatformRole,
 } from "@/types/verticeApi";
 
 export interface MembersTableProps {
   members: readonly OrganizationMember[];
   departments: readonly DepartmentEntity[];
+  activePlatformRole?: PlatformRole;
   onEditMember: (member: OrganizationMember) => void;
+  onInspectActivity?: (member: OrganizationMember) => void;
   onInviteClick: () => void;
 }
 
 type StatusFilter = "all" | OrganizationMemberStatus;
+type HierarchyFilter = "all" | "org_admin" | "manager" | "operator";
+
+const ROLE_HIERARCHY_RANK: Record<PlatformRole, number> = {
+  super_admin: 3,
+  org_admin: 2,
+  manager: 1,
+  operator: 0,
+};
+
+function canSuperviseMember(
+  viewerRole: PlatformRole,
+  targetRole: PlatformRole,
+): boolean {
+  if (viewerRole !== "super_admin" && viewerRole !== "org_admin") return false;
+  return ROLE_HIERARCHY_RANK[viewerRole] > ROLE_HIERARCHY_RANK[targetRole];
+}
 
 export function MembersTable({
   members,
   departments,
+  activePlatformRole = "org_admin",
   onEditMember,
+  onInspectActivity,
   onInviteClick,
 }: MembersTableProps) {
   const qc = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [departmentFilter, setDepartmentFilter] = useState<string>("all");
+  const [hierarchyFilter, setHierarchyFilter] = useState<HierarchyFilter>("all");
 
   const deptById = useMemo(
     () => new Map(departments.map((d) => [d.id, d])),
@@ -89,13 +112,15 @@ export function MembersTable({
     const base = members.filter((m) => {
       const matchesDept =
         departmentFilter === "all" || m.department_ids.includes(departmentFilter);
+      const matchesRole =
+        hierarchyFilter === "all" || m.platform_role === hierarchyFilter;
       const q = searchQuery.trim().toLowerCase();
       const matchesQuery =
         !q ||
         m.name.toLowerCase().includes(q) ||
         m.email.toLowerCase().includes(q) ||
         m.role_name.toLowerCase().includes(q);
-      return matchesDept && matchesQuery;
+      return matchesDept && matchesRole && matchesQuery;
     });
     return {
       all: base.length,
@@ -103,13 +128,16 @@ export function MembersTable({
       invited: base.filter((m) => m.status === "invited").length,
       disabled: base.filter((m) => m.status === "disabled").length,
     };
-  }, [members, departmentFilter, searchQuery]);
+  }, [members, departmentFilter, hierarchyFilter, searchQuery]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return members.filter((m) => {
       if (statusFilter !== "all" && m.status !== statusFilter) return false;
       if (departmentFilter !== "all" && !m.department_ids.includes(departmentFilter)) {
+        return false;
+      }
+      if (hierarchyFilter !== "all" && m.platform_role !== hierarchyFilter) {
         return false;
       }
       if (
@@ -122,7 +150,7 @@ export function MembersTable({
       }
       return true;
     });
-  }, [members, statusFilter, departmentFilter, searchQuery]);
+  }, [members, statusFilter, departmentFilter, hierarchyFilter, searchQuery]);
 
   return (
     <div className="space-y-4">
@@ -170,6 +198,19 @@ export function MembersTable({
           </select>
         </div>
 
+        <select
+          aria-label="Filtrar colaboradores por hierarquia"
+          data-testid="members-hierarchy-filter"
+          value={hierarchyFilter}
+          onChange={(e) => setHierarchyFilter(e.target.value as HierarchyFilter)}
+          className="h-10 rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+        >
+          <option value="all">Todas as hierarquias</option>
+          <option value="org_admin">Admin da Empresa</option>
+          <option value="manager">Gestores</option>
+          <option value="operator">Operadores</option>
+        </select>
+
         <div className="ml-auto max-w-full overflow-x-auto">
           <SegmentedControl
             ariaLabel="Filtrar colaboradores por status"
@@ -216,6 +257,9 @@ export function MembersTable({
                   : null;
                 const isToggling =
                   toggleStatusMutation.isPending && toggleStatusMutation.variables === member.id;
+                const canInspect =
+                  Boolean(onInspectActivity) &&
+                  canSuperviseMember(activePlatformRole, member.platform_role);
                 return (
                   <tr
                     key={member.id}
@@ -303,6 +347,17 @@ export function MembersTable({
 
                     <td className="whitespace-nowrap px-4 py-3.5 text-right align-top">
                       <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        {canInspect && onInspectActivity && (
+                          <VtButton
+                            size="sm"
+                            variant="secondary"
+                            data-testid={`audit-member-${member.id}`}
+                            onClick={() => onInspectActivity(member)}
+                          >
+                            <Activity aria-hidden className="size-3.5" />
+                            Auditoria &amp; Consumo
+                          </VtButton>
+                        )}
                         {member.status === "invited" && (
                           <VtButton
                             size="sm"

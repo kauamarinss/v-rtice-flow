@@ -20,8 +20,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
+import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { usePermissions } from "@/components/vt/permissions";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { useOptionalSession } from "@/components/vt/session";
@@ -62,6 +64,8 @@ function copyTextFallback(text: string): Promise<void> {
 export function VariablesPage() {
   const qc = useQueryClient();
   const session = useOptionalSession();
+  const perms = usePermissions();
+  const canAccessVariables = perms.canAny(["settings.manage", "integrations.manage"]);
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
 
   const [envFilter, setEnvFilter] = useState<VariableEnvironment>("all");
@@ -140,6 +144,15 @@ export function VariablesPage() {
   };
 
   const secretsCount = variables.filter((v) => v.is_secret).length;
+
+  if (!canAccessVariables) {
+    return (
+      <AccessDeniedView
+        areaLabel="Variáveis e segredos"
+        requiredPermissions={["settings.manage", "integrations.manage"]}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">

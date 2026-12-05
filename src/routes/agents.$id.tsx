@@ -22,9 +22,11 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { AgentPlaygroundPanel } from "@/components/vt/agents/AgentPlaygroundPanel";
 import { AgentToolsBinding } from "@/components/vt/agents/AgentToolsBinding";
 import { EmptyState } from "@/components/vt/EmptyState";
+import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
@@ -106,6 +108,8 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const session = useOptionalSession();
+  const perms = usePermissions();
+  const canManageAgents = perms.can("agents.manage");
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
 
   const {
@@ -435,6 +439,15 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
     }
     setNewContextSource("");
   };
+
+  if (!canManageAgents) {
+    return (
+      <AccessDeniedView
+        areaLabel="Estúdio do Agente"
+        requiredPermissions={["agents.manage"]}
+      />
+    );
+  }
 
   if (isLoading && !savedSnapshot) {
     return (

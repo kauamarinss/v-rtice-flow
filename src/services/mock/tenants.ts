@@ -17,6 +17,7 @@ import {
   type PlatformRole,
   type SessionState,
   type SessionUser,
+  type SupportSessionState,
   type SupportTicketDemo,
   type UpdateOrganizationAdminRequest,
 } from "@/types/verticeApi";
@@ -44,6 +45,7 @@ export { DEFAULT_ORG_ID, PRISMA_ORG_ID, SEGMENT_DEFAULT_DEPARTMENTS, VANGUARDA_O
 export interface StoredSession {
   authenticated: boolean;
   ceo_session_unlocked?: boolean;
+  support_session?: SupportSessionState | null;
   user: SessionUser;
 }
 
@@ -150,6 +152,8 @@ export function resolveSessionState(
       session.authenticated &&
         (session.ceo_session_unlocked || session.user.platform_role === "super_admin"),
     ),
+    support_session:
+      session.authenticated && session.support_session?.active ? session.support_session : null,
     user: {
       ...session.user,
       active_organization_id: active.id,
@@ -243,6 +247,7 @@ export function loginDemoOp(
   }
   const matchedRole = findRoleByDemoEmail(trimmed);
   session.authenticated = true;
+  session.support_session = null;
   session.user.email = trimmed;
   if (matchedRole === "super_admin") {
     const preset = ROLE_DEMO_META.super_admin;
@@ -270,7 +275,92 @@ export function logoutDemoOp(
 ): SessionState {
   session.authenticated = false;
   session.ceo_session_unlocked = false;
+  session.support_session = null;
   return resolveSessionState(organizations, session);
+}
+
+export function enterCeoSupportModeOp(
+  store: MockStore,
+  orgId: string,
+  rawReason: string,
+): SessionState {
+  const isCeo =
+    store.session.user.platform_role === "super_admin" || Boolean(store.session.ceo_session_unlocked);
+  if (!isCeo) {
+    throw new VerticeApiError(
+      "INVALID_STATE",
+      403,
+      "Modo Suporte Executivo é restrito ao Fundador & CEO · Vértice.",
+    );
+  }
+  const reason = rawReason.trim();
+  if (reason.length < 5) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "Informe uma justificativa de suporte com pelo menos 5 caracteres.",
+    );
+  }
+  const target = store.organizations.find((o) => o.id === orgId);
+  if (!target) {
+    throw new VerticeApiError("NOT_FOUND", 404, `Organização ${orgId} não encontrada.`);
+  }
+  if (!store.session.user.organization_ids.includes(orgId)) {
+    store.session.user.organization_ids.push(orgId);
+  }
+
+  // Se havia outra sessão de suporte ativa em empresa diferente, registra o encerramento anterior
+  if (
+    store.session.support_session?.active &&
+    store.session.support_session.organization_id !== target.id
+  ) {
+    appendAdminAudit(
+      store,
+      "support_mode_ended",
+      store.session.support_session.organization_name,
+      `Modo Suporte Executivo encerrado automaticamente ao alternar para ${target.name} (motivo anterior: "${store.session.support_session.reason}").`,
+    );
+  }
+
+  const startedAt = new Date().toISOString();
+  store.session.user.active_organization_id = target.id;
+  store.session.support_session = {
+    active: true,
+    actor_name: CEO_DEMO_NAME,
+    organization_id: target.id,
+    organization_name: target.name,
+    reason,
+    started_at: startedAt,
+  };
+
+  appendAdminAudit(
+    store,
+    "support_mode_started",
+    target.name,
+    `Modo Suporte Executivo iniciado por ${CEO_DEMO_NAME}. Motivo: "${reason}".`,
+  );
+
+  return resolveSessionState(store.organizations, store.session);
+}
+
+export function exitCeoSupportModeOp(store: MockStore): SessionState {
+  const current = store.session.support_session;
+  if (current?.active) {
+    appendAdminAudit(
+      store,
+      "support_mode_ended",
+      current.organization_name,
+      `Modo Suporte Executivo encerrado por ${current.actor_name} em ${current.organization_name} (motivo: "${current.reason}").`,
+    );
+  }
+  store.session.support_session = null;
+  if (store.session.ceo_session_unlocked) {
+    store.session.user.platform_role = "super_admin";
+    store.session.user.name = CEO_DEMO_NAME;
+    store.session.user.email = CEO_DEMO_EMAIL;
+    store.session.user.approval_ceiling_cents = null;
+  }
+  return resolveSessionState(store.organizations, store.session);
 }
 
 export function resolveInviteTokenOp(store: MockStore, rawToken: string): InviteTokenResolution {

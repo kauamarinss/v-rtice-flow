@@ -17,9 +17,11 @@ import {
   Scale,
   Search,
   ShieldAlert,
+  Workflow,
   X,
 } from "lucide-react";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import {
   GlassPopover,
   OpaqueSurface,
@@ -28,15 +30,18 @@ import {
 } from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { EmptyState } from "@/components/vt/EmptyState";
+import { usePermissions } from "@/components/vt/permissions";
 import { useOptionalSession } from "@/components/vt/session";
 import { formatDateTime, formatDecimalBRL, formatDurationMs, formatTenths } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   RUN_MODE_FILTER_LABELS,
   computeRunsMetrics,
+  matchesRunPeriodFilter,
   matchesRunSearch,
   matchesRunStatusFilter,
   type RunModeFilter,
+  type RunPeriodFilter,
   type RunStatusFilter,
 } from "@/components/vt/runs/runUtils";
 import type { RunMode, RunSummary } from "@/types/verticeApi";
@@ -64,24 +69,56 @@ const RUN_MODE_ORDER: readonly RunMode[] = ["production", "shadow", "simulation"
 export function RunsPage() {
   const navigate = useNavigate();
   const session = useOptionalSession();
+  const perms = usePermissions();
+  const canViewRuns = perms.can("runs.view");
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<RunStatusFilter>("all");
   const [modeFilter, setModeFilter] = useState<RunModeFilter>("all");
+  const [workflowFilter, setWorkflowFilter] = useState<string>("all");
+  const [periodFilter, setPeriodFilter] = useState<RunPeriodFilter>("all");
   const [modePopoverOpen, setModePopoverOpen] = useState(false);
 
   const { data: runs = [], isLoading } = useQuery({
     queryKey: ["runs", "all", activeOrgId],
     queryFn: () => getApiClient().listRuns({}),
+    enabled: canViewRuns,
     placeholderData: (prev) => prev,
   });
+
+  const referenceMs = useMemo(() => {
+    let latest = 0;
+    for (const r of runs) {
+      const t = Date.parse(r.started_at);
+      if (!Number.isNaN(t) && t > latest) latest = t;
+    }
+    return latest > 0 ? latest : Date.now();
+  }, [runs]);
+
+  const workflowOptions = useMemo(() => {
+    const map = new Map<string, { id: string; code: string; name: string }>();
+    for (const r of runs) {
+      if (!map.has(r.workflow_id)) {
+        map.set(r.workflow_id, {
+          id: r.workflow_id,
+          code: r.workflow_code,
+          name: r.workflow_name,
+        });
+      }
+    }
+    return [...map.values()].sort((a, b) => a.code.localeCompare(b.code));
+  }, [runs]);
 
   const metrics = useMemo(() => computeRunsMetrics(runs), [runs]);
 
   const statusCounts = useMemo(() => {
     const base = runs.filter(
-      (r) => (modeFilter === "all" || r.mode === modeFilter) && matchesRunSearch(r, searchQuery),
+      (r) =>
+        (modeFilter === "all" || r.mode === modeFilter) &&
+        (workflowFilter === "all" || r.workflow_id === workflowFilter) &&
+        matchesRunPeriodFilter(r, periodFilter, referenceMs) &&
+        matchesRunSearch(r, searchQuery),
     );
     return {
       all: base.length,
@@ -90,11 +127,15 @@ export function RunsPage() {
       succeeded: base.filter((r) => matchesRunStatusFilter(r, "succeeded")).length,
       failed_other: base.filter((r) => matchesRunStatusFilter(r, "failed_other")).length,
     };
-  }, [runs, modeFilter, searchQuery]);
+  }, [runs, modeFilter, workflowFilter, periodFilter, referenceMs, searchQuery]);
 
   const modeCounts = useMemo(() => {
     const base = runs.filter(
-      (r) => matchesRunStatusFilter(r, statusFilter) && matchesRunSearch(r, searchQuery),
+      (r) =>
+        matchesRunStatusFilter(r, statusFilter) &&
+        (workflowFilter === "all" || r.workflow_id === workflowFilter) &&
+        matchesRunPeriodFilter(r, periodFilter, referenceMs) &&
+        matchesRunSearch(r, searchQuery),
     );
     return {
       all: base.length,
@@ -102,31 +143,48 @@ export function RunsPage() {
       shadow: base.filter((r) => r.mode === "shadow").length,
       simulation: base.filter((r) => r.mode === "simulation").length,
     };
-  }, [runs, statusFilter, searchQuery]);
+  }, [runs, statusFilter, workflowFilter, periodFilter, referenceMs, searchQuery]);
 
   const filteredRuns = useMemo(
     () =>
       runs.filter(
         (r) =>
           (modeFilter === "all" || r.mode === modeFilter) &&
+          (workflowFilter === "all" || r.workflow_id === workflowFilter) &&
+          matchesRunPeriodFilter(r, periodFilter, referenceMs) &&
           matchesRunStatusFilter(r, statusFilter) &&
           matchesRunSearch(r, searchQuery),
       ),
-    [runs, modeFilter, statusFilter, searchQuery],
+    [runs, modeFilter, workflowFilter, periodFilter, referenceMs, statusFilter, searchQuery],
   );
 
   const hasActiveFilters =
-    searchQuery.trim() !== "" || statusFilter !== "all" || modeFilter !== "all";
+    searchQuery.trim() !== "" ||
+    statusFilter !== "all" ||
+    modeFilter !== "all" ||
+    workflowFilter !== "all" ||
+    periodFilter !== "all";
 
   const clearFilters = () => {
     setSearchQuery("");
     setStatusFilter("all");
     setModeFilter("all");
+    setWorkflowFilter("all");
+    setPeriodFilter("all");
   };
 
   const inspectRun = (runId: string) => {
     void navigate({ to: "/runs/$id", params: { id: runId } });
   };
+
+  if (!canViewRuns) {
+    return (
+      <AccessDeniedView
+        areaLabel="Execuções"
+        requiredPermissions={["runs.view"]}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -329,6 +387,40 @@ export function RunsPage() {
               ))}
             </div>
           </GlassPopover>
+
+          {/* Filtro por automação */}
+          <div className="flex items-center gap-2">
+            <Workflow aria-hidden className="size-4 shrink-0 text-vt-muted-text" />
+            <select
+              aria-label="Filtrar por automação"
+              data-testid="runs-workflow-filter"
+              value={workflowFilter}
+              onChange={(ev) => setWorkflowFilter(ev.target.value)}
+              className="h-10 max-w-[260px] rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+            >
+              <option value="all">Todas as automações</option>
+              {workflowOptions.map((wf) => (
+                <option key={wf.id} value={wf.id}>
+                  {wf.code} — {wf.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Filtro por período (Hoje / 7 dias / 30 dias / Tudo) */}
+          <div data-testid="runs-period-filter">
+            <SegmentedControl<RunPeriodFilter>
+              ariaLabel="Filtrar execuções por período"
+              value={periodFilter}
+              onChange={setPeriodFilter}
+              options={[
+                { value: "today", label: "Hoje" },
+                { value: "7d", label: "7 dias" },
+                { value: "30d", label: "30 dias" },
+                { value: "all", label: "Tudo" },
+              ]}
+            />
+          </div>
 
           {hasActiveFilters && (
             <VtButton variant="ghost" size="sm" onClick={clearFilters}>

@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Loader2,
   Search,
+  ShieldCheck,
   SlidersHorizontal,
   X,
 } from "lucide-react";
@@ -34,7 +35,7 @@ export interface AdminOrganizationsTableProps {
   organizations: readonly OrganizationSummary[];
   usageRows: readonly OrganizationAdminUsageRow[];
   activeOrgId: string;
-  onAccessEnvironment: (org: OrganizationSummary) => Promise<void>;
+  onAccessEnvironment: (org: OrganizationSummary, reason: string) => Promise<void>;
   onEditLimits: (org: OrganizationSummary) => void;
 }
 
@@ -58,6 +59,9 @@ export function AdminOrganizationsTable({
   const [statusFilter, setStatusFilter] = useState<OrganizationStatus | "all">("all");
   const [planFilter, setPlanFilter] = useState<OrganizationPlan | "all">("all");
   const [confirmToggleOrg, setConfirmToggleOrg] = useState<OrganizationSummary | null>(null);
+  const [supportTargetOrg, setSupportTargetOrg] = useState<OrganizationSummary | null>(null);
+  const [supportReason, setSupportReason] = useState("");
+  const [supportReasonError, setSupportReasonError] = useState<string | null>(null);
   const [switchingOrgId, setSwitchingOrgId] = useState<string | null>(null);
 
   const usageByOrgId = useMemo(
@@ -103,10 +107,27 @@ export function AdminOrganizationsTable({
     },
   });
 
-  const handleAccess = async (org: OrganizationSummary) => {
-    setSwitchingOrgId(org.id);
+  const openSupportModal = (org: OrganizationSummary) => {
+    setSupportTargetOrg(org);
+    setSupportReason("");
+    setSupportReasonError(null);
+  };
+
+  const handleConfirmSupportAccess = async () => {
+    if (!supportTargetOrg) return;
+    const trimmed = supportReason.trim();
+    if (trimmed.length < 5) {
+      setSupportReasonError(
+        "Informe uma justificativa curta de suporte com pelo menos 5 caracteres.",
+      );
+      return;
+    }
+    setSupportReasonError(null);
+    setSwitchingOrgId(supportTargetOrg.id);
     try {
-      await onAccessEnvironment(org);
+      await onAccessEnvironment(supportTargetOrg, trimmed);
+      setSupportTargetOrg(null);
+      setSupportReason("");
     } finally {
       setSwitchingOrgId(null);
     }
@@ -276,7 +297,7 @@ export function AdminOrganizationsTable({
                             variant="secondary"
                             data-testid={`admin-access-org-${org.id}`}
                             disabled={switchingOrgId === org.id}
-                            onClick={() => void handleAccess(org)}
+                            onClick={() => openSupportModal(org)}
                           >
                             {switchingOrgId === org.id ? (
                               <Loader2
@@ -330,6 +351,122 @@ export function AdminOrganizationsTable({
           </table>
         </div>
       </OpaqueSurface>
+
+      {/* Modal compacto de justificativa de Modo Suporte Executivo (CEO) */}
+      <Dialog.Root
+        open={supportTargetOrg !== null}
+        onOpenChange={(v) => {
+          if (!v && !switchingOrgId) {
+            setSupportTargetOrg(null);
+            setSupportReason("");
+            setSupportReasonError(null);
+          }
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className="vt-scrim vt-scrim-motion fixed inset-0 z-50" />
+          <Dialog.Content
+            data-testid="ceo-support-mode-modal"
+            className="vt-modal-panel fixed left-1/2 top-1/2 z-50 w-[min(480px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-modal border border-vt-border bg-vt-surface p-6 text-vt-graphite shadow-vt-overlay outline-none"
+          >
+            {supportTargetOrg && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleConfirmSupportAccess();
+                }}
+                className="space-y-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-control bg-vt-orange-mist text-vt-orange-deep">
+                      <ShieldCheck aria-hidden className="size-5" />
+                    </span>
+                    <div>
+                      <Dialog.Title className="font-brand text-lg font-bold text-vt-graphite">
+                        Iniciar Modo Suporte Executivo
+                      </Dialog.Title>
+                      <Dialog.Description className="mt-1 text-xs leading-relaxed text-vt-muted-text">
+                        Você está acessando o ambiente de{" "}
+                        <strong className="font-semibold text-vt-graphite">
+                          {supportTargetOrg.name}
+                        </strong>
+                        . O motivo será registrado na trilha administrativa e exibido em banner fixo
+                        enquanto durar o atendimento.
+                      </Dialog.Description>
+                    </div>
+                  </div>
+                  <Dialog.Close asChild>
+                    <VtButton size="icon" variant="ghost" aria-label="Fechar modo suporte">
+                      <X className="size-4" />
+                    </VtButton>
+                  </Dialog.Close>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="ceo-support-reason"
+                    className="block text-xs font-semibold text-vt-graphite"
+                  >
+                    Justificativa curta de suporte (mín. 5 caracteres)
+                  </label>
+                  <textarea
+                    id="ceo-support-reason"
+                    data-testid="ceo-support-reason-input"
+                    rows={3}
+                    value={supportReason}
+                    onChange={(e) => {
+                      setSupportReasonError(null);
+                      setSupportReason(e.target.value);
+                    }}
+                    placeholder="Ex.: Investigação do chamado tkt_901 sobre timeout no gateway SAP MIRO."
+                    className="mt-1.5 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 py-2 text-sm text-vt-graphite placeholder:text-vt-muted-text"
+                  />
+                  {supportReasonError && (
+                    <p
+                      role="alert"
+                      data-testid="ceo-support-reason-error"
+                      className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-vt-danger"
+                    >
+                      <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
+                      {supportReasonError}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <VtButton
+                    type="button"
+                    variant="ghost"
+                    disabled={switchingOrgId !== null}
+                    onClick={() => {
+                      setSupportTargetOrg(null);
+                      setSupportReason("");
+                      setSupportReasonError(null);
+                    }}
+                  >
+                    Cancelar
+                  </VtButton>
+                  <VtButton
+                    type="submit"
+                    variant="primary"
+                    data-testid="ceo-support-confirm-btn"
+                    disabled={switchingOrgId !== null}
+                  >
+                    {switchingOrgId !== null && (
+                      <Loader2
+                        aria-hidden
+                        className="size-4 animate-spin motion-reduce:animate-none"
+                      />
+                    )}
+                    Acessar em modo suporte
+                  </VtButton>
+                </div>
+              </form>
+            )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
 
       {/* Modal de confirmação para Suspender / Reativar */}
       <Dialog.Root

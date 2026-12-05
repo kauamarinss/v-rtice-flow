@@ -56,7 +56,7 @@ const nf = new Intl.NumberFormat("pt-BR");
 
 export function SuperAdminPage() {
   const navigate = useNavigate();
-  const { user, activeOrgId, switchOrganization } = useSession();
+  const { user, activeOrgId, switchOrganization, enterCeoSupportMode } = useSession();
   const [activeTab, setActiveTab] = useState<AdminTab>("organizations");
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editingOrg, setEditingOrg] = useState<OrganizationSummary | null>(null);
@@ -93,10 +93,10 @@ export function SuperAdminPage() {
     enabled: isExecutiveCeo,
   });
 
-  const handleAccessEnvironment = async (org: OrganizationSummary) => {
+  const handleAccessEnvironment = async (org: OrganizationSummary, reason: string) => {
     try {
-      await switchOrganization(org.id);
-      toast.success(`Ambiente alterado para ${org.name}.`);
+      await enterCeoSupportMode(org.id, reason);
+      toast.success(`Modo Suporte Executivo iniciado em ${org.name}.`);
       void navigate({ to: "/inbox" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível acessar a organização.");

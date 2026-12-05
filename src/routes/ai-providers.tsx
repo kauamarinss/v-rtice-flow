@@ -15,7 +15,9 @@ import {
   Sparkles,
   Wallet,
 } from "lucide-react";
+import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
@@ -59,6 +61,8 @@ export const Route = createFileRoute("/ai-providers")({
 
 export function AiProvidersPage() {
   const session = useOptionalSession();
+  const perms = usePermissions();
+  const canManageAiProviders = perms.can("ai_providers.manage");
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
 
   const [selectedProviderId, setSelectedProviderId] = useState<string | null>(null);
@@ -67,18 +71,21 @@ export function AiProvidersPage() {
   const { data: providers = [], isLoading: loadingProviders } = useQuery({
     queryKey: ["ai-providers", activeOrgId],
     queryFn: () => getApiClient().listAiProviders(),
+    enabled: canManageAiProviders,
     placeholderData: (prev) => prev,
   });
 
   const { data: fallbackPolicy, isLoading: loadingPolicy } = useQuery({
     queryKey: ["ai-fallback-policy", activeOrgId],
     queryFn: () => getApiClient().getAiFallbackPolicy(),
+    enabled: canManageAiProviders,
     placeholderData: (prev) => prev,
   });
 
   const { data: orgUsage } = useQuery({
     queryKey: ["billing-usage", activeOrgId],
     queryFn: () => getApiClient().getOrganizationUsage(),
+    enabled: canManageAiProviders,
     placeholderData: (prev) => prev,
   });
 
@@ -161,6 +168,15 @@ export function AiProvidersPage() {
       })
       .join(" → ");
   }, [fallbackPolicy, providerById]);
+
+  if (!canManageAiProviders) {
+    return (
+      <AccessDeniedView
+        areaLabel="Provedores de IA"
+        requiredPermissions={["ai_providers.manage"]}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">

@@ -45,10 +45,21 @@ export interface SessionUser {
   department_ids: string[];
 }
 
+export interface SupportSessionState {
+  active: boolean;
+  actor_name: string;
+  organization_id: string;
+  organization_name: string;
+  reason: string;
+  started_at: string;
+}
+
 export interface SessionState {
   authenticated: boolean;
   /** Indica se o modo de avaliação multi-perfil do Fundador & CEO (Kauã Marins) foi desbloqueado no ambiente de teste. */
   ceo_session_unlocked?: boolean;
+  /** Sessão de Modo Suporte Executivo ativa quando o CEO atua em uma empresa cliente. */
+  support_session?: SupportSessionState | null;
   user: SessionUser;
   active_organization: OrganizationSummary;
   available_organizations: OrganizationSummary[];
@@ -386,6 +397,41 @@ export interface GlobalReconciliationSummary {
   failure_reason: string;
 }
 
+export type MemberActivityEventKind =
+  | "run_triggered"
+  | "approval_decided"
+  | "approval_escalated"
+  | "quarantine_resolved"
+  | "reconciliation_executed";
+
+export interface MemberActivityEvent {
+  id: string;
+  at: string;
+  kind: MemberActivityEventKind;
+  title: string;
+  detail: string;
+  run_id?: string;
+  workflow_code?: string;
+  /** Impacto financeiro em centavos inteiros exatos, se aplicável. */
+  amount_cents?: number | null;
+}
+
+export interface MemberActivitySummary {
+  member_id: string;
+  member_name: string;
+  member_email: string;
+  role_name: string;
+  platform_role: PlatformRole;
+  runs_triggered: number;
+  approvals_decided: number;
+  quarantines_resolved: number;
+  reconciliations_executed: number;
+  ai_tokens_used: number;
+  /** Custo técnico estimado BYOK em centavos inteiros exatos (zero float). */
+  ai_spend_cents: number;
+  recent_events: MemberActivityEvent[];
+}
+
 export type AdminAuditActionKind =
   | "org_created"
   | "org_updated"
@@ -393,7 +439,9 @@ export type AdminAuditActionKind =
   | "org_reactivated"
   | "connector_availability_updated"
   | "ticket_assumed"
-  | "ticket_resolved";
+  | "ticket_resolved"
+  | "support_mode_started"
+  | "support_mode_ended";
 
 export interface AdminAuditLogEntry {
   id: string;

@@ -20,6 +20,9 @@ import type {
   InviteTokenResolution,
   InviteTokenStatus,
   InvoiceDemoRecord,
+  MemberActivityEvent,
+  MemberActivityEventKind,
+  MemberActivitySummary,
   MemberUsageBreakdown,
   MfaPolicy,
   NotificationItem,
@@ -42,6 +45,7 @@ import type {
   SessionState,
   SessionUser,
   SsoProvider,
+  SupportSessionState,
   SupportTicketDemo,
   SupportTicketSeverity,
   SupportTicketStatus,
@@ -159,6 +163,9 @@ export type {
   InviteTokenResolution,
   InviteTokenStatus,
   InvoiceDemoRecord,
+  MemberActivityEvent,
+  MemberActivityEventKind,
+  MemberActivitySummary,
   MemberUsageBreakdown,
   MfaPolicy,
   NotificationItem,
@@ -182,6 +189,7 @@ export type {
   SessionState,
   SessionUser,
   SsoProvider,
+  SupportSessionState,
   SupportTicketDemo,
   SupportTicketSeverity,
   SupportTicketStatus,
@@ -552,6 +560,17 @@ export interface Approval {
   decision_comment?: string;
   decision_idempotency_key?: string;
   decided_at?: IsoDateTime;
+  /** Metadados de encaminhamento para alçada superior quando o valor excede o teto do perfil. */
+  escalated_to_role?: "manager" | "org_admin" | null;
+  escalated_to_name?: string | null;
+  escalated_by_name?: string | null;
+  escalated_at?: IsoDateTime | null;
+  escalation_reason?: string | null;
+}
+
+export interface EscalateApprovalRequest {
+  reason?: string;
+  expected_revision?: number;
 }
 
 export interface DecideApprovalRequest {
@@ -697,6 +716,7 @@ export interface QuarantineRecord {
   status: "open" | "released" | "discarded";
   revision: number;
   discard_justification?: string;
+  resolution_justification?: string;
   resolved_at?: IsoDateTime;
 }
 
@@ -790,6 +810,8 @@ export interface IVerticeApiClient {
   readonly isMockMode: boolean;
   getSession(): Promise<SessionState>;
   switchOrganization(orgId: string): Promise<SessionState>;
+  enterCeoSupportMode(orgId: string, reason: string): Promise<SessionState>;
+  exitCeoSupportMode(): Promise<SessionState>;
   switchDemoRole(role: PlatformRole): Promise<SessionState>;
   unlockCeoTestMode(passcode: string): Promise<SessionState>;
   loginDemo(email: string): Promise<SessionState>;
@@ -823,6 +845,7 @@ export interface IVerticeApiClient {
   listApprovals(status?: ApprovalStatus): Promise<Approval[]>;
   getApproval(id: string): Promise<Approval>;
   decideApproval(id: string, req: DecideApprovalRequest): Promise<Approval>;
+  escalateApproval(id: string, req?: EscalateApprovalRequest): Promise<Approval>;
   listQuarantines(runId?: string): Promise<QuarantineRecord[]>;
   getQuarantine(id: string): Promise<QuarantineRecord>;
   resolveQuarantine(id: string, req: ResolveQuarantineRequest): Promise<QuarantineRecord>;
@@ -865,6 +888,7 @@ export interface IVerticeApiClient {
   listRoles(): Promise<CustomRoleEntity[]>;
   upsertRole(req: UpsertRoleRequest): Promise<CustomRoleEntity>;
   listMembers(): Promise<OrganizationMember[]>;
+  getMemberActivitySummary(memberId: string): Promise<MemberActivitySummary>;
   inviteMember(req: InviteMemberRequest): Promise<OrganizationMember>;
   updateMember(id: string, req: UpdateMemberRequest): Promise<OrganizationMember>;
   toggleMemberStatus(id: string): Promise<OrganizationMember>;

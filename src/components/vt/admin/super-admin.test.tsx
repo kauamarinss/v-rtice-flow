@@ -223,8 +223,13 @@ describe("Etapa 15/16 — Painel Executivo Vértice Multi-Tenant (/admin)", () =
     // Close popover
     fireEvent.keyDown(window, { key: "Escape" });
 
-    // Click "Acessar ambiente" -> switches org and navigates to /inbox
+    // Click "Acessar ambiente" -> opens CEO support justification modal -> switches org and navigates to /inbox
     fireEvent.click(screen.getByTestId("admin-access-org-org_supermercados_horizonte"));
+    const supportModal = await screen.findByTestId("ceo-support-mode-modal");
+    fireEvent.change(within(supportModal).getByTestId("ceo-support-reason-input"), {
+      target: { value: "Validação inicial de onboarding Varejo" },
+    });
+    fireEvent.click(within(supportModal).getByTestId("ceo-support-confirm-btn"));
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/inbox");
@@ -234,6 +239,9 @@ describe("Etapa 15/16 — Painel Executivo Vértice Multi-Tenant (/admin)", () =
         "Supermercados Horizonte",
       );
     });
+    expect(await screen.findByTestId("ceo-support-mode-banner")).toHaveTextContent(
+      "Validação inicial de onboarding Varejo",
+    );
 
     // Navigate to /team -> verify Varejo default departments are ready
     await router.navigate({ to: "/team" });
@@ -303,9 +311,14 @@ describe("Etapa 15/16 — Painel Executivo Vértice Multi-Tenant (/admin)", () =
     });
     expect(screen.getByTestId("admin-audit-trail")).toHaveTextContent("tkt_901");
 
-    // 6. Access suspended Vanguarda -> suspended-org-banner appears
+    // 6. Access suspended Vanguarda -> support justification modal -> suspended-org-banner appears
     fireEvent.click(screen.getByRole("tab", { name: /Empresas & Planos/i }));
     fireEvent.click(await screen.findByTestId("admin-access-org-org_vanguarda_comercial"));
+    const supportModal = await screen.findByTestId("ceo-support-mode-modal");
+    fireEvent.change(within(supportModal).getByTestId("ceo-support-reason-input"), {
+      target: { value: "Verificação do banner de organização suspensa" },
+    });
+    fireEvent.click(within(supportModal).getByTestId("ceo-support-confirm-btn"));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/inbox");
     });

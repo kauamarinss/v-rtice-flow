@@ -19,7 +19,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { PlanComparisonModal } from "@/components/vt/billing/PlanComparisonModal";
+import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { usePermissions } from "@/components/vt/permissions";
 import { useOptionalSession } from "@/components/vt/session";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import {
@@ -164,6 +166,8 @@ function QuotaProgressCard({
 
 export function BillingPage() {
   const session = useOptionalSession();
+  const perms = usePermissions();
+  const canViewBilling = perms.can("billing.view");
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
   const [planModalOpen, setPlanModalOpen] = useState(false);
   const [planModalTarget, setPlanModalTarget] = useState<OrganizationPlan | null>(null);
@@ -171,6 +175,7 @@ export function BillingPage() {
   const { data: usage, isLoading } = useQuery({
     queryKey: ["billing-usage", activeOrgId],
     queryFn: () => getApiClient().getOrganizationUsage(),
+    enabled: canViewBilling,
     placeholderData: (prev) => prev,
   });
 
@@ -195,6 +200,15 @@ export function BillingPage() {
   }, [usage]);
 
   const activePlanLabel = usage ? ORGANIZATION_PLAN_LABELS[usage.plan] : "—";
+
+  if (!canViewBilling) {
+    return (
+      <AccessDeniedView
+        areaLabel="Consumo e plano"
+        requiredPermissions={["billing.view"]}
+      />
+    );
+  }
 
   return (
     <div data-testid="billing-page" className="space-y-6">

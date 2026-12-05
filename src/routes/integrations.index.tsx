@@ -26,8 +26,10 @@ import {
   VtButton,
 } from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
+import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
 import { ConnectorCard } from "@/components/vt/integrations/ConnectorCard";
@@ -111,6 +113,8 @@ export function IntegrationsPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const session = useOptionalSession();
+  const perms = usePermissions();
+  const canManageIntegrations = perms.can("integrations.manage");
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
 
   const [mainTab, setMainTab] = useState<MainTab>("catalog");
@@ -280,6 +284,15 @@ export function IntegrationsPage() {
       : disconnectMutation.isPending
         ? disconnectMutation.variables
         : null;
+
+  if (!canManageIntegrations) {
+    return (
+      <AccessDeniedView
+        areaLabel="Integrações"
+        requiredPermissions={["integrations.manage"]}
+      />
+    );
+  }
 
   return (
     <>

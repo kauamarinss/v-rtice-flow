@@ -12,6 +12,7 @@ import {
   ExternalLink,
   FlaskConical,
   History,
+  Lock,
   Minimize2,
   PanelLeftOpen,
   PanelRightOpen,
@@ -28,6 +29,8 @@ import {
 import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { useViewportLayout } from "@/hooks/use-mobile";
+import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
+import { usePermissions } from "@/components/vt/permissions";
 import { FLOW_DEV_MODE_KEY, useOptionalPreferences } from "@/components/vt/preferences";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import {
@@ -117,6 +120,10 @@ function isEditableElement(target: EventTarget | null): boolean {
 export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   const qc = useQueryClient();
   const prefs = useOptionalPreferences();
+  const perms = usePermissions();
+  const canViewWorkflows = perms.can("workflows.view");
+  const canEditWorkflows = perms.can("workflows.edit");
+  const canChangeStage = canEditWorkflows || perms.can("workflows.publish");
   const { isBelowEditorSplit, isBelowCanvasMin } = useViewportLayout();
 
   // Fallback local quando renderizado isoladamente fora de PreferencesProvider (testes unitários)
@@ -674,6 +681,15 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
     onlySaveAfterUserInteractions: true,
   });
 
+  if (!canViewWorkflows) {
+    return (
+      <AccessDeniedView
+        areaLabel="Editor de automação"
+        requiredPermissions={["workflows.view"]}
+      />
+    );
+  }
+
   if (isLoading && !savedSnapshot) {
     return <p className="text-sm text-vt-muted-text">Carregando editor de fluxo…</p>;
   }
@@ -1038,8 +1054,12 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
             <textarea
               rows={1}
               aria-label="Nome da automação"
+              readOnly={!canEditWorkflows}
               value={draftName}
-              onChange={(e) => setDraftName(e.target.value.replace(/\r?\n/g, " "))}
+              onChange={(e) => {
+                if (!canEditWorkflows) return;
+                setDraftName(e.target.value.replace(/\r?\n/g, " "));
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
@@ -1103,7 +1123,12 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
               variant="secondary"
               size="sm"
               onClick={() => saveDraftMutation.mutate()}
-              disabled={saveDraftMutation.isPending || !hasUnsavedChanges}
+              disabled={saveDraftMutation.isPending || !hasUnsavedChanges || !canEditWorkflows}
+              title={
+                canEditWorkflows
+                  ? undefined
+                  : `O papel ativo (${perms.roleName}) não possui permissão workflows.edit para salvar rascunhos.`
+              }
             >
               <Save aria-hidden className="size-3.5" />
               Salvar rascunho
@@ -1112,6 +1137,12 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
             <VtButton
               variant="primary"
               size="sm"
+              disabled={!canChangeStage}
+              title={
+                canChangeStage
+                  ? undefined
+                  : `O papel ativo (${perms.roleName}) não possui permissão workflows.edit ou workflows.publish.`
+              }
               onClick={() => {
                 setStageError(null);
                 setStageModalOpen(true);
@@ -1233,7 +1264,12 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
                   variant="secondary"
                   size="sm"
                   onClick={() => saveDraftMutation.mutate()}
-                  disabled={saveDraftMutation.isPending || !hasUnsavedChanges}
+                  disabled={saveDraftMutation.isPending || !hasUnsavedChanges || !canEditWorkflows}
+                  title={
+                    canEditWorkflows
+                      ? undefined
+                      : `O papel ativo (${perms.roleName}) não possui permissão workflows.edit para salvar rascunhos.`
+                  }
                 >
                   <Save aria-hidden className="size-3.5" />
                   Salvar rascunho
@@ -1242,6 +1278,12 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
                 <VtButton
                   variant="primary"
                   size="sm"
+                  disabled={!canChangeStage}
+                  title={
+                    canChangeStage
+                      ? undefined
+                      : `O papel ativo (${perms.roleName}) não possui permissão workflows.edit ou workflows.publish.`
+                  }
                   onClick={() => {
                     setStageError(null);
                     setStageModalOpen(true);
@@ -1277,8 +1319,12 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
                 <textarea
                   rows={1}
                   aria-label="Nome da automação"
+                  readOnly={!canEditWorkflows}
                   value={draftName}
-                  onChange={(e) => setDraftName(e.target.value.replace(/\r?\n/g, " "))}
+                  onChange={(e) => {
+                    if (!canEditWorkflows) return;
+                    setDraftName(e.target.value.replace(/\r?\n/g, " "));
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
@@ -1291,6 +1337,23 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
             </div>
           </div>
         </OpaqueSurface>
+      )}
+
+      {/* Aviso de modo leitura quando sem workflows.edit */}
+      {!canEditWorkflows && (
+        <div
+          role="note"
+          data-testid="flow-editor-readonly-notice"
+          className="flex shrink-0 items-center gap-2 rounded-control border border-vt-border bg-vt-surface px-3.5 py-2 text-xs text-vt-muted-text shadow-vt-xs"
+        >
+          <Lock aria-hidden className="size-3.5 shrink-0 text-vt-warning" />
+          <span>
+            <strong className="font-semibold text-vt-graphite">Modo leitura ({perms.roleName}):</strong>{" "}
+            você pode inspecionar etapas e simular execuções, mas salvar rascunhos e publicar exigem{" "}
+            <code className="font-mono text-[11px]">workflows.edit</code> /{" "}
+            <code className="font-mono text-[11px]">workflows.publish</code>.
+          </span>
+        </div>
       )}
 
       {/* Banner de conflito otimista 409 REVISION_CONFLICT (compacto, apenas em erro) */}

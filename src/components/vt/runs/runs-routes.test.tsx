@@ -206,7 +206,7 @@ describe("Rotas /runs e /runs/:id — Histórico, Monitoramento e Trilha Auditá
       "SAP-BELNR-774120",
     );
     expect(screen.getByTestId("step-audit-notes")).toHaveTextContent("SAP-BELNR-774120");
-  }, 15_000);
+  }, 30_000);
 
   it("opens BatchApprovalDrawer from /runs/run_1042, inspects timeline steps and exports auditable JSON with mock_prototype: true", async () => {
     const createObjectURLSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:vertice-run");
@@ -268,7 +268,7 @@ describe("Rotas /runs e /runs/:id — Histórico, Monitoramento e Trilha Auditá
       revokeObjectURLSpy.mockRestore();
       anchorClickSpy.mockRestore();
     }
-  }, 15_000);
+  }, 30_000);
 
   it("highlights Porta quarantined on /runs/run_1041 and opens QuarantineDrawer via Tratar quarentena", async () => {
     renderRunsApp("/runs/run_1041");

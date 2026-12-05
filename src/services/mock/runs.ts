@@ -3,6 +3,7 @@ import {
   type Approval,
   type ApprovalStatus,
   type DecideApprovalRequest,
+  type EscalateApprovalRequest,
   type ExternalOp,
   type QuarantineRecord,
   type ReconcileExternalOpRequest,
@@ -112,7 +113,7 @@ function traceSimulatedPath(
       typeof node.config["step_key"] === "string" ? ` (${node.config["step_key"]})` : "";
     const hasQuarantinePort =
       node.config["failure_mode"] === "quarantine" || node.config["quarantine_port"] === true;
-    const quarantineTag = hasQuarantinePort ? " · 0 linhas retidas na porta quarantined" : "";
+    const quarantineTag = hasQuarantinePort ? " · 0 linhas retidas na Quarentena" : "";
     const connector =
       typeof node.config["connector"] === "string" ? node.config["connector"] : "Motor Vértice";
     const summaryByKind: Record<typeof node.kind, string> = {
@@ -780,6 +781,76 @@ export function decideApprovalOp(
   return clone(apr);
 }
 
+export function escalateApprovalOp(
+  store: MockStore,
+  id: string,
+  req: EscalateApprovalRequest = {},
+): Approval {
+  const orgId = getActiveOrgId(store);
+  const apr = store.approvals.find(
+    (a) => a.id === id && (a.organization_id ?? DEFAULT_ORG_ID) === orgId,
+  );
+  if (!apr) throw new VerticeApiError("NOT_FOUND", 404, "Aprovação não encontrada.");
+  if (req.expected_revision !== undefined && apr.revision !== req.expected_revision) {
+    throw new VerticeApiError(
+      "REVISION_CONFLICT",
+      409,
+      "Esta aprovação foi alterada por outra pessoa.",
+    );
+  }
+  if (apr.status !== "pending") {
+    throw new VerticeApiError("INVALID_STATE", 422, "Somente aprovações pendentes podem ser encaminhadas.");
+  }
+
+  const currentUser = store.session.user;
+  const targetRole: "manager" | "org_admin" =
+    currentUser.platform_role === "operator" ? "manager" : "org_admin";
+
+  const orgMembers = store.members.filter(
+    (m) => m.organization_id === orgId && m.status === "active",
+  );
+  const targetMember =
+    orgMembers.find((m) => m.platform_role === targetRole) ??
+    orgMembers.find((m) => m.platform_role === "org_admin") ??
+    null;
+
+  const targetName =
+    targetMember?.name ?? (targetRole === "manager" ? "Gestor da Área" : "Admin da Empresa");
+  const actorName = currentUser.name || "Operador";
+  const reason =
+    req.reason?.trim() ||
+    `Lote acima do teto individual de alçada de ${actorName}; encaminhado para ${targetName}.`;
+  const now = new Date().toISOString();
+
+  apr.escalated_to_role = targetRole;
+  apr.escalated_to_name = targetName;
+  apr.escalated_by_name = actorName;
+  apr.escalated_at = now;
+  apr.escalation_reason = reason;
+  apr.revision += 1;
+
+  const run = store.runs.find(
+    (r) => r.id === apr.run_id && (r.organization_id ?? DEFAULT_ORG_ID) === orgId,
+  );
+  if (run) {
+    const approvalStep =
+      run.steps.find((s) => s.status === "waiting_approval") ??
+      run.steps.find((s) => s.node_kind === "approval");
+    if (approvalStep) {
+      approvalStep.audit_notes ??= [];
+      approvalStep.audit_notes.push({
+        at: now,
+        kind: "approval",
+        actor: actorName,
+        summary: `Lote ${apr.id} encaminhado para alçada superior (${targetName}).`,
+        justification: reason,
+      });
+    }
+  }
+
+  return clone(apr);
+}
+
 export function listQuarantinesOp(store: MockStore, runId?: string): QuarantineRecord[] {
   const orgId = getActiveOrgId(store);
   return clone(
@@ -814,19 +885,23 @@ export function resolveQuarantineOp(
   if (q.status !== "open") throw new VerticeApiError("INVALID_STATE", 422, "Registro já tratado.");
 
   const justification = req.justification?.trim() ?? "";
-  if (req.action === "discard" && !justification) {
+  if (!justification) {
     throw new VerticeApiError(
       "VALIDATION_FAILED",
       422,
-      "Informe uma justificativa auditável para descartar as linhas em quarentena.",
+      req.action === "release"
+        ? "Informe uma justificativa auditável confirmando a correção na origem para liberar as linhas da Quarentena."
+        : "Informe uma justificativa auditável para descartar as linhas em Quarentena.",
     );
   }
 
   const now = new Date().toISOString();
+  const actorName = store.session.user.name || "Operador (Quarentena)";
   q.status = req.action === "release" ? "released" : "discarded";
   q.revision += 1;
   q.resolved_at = now;
-  if (justification) q.discard_justification = justification;
+  q.discard_justification = justification;
+  q.resolution_justification = justification;
 
   const linkedRun = store.runs.find(
     (r) => r.id === q.run_id && (r.organization_id ?? DEFAULT_ORG_ID) === orgId,
@@ -846,12 +921,12 @@ export function resolveQuarantineOp(
       qStep.audit_notes.push({
         at: now,
         kind: "quarantine",
-        actor: "Operador (Quarentena)",
+        actor: actorName,
         summary:
           req.action === "discard"
-            ? `Lote em quarentena ${q.id} (${q.rows.length} linhas) descartado justificadamente.`
-            : `Lote em quarentena ${q.id} liberado para reprocessamento.`,
-        ...(justification ? { justification } : {}),
+            ? `Lote em Quarentena ${q.id} (${q.rows.length} linhas) descartado justificadamente.`
+            : `Lote em Quarentena ${q.id} (${q.rows.length} linhas) liberado para reprocessamento após correção na origem.`,
+        justification,
       });
     }
   }

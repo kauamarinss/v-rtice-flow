@@ -20,12 +20,14 @@ import type {
   DecideApprovalRequest,
   DepartmentEntity,
   EnvironmentVariable,
+  EscalateApprovalRequest,
   ExternalOp,
   FreezeWindowEntity,
   IVerticeApiClient,
   InstalledTemplateResult,
   InviteMemberRequest,
   InviteTokenResolution,
+  MemberActivitySummary,
   NodeDemoTestResult,
   NotificationItem,
   OrgSecuritySettings,
@@ -84,6 +86,8 @@ import {
 import {
   acceptInviteDemoOp,
   createOrganizationOp,
+  enterCeoSupportModeOp,
+  exitCeoSupportModeOp,
   getPlatformAdminDetailsOp,
   getPlatformOverviewOp,
   listGlobalSupportTicketsOp,
@@ -111,6 +115,7 @@ import {
 } from "./mock/workflows";
 import {
   decideApprovalOp,
+  escalateApprovalOp,
   getApprovalOp,
   getExternalOpOp,
   getQuarantineOp,
@@ -158,6 +163,7 @@ import {
 import {
   deleteDepartmentOp,
   deleteFreezeWindowOp,
+  getMemberActivitySummaryOp,
   getOrgSecuritySettingsOp,
   inviteMemberOp,
   listDepartmentsOp,
@@ -222,6 +228,22 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     await this.tick();
     const store = this.repo.load();
     const next = switchOrganizationOp(store.organizations, store.session, orgId);
+    this.repo.save(store);
+    return next;
+  }
+
+  async enterCeoSupportMode(orgId: string, reason: string): Promise<SessionState> {
+    await this.tick();
+    const store = this.repo.load();
+    const next = enterCeoSupportModeOp(store, orgId, reason);
+    this.repo.save(store);
+    return next;
+  }
+
+  async exitCeoSupportMode(): Promise<SessionState> {
+    await this.tick();
+    const store = this.repo.load();
+    const next = exitCeoSupportModeOp(store);
     this.repo.save(store);
     return next;
   }
@@ -406,6 +428,14 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     const decided = decideApprovalOp(store, id, req);
     this.repo.save(store);
     return decided;
+  }
+
+  async escalateApproval(id: string, req?: EscalateApprovalRequest): Promise<Approval> {
+    await this.tick();
+    const store = this.repo.load();
+    const escalated = escalateApprovalOp(store, id, req);
+    this.repo.save(store);
+    return escalated;
   }
 
   async listQuarantines(runId?: string): Promise<QuarantineRecord[]> {
@@ -682,6 +712,11 @@ export class MockVerticeApiClient implements IVerticeApiClient {
   async listMembers(): Promise<OrganizationMember[]> {
     await this.tick();
     return listMembersOp(this.repo.load());
+  }
+
+  async getMemberActivitySummary(memberId: string): Promise<MemberActivitySummary> {
+    await this.tick();
+    return getMemberActivitySummaryOp(this.repo.load(), memberId);
   }
 
   async inviteMember(req: InviteMemberRequest): Promise<OrganizationMember> {

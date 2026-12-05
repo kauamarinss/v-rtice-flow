@@ -24,6 +24,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
+import { usePermissions } from "@/components/vt/permissions";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { VtResponsiveSplit } from "@/components/vt/VtResizableSplit";
 import { StatusBadge } from "@/components/vt/StatusBadge";
@@ -134,6 +136,8 @@ function pickInitialStepId(steps: readonly RunStep[]): string | null {
 }
 
 export function RunDetailPage({ runId }: { runId: string }) {
+  const perms = usePermissions();
+  const canViewRuns = perms.can("runs.view");
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [quarantineOpen, setQuarantineOpen] = useState(false);
   const [reconcileOpen, setReconcileOpen] = useState(false);
@@ -278,6 +282,15 @@ export function RunDetailPage({ runId }: { runId: string }) {
       `Log auditável ${run.id} exportado em JSON${isMockMode ? " (mock_prototype: true)" : ""}.`,
     );
   };
+
+  if (!canViewRuns) {
+    return (
+      <AccessDeniedView
+        areaLabel="Detalhe da execução"
+        requiredPermissions={["runs.view"]}
+      />
+    );
+  }
 
   if (isLoading) {
     return <p className="text-sm text-vt-muted-text">Carregando detalhe da execução…</p>;

@@ -13,7 +13,8 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react";
-import type { PlatformRole } from "@/types/verticeApi";
+import type { PermissionKey, PlatformRole } from "@/types/verticeApi";
+import { ALL_PERMISSION_KEYS, DEFAULT_ROLE_PERMISSIONS } from "@/lib/team";
 
 export type NavRoutePath =
   | "/inbox"
@@ -33,6 +34,8 @@ export interface NavItem {
   to: NavRoutePath;
   label: string;
   icon: LucideIcon;
+  /** Se presente, basta o perfil possuir ao menos uma das permissões listadas. */
+  requiredPermissions?: readonly PermissionKey[];
 }
 
 export interface NavSection {
@@ -47,29 +50,64 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     id: "operation",
     label: "Operação",
     items: [
-      { to: "/inbox", label: "Central de operações", icon: Inbox },
-      { to: "/flows", label: "Automações", icon: Workflow },
-      { to: "/runs", label: "Execuções", icon: Activity },
+      { to: "/inbox", label: "Central de operações", icon: Inbox, requiredPermissions: ["inbox.view"] },
+      { to: "/flows", label: "Automações", icon: Workflow, requiredPermissions: ["workflows.view"] },
+      { to: "/runs", label: "Execuções", icon: Activity, requiredPermissions: ["runs.view"] },
     ],
   },
   {
     id: "ecosystem",
     label: "Construção & Ecossistema",
     items: [
-      { to: "/agents", label: "Agentes de IA", icon: Bot },
-      { to: "/templates", label: "Templates", icon: LayoutTemplate },
-      { to: "/integrations", label: "Integrações", icon: Plug },
+      { to: "/agents", label: "Agentes de IA", icon: Bot, requiredPermissions: ["agents.manage"] },
+      {
+        to: "/templates",
+        label: "Templates",
+        icon: LayoutTemplate,
+        requiredPermissions: ["workflows.edit", "agents.manage"],
+      },
+      {
+        to: "/integrations",
+        label: "Integrações",
+        icon: Plug,
+        requiredPermissions: ["integrations.manage"],
+      },
     ],
   },
   {
     id: "organization",
     label: "Organização & Governança",
     items: [
-      { to: "/ai-providers", label: "Provedores de IA", icon: Cpu },
-      { to: "/variables", label: "Variáveis e segredos", icon: KeyRound },
-      { to: "/team", label: "Equipe e permissões", icon: Users },
-      { to: "/billing", label: "Consumo e plano", icon: CreditCard },
-      { to: "/settings", label: "Configurações", icon: Settings },
+      {
+        to: "/ai-providers",
+        label: "Provedores de IA",
+        icon: Cpu,
+        requiredPermissions: ["ai_providers.manage"],
+      },
+      {
+        to: "/variables",
+        label: "Variáveis e segredos",
+        icon: KeyRound,
+        requiredPermissions: ["settings.manage", "integrations.manage"],
+      },
+      {
+        to: "/team",
+        label: "Equipe e permissões",
+        icon: Users,
+        requiredPermissions: ["team.manage"],
+      },
+      {
+        to: "/billing",
+        label: "Consumo e plano",
+        icon: CreditCard,
+        requiredPermissions: ["billing.view"],
+      },
+      {
+        to: "/settings",
+        label: "Configurações",
+        icon: Settings,
+        requiredPermissions: ["settings.manage"],
+      },
     ],
   },
   {
@@ -82,14 +120,40 @@ export const NAV_SECTIONS: readonly NavSection[] = [
 
 export const NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((section) => [...section.items]);
 
-export function getVisibleNavSections(role?: PlatformRole | null): readonly NavSection[] {
-  return NAV_SECTIONS.filter(
-    (section) => !section.requiredRole || section.requiredRole === role,
-  );
+function resolvePermissionSet(
+  role?: PlatformRole | null,
+  permissions?: ReadonlySet<PermissionKey>,
+): ReadonlySet<PermissionKey> {
+  if (permissions) return permissions;
+  if (role) return new Set<PermissionKey>(DEFAULT_ROLE_PERMISSIONS[role]);
+  return new Set<PermissionKey>(ALL_PERMISSION_KEYS);
 }
 
-export function getVisibleNavItems(role?: PlatformRole | null): NavItem[] {
-  return getVisibleNavSections(role).flatMap((section) => [...section.items]);
+export function getVisibleNavSections(
+  role?: PlatformRole | null,
+  permissions?: ReadonlySet<PermissionKey>,
+): readonly NavSection[] {
+  const permSet = resolvePermissionSet(role, permissions);
+  return NAV_SECTIONS.filter(
+    (section) => !section.requiredRole || section.requiredRole === role,
+  )
+    .map((section) => ({
+      ...section,
+      items: section.items.filter(
+        (item) =>
+          !item.requiredPermissions ||
+          item.requiredPermissions.length === 0 ||
+          item.requiredPermissions.some((key) => permSet.has(key)),
+      ),
+    }))
+    .filter((section) => section.items.length > 0);
+}
+
+export function getVisibleNavItems(
+  role?: PlatformRole | null,
+  permissions?: ReadonlySet<PermissionKey>,
+): NavItem[] {
+  return getVisibleNavSections(role, permissions).flatMap((section) => [...section.items]);
 }
 
 export function isPublicAuthPath(pathname: string): boolean {

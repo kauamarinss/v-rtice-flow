@@ -10,19 +10,23 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
+  ShieldCheck,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useViewportLayout, type ShellBreakpoint } from "@/hooks/use-mobile";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { Switch } from "@/components/ui/switch";
 import { CreateWorkflowModal } from "@/components/vt/flows/CreateWorkflowModal";
 import { countPendingAttentionRuns } from "@/components/vt/runs/runUtils";
+import { VtButton } from "@/components/vt/surfaces";
 import { AuthGuard } from "./AuthGuard";
 import { CommandPalette } from "./CommandPalette";
 import { NAV_ITEMS, getVisibleNavSections } from "./nav";
 import { NotificationCenterPopover } from "./NotificationCenterPopover";
 import { OrgSwitcherPopover } from "./OrgSwitcherPopover";
+import { usePermissions } from "./permissions";
 import { EnsurePreferencesProvider, usePreferences } from "./preferences";
 import { EnsureSessionProvider, useSession } from "./session";
 import { UserSessionPopover } from "./UserSessionPopover";
@@ -51,7 +55,8 @@ function ShellInner({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { sidebarCollapsed, toggleSidebar, flowDeveloperMode } = usePreferences();
-  const { activeOrganization, isSwitchingOrganization } = useSession();
+  const { activeOrganization, isSwitchingOrganization, supportSession, exitCeoSupportMode } =
+    useSession();
   const { shellBreakpoint, isMobileShell, isCompactShell } = useViewportLayout();
 
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -185,6 +190,49 @@ function ShellInner({ children }: { children: ReactNode }) {
                 : "mx-auto max-w-[1440px] px-4 pb-12 pt-5 sm:px-6 sm:pt-6",
           )}
         >
+          {!isDevModeActive && supportSession?.active && (
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="ceo-support-mode-banner"
+              className="vt-surface-opaque mb-3.5 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-card border border-vt-orange-deep/30 bg-vt-orange-mist/70 px-4 py-2.5 text-vt-graphite shadow-vt-xs"
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-2.5 text-xs">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-[10px] bg-vt-orange-deep text-vt-on-accent">
+                  <ShieldCheck aria-hidden className="size-4" />
+                </span>
+                <p className="min-w-0 leading-snug">
+                  <strong className="font-semibold text-vt-orange-deep">
+                    Modo Suporte Executivo
+                  </strong>{" "}
+                  · <strong className="font-semibold">{supportSession.actor_name}</strong> atuando
+                  em{" "}
+                  <strong className="font-semibold">{supportSession.organization_name}</strong> ·{" "}
+                  <span className="text-vt-muted-text">Motivo:</span>{" "}
+                  <span className="font-medium text-vt-graphite">{supportSession.reason}</span>
+                </p>
+              </div>
+              <VtButton
+                size="sm"
+                variant="secondary"
+                data-testid="exit-ceo-support-mode-btn"
+                disabled={isSwitchingOrganization}
+                onClick={() => {
+                  void exitCeoSupportMode()
+                    .then(() => {
+                      toast.success("Modo Suporte Executivo encerrado e registrado na trilha.");
+                      void navigate({ to: "/admin" });
+                    })
+                    .catch((err: Error) => {
+                      toast.error(err.message || "Não foi possível encerrar o modo suporte.");
+                    });
+                }}
+              >
+                Encerrar modo suporte
+              </VtButton>
+            </div>
+          )}
+
           {!isDevModeActive && isSwitchingOrganization && (
             <div
               role="status"
@@ -262,8 +310,9 @@ function FloatingSidebar({
 }: FloatingSidebarProps) {
   const { reduceTransparency, setReduceTransparency } = usePreferences();
   const { activeOrgId, user } = useSession();
+  const perms = usePermissions();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const visibleSections = getVisibleNavSections(user?.platform_role);
+  const visibleSections = getVisibleNavSections(user?.platform_role, perms.permissions);
 
   const { data: overview } = useQuery({
     queryKey: ["overview", "7d", activeOrgId],

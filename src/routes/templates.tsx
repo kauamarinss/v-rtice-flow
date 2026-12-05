@@ -14,8 +14,10 @@ import {
   Workflow,
   X,
 } from "lucide-react";
+import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
@@ -74,6 +76,8 @@ function normalizeText(value: string): string {
 export function TemplatesPage() {
   const navigate = useNavigate();
   const session = useOptionalSession();
+  const perms = usePermissions();
+  const canAccessTemplates = perms.canAny(["workflows.edit", "agents.manage"]);
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
 
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
@@ -137,6 +141,15 @@ export function TemplatesPage() {
   };
 
   const hasActiveFilters = kindFilter !== "all" || segmentFilter !== "all" || search.trim() !== "";
+
+  if (!canAccessTemplates) {
+    return (
+      <AccessDeniedView
+        areaLabel="Biblioteca de templates"
+        requiredPermissions={["workflows.edit", "agents.manage"]}
+      />
+    );
+  }
 
   return (
     <div data-testid="templates-page">

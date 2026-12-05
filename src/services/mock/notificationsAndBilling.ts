@@ -282,21 +282,26 @@ function deriveNotificationsForActiveOrg(store: MockStore): NotificationItem[] {
     });
   }
 
-  // 2. Aprovações pendentes / SLA próximo
+  // 2. Aprovações pendentes / SLA próximo e encaminhamentos para alçada superior
   for (const q of queue.filter((it) => it.kind === "approval")) {
+    const apr = scoped.approvals.find((a) => a.id === q.ref_id);
     const id = `notif_approval_${q.ref_id}`;
     items.push({
       id,
       organization_id: activeOrgId,
-      severity: q.sla_near ? "warning" : "info",
+      severity: q.sla_near || apr?.escalated_at ? "warning" : "info",
       kind: "approval_sla",
-      title: q.sla_near
-        ? `SLA próximo · Aprovação ${q.workflow_code}`
-        : `Aprovação pendente · ${q.workflow_code}`,
-      description: q.title,
+      title: apr?.escalated_at
+        ? `Encaminhado para alçada superior · ${q.workflow_code}`
+        : q.sla_near
+          ? `SLA próximo · Aprovação ${q.workflow_code}`
+          : `Aprovação pendente · ${q.workflow_code}`,
+      description: apr?.escalated_at
+        ? `${q.title} · Encaminhado por ${apr.escalated_by_name ?? "Operador"} para ${apr.escalated_to_name ?? "Gestor"}.`
+        : q.title,
       target_route: "/inbox",
       read: readSet.has(id),
-      created_at: q.due_at ?? store.reference_at,
+      created_at: apr?.escalated_at ?? q.due_at ?? store.reference_at,
     });
   }
 
