@@ -1,15 +1,20 @@
 import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Group, Panel, useDefaultLayout } from "react-resizable-panels";
 import {
   AlertTriangle,
   ArrowLeft,
   Bot,
   CheckCircle2,
+  Code2,
   Cog,
   ExternalLink,
   FlaskConical,
   History,
+  Minimize2,
+  PanelLeftOpen,
+  PanelRightOpen,
   Play,
   RefreshCw,
   Rocket,
@@ -17,14 +22,23 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Terminal,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { useViewportLayout } from "@/hooks/use-mobile";
+import { FLOW_DEV_MODE_KEY, useOptionalPreferences } from "@/components/vt/preferences";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
+import {
+  SAFE_LAYOUT_STORAGE,
+  VtResizableSplit,
+  VtResizeSeparator,
+} from "@/components/vt/VtResizableSplit";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { UnsavedChangesDialog } from "@/components/vt/UnsavedChangesDialog";
 import { formatCentsBRL, resolveDepartmentLabel } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import {
   VerticeApiError,
   type GraphNode,
@@ -36,6 +50,7 @@ import {
 } from "@/types/verticeApi";
 import { HybridGraphCanvas } from "@/components/vt/editor/HybridGraphCanvas";
 import { AccessibleFlowList } from "@/components/vt/editor/AccessibleFlowList";
+import { DevModePalettePanel } from "@/components/vt/editor/DevModePalettePanel";
 import { NodeCatalogDrawer } from "@/components/vt/editor/NodeCatalogDrawer";
 import { NodeInspectorPanel } from "@/components/vt/editor/NodeInspectorPanel";
 import { AssistantPanel } from "@/components/vt/editor/AssistantPanel";
@@ -59,12 +74,14 @@ export const Route = createFileRoute("/flows/$id")({
       { title: "Editor de Fluxo Híbrido — Vértice" },
       {
         name: "description",
-        content: "Editor visual de automações híbridas com catálogo de nós, mapeamento visual de dados, POP e governança.",
+        content:
+          "Editor visual de automações híbridas com catálogo de nós, mapeamento visual de dados, POP, Modo Desenvolvedor e governança.",
       },
       { property: "og:title", content: "Editor de Fluxo Híbrido — Vértice" },
       {
         property: "og:description",
-        content: "Editor visual de automações híbridas com catálogo de nós, mapeamento visual de dados, POP e governança.",
+        content:
+          "Editor visual de automações híbridas com catálogo de nós, mapeamento visual de dados, POP, Modo Desenvolvedor e governança.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -78,8 +95,58 @@ function FlowEditorRoute() {
   return <FlowEditorPage workflowId={id} />;
 }
 
+interface GraphHistoryState {
+  past: WorkflowGraph[];
+  present: WorkflowGraph;
+  future: WorkflowGraph[];
+}
+
+const MAX_HISTORY_ENTRIES = 50;
+
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return (
+    tag === "INPUT" ||
+    tag === "TEXTAREA" ||
+    tag === "SELECT" ||
+    target.isContentEditable
+  );
+}
+
 export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   const qc = useQueryClient();
+  const prefs = useOptionalPreferences();
+  const { isBelowEditorSplit, isBelowCanvasMin } = useViewportLayout();
+
+  // Fallback local quando renderizado isoladamente fora de PreferencesProvider (testes unitários)
+  const [localDevMode, setLocalDevMode] = useState<boolean>(() => {
+    try {
+      return typeof window !== "undefined" && window.localStorage.getItem(FLOW_DEV_MODE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  const isDevMode = prefs ? prefs.flowDeveloperMode : localDevMode;
+
+  const setDevMode = useCallback(
+    (next: boolean) => {
+      if (prefs) {
+        prefs.setFlowDeveloperMode(next);
+      } else {
+        setLocalDevMode(next);
+        try {
+          if (typeof window !== "undefined") {
+            window.localStorage.setItem(FLOW_DEV_MODE_KEY, next ? "1" : "0");
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+    },
+    [prefs],
+  );
 
   const {
     data: fetchedWorkflow,
@@ -123,12 +190,18 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   const [savedSnapshot, setSavedSnapshot] = useState<WorkflowDetail | null>(null);
   const [draftName, setDraftName] = useState("");
   const [draftDescription, setDraftDescription] = useState("");
-  const [draftGraph, setDraftGraph] = useState<WorkflowGraph>({ nodes: [], edges: [] });
+  const [graphHistory, setGraphHistory] = useState<GraphHistoryState>({
+    past: [],
+    present: { nodes: [], edges: [] },
+    future: [],
+  });
   const [baseRevision, setBaseRevision] = useState<number>(1);
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [rightTab, setRightTab] = useState<"inspector" | "assistant">("inspector");
+  const [rightTab, setRightTab] = useState<"inspector" | "assistant" | "output">("inspector");
   const [viewMode, setViewMode] = useState<"canvas" | "list">("canvas");
+  const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
+  const [devPaletteOpen, setDevPaletteOpen] = useState(true);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [versionsModalOpen, setVersionsModalOpen] = useState(false);
   const [stageModalOpen, setStageModalOpen] = useState(false);
@@ -140,12 +213,81 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   const [isReloadingLatest, setIsReloadingLatest] = useState(false);
 
   const hydratedWorkflowIdRef = useRef<string | null>(null);
+  const draftGraph = graphHistory.present;
+  const canUndo = graphHistory.past.length > 0;
+  const canRedo = graphHistory.future.length > 0;
+
+  const commitGraph = useCallback((updater: (prev: WorkflowGraph) => WorkflowGraph) => {
+    setGraphHistory((h) => {
+      const next = updater(h.present);
+      if (graphsEqual(h.present, next)) return h;
+      const nextPast = [...h.past, cloneGraph(h.present)].slice(-MAX_HISTORY_ENTRIES);
+      return {
+        past: nextPast,
+        present: next,
+        future: [],
+      };
+    });
+  }, []);
+
+  const handleMoveNodeStart = useCallback(() => {
+    setGraphHistory((h) => ({
+      past: [...h.past, cloneGraph(h.present)].slice(-MAX_HISTORY_ENTRIES),
+      present: h.present,
+      future: [],
+    }));
+  }, []);
+
+  const handleMoveNode = useCallback((nodeId: string, pos: { x: number; y: number }) => {
+    setGraphHistory((h) => ({
+      ...h,
+      present: {
+        ...h.present,
+        nodes: h.present.nodes.map((n) => (n.id === nodeId ? { ...n, position: pos } : n)),
+      },
+    }));
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    setGraphHistory((h) => {
+      if (h.past.length === 0) return h;
+      const previous = h.past[h.past.length - 1]!;
+      return {
+        past: h.past.slice(0, -1),
+        present: cloneGraph(previous),
+        future: [cloneGraph(h.present), ...h.future].slice(0, MAX_HISTORY_ENTRIES),
+      };
+    });
+    setSimulatedRun(null);
+  }, []);
+
+  const handleRedo = useCallback(() => {
+    setGraphHistory((h) => {
+      if (h.future.length === 0) return h;
+      const next = h.future[0]!;
+      return {
+        past: [...h.past, cloneGraph(h.present)].slice(-MAX_HISTORY_ENTRIES),
+        present: cloneGraph(next),
+        future: h.future.slice(1),
+      };
+    });
+    setSimulatedRun(null);
+  }, []);
+
+  const toggleDevMode = useCallback(() => {
+    setDevMode(!isDevMode);
+    setFitRequestKey((k) => k + 1);
+  }, [isDevMode, setDevMode]);
 
   const hydrateFromWorkflow = useCallback((wf: WorkflowDetail, chooseInitialTab = false) => {
     setSavedSnapshot(wf);
     setDraftName(wf.name);
     setDraftDescription(wf.description);
-    setDraftGraph(cloneGraph(wf.graph));
+    setGraphHistory({
+      past: [],
+      present: cloneGraph(wf.graph),
+      future: [],
+    });
     setBaseRevision(wf.revision);
     setConflictMessage(null);
     setFitRequestKey((k) => k + 1);
@@ -156,6 +298,9 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
         wf.graph.nodes.length === 0;
       setRightTab(shouldOpenAssistant ? "assistant" : "inspector");
       setSelectedNodeId(null);
+      if (shouldOpenAssistant) {
+        setSideDrawerOpen(true);
+      }
     }
   }, []);
 
@@ -168,6 +313,56 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
       setSimulatedRun(null);
     }
   }, [fetchedWorkflow, hydrateFromWorkflow]);
+
+  // Limpa seleção se desfazer/refazer remover o nó selecionado
+  useEffect(() => {
+    if (selectedNodeId && !draftGraph.nodes.some((n) => n.id === selectedNodeId)) {
+      setSelectedNodeId(null);
+    }
+  }, [draftGraph.nodes, selectedNodeId]);
+
+  // Atalhos globais do editor: Shift+D (Modo Desenvolvedor), Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z e Esc (drawer)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isBelowEditorSplit && sideDrawerOpen && !catalogOpen && !versionsModalOpen && !stageModalOpen) {
+        setSideDrawerOpen(false);
+        return;
+      }
+
+      if (isEditableElement(e.target)) return;
+
+      // Shift+D alterna Modo Desenvolvedor de Fluxos
+      if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        toggleDevMode();
+        return;
+      }
+
+      // Ctrl+Z / Cmd+Z (Desfazer) e Ctrl+Y / Ctrl+Shift+Z / Cmd+Shift+Z (Refazer)
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && !e.altKey) {
+        const key = e.key.toLowerCase();
+        if (key === "z" && !e.shiftKey) {
+          e.preventDefault();
+          handleUndo();
+        } else if (key === "y" || (key === "z" && e.shiftKey)) {
+          e.preventDefault();
+          handleRedo();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    isBelowEditorSplit,
+    sideDrawerOpen,
+    catalogOpen,
+    versionsModalOpen,
+    stageModalOpen,
+    toggleDevMode,
+    handleUndo,
+    handleRedo,
+  ]);
 
   const hasUnsavedChanges = useMemo(() => {
     if (!savedSnapshot) return false;
@@ -210,10 +405,18 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
     return { total, ai, deterministic: total - ai };
   }, [draftGraph.nodes]);
 
+  const outputBadgeCount = useMemo(() => {
+    const issueCount = validationReport?.issues.length ?? 0;
+    const simCount = simulatedRun ? 1 : 0;
+    return issueCount > 0 ? issueCount : simCount > 0 ? simCount : undefined;
+  }, [validationReport, simulatedRun]);
+
   const validateMutation = useMutation({
     mutationFn: () => getApiClient().validateWorkflow(workflowId, draftGraph),
     onSuccess: (report) => {
       setValidationReport(report);
+      setRightTab("output");
+      if (isBelowEditorSplit) setSideDrawerOpen(true);
       if (report.valid) {
         toast.success("Pré-checagem estrutural concluída sem erros bloqueantes (simulação local).");
       } else {
@@ -237,6 +440,8 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
       }),
     onSuccess: (run) => {
       setSimulatedRun(run);
+      setRightTab("output");
+      if (isBelowEditorSplit) setSideDrawerOpen(true);
       void qc.invalidateQueries({ queryKey: ["runs"] });
       void qc.invalidateQueries({ queryKey: ["overview"] });
       toast.success(
@@ -352,49 +557,47 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
     setSelectedNodeId(nodeId);
     if (nodeId) {
       setRightTab("inspector");
+      if (isBelowEditorSplit) {
+        setSideDrawerOpen(true);
+      }
     }
-  };
-
-  const handleMoveNode = (nodeId: string, pos: { x: number; y: number }) => {
-    setDraftGraph((prev) => ({
-      ...prev,
-      nodes: prev.nodes.map((n) => (n.id === nodeId ? { ...n, position: pos } : n)),
-    }));
   };
 
   const handleAddNode = (kind: "deterministic" | "ai_agent" | "approval") => {
     const { node, edge } = createNewNodeAndEdge(kind, draftGraph, selectedNodeId);
-    setDraftGraph((prev) => ({
+    commitGraph((prev) => ({
       nodes: [...prev.nodes, node],
       edges: edge ? [...prev.edges, edge] : prev.edges,
     }));
     setSelectedNodeId(node.id);
     setRightTab("inspector");
+    if (isBelowEditorSplit) setSideDrawerOpen(true);
     setSimulatedRun(null);
   };
 
   const handleSelectCatalogTemplate = (template: CatalogNodeTemplate) => {
     const { node, edge } = createNodeFromCatalogTemplate(template, draftGraph, selectedNodeId);
-    setDraftGraph((prev) => ({
+    commitGraph((prev) => ({
       nodes: [...prev.nodes, node],
       edges: edge ? [...prev.edges, edge] : prev.edges,
     }));
     setSelectedNodeId(node.id);
     setRightTab("inspector");
+    if (isBelowEditorSplit) setSideDrawerOpen(true);
     setSimulatedRun(null);
     setFitRequestKey((k) => k + 1);
     toast.success(`Etapa "${node.label}" inserida no rascunho.`);
   };
 
   const handleUpdateNode = (nodeId: string, updater: (prev: GraphNode) => GraphNode) => {
-    setDraftGraph((prev) => ({
+    commitGraph((prev) => ({
       ...prev,
       nodes: prev.nodes.map((n) => (n.id === nodeId ? updater(n) : n)),
     }));
   };
 
   const handleRemoveNode = (nodeId: string) => {
-    setDraftGraph((prev) => ({
+    commitGraph((prev) => ({
       nodes: prev.nodes.filter((n) => n.id !== nodeId),
       edges: prev.edges.filter((e) => e.source !== nodeId && e.target !== nodeId),
     }));
@@ -404,7 +607,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
 
   const handleAddEdge = (sourceId: string, targetId: string, condition?: string) => {
     const id = `${sourceId}__${targetId}`;
-    setDraftGraph((prev) => {
+    commitGraph((prev) => {
       if (prev.edges.some((e) => e.source === sourceId && e.target === targetId)) {
         return prev;
       }
@@ -419,7 +622,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   };
 
   const handleRemoveEdge = (edgeId: string) => {
-    setDraftGraph((prev) => ({
+    commitGraph((prev) => ({
       ...prev,
       edges: prev.edges.filter((e) => e.id !== edgeId),
     }));
@@ -430,7 +633,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
     overrideMode?: "replace" | "append",
   ) => {
     const effectiveMode = overrideMode ?? proposal.mode;
-    setDraftGraph((prev) => {
+    commitGraph((prev) => {
       if (effectiveMode === "replace" || prev.nodes.length === 0) {
         return {
           nodes: proposal.nodes,
@@ -451,6 +654,26 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
     );
   };
 
+  const handleToggleAssistant = () => {
+    if (isBelowEditorSplit) {
+      if (sideDrawerOpen && rightTab === "assistant") {
+        setSideDrawerOpen(false);
+      } else {
+        setRightTab("assistant");
+        setSideDrawerOpen(true);
+      }
+      return;
+    }
+    setRightTab((prev) => (prev === "assistant" ? "inspector" : "assistant"));
+  };
+
+  const devThreePaneLayout = useDefaultLayout({
+    id: "vertice_layout_flow_dev_3pane_v1",
+    panelIds: ["dev-palette", "dev-canvas", "dev-side"],
+    storage: SAFE_LAYOUT_STORAGE,
+    onlySaveAfterUserInteractions: true,
+  });
+
   if (isLoading && !savedSnapshot) {
     return <p className="text-sm text-vt-muted-text">Carregando editor de fluxo…</p>;
   }
@@ -469,177 +692,89 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
     );
   }
 
-  return (
-    <div className="space-y-4">
-      {/* 1. Barra Superior do Editor (100% Opaca — OpaqueSurface) */}
-      <OpaqueSurface data-testid="editor-top-bar" className="p-4 sm:p-5">
-        <div className="flex flex-col gap-3">
-          {/* Linha superior: navegação de retorno, metadados/status e botões de ação */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                to="/flows"
-                className="inline-flex h-9 items-center gap-1.5 rounded-control border border-vt-border bg-vt-surface-subtle px-3 text-xs font-semibold text-vt-graphite transition-colors hover:bg-vt-surface-hover"
-              >
-                <ArrowLeft aria-hidden className="size-3.5" />
-                Automações
-              </Link>
+  const effectiveViewMode = isBelowCanvasMin ? "list" : viewMode;
 
-              <span className="font-mono text-xs font-semibold text-vt-graphite">
-                {savedSnapshot.code}
-              </span>
-              <StatusBadge kind="workflow" value={savedSnapshot.status} />
-              <span
-                data-testid="editor-revision-badge"
-                className="vt-num rounded-pill border border-vt-border bg-vt-surface-subtle px-2 py-0.5 font-mono text-[11px] font-semibold text-vt-muted-text"
-              >
-                {savedSnapshot.active_version ? `${savedSnapshot.active_version} · ` : ""}r
-                {baseRevision}
-              </span>
-              <span className="rounded-pill bg-vt-surface-hover px-2 py-0.5 text-[11px] font-medium text-vt-muted-text">
-                {resolveDepartmentLabel(savedSnapshot.department, orgDepartments)}
-              </span>
-              {hasUnsavedChanges && (
-                <span
-                  data-testid="unsaved-changes-badge"
-                  className="inline-flex items-center gap-1 rounded-pill bg-vt-warning-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-warning"
-                >
-                  <span aria-hidden className="size-1.5 rounded-full bg-vt-warning" />
-                  Alterações não salvas
-                </span>
-              )}
-            </div>
+  const canvasOrListPane =
+    effectiveViewMode === "canvas" ? (
+      <HybridGraphCanvas
+        graph={draftGraph}
+        selectedNodeId={selectedNodeId}
+        onSelectNode={handleSelectNode}
+        onMoveNode={handleMoveNode}
+        onMoveNodeStart={handleMoveNodeStart}
+        onAddNode={handleAddNode}
+        onOpenCatalog={() => setCatalogOpen(true)}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        onToggleAssistant={handleToggleAssistant}
+        assistantOpen={rightTab === "assistant" && (!isBelowEditorSplit || sideDrawerOpen)}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        connections={connections}
+        connectors={connectors}
+        agents={agents}
+        aiProviders={aiProviders}
+        simulatedNodeIds={simulatedNodeIds}
+        validationIssues={validationReport?.issues ?? []}
+        fitRequestKey={fitRequestKey}
+      />
+    ) : (
+      <AccessibleFlowList
+        graph={draftGraph}
+        selectedNodeId={selectedNodeId}
+        onSelectNode={(id) => handleSelectNode(id)}
+        onOpenCatalog={() => setCatalogOpen(true)}
+        onSwitchToCanvas={() => setViewMode("canvas")}
+        onToggleAssistant={handleToggleAssistant}
+        assistantOpen={rightTab === "assistant" && (!isBelowEditorSplit || sideDrawerOpen)}
+        connections={connections}
+        validationIssues={validationReport?.issues ?? []}
+        canSwitchToCanvas={!isBelowCanvasMin}
+        {...(isBelowCanvasMin
+          ? {
+              viewportNotice:
+                "Edição visual de grafo requer tela a partir de 1024 px. Modo Lista acessível ativado automaticamente para inspeção e edição completa.",
+            }
+          : {})}
+      />
+    );
 
-            {/* Ações do topo — único CTA primário #B84A1A é "Alterar estágio / Publicar" */}
-            <div className="flex flex-wrap items-center gap-2">
-              <VtButton
-                variant="secondary"
-                size="sm"
-                data-testid="open-versions-modal-btn"
-                onClick={() => setVersionsModalOpen(true)}
-              >
-                <History aria-hidden className="size-4" />
-                Versões & POP (r{baseRevision})
-              </VtButton>
-
-              <VtButton
-                variant="secondary"
-                size="sm"
-                onClick={() => validateMutation.mutate()}
-                disabled={validateMutation.isPending}
-              >
-                <ShieldCheck aria-hidden className="size-4" />
-                Validar fluxo
-              </VtButton>
-
-              <VtButton
-                variant="secondary"
-                size="sm"
-                onClick={() => simulateMutation.mutate()}
-                disabled={simulateMutation.isPending || draftGraph.nodes.length === 0}
-              >
-                <Play aria-hidden className="size-4" />
-                Simular execução
-              </VtButton>
-
-              <VtButton
-                variant="secondary"
-                size="sm"
-                onClick={() => saveDraftMutation.mutate()}
-                disabled={saveDraftMutation.isPending || !hasUnsavedChanges}
-              >
-                <Save aria-hidden className="size-4" />
-                Salvar rascunho
-              </VtButton>
-
-              <VtButton
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  setStageError(null);
-                  setStageModalOpen(true);
-                }}
-              >
-                <Rocket aria-hidden className="size-4" />
-                Alterar estágio / Publicar
-              </VtButton>
-            </div>
-          </div>
-
-          {/* Linha dedicada em largura total para o nome completo da automação (sem corte horizontal) */}
-          <div className="border-t border-vt-border-subtle pt-2.5">
-            <div className="grid">
-              <span
-                aria-hidden="true"
-                className="invisible col-start-1 row-start-1 whitespace-pre-wrap break-words rounded-[10px] border border-transparent px-1.5 py-0.5 font-brand text-[20px] font-bold leading-snug tracking-h2"
-              >
-                {`${draftName || " "} `}
-              </span>
-              <textarea
-                rows={1}
-                aria-label="Nome da automação"
-                value={draftName}
-                onChange={(e) => setDraftName(e.target.value.replace(/\r?\n/g, " "))}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    e.currentTarget.blur();
-                  }
-                }}
-                className="col-start-1 row-start-1 w-full resize-none overflow-hidden rounded-[10px] border border-transparent bg-transparent px-1.5 py-0.5 font-brand text-[20px] font-bold leading-snug tracking-h2 text-vt-graphite transition-colors hover:border-vt-border focus:border-vt-border-control focus:bg-vt-surface"
-              />
-            </div>
-          </div>
+  const outputPanelContent = (
+    <div data-testid="editor-output-console" className="space-y-3">
+      {!validationReport && !simulatedRun ? (
+        <div className="rounded-inner-card border border-dashed border-vt-border bg-vt-surface-subtle p-5 text-center">
+          <Terminal aria-hidden className="mx-auto mb-2 size-5 text-vt-muted-text" />
+          <p className="font-brand text-sm font-semibold text-vt-graphite">
+            Console de Validação & Simulação
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-vt-muted-text">
+            Execute <strong>Validar fluxo</strong> ou <strong>Simular execução</strong> na barra
+            superior para inspecionar apontamentos estruturais e percursos simulados sem mover o
+            canvas.
+          </p>
         </div>
-      </OpaqueSurface>
-
-      {/* Banner de conflito otimista 409 REVISION_CONFLICT */}
-      {conflictMessage && (
-        <OpaqueSurface
-          role="alert"
-          data-testid="revision-conflict-banner"
-          className="border-vt-danger/40 bg-vt-danger-bg p-4"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5 text-vt-danger">
-              <AlertTriangle aria-hidden className="mt-0.5 size-5 shrink-0" />
-              <div>
-                <p className="text-xs font-bold uppercase tracking-caps">
-                  Conflito de revisão (409 REVISION_CONFLICT)
-                </p>
-                <p className="mt-0.5 text-sm text-vt-graphite">
-                  {conflictMessage} Outra sessão atualizou este fluxo antes do seu salvamento.
-                </p>
-              </div>
-            </div>
-            <VtButton
-              size="sm"
-              variant="secondary"
-              onClick={() => void handleReloadLatest()}
-              disabled={isReloadingLatest}
-            >
-              <RefreshCw aria-hidden className="size-3.5" />
-              Recarregar revisão mais recente
-            </VtButton>
-          </div>
-        </OpaqueSurface>
-      )}
+      ) : null}
 
       {/* Relatório da Pré-checagem Estrutural Local (UI-HONESTY-01) */}
       {validationReport && (
-        <OpaqueSurface data-testid="validation-report-panel" className="p-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+        <div
+          data-testid="validation-report-panel"
+          className="rounded-inner-card border border-vt-border bg-vt-surface-subtle p-3.5"
+        >
+          <div className="flex items-start justify-between gap-2">
             <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-warning">
-                  <FlaskConical aria-hidden className="size-3" />
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2 py-0.5 text-[10px] font-semibold text-vt-warning">
+                  <FlaskConical aria-hidden className="size-3 shrink-0" />
                   Pré-checagem estrutural simulada no cliente — validação oficial ocorre no servidor
                 </span>
-                <code className="font-mono text-[11px] text-vt-muted-text">
+                <code className="font-mono text-[10px] text-vt-muted-text">
                   source: {validationReport.validation_source}
                 </code>
               </div>
-              <p className="text-sm font-semibold text-vt-graphite">
+              <p className="text-xs font-semibold text-vt-graphite">
                 {validationReport.valid
                   ? "Estrutura consistente na pré-checagem local"
                   : "Foram encontrados erros estruturais bloqueantes"}{" "}
@@ -653,16 +788,19 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
               type="button"
               onClick={() => setValidationReport(null)}
               aria-label="Fechar relatório de validação"
-              className="rounded-md p-1 text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite"
+              className="shrink-0 rounded-md p-1 text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite"
             >
-              <X className="size-4" />
+              <X className="size-3.5" />
             </button>
           </div>
 
           {validationReport.issues.length > 0 && (
-            <ul className="mt-3 space-y-1.5 border-t border-vt-border-subtle pt-3 text-xs">
+            <ul className="mt-2.5 space-y-1.5 border-t border-vt-border-subtle pt-2.5 text-xs">
               {validationReport.issues.map((issue, idx) => (
-                <li key={`${issue.code}-${idx}`} className="flex items-center justify-between gap-2">
+                <li
+                  key={`${issue.code}-${idx}`}
+                  className="flex flex-wrap items-center justify-between gap-1.5 rounded-[8px] bg-vt-surface px-2.5 py-1.5"
+                >
                   <span
                     className={
                       issue.severity === "error"
@@ -685,182 +823,609 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
               ))}
             </ul>
           )}
-        </OpaqueSurface>
+        </div>
       )}
 
-      {/* Banner de resultado da Simulação Local */}
+      {/* Resultado da Simulação Local */}
       {simulatedRun && (
-        <OpaqueSurface
+        <div
           data-testid="simulation-result-banner"
-          className="border-vt-success/35 bg-vt-success-bg/60 p-4"
+          className="rounded-inner-card border border-vt-success/35 bg-vt-success-bg/60 p-3.5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5">
-              <CheckCircle2 aria-hidden className="mt-0.5 size-5 shrink-0 text-vt-success" />
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold text-vt-graphite">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2">
+              <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0 text-vt-success" />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-semibold text-vt-graphite">
                     Simulação gravada ({simulatedRun.id})
                   </span>
                   <StatusBadge kind="mode" value={simulatedRun.mode} />
                   <StatusBadge kind="run" value={simulatedRun.status} />
                 </div>
-                <p className="mt-0.5 text-xs text-vt-muted-text">
-                  Percurso destacado em verde no canvas ({simulatedRun.steps.length} etapas percorridas ·{" "}
+                <p className="mt-1 text-[11px] leading-relaxed text-vt-muted-text">
+                  Percurso destacado em verde no canvas ({simulatedRun.steps.length} etapas
+                  percorridas ·{" "}
                   {isMockMode ? "Simulação visual de interface em localStorage" : "Modo simulação"}).
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <Link
-                to="/runs/$id"
-                params={{ id: simulatedRun.id }}
-                className="inline-flex items-center gap-1 rounded-control border border-vt-border bg-vt-surface px-3 py-1.5 text-xs font-semibold text-vt-graphite hover:bg-vt-surface-hover"
-              >
-                Abrir execução
-                <ExternalLink aria-hidden className="size-3" />
-              </Link>
-              <Link
-                to="/runs"
-                className="text-xs font-semibold text-vt-orange-deep hover:underline"
-              >
-                Ver em /runs
-              </Link>
+            <button
+              type="button"
+              onClick={() => setSimulatedRun(null)}
+              aria-label="Limpar destaque da simulação"
+              className="shrink-0 rounded-md p-1 text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-vt-success/20 pt-2.5">
+            <Link
+              to="/runs/$id"
+              params={{ id: simulatedRun.id }}
+              className="inline-flex items-center gap-1 rounded-control border border-vt-border bg-vt-surface px-2.5 py-1 text-xs font-semibold text-vt-graphite hover:bg-vt-surface-hover"
+            >
+              Abrir execução
+              <ExternalLink aria-hidden className="size-3" />
+            </Link>
+            <Link
+              to="/runs"
+              className="text-xs font-semibold text-vt-orange-deep hover:underline"
+            >
+              Ver em /runs
+            </Link>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const sidePanelSurface = (inDrawer: boolean) => (
+    <OpaqueSurface
+      data-testid="editor-side-panel"
+      className={cn(
+        "flex h-full min-h-0 flex-col overflow-hidden p-4",
+        inDrawer && "rounded-l-card rounded-r-none border-r-0 shadow-vt-overlay",
+      )}
+    >
+      <div className="mb-3 flex shrink-0 items-center gap-2">
+        <SegmentedControl
+          ariaLabel="Alternar painel lateral do editor"
+          value={rightTab}
+          onChange={setRightTab}
+          className="w-full"
+          options={[
+            { value: "inspector", label: "Inspetor", icon: SlidersHorizontal },
+            { value: "assistant", label: "Assistente", icon: Sparkles },
+            {
+              value: "output",
+              label: "Saída",
+              icon: Terminal,
+              ...(outputBadgeCount !== undefined ? { badge: outputBadgeCount } : {}),
+            },
+          ]}
+        />
+        {inDrawer && (
+          <button
+            type="button"
+            data-testid="close-inspector-drawer-btn"
+            onClick={() => setSideDrawerOpen(false)}
+            aria-label="Fechar painel lateral"
+            title="Fechar (Esc)"
+            className="flex size-9 shrink-0 items-center justify-center rounded-control border border-vt-border bg-vt-surface text-vt-muted-text transition-colors hover:bg-vt-surface-hover hover:text-vt-graphite"
+          >
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
+
+      <div className="vt-scrollbar-subtle min-h-0 flex-1 overflow-y-auto pr-0.5">
+        {rightTab === "inspector" ? (
+          <NodeInspectorPanel
+            workflowId={savedSnapshot.id}
+            node={selectedNode}
+            allNodes={draftGraph.nodes}
+            edges={draftGraph.edges}
+            connections={connections}
+            connectors={connectors}
+            agents={agents}
+            aiProviders={aiProviders}
+            variables={variables}
+            onUpdateNode={handleUpdateNode}
+            onRemoveNode={handleRemoveNode}
+            onAddEdge={handleAddEdge}
+            onRemoveEdge={handleRemoveEdge}
+          />
+        ) : rightTab === "assistant" ? (
+          <AssistantPanel
+            workflowId={savedSnapshot.id}
+            {...(savedSnapshot.assistant_starter_prompt
+              ? { starterPrompt: savedSnapshot.assistant_starter_prompt }
+              : {})}
+            currentGraph={draftGraph}
+            connectors={connectors}
+            connections={connections}
+            agents={agents}
+            providers={aiProviders}
+            onApplyProposal={handleApplyAssistantProposal}
+          />
+        ) : (
+          outputPanelContent
+        )}
+      </div>
+
+      {/* Rodapé resumido de composição híbrida (100% opaco) */}
+      <div className="mt-3 shrink-0 border-t border-vt-border-subtle pt-3">
+        <div className="grid grid-cols-3 gap-1.5 text-center">
+          <div className="rounded-inner-card bg-vt-surface-subtle px-2 py-1.5">
+            <p className="vt-num inline-flex items-center gap-1 text-xs font-bold text-vt-graphite">
+              <Cog aria-hidden className="size-3 text-vt-muted-text" />
+              {draftCounts.deterministic}
+            </p>
+            <p className="text-[10px] font-medium text-vt-muted-text">Determinísticos</p>
+          </div>
+          <div className="rounded-inner-card bg-vt-ai-bg/60 px-2 py-1.5">
+            <p className="vt-num inline-flex items-center gap-1 text-xs font-bold text-vt-ai">
+              <Bot aria-hidden className="size-3" />
+              {draftCounts.ai}
+            </p>
+            <p className="text-[10px] font-medium text-vt-ai">Agentes IA</p>
+          </div>
+          <div className="rounded-inner-card bg-vt-surface-subtle px-2 py-1.5">
+            <p className="vt-num text-xs font-bold text-vt-graphite">{draftGraph.edges.length}</p>
+            <p className="text-[10px] font-medium text-vt-muted-text">Conexões</p>
+          </div>
+        </div>
+
+        {savedSnapshot.budget_cap_cents !== null && (
+          <p className="vt-num mt-1.5 text-center text-[11px] text-vt-muted-text">
+            Teto por execução:{" "}
+            <span className="font-semibold text-vt-graphite">
+              {formatCentsBRL(savedSnapshot.budget_cap_cents)}
+            </span>
+          </p>
+        )}
+      </div>
+    </OpaqueSurface>
+  );
+
+  return (
+    <div
+      data-testid="flow-editor-root"
+      data-dev-mode={isDevMode ? "true" : "false"}
+      className={cn(
+        "flex min-h-0 flex-1 flex-col overflow-hidden",
+        isDevMode ? "h-dvh w-full gap-2 bg-vt-canvas p-2.5" : "h-full gap-3",
+      )}
+    >
+      {/* 1. Barra Superior do Editor — Ultracompacta (44px) no Modo Desenvolvedor ou Opaca Compacta no Modo Padrão */}
+      {isDevMode ? (
+        <OpaqueSurface
+          data-testid="dev-mode-top-bar"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-[14px] px-3 py-1.5"
+        >
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <Link
+              to="/flows"
+              className="inline-flex h-8 items-center gap-1 rounded-[10px] border border-vt-border bg-vt-surface-subtle px-2.5 text-xs font-semibold text-vt-graphite transition-colors hover:bg-vt-surface-hover"
+            >
+              <ArrowLeft aria-hidden className="size-3.5" />
+              <span className="hidden sm:inline">Automações</span>
+            </Link>
+
+            {!devPaletteOpen && !isBelowEditorSplit && (
               <button
                 type="button"
-                onClick={() => setSimulatedRun(null)}
-                aria-label="Limpar destaque da simulação"
-                className="rounded-md p-1 text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite"
+                onClick={() => setDevPaletteOpen(true)}
+                aria-label="Abrir paleta rápida"
+                title="Abrir Paleta & Árvore"
+                className="inline-flex h-8 items-center gap-1 rounded-[10px] border border-vt-border bg-vt-surface px-2 text-xs font-semibold text-vt-graphite hover:bg-vt-surface-hover"
               >
-                <X className="size-4" />
+                <PanelLeftOpen aria-hidden className="size-3.5" />
+                Paleta
               </button>
+            )}
+
+            <span className="inline-flex items-center gap-1 rounded-pill bg-vt-graphite px-2 py-0.5 font-mono text-[10px] font-semibold text-vt-on-accent">
+              <Code2 aria-hidden className="size-3" />
+              DEV
+            </span>
+
+            <span className="font-mono text-xs font-semibold text-vt-graphite">
+              {savedSnapshot.code}
+            </span>
+
+            <textarea
+              rows={1}
+              aria-label="Nome da automação"
+              value={draftName}
+              onChange={(e) => setDraftName(e.target.value.replace(/\r?\n/g, " "))}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }
+              }}
+              className="min-w-[160px] flex-1 resize-none overflow-hidden rounded-[8px] border border-transparent bg-transparent px-1.5 py-0.5 font-brand text-sm font-bold leading-snug text-vt-graphite transition-colors hover:border-vt-border focus:border-vt-border-control focus:bg-vt-surface"
+            />
+
+            <StatusBadge kind="workflow" value={savedSnapshot.status} />
+            <span
+              data-testid="editor-revision-badge"
+              className="vt-num rounded-pill border border-vt-border bg-vt-surface-subtle px-2 py-0.5 font-mono text-[11px] font-semibold text-vt-muted-text"
+            >
+              {savedSnapshot.active_version ? `${savedSnapshot.active_version} · ` : ""}r
+              {baseRevision}
+            </span>
+            {hasUnsavedChanges && (
+              <span
+                data-testid="unsaved-changes-badge"
+                className="inline-flex items-center gap-1 rounded-pill bg-vt-warning-bg px-2 py-0.5 text-[11px] font-semibold text-vt-warning"
+              >
+                <span aria-hidden className="size-1.5 rounded-full bg-vt-warning" />
+                Não salvo
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <VtButton
+              variant="secondary"
+              size="sm"
+              data-testid="open-versions-modal-btn"
+              onClick={() => setVersionsModalOpen(true)}
+            >
+              <History aria-hidden className="size-3.5" />
+              <span className="hidden xl:inline">Versões & POP</span> (r{baseRevision})
+            </VtButton>
+
+            <VtButton
+              variant="secondary"
+              size="sm"
+              onClick={() => validateMutation.mutate()}
+              disabled={validateMutation.isPending}
+            >
+              <ShieldCheck aria-hidden className="size-3.5" />
+              Validar fluxo
+            </VtButton>
+
+            <VtButton
+              variant="secondary"
+              size="sm"
+              onClick={() => simulateMutation.mutate()}
+              disabled={simulateMutation.isPending || draftGraph.nodes.length === 0}
+            >
+              <Play aria-hidden className="size-3.5" />
+              Simular execução
+            </VtButton>
+
+            <VtButton
+              variant="secondary"
+              size="sm"
+              onClick={() => saveDraftMutation.mutate()}
+              disabled={saveDraftMutation.isPending || !hasUnsavedChanges}
+            >
+              <Save aria-hidden className="size-3.5" />
+              Salvar rascunho
+            </VtButton>
+
+            <VtButton
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setStageError(null);
+                setStageModalOpen(true);
+              }}
+            >
+              <Rocket aria-hidden className="size-3.5" />
+              Alterar estágio / Publicar
+            </VtButton>
+
+            {isBelowEditorSplit && (
+              <VtButton
+                variant="secondary"
+                size="sm"
+                data-testid="open-inspector-drawer-btn"
+                onClick={() => setSideDrawerOpen(true)}
+              >
+                <PanelRightOpen aria-hidden className="size-3.5" />
+                Inspetor
+              </VtButton>
+            )}
+
+            <VtButton
+              variant="secondary"
+              size="sm"
+              data-testid="toggle-dev-mode-btn"
+              aria-pressed={true}
+              title="Sair do Modo Desenvolvedor (Shift+D)"
+              onClick={toggleDevMode}
+            >
+              <Minimize2 aria-hidden className="size-3.5" />
+              Sair do Modo Desenvolvedor
+            </VtButton>
+          </div>
+        </OpaqueSurface>
+      ) : (
+        <OpaqueSurface data-testid="editor-top-bar" className="shrink-0 p-3.5 sm:px-5 sm:py-3.5">
+          <div className="flex flex-col gap-2">
+            {/* Linha superior: navegação de retorno, metadados/status e botões de ação */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <Link
+                  to="/flows"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-control border border-vt-border bg-vt-surface-subtle px-2.5 text-xs font-semibold text-vt-graphite transition-colors hover:bg-vt-surface-hover"
+                >
+                  <ArrowLeft aria-hidden className="size-3.5" />
+                  Automações
+                </Link>
+
+                <span className="font-mono text-xs font-semibold text-vt-graphite">
+                  {savedSnapshot.code}
+                </span>
+                <StatusBadge kind="workflow" value={savedSnapshot.status} />
+                <span
+                  data-testid="editor-revision-badge"
+                  className="vt-num rounded-pill border border-vt-border bg-vt-surface-subtle px-2 py-0.5 font-mono text-[11px] font-semibold text-vt-muted-text"
+                >
+                  {savedSnapshot.active_version ? `${savedSnapshot.active_version} · ` : ""}r
+                  {baseRevision}
+                </span>
+                <span className="hidden rounded-pill bg-vt-surface-hover px-2 py-0.5 text-[11px] font-medium text-vt-muted-text md:inline">
+                  {resolveDepartmentLabel(savedSnapshot.department, orgDepartments)}
+                </span>
+                {hasUnsavedChanges && (
+                  <span
+                    data-testid="unsaved-changes-badge"
+                    className="inline-flex items-center gap-1 rounded-pill bg-vt-warning-bg px-2 py-0.5 text-[11px] font-semibold text-vt-warning"
+                  >
+                    <span aria-hidden className="size-1.5 rounded-full bg-vt-warning" />
+                    Alterações não salvas
+                  </span>
+                )}
+              </div>
+
+              {/* Ações do topo — único CTA primário #B84A1A é "Alterar estágio / Publicar" */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <VtButton
+                  variant="secondary"
+                  size="sm"
+                  data-testid="toggle-dev-mode-btn"
+                  aria-pressed={false}
+                  title="Ativar Modo Desenvolvedor de Fluxos (Shift+D)"
+                  onClick={toggleDevMode}
+                >
+                  <Code2 aria-hidden className="size-3.5" />
+                  Modo Desenvolvedor
+                </VtButton>
+
+                <VtButton
+                  variant="secondary"
+                  size="sm"
+                  data-testid="open-versions-modal-btn"
+                  onClick={() => setVersionsModalOpen(true)}
+                >
+                  <History aria-hidden className="size-3.5" />
+                  Versões & POP (r{baseRevision})
+                </VtButton>
+
+                <VtButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => validateMutation.mutate()}
+                  disabled={validateMutation.isPending}
+                >
+                  <ShieldCheck aria-hidden className="size-3.5" />
+                  Validar fluxo
+                </VtButton>
+
+                <VtButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => simulateMutation.mutate()}
+                  disabled={simulateMutation.isPending || draftGraph.nodes.length === 0}
+                >
+                  <Play aria-hidden className="size-3.5" />
+                  Simular execução
+                </VtButton>
+
+                <VtButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => saveDraftMutation.mutate()}
+                  disabled={saveDraftMutation.isPending || !hasUnsavedChanges}
+                >
+                  <Save aria-hidden className="size-3.5" />
+                  Salvar rascunho
+                </VtButton>
+
+                <VtButton
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    setStageError(null);
+                    setStageModalOpen(true);
+                  }}
+                >
+                  <Rocket aria-hidden className="size-3.5" />
+                  Alterar estágio / Publicar
+                </VtButton>
+
+                {isBelowEditorSplit && (
+                  <VtButton
+                    variant="secondary"
+                    size="sm"
+                    data-testid="open-inspector-drawer-btn"
+                    onClick={() => setSideDrawerOpen(true)}
+                  >
+                    <PanelRightOpen aria-hidden className="size-3.5" />
+                    Inspetor
+                  </VtButton>
+                )}
+              </div>
+            </div>
+
+            {/* Linha dedicada em largura total para o nome completo da automação (sem corte horizontal) */}
+            <div className="border-t border-vt-border-subtle pt-1.5">
+              <div className="grid">
+                <span
+                  aria-hidden="true"
+                  className="invisible col-start-1 row-start-1 whitespace-pre-wrap break-words rounded-[10px] border border-transparent px-1.5 py-0.5 font-brand text-[18px] font-bold leading-snug tracking-h2"
+                >
+                  {`${draftName || " "} `}
+                </span>
+                <textarea
+                  rows={1}
+                  aria-label="Nome da automação"
+                  value={draftName}
+                  onChange={(e) => setDraftName(e.target.value.replace(/\r?\n/g, " "))}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      e.currentTarget.blur();
+                    }
+                  }}
+                  className="col-start-1 row-start-1 w-full resize-none overflow-hidden rounded-[10px] border border-transparent bg-transparent px-1.5 py-0.5 font-brand text-[18px] font-bold leading-snug tracking-h2 text-vt-graphite transition-colors hover:border-vt-border focus:border-vt-border-control focus:bg-vt-surface"
+                />
+              </div>
             </div>
           </div>
         </OpaqueSurface>
       )}
 
-      {/* 2 & 3. Área Principal: Canvas Híbrido (ou Lista acessível) + Painel Lateral 100% Opaco (#FFFFFF, raio 22px) */}
-      <div className="grid grid-cols-1 gap-[18px] xl:grid-cols-[minmax(0,1fr)_384px]">
-        {viewMode === "canvas" ? (
-          <HybridGraphCanvas
-            graph={draftGraph}
-            selectedNodeId={selectedNodeId}
-            onSelectNode={handleSelectNode}
-            onMoveNode={handleMoveNode}
-            onAddNode={handleAddNode}
-            onOpenCatalog={() => setCatalogOpen(true)}
-            viewMode={viewMode}
-            onViewModeChange={setViewMode}
-            onToggleAssistant={() =>
-              setRightTab((prev) => (prev === "assistant" ? "inspector" : "assistant"))
-            }
-            assistantOpen={rightTab === "assistant"}
-            connections={connections}
-            connectors={connectors}
-            agents={agents}
-            aiProviders={aiProviders}
-            simulatedNodeIds={simulatedNodeIds}
-            validationIssues={validationReport?.issues ?? []}
-            fitRequestKey={fitRequestKey}
-          />
-        ) : (
-          <AccessibleFlowList
-            graph={draftGraph}
-            selectedNodeId={selectedNodeId}
-            onSelectNode={(id) => handleSelectNode(id)}
-            onOpenCatalog={() => setCatalogOpen(true)}
-            onSwitchToCanvas={() => setViewMode("canvas")}
-            onToggleAssistant={() =>
-              setRightTab((prev) => (prev === "assistant" ? "inspector" : "assistant"))
-            }
-            assistantOpen={rightTab === "assistant"}
-            connections={connections}
-            validationIssues={validationReport?.issues ?? []}
-          />
-        )}
-
-        {/* Painel Lateral Direito — 100% Branco Opaco (#FFFFFF, rounded-card 22px, zero blur) */}
+      {/* Banner de conflito otimista 409 REVISION_CONFLICT (compacto, apenas em erro) */}
+      {conflictMessage && (
         <OpaqueSurface
-          data-testid="editor-side-panel"
-          className="flex flex-col p-5"
+          role="alert"
+          data-testid="revision-conflict-banner"
+          className="shrink-0 border-vt-danger/40 bg-vt-danger-bg p-3"
         >
-          <SegmentedControl
-            ariaLabel="Alternar painel lateral do editor"
-            value={rightTab}
-            onChange={setRightTab}
-            className="mb-4 w-full"
-            options={[
-              { value: "inspector", label: "Inspetor", icon: SlidersHorizontal },
-              { value: "assistant", label: "Assistente", icon: Sparkles },
-            ]}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-2 text-vt-danger">
+              <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+              <div>
+                <p className="text-xs font-bold uppercase tracking-caps">
+                  Conflito de revisão (409 REVISION_CONFLICT)
+                </p>
+                <p className="mt-0.5 text-xs text-vt-graphite">
+                  {conflictMessage} Outra sessão atualizou este fluxo antes do seu salvamento.
+                </p>
+              </div>
+            </div>
+            <VtButton
+              size="sm"
+              variant="secondary"
+              onClick={() => void handleReloadLatest()}
+              disabled={isReloadingLatest}
+            >
+              <RefreshCw aria-hidden className="size-3.5" />
+              Recarregar revisão mais recente
+            </VtButton>
+          </div>
+        </OpaqueSurface>
+      )}
 
-          <div className="flex-1">
-            {rightTab === "inspector" ? (
-              <NodeInspectorPanel
-                workflowId={savedSnapshot.id}
-                node={selectedNode}
-                allNodes={draftGraph.nodes}
-                edges={draftGraph.edges}
-                connections={connections}
-                connectors={connectors}
-                agents={agents}
-                aiProviders={aiProviders}
-                variables={variables}
-                onUpdateNode={handleUpdateNode}
-                onRemoveNode={handleRemoveNode}
-                onAddEdge={handleAddEdge}
-                onRemoveEdge={handleRemoveEdge}
-              />
-            ) : (
-              <AssistantPanel
-                workflowId={savedSnapshot.id}
-                {...(savedSnapshot.assistant_starter_prompt
-                  ? { starterPrompt: savedSnapshot.assistant_starter_prompt }
-                  : {})}
-                currentGraph={draftGraph}
-                connectors={connectors}
-                connections={connections}
-                agents={agents}
-                providers={aiProviders}
-                onApplyProposal={handleApplyAssistantProposal}
-              />
+      {/* 2 & 3. Área Principal em Altura Total (100dvh) — Split Redimensionável (>=1280px) ou Drawer Lateral (<1280px) */}
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {!isBelowEditorSplit ? (
+          isDevMode && devPaletteOpen ? (
+            <Group
+              id="vertice_layout_flow_dev_3pane_v1"
+              orientation="horizontal"
+              defaultLayout={devThreePaneLayout.defaultLayout}
+              onLayoutChanged={devThreePaneLayout.onLayoutChanged}
+              data-testid="resizable-split-dev-3pane"
+              className="flex h-full min-h-0 w-full"
+            >
+              <Panel
+                id="dev-palette"
+                defaultSize="18%"
+                minSize="14%"
+                maxSize="30%"
+                style={{ overflow: "hidden", height: "100%" }}
+                className="flex h-full min-h-0 flex-col"
+              >
+                <DevModePalettePanel
+                  graph={draftGraph}
+                  selectedNodeId={selectedNodeId}
+                  simulatedNodeIds={simulatedNodeIds}
+                  validationIssues={validationReport?.issues ?? []}
+                  onSelectNode={(id) => handleSelectNode(id)}
+                  onAddQuickNode={handleAddNode}
+                  onSelectCatalogTemplate={handleSelectCatalogTemplate}
+                  onOpenCatalog={() => setCatalogOpen(true)}
+                  onCollapse={() => {
+                    setDevPaletteOpen(false);
+                    setFitRequestKey((k) => k + 1);
+                  }}
+                />
+              </Panel>
+              <VtResizeSeparator id="dev-sep-left" ariaLabel="Redimensionar paleta rápida" className="my-1" />
+              <Panel
+                id="dev-canvas"
+                defaultSize="54%"
+                minSize="35%"
+                style={{ overflow: "hidden", height: "100%" }}
+                className="flex h-full min-h-0 flex-col"
+              >
+                {canvasOrListPane}
+              </Panel>
+              <VtResizeSeparator id="dev-sep-right" ariaLabel="Redimensionar painel lateral" className="my-1" />
+              <Panel
+                id="dev-side"
+                defaultSize="28%"
+                minSize="22%"
+                maxSize="45%"
+                style={{ overflow: "hidden", height: "100%" }}
+                className="flex h-full min-h-0 flex-col"
+              >
+                {sidePanelSurface(false)}
+              </Panel>
+            </Group>
+          ) : (
+            <VtResizableSplit
+              storageId={
+                isDevMode
+                  ? "vertice_layout_flow_dev_2pane_v1"
+                  : "vertice_layout_flow_editor_v1"
+              }
+              fullHeight
+              leftId="editor-canvas"
+              rightId="editor-side"
+              defaultLeftSize={isDevMode ? "70%" : "68%"}
+              defaultRightSize={isDevMode ? "30%" : "32%"}
+              minLeftSize="45%"
+              minRightSize="24%"
+              maxRightSize="50%"
+              left={canvasOrListPane}
+              right={sidePanelSurface(false)}
+            />
+          )
+        ) : (
+          /* Entre 1024px–1279px (Canvas) e <1024px (Lista acessível): Workspace em 100% + Inspetor em Drawer sobreposto */
+          <div className="relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
+            {canvasOrListPane}
+
+            {sideDrawerOpen && (
+              <>
+                <div
+                  aria-hidden="true"
+                  data-testid="inspector-drawer-scrim"
+                  onClick={() => setSideDrawerOpen(false)}
+                  className="vt-scrim fixed inset-0 z-40"
+                />
+                <aside
+                  role="complementary"
+                  aria-label="Inspetor e Assistente do fluxo"
+                  data-testid="editor-inspector-drawer"
+                  className="fixed bottom-3 right-0 top-3 z-50 flex w-[min(420px,calc(100vw-24px))] flex-col overflow-hidden"
+                >
+                  {sidePanelSurface(true)}
+                </aside>
+              </>
             )}
           </div>
-
-          {/* Rodapé resumido de composição híbrida (100% opaco) */}
-          <div className="mt-5 grid grid-cols-3 gap-2 border-t border-vt-border-subtle pt-4 text-center">
-            <div className="rounded-inner-card bg-vt-surface-subtle p-2">
-              <p className="vt-num inline-flex items-center gap-1 text-sm font-bold text-vt-graphite">
-                <Cog aria-hidden className="size-3.5 text-vt-muted-text" />
-                {draftCounts.deterministic}
-              </p>
-              <p className="text-[10px] font-medium text-vt-muted-text">Determinísticos</p>
-            </div>
-            <div className="rounded-inner-card bg-vt-ai-bg/60 p-2">
-              <p className="vt-num inline-flex items-center gap-1 text-sm font-bold text-vt-ai">
-                <Bot aria-hidden className="size-3.5" />
-                {draftCounts.ai}
-              </p>
-              <p className="text-[10px] font-medium text-vt-ai">Agentes IA</p>
-            </div>
-            <div className="rounded-inner-card bg-vt-surface-subtle p-2">
-              <p className="vt-num text-sm font-bold text-vt-graphite">
-                {draftGraph.edges.length}
-              </p>
-              <p className="text-[10px] font-medium text-vt-muted-text">Conexões</p>
-            </div>
-          </div>
-
-          {savedSnapshot.budget_cap_cents !== null && (
-            <p className="vt-num mt-2 text-center text-[11px] text-vt-muted-text">
-              Teto por execução:{" "}
-              <span className="font-semibold text-vt-graphite">
-                {formatCentsBRL(savedSnapshot.budget_cap_cents)}
-              </span>
-            </p>
-          )}
-        </OpaqueSurface>
+        )}
       </div>
 
       {/* Paleta Categorizada de Nós (100% Opaca #FFFFFF) */}

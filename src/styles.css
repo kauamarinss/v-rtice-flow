@@ -193,4 +193,38 @@
     background: rgba(34, 35, 33, 0.45);
     backdrop-filter: none;
   }
+
+  /* Scrollbar discreta estilo macOS (quase invisível em repouso, sutil no hover) */
+  .vt-scrollbar-subtle {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  .vt-scrollbar-subtle:hover,
+  .vt-scrollbar-subtle:focus-within {
+    scrollbar-color: rgba(34, 35, 33, 0.16) transparent;
+  }
+
+  .vt-scrollbar-subtle::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  .vt-scrollbar-subtle::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .vt-scrollbar-subtle::-webkit-scrollbar-thumb {
+    background-color: transparent;
+    border-radius: 999px;
+  }
+
+  .vt-scrollbar-subtle:hover::-webkit-scrollbar-thumb,
+  .vt-scrollbar-subtle:focus-within::-webkit-scrollbar-thumb {
+    background-color: rgba(34, 35, 33, 0.16);
+  }
+
+  .vt-scrollbar-subtle::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(34, 35, 33, 0.28);
+  }
 }

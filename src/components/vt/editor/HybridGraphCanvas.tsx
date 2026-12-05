@@ -3,13 +3,17 @@ import {
   AlertTriangle,
   Bot,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Cog,
   LayoutGrid,
   List,
   Maximize2,
   Plus,
+  Redo2,
   ShieldAlert,
   Sparkles,
+  Undo2,
   UserCheck,
   Workflow,
   ZoomIn,
@@ -46,12 +50,17 @@ export interface HybridGraphCanvasProps {
   selectedNodeId: string | null;
   onSelectNode: (nodeId: string | null) => void;
   onMoveNode: (nodeId: string, pos: { x: number; y: number }) => void;
+  onMoveNodeStart?: () => void;
   onAddNode: (kind: "deterministic" | "ai_agent" | "approval") => void;
   onOpenCatalog: () => void;
   viewMode: "canvas" | "list";
   onViewModeChange: (next: "canvas" | "list") => void;
   onToggleAssistant: () => void;
   assistantOpen: boolean;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
   connections?: readonly ConnectorConnection[];
   connectors?: readonly ConnectorDefinition[];
   agents?: readonly AgentEntity[];
@@ -62,6 +71,7 @@ export interface HybridGraphCanvasProps {
 }
 
 const MIN_ZOOM = 0.45;
+const MIN_FIT_ZOOM = 0.52;
 const MAX_ZOOM = 1.45;
 const ZOOM_STEP = 0.12;
 
@@ -70,12 +80,17 @@ export function HybridGraphCanvas({
   selectedNodeId,
   onSelectNode,
   onMoveNode,
+  onMoveNodeStart,
   onAddNode,
   onOpenCatalog,
   viewMode,
   onViewModeChange,
   onToggleAssistant,
   assistantOpen,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
   connections = [],
   connectors = [],
   agents = [],
@@ -86,7 +101,8 @@ export function HybridGraphCanvas({
 }: HybridGraphCanvasProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(0.86);
-  const [pan, setPan] = useState({ x: 28, y: 28 });
+  const [pan, setPan] = useState({ x: 28, y: 48 });
+  const [dockCollapsed, setDockCollapsed] = useState(false);
 
   const panDragRef = useRef<{
     startX: number;
@@ -126,37 +142,68 @@ export function HybridGraphCanvas({
     const el = viewportRef.current;
     if (graph.nodes.length === 0) {
       setZoom(1);
-      setPan({ x: 24, y: 24 });
+      setPan({ x: 24, y: 44 });
       return;
     }
 
     const minX = Math.min(...graph.nodes.map((n) => n.position.x));
     const minY = Math.min(...graph.nodes.map((n) => n.position.y));
     const maxX = Math.max(...graph.nodes.map((n) => n.position.x + NODE_WIDTH));
-    const maxY = Math.max(...graph.nodes.map((n) => n.position.y + NODE_HEIGHT + 28));
+    const maxY = Math.max(
+      ...graph.nodes.map((n) => {
+        const extraBadges =
+          (hasQuarantinePort(n) ? 30 : 0) + (getNodeDependencyWarning(n, connections) ? 28 : 0);
+        return n.position.y + NODE_HEIGHT + extraBadges;
+      }),
+    );
 
     const contentW = Math.max(1, maxX - minX);
     const contentH = Math.max(1, maxY - minY);
 
-    const viewW = el?.clientWidth || 880;
-    const viewH = (el?.clientHeight || 540) - 76; // reserva altura do dock flutuante
+    const rect = el?.getBoundingClientRect();
+    const viewW = rect && rect.width > 0 ? rect.width : el?.clientWidth || 880;
+    const viewH = rect && rect.height > 0 ? rect.height : el?.clientHeight || 540;
 
-    const pad = 40;
-    const scaleX = (viewW - pad * 2) / contentW;
-    const scaleY = (viewH - pad * 2) / contentH;
-    const nextZoom = Math.min(1.05, Math.max(MIN_ZOOM, Math.min(scaleX, scaleY)));
+    // Reserva faixa superior da legenda e faixa inferior do dock horizontal compacto
+    const topSafe = 44;
+    const bottomSafe = dockCollapsed ? 48 : 64;
+    const usableH = Math.max(160, viewH - topSafe - bottomSafe);
+    const padX = 36;
+    const padY = 24;
+
+    const scaleX = (viewW - padX * 2) / contentW;
+    const scaleY = (usableH - padY * 2) / contentH;
+    const rawZoom = Math.min(scaleX, scaleY);
+    const nextZoom = Math.min(1.05, Math.max(MIN_FIT_ZOOM, rawZoom));
     const clampedZoom = Math.round(nextZoom * 100) / 100;
 
-    const offsetX = Math.round((viewW - contentW * clampedZoom) / 2 - minX * clampedZoom);
-    const offsetY = Math.round((viewH - contentH * clampedZoom) / 2 - minY * clampedZoom);
+    const centeredX = Math.round((viewW - contentW * clampedZoom) / 2 - minX * clampedZoom);
+    const centeredY = Math.round(
+      topSafe + (usableH - contentH * clampedZoom) / 2 - minY * clampedZoom,
+    );
 
     setZoom(clampedZoom);
-    setPan({ x: offsetX, y: Math.max(20, offsetY) });
-  }, [graph.nodes]);
+    setPan({ x: centeredX, y: centeredY });
+  }, [graph.nodes, connections, dockCollapsed]);
+
+  // Ref para chamar fitView após pintura real do container sem re-enquadrar durante drag de nó
+  const fitViewRef = useRef(fitView);
+  fitViewRef.current = fitView;
 
   useEffect(() => {
-    fitView();
-  }, [fitRequestKey, fitView]);
+    const rafId =
+      typeof window !== "undefined" && typeof window.requestAnimationFrame === "function"
+        ? window.requestAnimationFrame(() => fitViewRef.current())
+        : null;
+    if (rafId === null) {
+      fitViewRef.current();
+    }
+    return () => {
+      if (rafId !== null && typeof window.cancelAnimationFrame === "function") {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [fitRequestKey]);
 
   const handleZoomIn = () =>
     setZoom((z) => Math.min(MAX_ZOOM, Math.round((z + ZOOM_STEP) * 100) / 100));
@@ -193,7 +240,10 @@ export function HybridGraphCanvas({
       const dx = (e.clientX - nodeDragRef.current.startClientX) / zoom;
       const dy = (e.clientY - nodeDragRef.current.startClientY) / zoom;
       if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
-        nodeDragRef.current.moved = true;
+        if (!nodeDragRef.current.moved) {
+          nodeDragRef.current.moved = true;
+          onMoveNodeStart?.();
+        }
         onMoveNode(nodeDragRef.current.nodeId, {
           x: Math.round(nodeDragRef.current.originX + dx),
           y: Math.round(nodeDragRef.current.originY + dy),
@@ -239,41 +289,41 @@ export function HybridGraphCanvas({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerLeave={handlePointerUp}
-      className="relative h-[580px] min-h-[540px] w-full overflow-hidden rounded-chart border border-vt-border-subtle bg-vt-canvas select-none"
+      className="relative isolate h-full min-h-[360px] w-full overflow-hidden rounded-chart border border-vt-border-subtle bg-vt-canvas select-none"
       style={{
         backgroundImage: "radial-gradient(rgba(34, 35, 33, 0.14) 1px, transparent 1px)",
         backgroundSize: `${Math.max(12, Math.round(20 * zoom))}px ${Math.max(12, Math.round(20 * zoom))}px`,
         backgroundPosition: `${pan.x}px ${pan.y}px`,
       }}
     >
-      {/* Legenda discreta no topo esquerdo do canvas */}
-      <div className="pointer-events-none absolute left-4 top-3.5 z-10 flex flex-wrap items-center gap-2 text-[11px] font-medium text-vt-muted-text">
-        <span className="inline-flex items-center gap-1.5 rounded-pill border border-vt-info/25 bg-vt-surface px-2.5 py-1 text-vt-info shadow-vt-xs">
+      {/* Legenda discreta em linha única no topo esquerdo do canvas */}
+      <div className="pointer-events-none absolute left-3 top-2.5 z-10 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-1.5 text-[10px] font-medium text-vt-muted-text">
+        <span className="inline-flex items-center gap-1 rounded-pill border border-vt-info/25 bg-vt-surface/95 px-2 py-0.5 text-vt-info shadow-vt-xs">
           Gatilho
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-pill border border-vt-border-subtle bg-vt-surface px-2.5 py-1 text-vt-graphite shadow-vt-xs">
+        <span className="inline-flex items-center gap-1 rounded-pill border border-vt-border-subtle bg-vt-surface/95 px-2 py-0.5 text-vt-graphite shadow-vt-xs">
           <Cog aria-hidden className="size-3 text-vt-muted-text" />
           Lógica / Dados
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-pill border border-vt-orange-deep/25 bg-vt-surface px-2.5 py-1 text-vt-orange-deep shadow-vt-xs">
+        <span className="inline-flex items-center gap-1 rounded-pill border border-vt-orange-deep/25 bg-vt-surface/95 px-2 py-0.5 text-vt-orange-deep shadow-vt-xs">
           Ação / Integração
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-pill border border-vt-ai/25 bg-vt-surface px-2.5 py-1 text-vt-ai shadow-vt-xs">
+        <span className="inline-flex items-center gap-1 rounded-pill border border-vt-ai/25 bg-vt-surface/95 px-2 py-0.5 text-vt-ai shadow-vt-xs">
           <Bot aria-hidden className="size-3" />
           Agente de IA
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-pill border border-vt-warning/30 bg-vt-surface px-2.5 py-1 text-vt-warning shadow-vt-xs">
+        <span className="inline-flex items-center gap-1 rounded-pill border border-vt-warning/30 bg-vt-surface/95 px-2 py-0.5 text-vt-warning shadow-vt-xs">
           <UserCheck aria-hidden className="size-3" />
           Governança
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-pill border border-dashed border-vt-reconciliation/40 bg-vt-surface px-2.5 py-1 text-vt-reconciliation shadow-vt-xs">
+        <span className="hidden items-center gap-1 rounded-pill border border-dashed border-vt-reconciliation/40 bg-vt-surface/95 px-2 py-0.5 text-vt-reconciliation shadow-vt-xs sm:inline-flex">
           <ShieldAlert aria-hidden className="size-3" />
           Porta quarantined
         </span>
       </div>
 
       {graph.nodes.length === 0 ? (
-        <div className="flex h-full items-center justify-center px-6 pb-16">
+        <div className="flex h-full items-center justify-center px-6 pb-14">
           <div className="max-w-md rounded-card border border-vt-border-subtle bg-vt-surface p-2 shadow-vt-xs">
             <EmptyState
               icon={Workflow}
@@ -285,13 +335,16 @@ export function HybridGraphCanvas({
       ) : (
         <div
           data-testid="graph-stage"
+          data-zoom={zoom.toFixed(2)}
+          data-pan-x={pan.x}
+          data-pan-y={pan.y}
           style={{
             width: `${stageBounds.width}px`,
             height: `${stageBounds.height}px`,
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
             transformOrigin: "0 0",
           }}
-          className="relative"
+          className="relative z-0"
         >
           {/* Camada SVG de conexões */}
           <svg
@@ -567,111 +620,201 @@ export function HybridGraphCanvas({
         </div>
       )}
 
-      {/* Dock Flutuante do Canvas — Liquid Glass Seletivo (.vt-glass-toolbar, raio 16px, botões 12px) */}
+      {/* Dock Horizontal Compacto e Recolhível — Liquid Glass Seletivo (.vt-glass-toolbar, raio 16px, botões 12px) */}
       <GlassChrome
         layer="toolbar"
         data-canvas-dock="true"
         data-testid="canvas-floating-dock"
+        data-dock-collapsed={dockCollapsed ? "true" : "false"}
         role="toolbar"
         aria-label="Ferramentas do editor de fluxo"
-        className="absolute bottom-3.5 left-1/2 z-20 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1"
+        className="vt-scrollbar-subtle absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-nowrap items-center gap-0.5 overflow-x-auto"
       >
-        <DockButton
-          onClick={onOpenCatalog}
-          ariaLabel="Adicionar etapa do catálogo"
-          tone="orange"
-          testId="dock-open-catalog"
-        >
-          <Plus aria-hidden className="size-3.5" />
-          <span>Adicionar etapa</span>
-        </DockButton>
+        {dockCollapsed ? (
+          <>
+            <DockButton
+              onClick={onOpenCatalog}
+              ariaLabel="Adicionar etapa do catálogo"
+              tone="orange"
+              testId="dock-open-catalog"
+              compact
+            >
+              <Plus aria-hidden className="size-3.5" />
+              <span>Etapa</span>
+            </DockButton>
+            <DockButton onClick={fitView} ariaLabel="Centralizar" title="Centralizar grafo (Fit)" compact>
+              <Maximize2 aria-hidden className="size-3.5" />
+              <span className="sr-only">Centralizar</span>
+            </DockButton>
+            <DockButton
+              onClick={() => setDockCollapsed(false)}
+              ariaLabel="Expandir barra de ferramentas do canvas"
+              title="Expandir ferramentas"
+              testId="dock-collapse-toggle"
+              compact
+            >
+              <ChevronUp aria-hidden className="size-3.5" />
+              <span>Ferramentas</span>
+            </DockButton>
+          </>
+        ) : (
+          <>
+            <DockButton
+              onClick={onOpenCatalog}
+              ariaLabel="Adicionar etapa do catálogo"
+              tone="orange"
+              testId="dock-open-catalog"
+              compact
+            >
+              <Plus aria-hidden className="size-3.5" />
+              <span>Adicionar etapa</span>
+            </DockButton>
 
-        <span aria-hidden className="mx-0.5 h-5 w-px bg-vt-border" />
+            <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-vt-border" />
 
-        <DockButton
-          onClick={() => onAddNode("deterministic")}
-          ariaLabel="Adicionar etapa determinística"
-        >
-          <Cog aria-hidden className="size-3.5 text-vt-muted-text" />
-          <span>+ Determinística</span>
-        </DockButton>
+            <DockButton
+              onClick={() => onAddNode("deterministic")}
+              ariaLabel="Adicionar etapa determinística"
+              title="Adicionar etapa determinística"
+              compact
+            >
+              <Cog aria-hidden className="size-3.5 text-vt-muted-text" />
+              <span className="hidden 2xl:inline">+ Det.</span>
+            </DockButton>
 
-        <DockButton
-          onClick={() => onAddNode("ai_agent")}
-          ariaLabel="Adicionar agente de IA"
-          tone="ai"
-        >
-          <Bot aria-hidden className="size-3.5" />
-          <span>+ IA</span>
-        </DockButton>
+            <DockButton
+              onClick={() => onAddNode("ai_agent")}
+              ariaLabel="Adicionar agente de IA"
+              title="Adicionar agente de IA"
+              tone="ai"
+              compact
+            >
+              <Bot aria-hidden className="size-3.5" />
+              <span className="hidden 2xl:inline">+ IA</span>
+            </DockButton>
 
-        <DockButton
-          onClick={() => onAddNode("approval")}
-          ariaLabel="Adicionar aprovação humana"
-          tone="warning"
-        >
-          <UserCheck aria-hidden className="size-3.5" />
-          <span>+ Aprovação</span>
-        </DockButton>
+            <DockButton
+              onClick={() => onAddNode("approval")}
+              ariaLabel="Adicionar aprovação humana"
+              title="Adicionar aprovação humana"
+              tone="warning"
+              compact
+            >
+              <UserCheck aria-hidden className="size-3.5" />
+              <span className="hidden 2xl:inline">+ Aprov.</span>
+            </DockButton>
 
-        <span aria-hidden className="mx-0.5 h-5 w-px bg-vt-border" />
+            {onUndo && onRedo && (
+              <>
+                <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-vt-border" />
+                <DockButton
+                  onClick={onUndo}
+                  disabled={!canUndo}
+                  ariaLabel="Desfazer (Ctrl+Z)"
+                  title="Desfazer (Ctrl+Z)"
+                  testId="dock-undo-btn"
+                  compact
+                >
+                  <Undo2 aria-hidden className="size-3.5" />
+                  <span className="sr-only">Desfazer</span>
+                </DockButton>
+                <DockButton
+                  onClick={onRedo}
+                  disabled={!canRedo}
+                  ariaLabel="Refazer (Ctrl+Y)"
+                  title="Refazer (Ctrl+Y / Ctrl+Shift+Z)"
+                  testId="dock-redo-btn"
+                  compact
+                >
+                  <Redo2 aria-hidden className="size-3.5" />
+                  <span className="sr-only">Refazer</span>
+                </DockButton>
+              </>
+            )}
 
-        {/* Alternador Canvas | Lista acessível */}
-        <DockButton
-          onClick={() => onViewModeChange("canvas")}
-          ariaLabel="Modo Canvas"
-          active={viewMode === "canvas"}
-          testId="view-mode-canvas"
-        >
-          <LayoutGrid aria-hidden className="size-3.5" />
-          <span>Canvas</span>
-        </DockButton>
+            <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-vt-border" />
 
-        <DockButton
-          onClick={() => onViewModeChange("list")}
-          ariaLabel="Modo Lista acessível"
-          active={viewMode === "list"}
-          testId="view-mode-list"
-        >
-          <List aria-hidden className="size-3.5" />
-          <span>Lista acessível</span>
-        </DockButton>
+            {/* Alternador Canvas | Lista acessível */}
+            <DockButton
+              onClick={() => onViewModeChange("canvas")}
+              ariaLabel="Modo Canvas"
+              title="Modo Canvas"
+              active={viewMode === "canvas"}
+              testId="view-mode-canvas"
+              compact
+            >
+              <LayoutGrid aria-hidden className="size-3.5" />
+              <span className="hidden lg:inline">Canvas</span>
+            </DockButton>
 
-        <span aria-hidden className="mx-0.5 h-5 w-px bg-vt-border" />
+            <DockButton
+              onClick={() => onViewModeChange("list")}
+              ariaLabel="Modo Lista acessível"
+              title="Modo Lista acessível"
+              active={viewMode === "list"}
+              testId="view-mode-list"
+              compact
+            >
+              <List aria-hidden className="size-3.5" />
+              <span className="hidden lg:inline">Lista</span>
+            </DockButton>
 
-        <DockButton onClick={handleZoomOut} ariaLabel="Zoom -" title="Diminuir zoom">
-          <ZoomOut aria-hidden className="size-3.5" />
-          <span className="sr-only">Zoom -</span>
-        </DockButton>
+            <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-vt-border" />
 
-        <span
-          data-testid="canvas-zoom-level"
-          className="vt-num min-w-[40px] px-0.5 text-center font-mono text-[11px] font-semibold text-vt-muted-text"
-        >
-          {zoomPercent}%
-        </span>
+            <DockButton onClick={handleZoomOut} ariaLabel="Zoom -" title="Diminuir zoom" compact>
+              <ZoomOut aria-hidden className="size-3.5" />
+              <span className="sr-only">Zoom -</span>
+            </DockButton>
 
-        <DockButton onClick={handleZoomIn} ariaLabel="Zoom +" title="Aumentar zoom">
-          <ZoomIn aria-hidden className="size-3.5" />
-          <span className="sr-only">Zoom +</span>
-        </DockButton>
+            <span
+              data-testid="canvas-zoom-level"
+              className="vt-num min-w-[36px] shrink-0 px-0.5 text-center font-mono text-[11px] font-semibold text-vt-muted-text"
+            >
+              {zoomPercent}%
+            </span>
 
-        <DockButton onClick={fitView} ariaLabel="Centralizar" title="Centralizar grafo (Fit)">
-          <Maximize2 aria-hidden className="size-3.5" />
-          <span className="sr-only">Centralizar</span>
-        </DockButton>
+            <DockButton onClick={handleZoomIn} ariaLabel="Zoom +" title="Aumentar zoom" compact>
+              <ZoomIn aria-hidden className="size-3.5" />
+              <span className="sr-only">Zoom +</span>
+            </DockButton>
 
-        <span aria-hidden className="mx-0.5 h-5 w-px bg-vt-border" />
+            <DockButton
+              onClick={fitView}
+              ariaLabel="Centralizar"
+              title="Centralizar grafo (Fit)"
+              testId="dock-fit-view-btn"
+              compact
+            >
+              <Maximize2 aria-hidden className="size-3.5" />
+              <span className="sr-only">Centralizar</span>
+            </DockButton>
 
-        <DockButton
-          onClick={onToggleAssistant}
-          ariaLabel="Assistente Vértice"
-          active={assistantOpen}
-          tone="ai"
-        >
-          <Sparkles aria-hidden className="size-3.5" />
-          <span>Assistente</span>
-        </DockButton>
+            <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-vt-border" />
+
+            <DockButton
+              onClick={onToggleAssistant}
+              ariaLabel="Assistente Vértice"
+              title="Assistente Vértice"
+              active={assistantOpen}
+              tone="ai"
+              compact
+            >
+              <Sparkles aria-hidden className="size-3.5" />
+              <span className="hidden xl:inline">Assistente</span>
+            </DockButton>
+
+            <DockButton
+              onClick={() => setDockCollapsed(true)}
+              ariaLabel="Recolher barra de ferramentas do canvas"
+              title="Recolher barra de ferramentas"
+              testId="dock-collapse-toggle"
+              compact
+            >
+              <ChevronDown aria-hidden className="size-3.5 text-vt-muted-text" />
+              <span className="sr-only">Recolher dock</span>
+            </DockButton>
+          </>
+        )}
       </GlassChrome>
     </div>
   );
@@ -683,28 +826,34 @@ function DockButton({
   ariaLabel,
   title,
   active = false,
+  disabled = false,
   tone = "neutral",
   testId,
+  compact = false,
 }: {
   children: React.ReactNode;
   onClick: () => void;
   ariaLabel: string;
   title?: string;
   active?: boolean;
+  disabled?: boolean;
   tone?: "neutral" | "ai" | "warning" | "orange";
   testId?: string;
+  compact?: boolean;
 }) {
   return (
     <button
       type="button"
       data-testid={testId}
       onClick={onClick}
+      disabled={disabled}
       aria-label={ariaLabel}
       aria-pressed={active || undefined}
       title={title ?? ariaLabel}
       className={cn(
         // Raio interno 12px (rounded-control) dentro de toolbar 16px (p-1 = 4px) -> geometria concêntrica exata!
-        "inline-flex min-h-[34px] items-center gap-1.5 rounded-control px-2.5 text-xs font-semibold whitespace-nowrap transition-[background-color,color,transform] duration-150 ease-vt-fluid active:scale-[0.985]",
+        "inline-flex shrink-0 items-center gap-1 rounded-control text-xs font-semibold whitespace-nowrap transition-[background-color,color,transform,opacity] duration-150 ease-vt-fluid active:scale-[0.985] disabled:pointer-events-none disabled:opacity-40",
+        compact ? "min-h-[30px] px-2" : "min-h-[34px] px-2.5",
         active
           ? tone === "ai"
             ? "bg-vt-ai-bg text-vt-ai"

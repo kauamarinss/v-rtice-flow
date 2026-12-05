@@ -6,11 +6,14 @@ import {
   Command as CommandIcon,
   FlaskConical,
   Loader2,
+  Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useViewportLayout, type ShellBreakpoint } from "@/hooks/use-mobile";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { Switch } from "@/components/ui/switch";
 import { CreateWorkflowModal } from "@/components/vt/flows/CreateWorkflowModal";
@@ -23,6 +26,14 @@ import { OrgSwitcherPopover } from "./OrgSwitcherPopover";
 import { EnsurePreferencesProvider, usePreferences } from "./preferences";
 import { EnsureSessionProvider, useSession } from "./session";
 import { UserSessionPopover } from "./UserSessionPopover";
+
+function isWorkspaceAutoCollapsePath(pathname: string): boolean {
+  return /^\/(flows|agents)\/[^/]+$/.test(pathname);
+}
+
+function isFlowEditorPath(pathname: string): boolean {
+  return /^\/flows\/[^/]+$/.test(pathname);
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
@@ -38,11 +49,39 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 function ShellInner({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
-  const { sidebarCollapsed } = usePreferences();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const { sidebarCollapsed, toggleSidebar, flowDeveloperMode } = usePreferences();
   const { activeOrganization, isSwitchingOrganization } = useSession();
+  const { shellBreakpoint, isMobileShell, isCompactShell } = useViewportLayout();
+
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [createWorkflowOpen, setCreateWorkflowOpen] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [overlayExpanded, setOverlayExpanded] = useState(false);
 
+  const isWorkspaceRoute = isWorkspaceAutoCollapsePath(path);
+  const isFlowEditor = isFlowEditorPath(path);
+  const isDevModeActive = isFlowEditor && flowDeveloperMode;
+
+  // Fecha gaveta/expansão temporária ao trocar de rota
+  useEffect(() => {
+    setMobileDrawerOpen(false);
+    setOverlayExpanded(false);
+  }, [path]);
+
+  // Fecha gaveta mobile com Esc
+  useEffect(() => {
+    if (!mobileDrawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobileDrawerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileDrawerOpen]);
+
+  // Atalho global ⌘K / Ctrl+K
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -54,34 +93,115 @@ function ShellInner({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Recolhimento efetivo da sidebar nos 3 estados sem mutar `sidebarCollapsed` em rotas de workspace
+  const usesOverlaySidebar = isCompactShell || (shellBreakpoint === "desktop" && isWorkspaceRoute);
+  const railCollapsed = isMobileShell
+    ? false
+    : usesOverlaySidebar
+      ? !overlayExpanded
+      : sidebarCollapsed;
+
+  // Recuo estrutural do conteúdo (nunca muda em expansão sobreposta ou mobile)
+  const contentPaddingClass = isMobileShell
+    ? "pl-0"
+    : usesOverlaySidebar || sidebarCollapsed
+      ? "pl-[calc(68px+26px)]"
+      : "pl-[calc(256px+26px)]";
+
+  const handleSidebarToggle = () => {
+    if (isMobileShell) {
+      setMobileDrawerOpen((v) => !v);
+      return;
+    }
+    if (usesOverlaySidebar) {
+      setOverlayExpanded((v) => !v);
+      return;
+    }
+    toggleSidebar();
+  };
+
   return (
-    <div className="min-h-screen bg-vt-canvas">
-      <FloatingSidebar />
+    <div
+      data-testid={isDevModeActive ? "app-shell-dev-mode" : "app-shell"}
+      data-shell-breakpoint={shellBreakpoint}
+      className={cn(
+        "bg-vt-canvas",
+        isDevModeActive || isFlowEditor ? "h-dvh overflow-hidden" : "min-h-screen",
+      )}
+    >
+      {/* Scrim para gaveta mobile (< 1024px) */}
+      {!isDevModeActive && isMobileShell && mobileDrawerOpen && (
+        <div
+          aria-hidden="true"
+          data-testid="mobile-sidebar-scrim"
+          onClick={() => setMobileDrawerOpen(false)}
+          className="vt-scrim fixed inset-0 z-40 transition-opacity duration-200"
+        />
+      )}
+
+      {!isDevModeActive && (
+        <FloatingSidebar
+          shellBreakpoint={shellBreakpoint}
+          collapsed={railCollapsed}
+          isOverlayMode={usesOverlaySidebar && overlayExpanded}
+          isMobileDrawer={isMobileShell}
+          mobileDrawerOpen={mobileDrawerOpen}
+          onCloseMobileDrawer={() => setMobileDrawerOpen(false)}
+          onToggleCollapse={handleSidebarToggle}
+          onOverlayHoverChange={(hovering) => {
+            if (isCompactShell) {
+              setOverlayExpanded(hovering);
+            }
+          }}
+        />
+      )}
+
       <div
+        data-testid="app-shell-content"
         className={cn(
-          "transition-[padding] duration-300 ease-vt-fluid",
-          sidebarCollapsed ? "pl-[calc(68px+26px)]" : "pl-[calc(256px+26px)]",
+          "min-w-0 transition-[padding] duration-300 ease-vt-fluid",
+          isDevModeActive
+            ? "flex h-dvh w-full flex-col overflow-hidden pl-0"
+            : cn(
+                isFlowEditor ? "flex h-dvh flex-col overflow-hidden" : "min-h-screen",
+                contentPaddingClass,
+              ),
         )}
       >
-        <FloatingHeader onOpenPalette={() => setPaletteOpen(true)} />
-        <main className="mx-auto max-w-[1440px] px-6 pb-12 pt-6">
-          {isSwitchingOrganization && (
+        {!isDevModeActive && (
+          <FloatingHeader
+            isMobileShell={isMobileShell}
+            onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
+            onOpenPalette={() => setPaletteOpen(true)}
+            sticky={!isFlowEditor}
+          />
+        )}
+        <main
+          className={cn(
+            isDevModeActive
+              ? "flex min-h-0 flex-1 flex-col overflow-hidden p-0"
+              : isFlowEditor
+                ? "flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-3 pt-3 sm:px-6"
+                : "mx-auto max-w-[1440px] px-4 pb-12 pt-5 sm:px-6 sm:pt-6",
+          )}
+        >
+          {!isDevModeActive && isSwitchingOrganization && (
             <div
               role="status"
               aria-live="polite"
               data-testid="org-switching-banner"
-              className="mb-4 flex items-center gap-2 rounded-control border border-vt-border-subtle bg-vt-surface px-4 py-2.5 text-xs font-medium text-vt-muted-text shadow-vt-xs"
+              className="mb-3 flex shrink-0 items-center gap-2 rounded-control border border-vt-border-subtle bg-vt-surface px-4 py-2.5 text-xs font-medium text-vt-muted-text shadow-vt-xs"
             >
               <Loader2 aria-hidden className="size-3.5 animate-spin text-vt-orange-deep motion-reduce:animate-none" />
               Sincronizando dados da organização selecionada…
             </div>
           )}
 
-          {activeOrganization?.status === "suspended" && (
+          {!isDevModeActive && activeOrganization?.status === "suspended" && (
             <div
               role="alert"
               data-testid="suspended-org-banner"
-              className="vt-surface-opaque mb-5 flex flex-wrap items-start gap-3 rounded-card border border-vt-danger/35 bg-vt-danger-bg/60 px-5 py-4 text-vt-graphite shadow-vt-xs"
+              className="vt-surface-opaque mb-4 flex shrink-0 flex-wrap items-start gap-3 rounded-card border border-vt-danger/35 bg-vt-danger-bg/60 px-5 py-3.5 text-vt-graphite shadow-vt-xs"
             >
               <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-vt-danger-bg text-vt-danger">
                 <AlertTriangle aria-hidden className="size-4" />
@@ -119,9 +239,28 @@ function ShellInner({ children }: { children: ReactNode }) {
   );
 }
 
-function FloatingSidebar() {
-  const { sidebarCollapsed: c, toggleSidebar, reduceTransparency, setReduceTransparency } =
-    usePreferences();
+interface FloatingSidebarProps {
+  shellBreakpoint: ShellBreakpoint;
+  collapsed: boolean;
+  isOverlayMode: boolean;
+  isMobileDrawer: boolean;
+  mobileDrawerOpen: boolean;
+  onCloseMobileDrawer: () => void;
+  onToggleCollapse: () => void;
+  onOverlayHoverChange: (hovering: boolean) => void;
+}
+
+function FloatingSidebar({
+  shellBreakpoint,
+  collapsed: c,
+  isOverlayMode,
+  isMobileDrawer,
+  mobileDrawerOpen,
+  onCloseMobileDrawer,
+  onToggleCollapse,
+  onOverlayHoverChange,
+}: FloatingSidebarProps) {
+  const { reduceTransparency, setReduceTransparency } = usePreferences();
   const { activeOrgId, user } = useSession();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const visibleSections = getVisibleNavSections(user?.platform_role);
@@ -145,16 +284,40 @@ function FloatingSidebar() {
     "/runs": runsAttention,
   };
 
+  if (isMobileDrawer && !mobileDrawerOpen) {
+    return null;
+  }
+
   return (
     <aside
       aria-label="Navegação principal"
+      data-testid="app-sidebar"
+      data-shell-breakpoint={shellBreakpoint}
+      data-sidebar-collapsed={c ? "true" : "false"}
+      data-sidebar-overlay={isOverlayMode ? "true" : "false"}
+      data-sidebar-drawer={isMobileDrawer ? "true" : "false"}
+      onMouseEnter={() => onOverlayHoverChange(true)}
+      onMouseLeave={() => onOverlayHoverChange(false)}
       className={cn(
-        "vt-glass-nav fixed bottom-3.5 left-3.5 top-3.5 z-40 flex flex-col rounded-shell p-3 transition-[width] duration-300 ease-vt-fluid",
-        c ? "w-[68px]" : "w-[256px]",
+        "vt-glass-nav fixed bottom-3.5 left-3.5 top-3.5 flex flex-col rounded-shell p-3 transition-[width,box-shadow,transform] duration-300 ease-vt-fluid",
+        isMobileDrawer
+          ? "z-50 w-[min(280px,calc(100vw-28px))] shadow-vt-overlay"
+          : c
+            ? "z-40 w-[68px]"
+            : isOverlayMode
+              ? "z-50 w-[256px] shadow-vt-overlay"
+              : "z-40 w-[256px]",
       )}
     >
-      <div className="flex h-11 items-center justify-center px-2">
-        <Link to="/inbox" aria-label="Vértice — início">
+      <div className="flex h-11 items-center justify-between px-1.5">
+        <Link
+          to="/inbox"
+          aria-label="Vértice — início"
+          onClick={() => {
+            if (isMobileDrawer) onCloseMobileDrawer();
+          }}
+          className={cn("flex items-center", c ? "mx-auto" : "px-0.5")}
+        >
           {c ? (
             <img src="/brand/vertice-simbolo-fundo-claro.svg" alt="Vértice" className="h-8 w-8" />
           ) : (
@@ -165,12 +328,23 @@ function FloatingSidebar() {
             />
           )}
         </Link>
+        {isMobileDrawer && (
+          <button
+            type="button"
+            onClick={onCloseMobileDrawer}
+            aria-label="Fechar menu de navegação"
+            data-testid="mobile-sidebar-close"
+            className="flex size-9 items-center justify-center rounded-control text-vt-muted-text transition-colors hover:bg-vt-surface-hover hover:text-vt-graphite"
+          >
+            <X className="size-4" />
+          </button>
+        )}
       </div>
 
       {/* Seletor de Organização (GlassPopover) */}
       <OrgSwitcherPopover collapsed={c} />
 
-      <nav className="mt-4 flex flex-1 flex-col gap-4 overflow-y-auto">
+      <nav className="vt-scrollbar-subtle mt-4 flex flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden pr-0.5">
         {visibleSections.map((section, sectionIdx) => (
           <div key={section.id} className="flex flex-col gap-1">
             {!c ? (
@@ -188,6 +362,9 @@ function FloatingSidebar() {
                 <Link
                   key={item.to}
                   to={item.to}
+                  onClick={() => {
+                    if (isMobileDrawer) onCloseMobileDrawer();
+                  }}
                   data-testid={`sidebar-nav-${item.to.slice(1)}`}
                   title={c ? (badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label) : undefined}
                   aria-current={active ? "page" : undefined}
@@ -206,7 +383,7 @@ function FloatingSidebar() {
                     />
                   )}
                   <item.icon aria-hidden className="size-[18px] shrink-0" />
-                  {!c && <span className="whitespace-nowrap">{item.label}</span>}
+                  <span className={cn("whitespace-nowrap", c && "sr-only")}>{item.label}</span>
                   {badgeCount > 0 && !c && (
                     <span
                       data-testid={`sidebar-badge-${item.to.slice(1)}`}
@@ -252,51 +429,76 @@ function FloatingSidebar() {
             />
           </label>
         )}
-        <button
-          type="button"
-          onClick={toggleSidebar}
-          aria-label={c ? "Expandir barra lateral" : "Recolher barra lateral"}
-          className={cn(
-            "flex h-10 items-center gap-3 rounded-control text-sm text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite",
-            c ? "justify-center" : "px-3",
-          )}
-        >
-          {c ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
-          {!c && "Recolher"}
-        </button>
+        {!isMobileDrawer && (
+          <button
+            type="button"
+            data-testid="sidebar-collapse-toggle"
+            onClick={onToggleCollapse}
+            aria-label={c ? "Expandir barra lateral" : "Recolher barra lateral"}
+            className={cn(
+              "flex h-10 items-center gap-3 rounded-control text-sm text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite",
+              c ? "justify-center" : "px-3",
+            )}
+          >
+            {c ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
+            {!c && "Recolher"}
+          </button>
+        )}
       </div>
     </aside>
   );
 }
 
-function FloatingHeader({ onOpenPalette }: { onOpenPalette: () => void }) {
+function FloatingHeader({
+  isMobileShell,
+  onOpenMobileDrawer,
+  onOpenPalette,
+  sticky = true,
+}: {
+  isMobileShell: boolean;
+  onOpenMobileDrawer: () => void;
+  onOpenPalette: () => void;
+  sticky?: boolean;
+}) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const current = NAV_ITEMS.find((n) => path === n.to || path.startsWith(`${n.to}/`));
   return (
-    <div className="sticky top-0 z-30 px-6 pt-3.5">
-      <header className="vt-glass-nav flex h-[60px] items-center gap-3 rounded-[20px] px-4">
-        <p className="font-brand text-[15px] font-semibold tracking-h3 text-vt-graphite">
+    <div className={cn("z-30 shrink-0 px-4 pt-3.5 sm:px-6", sticky && "sticky top-0")}>
+      <header className="vt-glass-nav flex h-[60px] items-center gap-2.5 rounded-[20px] px-3 sm:gap-3 sm:px-4">
+        {isMobileShell && (
+          <button
+            type="button"
+            onClick={onOpenMobileDrawer}
+            data-testid="mobile-sidebar-toggle"
+            aria-label="Abrir menu de navegação"
+            className="flex size-9 shrink-0 items-center justify-center rounded-control border border-vt-border bg-vt-surface/80 text-vt-graphite transition-colors hover:bg-vt-surface"
+          >
+            <Menu aria-hidden className="size-4" />
+          </button>
+        )}
+        <p className="min-w-0 truncate font-brand text-[15px] font-semibold tracking-h3 text-vt-graphite">
           {current?.label ?? "Vértice"}
         </p>
         {isMockMode && (
           <span
-            className="inline-flex items-center gap-1.5 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-0.5 text-xs font-semibold text-vt-warning"
+            className="hidden items-center gap-1.5 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-0.5 text-xs font-semibold text-vt-warning md:inline-flex"
             title="Dados e validações são simulações locais no navegador; nada é homologado pelo servidor."
           >
-            <FlaskConical aria-hidden className="size-3.5" /> Modo Protótipo (Mocks Locais)
+            <FlaskConical aria-hidden className="size-3.5 shrink-0" />
+            <span className="whitespace-nowrap">Modo Protótipo (Mocks Locais)</span>
           </span>
         )}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={onOpenPalette}
             data-testid="command-palette-trigger"
             aria-label="Buscar… (⌘K ou Ctrl+K)"
-            className="flex h-9 w-[220px] items-center gap-2 rounded-control border border-vt-border bg-vt-surface/70 px-3 text-sm text-vt-muted-text transition-colors hover:bg-vt-surface sm:w-[260px]"
+            className="flex h-9 w-9 items-center justify-center gap-2 rounded-control border border-vt-border bg-vt-surface/70 px-2 text-sm text-vt-muted-text transition-colors hover:bg-vt-surface sm:w-[210px] sm:justify-start sm:px-3 lg:w-[260px]"
           >
             <Search aria-hidden className="size-4 shrink-0" />
-            <span className="flex-1 truncate text-left">Buscar…</span>
-            <kbd className="inline-flex items-center gap-0.5 rounded-md border border-vt-border px-1.5 font-mono text-[11px]">
+            <span className="hidden flex-1 truncate text-left sm:inline">Buscar…</span>
+            <kbd className="hidden items-center gap-0.5 rounded-md border border-vt-border px-1.5 font-mono text-[11px] sm:inline-flex">
               <CommandIcon aria-hidden className="size-3" />K
             </kbd>
           </button>

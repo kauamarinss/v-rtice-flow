@@ -35,6 +35,52 @@ if (typeof window.ResizeObserver === "undefined") {
   });
 }
 
+if (typeof globalThis.DOMRect === "undefined") {
+  class MockDOMRect {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    top: number;
+    right: number;
+    bottom: number;
+    left: number;
+    constructor(x = 0, y = 0, width = 0, height = 0) {
+      this.x = x;
+      this.y = y;
+      this.width = width;
+      this.height = height;
+      this.top = y;
+      this.right = x + width;
+      this.bottom = y + height;
+      this.left = x;
+    }
+    toJSON() {
+      return {
+        x: this.x,
+        y: this.y,
+        width: this.width,
+        height: this.height,
+        top: this.top,
+        right: this.right,
+        bottom: this.bottom,
+        left: this.left,
+      };
+    }
+    static fromRect(other?: DOMRectInit) {
+      return new MockDOMRect(other?.x ?? 0, other?.y ?? 0, other?.width ?? 0, other?.height ?? 0);
+    }
+  }
+  Object.defineProperty(window, "DOMRect", {
+    writable: true,
+    value: MockDOMRect,
+  });
+  Object.defineProperty(globalThis, "DOMRect", {
+    writable: true,
+    value: MockDOMRect,
+  });
+}
+
 // Node 25+ exposes a stub global `localStorage` when `--localstorage-file` is not set,
 // which can shadow jsdom's Storage methods in Vitest. Provide a clean in-memory Storage fallback.
 if (

@@ -25,6 +25,7 @@ import {
 import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
+import { VtResponsiveSplit } from "@/components/vt/VtResizableSplit";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { BatchApprovalDrawer } from "@/components/vt/ops/BatchApprovalDrawer";
 import { QuarantineDrawer } from "@/components/vt/ops/QuarantineDrawer";
@@ -641,9 +642,19 @@ export function RunDetailPage({ runId }: { runId: string }) {
         </OpaqueSurface>
       ) : null}
 
-      {/* 3. Timeline Passo a Passo + Inspetor de Payload & Evidência (100% Opacos) */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_440px]">
-        {/* Timeline cronológica das etapas */}
+      {/* 3. Timeline Passo a Passo + Inspetor de Payload & Evidência (redimensionáveis >= 1280px) */}
+      <VtResponsiveSplit
+        storageId="vertice_layout_run_detail_v1"
+        leftId="run-timeline"
+        rightId="run-inspector"
+        defaultLeftSize="58%"
+        defaultRightSize="42%"
+        minLeftSize="42%"
+        minRightSize="28%"
+        maxRightSize="55%"
+        stackGapClass="gap-4"
+        left={
+        /* Timeline cronológica das etapas */
         <OpaqueSurface data-testid="run-steps-timeline" className="p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-vt-border-subtle pb-3">
             <div>
@@ -780,8 +791,9 @@ export function RunDetailPage({ runId }: { runId: string }) {
             </ol>
           )}
         </OpaqueSurface>
-
-        {/* Inspetor de Payload & Evidência (100% Opaco #FFFFFF) */}
+        }
+        right={
+        /* Inspetor de Payload & Evidência (100% Opaco #FFFFFF) */
         <OpaqueSurface
           data-testid="step-payload-inspector"
           className="flex flex-col gap-4 p-5 sm:p-6 xl:sticky xl:top-[84px] xl:self-start"
@@ -938,7 +950,8 @@ export function RunDetailPage({ runId }: { runId: string }) {
             </div>
           )}
         </OpaqueSurface>
-      </div>
+        }
+      />
 
       {/* Drawers e Modais governados reutilizados exatamente do LV-03 */}
       <BatchApprovalDrawer

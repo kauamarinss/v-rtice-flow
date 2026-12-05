@@ -33,6 +33,10 @@ export interface AccessibleFlowListProps {
   assistantOpen: boolean;
   connections: readonly ConnectorConnection[];
   validationIssues: readonly ValidationIssue[];
+  /** Aviso exibido quando a viewport é < 1024px e o modo Lista acessível é ativado automaticamente. */
+  viewportNotice?: string;
+  /** Quando false (< 1024px), oculta o botão de voltar ao canvas visual. */
+  canSwitchToCanvas?: boolean;
 }
 
 export function AccessibleFlowList({
@@ -45,6 +49,8 @@ export function AccessibleFlowList({
   assistantOpen,
   connections,
   validationIssues,
+  viewportNotice,
+  canSwitchToCanvas = true,
 }: AccessibleFlowListProps) {
   const rowRefs = useRef<Array<HTMLTableRowElement | null>>([]);
   const nodeLabelById = new Map(graph.nodes.map((n) => [n.id, n.label]));
@@ -79,9 +85,19 @@ export function AccessibleFlowList({
   return (
     <div
       data-testid="accessible-flow-list"
-      className="flex min-h-[540px] flex-col justify-between gap-4"
+      className="flex h-full min-h-0 flex-col justify-between gap-3 overflow-hidden"
     >
-      <OpaqueSurface variant="table" className="flex-1">
+      {viewportNotice && (
+        <div
+          role="status"
+          data-testid="canvas-viewport-notice"
+          className="vt-surface-opaque shrink-0 rounded-inner-card border border-vt-info/30 bg-vt-info-bg/70 px-4 py-2.5 text-xs font-medium text-vt-info"
+        >
+          {viewportNotice}
+        </div>
+      )}
+
+      <OpaqueSurface variant="table" className="vt-scrollbar-subtle flex min-h-0 flex-1 flex-col overflow-y-auto">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-vt-border-subtle px-5 py-4">
           <div>
             <h2 className="font-brand text-base font-bold text-vt-graphite">
@@ -96,10 +112,12 @@ export function AccessibleFlowList({
               <Plus aria-hidden className="size-3.5" />
               Adicionar etapa
             </VtButton>
-            <VtButton size="sm" variant="secondary" onClick={onSwitchToCanvas}>
-              <LayoutGrid aria-hidden className="size-3.5" />
-              Voltar para Canvas
-            </VtButton>
+            {canSwitchToCanvas && (
+              <VtButton size="sm" variant="secondary" onClick={onSwitchToCanvas}>
+                <LayoutGrid aria-hidden className="size-3.5" />
+                Voltar para Canvas
+              </VtButton>
+            )}
           </div>
         </div>
 
@@ -271,7 +289,7 @@ export function AccessibleFlowList({
       </OpaqueSurface>
 
       {/* Dock flutuante unificado para alternar rapidamente de volta ao Canvas */}
-      <div className="flex justify-center">
+      <div className="flex shrink-0 justify-center">
         <GlassChrome
           layer="toolbar"
           role="toolbar"
@@ -286,16 +304,20 @@ export function AccessibleFlowList({
             <Plus aria-hidden className="size-3.5" />
             Adicionar etapa
           </button>
-          <span aria-hidden className="mx-0.5 h-5 w-px bg-vt-border" />
-          <button
-            type="button"
-            onClick={onSwitchToCanvas}
-            aria-pressed={false}
-            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-control px-2.5 text-xs font-semibold text-vt-graphite hover:bg-vt-surface-hover"
-          >
-            <LayoutGrid aria-hidden className="size-3.5" />
-            Canvas
-          </button>
+          {canSwitchToCanvas && (
+            <>
+              <span aria-hidden className="mx-0.5 h-5 w-px bg-vt-border" />
+              <button
+                type="button"
+                onClick={onSwitchToCanvas}
+                aria-pressed={false}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-control px-2.5 text-xs font-semibold text-vt-graphite hover:bg-vt-surface-hover"
+              >
+                <LayoutGrid aria-hidden className="size-3.5" />
+                Canvas
+              </button>
+            </>
+          )}
           <button
             type="button"
             aria-pressed={true}

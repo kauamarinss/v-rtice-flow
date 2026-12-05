@@ -188,7 +188,7 @@ export function SegmentedControl<T extends string>({
       onKeyDown={onKeyDown}
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
       className={cn(
-        "relative inline-grid min-h-10 items-center bg-vt-surface-hover p-[3px] rounded-control border border-vt-border-subtle select-none",
+        "relative inline-grid min-h-10 items-stretch bg-vt-surface-hover p-[3px] rounded-control border border-vt-border-subtle select-none",
         className,
       )}
     >
@@ -217,16 +217,16 @@ export function SegmentedControl<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "relative z-10 inline-flex min-h-[34px] min-w-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap px-2 py-1 text-[12px] sm:text-[13px] rounded-segment-thumb transition-colors duration-150",
+              "relative z-10 inline-flex min-h-[34px] h-full min-w-0 items-center justify-center gap-1 px-2 py-1 text-center text-[12px] leading-tight sm:text-[13px] rounded-segment-thumb transition-colors duration-150",
               active ? "font-semibold text-vt-graphite" : "font-medium text-vt-muted-text hover:text-vt-graphite",
             )}
           >
             {Icon && <Icon aria-hidden className="size-3.5 shrink-0" />}
-            <span className="truncate">{opt.label}</span>
+            <span className="min-w-0 whitespace-normal break-words">{opt.label}</span>
             {opt.badge !== undefined && (
               <span
                 className={cn(
-                  "vt-num px-1.5 rounded-pill text-[11px]",
+                  "vt-num shrink-0 px-1.5 rounded-pill text-[11px]",
                   active ? "bg-vt-orange-mist text-vt-orange-deep" : "bg-vt-surface text-vt-muted-text",
                 )}
               >

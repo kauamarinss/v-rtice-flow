@@ -29,6 +29,7 @@ import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
+import { VtResponsiveSplit } from "@/components/vt/VtResizableSplit";
 import { UnsavedChangesDialog } from "@/components/vt/UnsavedChangesDialog";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -600,9 +601,18 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
         </div>
       )}
 
-      {/* Layout em 2 colunas sobre #F5F5F3 */}
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
-        {/* Coluna esquerda: Configuração em abas 100% opacas */}
+      {/* Layout em 2 colunas redimensionáveis (>= 1280px) ou empilhado (< 1280px) */}
+      <VtResponsiveSplit
+        storageId="vertice_layout_agent_studio_v1"
+        leftId="agent-config"
+        rightId="agent-playground"
+        defaultLeftSize="64%"
+        defaultRightSize="36%"
+        minLeftSize="46%"
+        minRightSize="26%"
+        maxRightSize="48%"
+        left={
+        /* Coluna esquerda: Configuração em abas 100% opacas */
         <OpaqueSurface variant="card" className="space-y-5">
           {/* Abas internas */}
           <div
@@ -1382,16 +1392,17 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
             </div>
           )}
         </OpaqueSurface>
-
-        {/* Coluna direita: Playground Simulado (100% opaco) */}
-        <div className="xl:sticky xl:top-[84px]">
-          <AgentPlaygroundPanel
-            agent={savedSnapshot}
-            resolvedModelLabel={resolvedModelLabel}
-            hasUnsavedChanges={hasUnsavedChanges}
-          />
-        </div>
-      </div>
+        }
+        right={
+          <div className="xl:sticky xl:top-[84px]">
+            <AgentPlaygroundPanel
+              agent={savedSnapshot}
+              resolvedModelLabel={resolvedModelLabel}
+              hasUnsavedChanges={hasUnsavedChanges}
+            />
+          </div>
+        }
+      />
 
       {/* Diálogo 100% opaco contra perda acidental de alterações não salvas */}
       <UnsavedChangesDialog

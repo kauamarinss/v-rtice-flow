@@ -29,6 +29,31 @@ export interface NodeCatalogDrawerProps {
   onSelectTemplate: (template: CatalogNodeTemplate) => void;
 }
 
+/** Evita duplicação de prefixo quando `account_label` já inicia com o nome do conector. */
+export function formatCatalogConnectionLabel(
+  connectorName: string,
+  accountLabel: string,
+): string {
+  const trimmedConnector = connectorName.trim();
+  const trimmedAccount = accountLabel.trim();
+  if (!trimmedConnector) return trimmedAccount;
+  if (!trimmedAccount) return trimmedConnector;
+
+  const lowerConnector = trimmedConnector.toLowerCase();
+  const lowerAccount = trimmedAccount.toLowerCase();
+  if (
+    lowerAccount === lowerConnector ||
+    lowerAccount.startsWith(`${lowerConnector} `) ||
+    lowerAccount.startsWith(`${lowerConnector}·`) ||
+    lowerAccount.startsWith(`${lowerConnector}-`) ||
+    lowerAccount.startsWith(`${lowerConnector}:`) ||
+    lowerAccount.startsWith(`${lowerConnector}/`)
+  ) {
+    return trimmedAccount;
+  }
+  return `${trimmedConnector} · ${trimmedAccount}`;
+}
+
 export function NodeCatalogDrawer({
   open,
   onOpenChange,
@@ -70,7 +95,7 @@ export function NodeCatalogDrawer({
           subtype: "action_connector",
           category: "action",
           kind: "action",
-          label: `${def?.name ?? conn.connector_slug} · ${conn.account_label}`,
+          label: formatCatalogConnectionLabel(def?.name ?? conn.connector_slug, conn.account_label),
           shortDescription:
             defaultActionCap?.description ??
             `Ação conectada via ${conn.account_label} (${conn.environment}).`,
