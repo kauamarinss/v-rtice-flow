@@ -35,7 +35,7 @@ export interface SessionContextValue {
   exitCeoSupportMode: () => Promise<SessionState>;
   switchDemoRole: (role: PlatformRole) => Promise<SessionState>;
   unlockCeoTestMode: (passcode: string) => Promise<SessionState>;
-  login: (email: string) => Promise<SessionState>;
+  login: (email: string, password?: string) => Promise<SessionState>;
   logout: () => Promise<SessionState>;
   refreshSession: () => Promise<void>;
 }
@@ -101,7 +101,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   });
 
   const loginMutation = useMutation({
-    mutationFn: (email: string) => getApiClient().login(email),
+    mutationFn: ({ email, password }: { email: string; password?: string }) =>
+      getApiClient().login(email, password),
     onSuccess: async (nextSession) => {
       qc.setQueryData(SESSION_QUERY_KEY, nextSession);
       await invalidateOrgScopedQueries();
@@ -141,7 +142,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const login = useCallback(
-    (email: string) => loginMutation.mutateAsync(email),
+    (email: string, password?: string) =>
+      loginMutation.mutateAsync(
+        password !== undefined ? { email, password } : { email },
+      ),
     [loginMutation],
   );
 

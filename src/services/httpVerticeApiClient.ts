@@ -1,0 +1,1345 @@
+import {
+  VerticeApiError,
+  type AcceptInviteRequest,
+  type AddAiProviderKeyRequest,
+  type AgentEntity,
+  type AgentPlaygroundMessage,
+  type AiFallbackPolicy,
+  type AiKeyFormatValidationResult,
+  type AiProviderConfig,
+  type ApiErrorCode,
+  type Approval,
+  type ApprovalStatus,
+  type CapacityRevisionRequest,
+  type ConnectionTestResult,
+  type ConnectionUsageLog,
+  type ConnectorAvailability,
+  type ConnectorCapability,
+  type ConnectorConnection,
+  type ConnectorDefinition,
+  type CreateAgentRequest,
+  type CreateCapacityRevisionRequest,
+  type CreateConnectionRequest,
+  type CreateOrganizationRequest,
+  type CreateWorkflowRequest,
+  type CustomRoleEntity,
+  type DecideApprovalRequest,
+  type DepartmentEntity,
+  type EnvironmentVariable,
+  type EscalateApprovalRequest,
+  type ExternalOp,
+  type FieldValidationError,
+  type FreezeWindowEntity,
+  type IVerticeApiClient,
+  type InstalledTemplateResult,
+  type InviteMemberRequest,
+  type InviteTokenResolution,
+  type MemberActivitySummary,
+  type NodeTestResult,
+  type NotificationItem,
+  type OAuthInitiationResult,
+  type OrgSecuritySettings,
+  type OrganizationEntitlements,
+  type OrganizationMember,
+  type OrganizationSummary,
+  type OrganizationUsageSummary,
+  type OperationsOverview,
+  type OverviewPeriod,
+  type PageRequest,
+  type PaginatedResponse,
+  type PatchDraftRequest,
+  type PlatformAdminDetails,
+  type PlatformOverviewMetrics,
+  type QuarantineRecord,
+  type ReconcileExternalOpRequest,
+  type ReconcileRequest,
+  type ResolveQuarantineRequest,
+  type RunDetail,
+  type RunFilter,
+  type RunSummary,
+  type SaveAiFallbackPolicyRequest,
+  type SaveOrgSecuritySettingsRequest,
+  type SessionState,
+  type StartRunRequest,
+  type SupportTicket,
+  type TeamEntity,
+  type TemplateItem,
+  type TemplateKind,
+  type TemplateSegment,
+  type TestConnectionRequest,
+  type TransitionWorkflowStatusRequest,
+  type UpdateAgentRequest,
+  type UpdateConnectionRequest,
+  type UpdateMemberRequest,
+  type UpdateOrganizationAdminRequest,
+  type UpdateOrganizationEntitlementsRequest,
+  type UpsertAiProviderRequest,
+  type UpsertCustomHttpOperationRequest,
+  type UpsertDepartmentRequest,
+  type UpsertFreezeWindowRequest,
+  type UpsertRoleRequest,
+  type UpsertTeamRequest,
+  type UpsertVariableRequest,
+  type ValidationReport,
+  type VariableEnvironment,
+  type WorkflowDetail,
+  type WorkflowGraph,
+  type WorkflowSummary,
+} from "@/types/verticeApi";
+
+export const DEFAULT_HTTP_TIMEOUT_MS = 30_000;
+export const API_V1_PREFIX = "/api/v1";
+
+export interface HttpVerticeApiClientOptions {
+  /** URL base do backend FastAPI (ex.: `http://localhost:8000`). Vazio = mesma origem. */
+  baseUrl?: string;
+  /** Timeout padrão por requisição em milissegundos (padrão: 30_000 ms). */
+  timeoutMs?: number;
+  /** Implementação de `fetch` injetável (padrão: `globalThis.fetch`). */
+  fetchImpl?: typeof fetch;
+  /** Provedor dinâmico do `X-Organization-Id` ativo (opcional; o cliente também rastreia pela sessão). */
+  getOrganizationId?: () => string | null | undefined;
+  /** Gerador de `Idempotency-Key` para mutações críticas (padrão: `crypto.randomUUID()`). */
+  generateIdempotencyKey?: () => string;
+}
+
+type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+type QueryParamValue = string | number | boolean | null | undefined;
+
+interface HttpRequestOptions {
+  method: HttpMethod;
+  path: string;
+  query?: Record<string, QueryParamValue>;
+  body?: unknown;
+  /** Envia `X-Organization-Id` quando conhecido (padrão: `true`). */
+  includeOrgHeader?: boolean;
+  /** `true` gera UUID automático; string utiliza chave explícita. */
+  idempotencyKey?: boolean | string;
+  /** Revisão esperada para cabeçalho `If-Match` (controle otimista). */
+  expectedRevision?: number;
+  /** Sinal externo opcional para cancelamento explícito. */
+  signal?: AbortSignal;
+  /** Override de timeout para a requisição atual. */
+  timeoutMs?: number;
+  /** Indica resposta sem corpo esperado (ex.: 204 No Content). */
+  expectVoid?: boolean;
+}
+
+const KNOWN_ERROR_CODES: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([
+  "UNAUTHORIZED",
+  "FORBIDDEN",
+  "NOT_FOUND",
+  "REVISION_CONFLICT",
+  "INVALID_STATE",
+  "VALIDATION_FAILED",
+  "VALIDATION_ERROR",
+  "RATE_LIMITED",
+  "INTERNAL_ERROR",
+  "SERVICE_UNAVAILABLE",
+  "NETWORK_ERROR",
+  "TIMEOUT_ERROR",
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function normalizeBaseUrl(raw?: string): string {
+  if (!raw) return "";
+  return raw.trim().replace(/\/+$/, "");
+}
+
+function defaultGenerateIdempotencyKey(): string {
+  if (typeof globalThis.crypto !== "undefined" && typeof globalThis.crypto.randomUUID === "function") {
+    return globalThis.crypto.randomUUID();
+  }
+  return `idem_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+}
+
+function encodeSegment(segment: string): string {
+  return encodeURIComponent(segment);
+}
+
+function buildPageQuery(page?: PageRequest): Record<string, QueryParamValue> {
+  if (!page) return {};
+  return {
+    cursor: page.cursor,
+    limit: page.limit,
+    search: page.search,
+  };
+}
+
+function mapStatusToErrorCode(status: number): ApiErrorCode {
+  if (status === 401) return "UNAUTHORIZED";
+  if (status === 403) return "FORBIDDEN";
+  if (status === 404) return "NOT_FOUND";
+  if (status === 408) return "TIMEOUT_ERROR";
+  if (status === 409) return "REVISION_CONFLICT";
+  if (status === 422) return "VALIDATION_ERROR";
+  if (status === 429) return "RATE_LIMITED";
+  if (status === 503) return "SERVICE_UNAVAILABLE";
+  if (status >= 500) return "INTERNAL_ERROR";
+  return "INVALID_STATE";
+}
+
+function defaultMessageForStatus(status: number): string {
+  if (status === 401) return "Sua sessão expirou. Faça login novamente para continuar.";
+  if (status === 403) return "Você não tem permissão para executar esta operação.";
+  if (status === 404) return "Recurso não encontrado na organização ativa.";
+  if (status === 408) return "A requisição excedeu o tempo limite. Tente novamente.";
+  if (status === 409) return "Conflito de revisão detectado. Recarregue a versão mais recente.";
+  if (status === 422) return "Alguns campos precisam de correção antes de continuar.";
+  if (status === 429) return "Muitas requisições em sequência. Aguarde alguns instantes.";
+  if (status === 503) return "Serviço temporariamente indisponível. Tente novamente em instantes.";
+  if (status >= 500) return "Erro interno ao processar a solicitação no servidor da Vértice.";
+  return `Falha na requisição HTTP (${status}).`;
+}
+
+function parseFieldValidationErrors(raw: unknown): FieldValidationError[] {
+  if (!Array.isArray(raw)) return [];
+  const parsed: FieldValidationError[] = [];
+
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+
+    // Formato canônico Vértice: { field, message, code? }
+    if (typeof item["field"] === "string" && typeof item["message"] === "string") {
+      const entry: FieldValidationError = {
+        field: item["field"],
+        message: item["message"],
+        ...(typeof item["code"] === "string" ? { code: item["code"] } : {}),
+      };
+      parsed.push(entry);
+      continue;
+    }
+
+    // Formato nativo FastAPI / Pydantic v2: { loc: ["body", "campo"], msg: "...", type: "..." }
+    if (Array.isArray(item["loc"]) && typeof item["msg"] === "string") {
+      const locParts = item["loc"]
+        .map((part) => String(part))
+        .filter((part, idx) => !(idx === 0 && (part === "body" || part === "query" || part === "path")));
+      const field = locParts.length > 0 ? locParts.join(".") : "form";
+      const entry: FieldValidationError = {
+        field,
+        message: item["msg"],
+        ...(typeof item["type"] === "string" ? { code: item["type"] } : {}),
+      };
+      parsed.push(entry);
+    }
+  }
+
+  return parsed;
+}
+
+function parseErrorCode(candidate: unknown, status: number): ApiErrorCode {
+  if (typeof candidate === "string") {
+    const upper = candidate.trim().toUpperCase() as ApiErrorCode;
+    if (KNOWN_ERROR_CODES.has(upper)) {
+      return upper;
+    }
+  }
+  return mapStatusToErrorCode(status);
+}
+
+/**
+ * Converte uma resposta HTTP não-2xx do backend FastAPI em `VerticeApiError` normalizado
+ * com `status`, `code`, `message`, `request_id` e `field_errors` / `fieldErrors`.
+ */
+export async function normalizeHttpErrorResponse(response: Response): Promise<VerticeApiError> {
+  const status = response.status;
+  const headerRequestId =
+    response.headers.get("x-request-id") ?? response.headers.get("X-Request-Id") ?? undefined;
+
+  let rawBody: unknown = null;
+  let plainText = "";
+
+  try {
+    const contentType = response.headers.get("content-type") ?? "";
+    if (contentType.includes("application/json")) {
+      rawBody = (await response.json()) as unknown;
+    } else {
+      plainText = (await response.text()).trim();
+      if (plainText.startsWith("{") || plainText.startsWith("[")) {
+        try {
+          rawBody = JSON.parse(plainText) as unknown;
+        } catch {
+          // Mantém plainText como fallback textual
+        }
+      }
+    }
+  } catch {
+    // Corpo vazio ou ilegível; cai no fallback de status
+  }
+
+  let codeCandidate: unknown;
+  let messageCandidate: string | undefined;
+  let requestId: string | undefined = headerRequestId;
+  let fieldErrors: FieldValidationError[] = [];
+
+  if (isRecord(rawBody)) {
+    const detail = rawBody["detail"];
+    const source = isRecord(detail) ? detail : rawBody;
+
+    codeCandidate = source["code"] ?? rawBody["code"];
+
+    if (typeof source["message"] === "string" && source["message"].trim()) {
+      messageCandidate = source["message"].trim();
+    } else if (typeof rawBody["message"] === "string" && rawBody["message"].trim()) {
+      messageCandidate = rawBody["message"].trim();
+    } else if (typeof detail === "string" && detail.trim()) {
+      messageCandidate = detail.trim();
+    }
+
+    if (typeof source["request_id"] === "string" && source["request_id"].trim()) {
+      requestId = source["request_id"].trim();
+    } else if (typeof rawBody["request_id"] === "string" && rawBody["request_id"].trim()) {
+      requestId = rawBody["request_id"].trim();
+    }
+
+    const rawFieldErrors =
+      source["field_errors"] ??
+      source["fieldErrors"] ??
+      rawBody["field_errors"] ??
+      rawBody["fieldErrors"] ??
+      (Array.isArray(detail) ? detail : undefined);
+
+    fieldErrors = parseFieldValidationErrors(rawFieldErrors);
+  } else if (plainText) {
+    messageCandidate = plainText;
+  }
+
+  const code = parseErrorCode(codeCandidate, status);
+  const message = messageCandidate ?? defaultMessageForStatus(status);
+
+  return new VerticeApiError(code, status, message, fieldErrors, requestId);
+}
+
+/**
+ * Adaptador HTTP tipado de produção para o backend FastAPI da Vértice (`IVerticeApiClient`).
+ * - Utiliza exclusivamente `fetch` nativo (zero bibliotecas HTTP adicionais, zero `any`).
+ * - Autenticação via cookies `HttpOnly` (`credentials: 'include'`).
+ * - Isolamento multi-tenant automático via cabeçalho `X-Organization-Id`.
+ * - Idempotência automática (`Idempotency-Key`) em mutações críticas e `If-Match` em revisões otimistas.
+ */
+export class HttpVerticeApiClient implements IVerticeApiClient {
+  public readonly isMockMode = false;
+
+  private readonly baseUrl: string;
+  private readonly timeoutMs: number;
+  private readonly fetchImpl: typeof fetch;
+  private readonly getOrganizationIdFn: (() => string | null | undefined) | undefined;
+  private readonly generateIdempotencyKey: () => string;
+  private activeOrganizationId: string | null = null;
+
+  constructor(options: HttpVerticeApiClientOptions = {}) {
+    const envBaseUrl =
+      typeof import.meta.env["VITE_API_BASE_URL"] === "string"
+        ? import.meta.env["VITE_API_BASE_URL"]
+        : "";
+    this.baseUrl = normalizeBaseUrl(options.baseUrl ?? envBaseUrl);
+    this.timeoutMs = options.timeoutMs ?? DEFAULT_HTTP_TIMEOUT_MS;
+    this.fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
+    this.getOrganizationIdFn = options.getOrganizationId;
+    this.generateIdempotencyKey = options.generateIdempotencyKey ?? defaultGenerateIdempotencyKey;
+  }
+
+  /** Atualiza manualmente o `X-Organization-Id` ativo enviado nas requisições subsequentes. */
+  public setActiveOrganizationId(orgId: string | null): void {
+    this.activeOrganizationId = orgId && orgId.trim() ? orgId.trim() : null;
+  }
+
+  /** Retorna o `X-Organization-Id` atualmente resolvido pelo adaptador. */
+  public getActiveOrganizationId(): string | null {
+    const dynamicOrg = this.getOrganizationIdFn?.();
+    if (dynamicOrg && dynamicOrg.trim()) return dynamicOrg.trim();
+    return this.activeOrganizationId;
+  }
+
+  private syncOrgFromSession(session: SessionState): SessionState {
+    if (session.authenticated && session.active_organization?.id) {
+      this.activeOrganizationId = session.active_organization.id;
+    } else if (!session.authenticated) {
+      this.activeOrganizationId = null;
+    }
+    return session;
+  }
+
+  private buildUrl(path: string, query?: Record<string, QueryParamValue>): string {
+    const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+    const fullPath = `${this.baseUrl}${API_V1_PREFIX}${normalizedPath}`;
+    if (!query) return fullPath;
+
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value === undefined || value === null || value === "") continue;
+      params.set(key, String(value));
+    }
+
+    const qs = params.toString();
+    return qs ? `${fullPath}?${qs}` : fullPath;
+  }
+
+  private async request<T>(options: HttpRequestOptions): Promise<T> {
+    const url = this.buildUrl(options.path, options.query);
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+    };
+
+    if (options.body !== undefined) {
+      headers["Content-Type"] = "application/json";
+    }
+
+    if (options.includeOrgHeader !== false) {
+      const orgId = this.getActiveOrganizationId();
+      if (orgId) {
+        headers["X-Organization-Id"] = orgId;
+      }
+    }
+
+    if (options.idempotencyKey === true) {
+      headers["Idempotency-Key"] = this.generateIdempotencyKey();
+    } else if (typeof options.idempotencyKey === "string" && options.idempotencyKey.trim()) {
+      headers["Idempotency-Key"] = options.idempotencyKey.trim();
+    }
+
+    if (options.expectedRevision !== undefined) {
+      headers["If-Match"] = `"${options.expectedRevision}"`;
+    }
+
+    const controller = new AbortController();
+    const timeoutMs = options.timeoutMs ?? this.timeoutMs;
+    let timedOut = false;
+
+    const onExternalAbort = () => {
+      controller.abort();
+    };
+
+    if (options.signal) {
+      if (options.signal.aborted) {
+        controller.abort();
+      } else {
+        options.signal.addEventListener("abort", onExternalAbort, { once: true });
+      }
+    }
+
+    const timeoutHandle =
+      timeoutMs > 0
+        ? setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+          }, timeoutMs)
+        : null;
+
+    const init: RequestInit = {
+      method: options.method,
+      credentials: "include",
+      headers,
+      signal: controller.signal,
+      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+    };
+
+    try {
+      const response = await this.fetchImpl(url, init);
+
+      if (!response.ok) {
+        throw await normalizeHttpErrorResponse(response);
+      }
+
+      if (options.expectVoid || response.status === 204 || response.status === 205) {
+        return undefined as T;
+      }
+
+      const text = await response.text();
+      if (!text.trim()) {
+        return undefined as T;
+      }
+      return JSON.parse(text) as T;
+    } catch (error: unknown) {
+      if (error instanceof VerticeApiError) {
+        throw error;
+      }
+
+      if (timedOut) {
+        throw new VerticeApiError(
+          "TIMEOUT_ERROR",
+          408,
+          "A requisição excedeu o tempo limite. Tente novamente.",
+        );
+      }
+
+      if (error instanceof DOMException && error.name === "AbortError") {
+        throw new VerticeApiError(
+          "TIMEOUT_ERROR",
+          408,
+          "A requisição foi cancelada antes de concluir.",
+        );
+      }
+
+      throw new VerticeApiError(
+        "NETWORK_ERROR",
+        0,
+        "Não foi possível conectar ao servidor da Vértice. Verifique sua conexão e tente novamente.",
+      );
+    } finally {
+      if (timeoutHandle !== null) {
+        clearTimeout(timeoutHandle);
+      }
+      if (options.signal) {
+        options.signal.removeEventListener("abort", onExternalAbort);
+      }
+    }
+  }
+
+  /* ── Sessão & Multi-Tenant (9 endpoints) ───────────────────────────────── */
+
+  async getSession(): Promise<SessionState> {
+    const session = await this.request<SessionState>({
+      method: "GET",
+      path: "/session",
+    });
+    return this.syncOrgFromSession(session);
+  }
+
+  async switchOrganization(orgId: string): Promise<SessionState> {
+    const session = await this.request<SessionState>({
+      method: "POST",
+      path: "/session/organization",
+      body: { organization_id: orgId },
+    });
+    return this.syncOrgFromSession(session);
+  }
+
+  async enterCeoSupportMode(orgId: string, reason: string): Promise<SessionState> {
+    const session = await this.request<SessionState>({
+      method: "POST",
+      path: "/session/support-mode",
+      body: { organization_id: orgId, reason },
+    });
+    return this.syncOrgFromSession(session);
+  }
+
+  async exitCeoSupportMode(): Promise<SessionState> {
+    const session = await this.request<SessionState>({
+      method: "DELETE",
+      path: "/session/support-mode",
+    });
+    return this.syncOrgFromSession(session);
+  }
+
+  async login(email: string, password?: string): Promise<SessionState> {
+    const session = await this.request<SessionState>({
+      method: "POST",
+      path: "/auth/login",
+      includeOrgHeader: false,
+      body: {
+        email,
+        ...(password !== undefined ? { password } : {}),
+      },
+    });
+    return this.syncOrgFromSession(session);
+  }
+
+  async logout(): Promise<SessionState> {
+    const session = await this.request<SessionState>({
+      method: "POST",
+      path: "/auth/logout",
+    });
+    return this.syncOrgFromSession(session);
+  }
+
+  resolveInviteToken(token: string): Promise<InviteTokenResolution> {
+    return this.request<InviteTokenResolution>({
+      method: "GET",
+      path: `/auth/invites/${encodeSegment(token)}`,
+      includeOrgHeader: false,
+    });
+  }
+
+  async acceptInvite(token: string, req: AcceptInviteRequest): Promise<SessionState> {
+    const session = await this.request<SessionState>({
+      method: "POST",
+      path: `/auth/invites/${encodeSegment(token)}/accept`,
+      includeOrgHeader: false,
+      body: req,
+    });
+    return this.syncOrgFromSession(session);
+  }
+
+  listOrganizations(): Promise<OrganizationSummary[]> {
+    return this.request<OrganizationSummary[]>({
+      method: "GET",
+      path: "/organizations",
+    });
+  }
+
+  /* ── Automações / Workflows (9 endpoints) ──────────────────────────────── */
+
+  listWorkflows(page?: PageRequest): Promise<PaginatedResponse<WorkflowSummary>> {
+    return this.request<PaginatedResponse<WorkflowSummary>>({
+      method: "GET",
+      path: "/workflows",
+      query: buildPageQuery(page),
+    });
+  }
+
+  getWorkflow(id: string): Promise<WorkflowDetail> {
+    return this.request<WorkflowDetail>({
+      method: "GET",
+      path: `/workflows/${encodeSegment(id)}`,
+    });
+  }
+
+  createWorkflow(req: CreateWorkflowRequest): Promise<WorkflowDetail> {
+    return this.request<WorkflowDetail>({
+      method: "POST",
+      path: "/workflows",
+      body: req,
+    });
+  }
+
+  duplicateWorkflow(id: string): Promise<WorkflowDetail> {
+    return this.request<WorkflowDetail>({
+      method: "POST",
+      path: `/workflows/${encodeSegment(id)}/duplicate`,
+    });
+  }
+
+  patchWorkflowDraft(id: string, req: PatchDraftRequest): Promise<WorkflowDetail> {
+    return this.request<WorkflowDetail>({
+      method: "PATCH",
+      path: `/workflows/${encodeSegment(id)}/draft`,
+      expectedRevision: req.expected_revision,
+      body: req,
+    });
+  }
+
+  transitionWorkflowStatus(
+    id: string,
+    req: TransitionWorkflowStatusRequest,
+  ): Promise<WorkflowDetail> {
+    return this.request<WorkflowDetail>({
+      method: "POST",
+      path: `/workflows/${encodeSegment(id)}/status`,
+      expectedRevision: req.expected_revision,
+      body: req,
+    });
+  }
+
+  validateWorkflow(id: string, draftGraph?: WorkflowGraph): Promise<ValidationReport> {
+    return this.request<ValidationReport>({
+      method: "POST",
+      path: `/workflows/${encodeSegment(id)}/validate`,
+      body: draftGraph ? { draft_graph: draftGraph } : {},
+    });
+  }
+
+  restoreWorkflowVersion(
+    id: string,
+    revision: number,
+    expectedRevision: number,
+  ): Promise<WorkflowDetail> {
+    return this.request<WorkflowDetail>({
+      method: "POST",
+      path: `/workflows/${encodeSegment(id)}/versions/${revision}/restore`,
+      expectedRevision,
+      body: { expected_revision: expectedRevision },
+    });
+  }
+
+  testWorkflowNode(
+    workflowId: string,
+    nodeId: string,
+    draftGraph: WorkflowGraph,
+  ): Promise<NodeTestResult> {
+    return this.request<NodeTestResult>({
+      method: "POST",
+      path: `/workflows/${encodeSegment(workflowId)}/nodes/${encodeSegment(nodeId)}/test`,
+      body: { draft_graph: draftGraph },
+    });
+  }
+
+  /* ── Execuções, Aprovações, Quarentena e Reconciliação (14 endpoints) ──── */
+
+  listRuns(filter?: RunFilter): Promise<PaginatedResponse<RunSummary>> {
+    return this.request<PaginatedResponse<RunSummary>>({
+      method: "GET",
+      path: "/runs",
+      query: {
+        ...buildPageQuery(filter),
+        workflow_id: filter?.workflow_id,
+        status: filter?.status,
+        mode: filter?.mode,
+      },
+    });
+  }
+
+  getRun(id: string): Promise<RunDetail> {
+    return this.request<RunDetail>({
+      method: "GET",
+      path: `/runs/${encodeSegment(id)}`,
+    });
+  }
+
+  startRun(req: StartRunRequest): Promise<RunDetail> {
+    return this.request<RunDetail>({
+      method: "POST",
+      path: "/runs",
+      idempotencyKey: true,
+      body: req,
+    });
+  }
+
+  reconcileRun(id: string, req: ReconcileRequest): Promise<RunDetail> {
+    return this.request<RunDetail>({
+      method: "POST",
+      path: `/runs/${encodeSegment(id)}/reconcile`,
+      idempotencyKey: true,
+      body: req,
+    });
+  }
+
+  getExternalOp(idOrRunId: string): Promise<ExternalOp> {
+    return this.request<ExternalOp>({
+      method: "GET",
+      path: `/external-ops/${encodeSegment(idOrRunId)}`,
+    });
+  }
+
+  reconcileExternalOp(idOrRunId: string, req: ReconcileExternalOpRequest): Promise<ExternalOp> {
+    return this.request<ExternalOp>({
+      method: "POST",
+      path: `/external-ops/${encodeSegment(idOrRunId)}/reconcile`,
+      idempotencyKey: true,
+      ...(req.expected_revision !== undefined ? { expectedRevision: req.expected_revision } : {}),
+      body: req,
+    });
+  }
+
+  listApprovals(status?: ApprovalStatus): Promise<Approval[]> {
+    return this.request<Approval[]>({
+      method: "GET",
+      path: "/approvals",
+      query: { status },
+    });
+  }
+
+  getApproval(id: string): Promise<Approval> {
+    return this.request<Approval>({
+      method: "GET",
+      path: `/approvals/${encodeSegment(id)}`,
+    });
+  }
+
+  decideApproval(id: string, req: DecideApprovalRequest): Promise<Approval> {
+    return this.request<Approval>({
+      method: "POST",
+      path: `/approvals/${encodeSegment(id)}/decide`,
+      idempotencyKey: req.idempotency_key || true,
+      ...(req.expected_revision !== undefined ? { expectedRevision: req.expected_revision } : {}),
+      body: req,
+    });
+  }
+
+  escalateApproval(id: string, req?: EscalateApprovalRequest): Promise<Approval> {
+    return this.request<Approval>({
+      method: "POST",
+      path: `/approvals/${encodeSegment(id)}/escalate`,
+      ...(req?.expected_revision !== undefined ? { expectedRevision: req.expected_revision } : {}),
+      body: req ?? {},
+    });
+  }
+
+  listQuarantines(runId?: string): Promise<QuarantineRecord[]> {
+    return this.request<QuarantineRecord[]>({
+      method: "GET",
+      path: "/quarantines",
+      query: { run_id: runId },
+    });
+  }
+
+  getQuarantine(id: string): Promise<QuarantineRecord> {
+    return this.request<QuarantineRecord>({
+      method: "GET",
+      path: `/quarantines/${encodeSegment(id)}`,
+    });
+  }
+
+  resolveQuarantine(id: string, req: ResolveQuarantineRequest): Promise<QuarantineRecord> {
+    return this.request<QuarantineRecord>({
+      method: "POST",
+      path: `/quarantines/${encodeSegment(id)}/resolve`,
+      idempotencyKey: true,
+      expectedRevision: req.expected_revision,
+      body: req,
+    });
+  }
+
+  getOperationsOverview(period: OverviewPeriod): Promise<OperationsOverview> {
+    return this.request<OperationsOverview>({
+      method: "GET",
+      path: "/operations/overview",
+      query: { period },
+    });
+  }
+
+  /* ── Central de Integrações v2 & Variáveis (16 endpoints) ──────────────── */
+
+  listConnectors(): Promise<ConnectorDefinition[]> {
+    return this.request<ConnectorDefinition[]>({
+      method: "GET",
+      path: "/connectors",
+    });
+  }
+
+  getConnector(slug: string): Promise<ConnectorDefinition> {
+    return this.request<ConnectorDefinition>({
+      method: "GET",
+      path: `/connectors/${encodeSegment(slug)}`,
+    });
+  }
+
+  listConnections(connectorSlug?: string): Promise<ConnectorConnection[]> {
+    return this.request<ConnectorConnection[]>({
+      method: "GET",
+      path: "/connections",
+      query: { connector_slug: connectorSlug },
+    });
+  }
+
+  createConnection(req: CreateConnectionRequest): Promise<ConnectorConnection> {
+    return this.request<ConnectorConnection>({
+      method: "POST",
+      path: "/connections",
+      body: req,
+    });
+  }
+
+  updateConnection(id: string, req: UpdateConnectionRequest): Promise<ConnectorConnection> {
+    return this.request<ConnectorConnection>({
+      method: "PATCH",
+      path: `/connections/${encodeSegment(id)}`,
+      body: req,
+    });
+  }
+
+  testConnection(reqOrId: string | TestConnectionRequest): Promise<ConnectionTestResult> {
+    if (typeof reqOrId === "string") {
+      return this.request<ConnectionTestResult>({
+        method: "POST",
+        path: `/connections/${encodeSegment(reqOrId)}/test`,
+        body: {},
+      });
+    }
+    return this.request<ConnectionTestResult>({
+      method: "POST",
+      path: "/connections/test",
+      body: reqOrId,
+    });
+  }
+
+  disconnectConnection(id: string): Promise<ConnectorConnection> {
+    return this.request<ConnectorConnection>({
+      method: "POST",
+      path: `/connections/${encodeSegment(id)}/disconnect`,
+    });
+  }
+
+  initiateConnectionOAuth(connectionId: string): Promise<OAuthInitiationResult> {
+    return this.request<OAuthInitiationResult>({
+      method: "POST",
+      path: `/connections/${encodeSegment(connectionId)}/oauth/start`,
+    });
+  }
+
+  reauthorizeConnection(connectionId: string): Promise<ConnectorConnection> {
+    return this.request<ConnectorConnection>({
+      method: "POST",
+      path: `/connections/${encodeSegment(connectionId)}/reauthorize`,
+    });
+  }
+
+  listConnectionCapabilities(connectionId: string): Promise<ConnectorCapability[]> {
+    return this.request<ConnectorCapability[]>({
+      method: "GET",
+      path: `/connections/${encodeSegment(connectionId)}/capabilities`,
+    });
+  }
+
+  refreshConnectionCapabilities(connectionId: string): Promise<ConnectorCapability[]> {
+    return this.request<ConnectorCapability[]>({
+      method: "POST",
+      path: `/connections/${encodeSegment(connectionId)}/capabilities/refresh`,
+    });
+  }
+
+  upsertCustomHttpOperation(
+    connectionId: string,
+    op: UpsertCustomHttpOperationRequest,
+  ): Promise<ConnectorCapability> {
+    return this.request<ConnectorCapability>({
+      method: "POST",
+      path: `/connections/${encodeSegment(connectionId)}/operations`,
+      body: op,
+    });
+  }
+
+  listConnectionUsage(
+    connectionId: string,
+    page?: PageRequest,
+  ): Promise<PaginatedResponse<ConnectionUsageLog>> {
+    return this.request<PaginatedResponse<ConnectionUsageLog>>({
+      method: "GET",
+      path: `/connections/${encodeSegment(connectionId)}/usage`,
+      query: buildPageQuery(page),
+    });
+  }
+
+  listVariables(env?: VariableEnvironment): Promise<EnvironmentVariable[]> {
+    return this.request<EnvironmentVariable[]>({
+      method: "GET",
+      path: "/variables",
+      query: { environment: env },
+    });
+  }
+
+  upsertVariable(req: UpsertVariableRequest): Promise<EnvironmentVariable> {
+    if (req.id) {
+      return this.request<EnvironmentVariable>({
+        method: "PUT",
+        path: `/variables/${encodeSegment(req.id)}`,
+        body: req,
+      });
+    }
+    return this.request<EnvironmentVariable>({
+      method: "POST",
+      path: "/variables",
+      body: req,
+    });
+  }
+
+  deleteVariable(id: string): Promise<void> {
+    return this.request<void>({
+      method: "DELETE",
+      path: `/variables/${encodeSegment(id)}`,
+      expectVoid: true,
+    });
+  }
+
+  /* ── Provedores de IA (BYOK) & Agentes (15 endpoints) ──────────────────── */
+
+  listAiProviders(): Promise<AiProviderConfig[]> {
+    return this.request<AiProviderConfig[]>({
+      method: "GET",
+      path: "/ai/providers",
+    });
+  }
+
+  upsertAiProvider(req: UpsertAiProviderRequest): Promise<AiProviderConfig> {
+    if (req.id) {
+      return this.request<AiProviderConfig>({
+        method: "PUT",
+        path: `/ai/providers/${encodeSegment(req.id)}`,
+        body: req,
+      });
+    }
+    return this.request<AiProviderConfig>({
+      method: "POST",
+      path: "/ai/providers",
+      body: req,
+    });
+  }
+
+  addAiProviderKey(providerId: string, req: AddAiProviderKeyRequest): Promise<AiProviderConfig> {
+    return this.request<AiProviderConfig>({
+      method: "POST",
+      path: `/ai/providers/${encodeSegment(providerId)}/keys`,
+      body: req,
+    });
+  }
+
+  revokeAiProviderKey(providerId: string, keyId: string): Promise<AiProviderConfig> {
+    return this.request<AiProviderConfig>({
+      method: "DELETE",
+      path: `/ai/providers/${encodeSegment(providerId)}/keys/${encodeSegment(keyId)}`,
+    });
+  }
+
+  validateAiKeyFormat(providerId: string, keyId: string): Promise<AiKeyFormatValidationResult> {
+    return this.request<AiKeyFormatValidationResult>({
+      method: "POST",
+      path: `/ai/providers/${encodeSegment(providerId)}/keys/${encodeSegment(keyId)}/validate`,
+    });
+  }
+
+  setDefaultAiModel(providerId: string, modelId: string): Promise<AiProviderConfig> {
+    return this.request<AiProviderConfig>({
+      method: "PUT",
+      path: `/ai/providers/${encodeSegment(providerId)}/default-model`,
+      body: { model_id: modelId },
+    });
+  }
+
+  getAiFallbackPolicy(): Promise<AiFallbackPolicy> {
+    return this.request<AiFallbackPolicy>({
+      method: "GET",
+      path: "/ai/fallback-policy",
+    });
+  }
+
+  saveAiFallbackPolicy(policy: SaveAiFallbackPolicyRequest): Promise<AiFallbackPolicy> {
+    return this.request<AiFallbackPolicy>({
+      method: "PUT",
+      path: "/ai/fallback-policy",
+      body: policy,
+    });
+  }
+
+  listAgents(): Promise<AgentEntity[]> {
+    return this.request<AgentEntity[]>({
+      method: "GET",
+      path: "/agents",
+    });
+  }
+
+  getAgent(id: string): Promise<AgentEntity> {
+    return this.request<AgentEntity>({
+      method: "GET",
+      path: `/agents/${encodeSegment(id)}`,
+    });
+  }
+
+  createAgent(req: CreateAgentRequest): Promise<AgentEntity> {
+    return this.request<AgentEntity>({
+      method: "POST",
+      path: "/agents",
+      body: req,
+    });
+  }
+
+  updateAgent(id: string, req: UpdateAgentRequest): Promise<AgentEntity> {
+    return this.request<AgentEntity>({
+      method: "PATCH",
+      path: `/agents/${encodeSegment(id)}`,
+      expectedRevision: req.expected_revision,
+      body: req,
+    });
+  }
+
+  duplicateAgent(id: string): Promise<AgentEntity> {
+    return this.request<AgentEntity>({
+      method: "POST",
+      path: `/agents/${encodeSegment(id)}/duplicate`,
+    });
+  }
+
+  restoreAgentVersion(id: string, version: number): Promise<AgentEntity> {
+    return this.request<AgentEntity>({
+      method: "POST",
+      path: `/agents/${encodeSegment(id)}/versions/${version}/restore`,
+    });
+  }
+
+  runAgentPlayground(id: string, prompt: string): Promise<AgentPlaygroundMessage> {
+    return this.request<AgentPlaygroundMessage>({
+      method: "POST",
+      path: `/agents/${encodeSegment(id)}/playground`,
+      body: { prompt },
+    });
+  }
+
+  /* ── Equipe, Governança, Notificações & Cotas/Telemetria (26 endpoints) ── */
+
+  listDepartments(): Promise<DepartmentEntity[]> {
+    return this.request<DepartmentEntity[]>({
+      method: "GET",
+      path: "/departments",
+    });
+  }
+
+  upsertDepartment(req: UpsertDepartmentRequest): Promise<DepartmentEntity> {
+    if (req.id) {
+      return this.request<DepartmentEntity>({
+        method: "PUT",
+        path: `/departments/${encodeSegment(req.id)}`,
+        body: req,
+      });
+    }
+    return this.request<DepartmentEntity>({
+      method: "POST",
+      path: "/departments",
+      body: req,
+    });
+  }
+
+  deleteDepartment(id: string): Promise<void> {
+    return this.request<void>({
+      method: "DELETE",
+      path: `/departments/${encodeSegment(id)}`,
+      expectVoid: true,
+    });
+  }
+
+  listTeams(): Promise<TeamEntity[]> {
+    return this.request<TeamEntity[]>({
+      method: "GET",
+      path: "/teams",
+    });
+  }
+
+  upsertTeam(req: UpsertTeamRequest): Promise<TeamEntity> {
+    if (req.id) {
+      return this.request<TeamEntity>({
+        method: "PUT",
+        path: `/teams/${encodeSegment(req.id)}`,
+        body: req,
+      });
+    }
+    return this.request<TeamEntity>({
+      method: "POST",
+      path: "/teams",
+      body: req,
+    });
+  }
+
+  listRoles(): Promise<CustomRoleEntity[]> {
+    return this.request<CustomRoleEntity[]>({
+      method: "GET",
+      path: "/roles",
+    });
+  }
+
+  upsertRole(req: UpsertRoleRequest): Promise<CustomRoleEntity> {
+    if (req.id) {
+      return this.request<CustomRoleEntity>({
+        method: "PUT",
+        path: `/roles/${encodeSegment(req.id)}`,
+        body: req,
+      });
+    }
+    return this.request<CustomRoleEntity>({
+      method: "POST",
+      path: "/roles",
+      body: req,
+    });
+  }
+
+  listMembers(page?: PageRequest): Promise<PaginatedResponse<OrganizationMember>> {
+    return this.request<PaginatedResponse<OrganizationMember>>({
+      method: "GET",
+      path: "/members",
+      query: buildPageQuery(page),
+    });
+  }
+
+  getMemberActivitySummary(memberId: string): Promise<MemberActivitySummary> {
+    return this.request<MemberActivitySummary>({
+      method: "GET",
+      path: `/members/${encodeSegment(memberId)}/activity`,
+    });
+  }
+
+  inviteMember(req: InviteMemberRequest): Promise<OrganizationMember> {
+    return this.request<OrganizationMember>({
+      method: "POST",
+      path: "/members/invite",
+      body: req,
+    });
+  }
+
+  updateMember(id: string, req: UpdateMemberRequest): Promise<OrganizationMember> {
+    return this.request<OrganizationMember>({
+      method: "PATCH",
+      path: `/members/${encodeSegment(id)}`,
+      body: req,
+    });
+  }
+
+  toggleMemberStatus(id: string): Promise<OrganizationMember> {
+    return this.request<OrganizationMember>({
+      method: "POST",
+      path: `/members/${encodeSegment(id)}/toggle-status`,
+    });
+  }
+
+  listFreezeWindows(): Promise<FreezeWindowEntity[]> {
+    return this.request<FreezeWindowEntity[]>({
+      method: "GET",
+      path: "/governance/freeze-windows",
+    });
+  }
+
+  upsertFreezeWindow(req: UpsertFreezeWindowRequest): Promise<FreezeWindowEntity> {
+    if (req.id) {
+      return this.request<FreezeWindowEntity>({
+        method: "PUT",
+        path: `/governance/freeze-windows/${encodeSegment(req.id)}`,
+        body: req,
+      });
+    }
+    return this.request<FreezeWindowEntity>({
+      method: "POST",
+      path: "/governance/freeze-windows",
+      body: req,
+    });
+  }
+
+  deleteFreezeWindow(id: string): Promise<void> {
+    return this.request<void>({
+      method: "DELETE",
+      path: `/governance/freeze-windows/${encodeSegment(id)}`,
+      expectVoid: true,
+    });
+  }
+
+  getOrgSecuritySettings(): Promise<OrgSecuritySettings> {
+    return this.request<OrgSecuritySettings>({
+      method: "GET",
+      path: "/governance/security-settings",
+    });
+  }
+
+  saveOrgSecuritySettings(req: SaveOrgSecuritySettingsRequest): Promise<OrgSecuritySettings> {
+    return this.request<OrgSecuritySettings>({
+      method: "PUT",
+      path: "/governance/security-settings",
+      body: req,
+    });
+  }
+
+  listTemplates(kind?: TemplateKind, segment?: TemplateSegment): Promise<TemplateItem[]> {
+    return this.request<TemplateItem[]>({
+      method: "GET",
+      path: "/templates",
+      query: { kind, segment },
+    });
+  }
+
+  installTemplate(templateId: string): Promise<InstalledTemplateResult> {
+    return this.request<InstalledTemplateResult>({
+      method: "POST",
+      path: `/templates/${encodeSegment(templateId)}/install`,
+    });
+  }
+
+  listNotifications(page?: PageRequest): Promise<PaginatedResponse<NotificationItem>> {
+    return this.request<PaginatedResponse<NotificationItem>>({
+      method: "GET",
+      path: "/notifications",
+      query: buildPageQuery(page),
+    });
+  }
+
+  markNotificationRead(id: string): Promise<NotificationItem> {
+    return this.request<NotificationItem>({
+      method: "POST",
+      path: `/notifications/${encodeSegment(id)}/read`,
+    });
+  }
+
+  markAllNotificationsRead(): Promise<NotificationItem[]> {
+    return this.request<NotificationItem[]>({
+      method: "POST",
+      path: "/notifications/read-all",
+    });
+  }
+
+  getOrganizationUsage(): Promise<OrganizationUsageSummary> {
+    return this.request<OrganizationUsageSummary>({
+      method: "GET",
+      path: "/usage",
+    });
+  }
+
+  requestCapacityRevision(req: CreateCapacityRevisionRequest): Promise<CapacityRevisionRequest> {
+    return this.request<CapacityRevisionRequest>({
+      method: "POST",
+      path: "/capacity-revisions",
+      body: req,
+    });
+  }
+
+  listCapacityRevisionRequests(orgId?: string): Promise<CapacityRevisionRequest[]> {
+    return this.request<CapacityRevisionRequest[]>({
+      method: "GET",
+      path: "/capacity-revisions",
+      query: { organization_id: orgId },
+    });
+  }
+
+  updateOrganizationEntitlements(
+    orgId: string,
+    req: UpdateOrganizationEntitlementsRequest,
+  ): Promise<OrganizationEntitlements> {
+    return this.request<OrganizationEntitlements>({
+      method: "PUT",
+      path: `/organizations/${encodeSegment(orgId)}/entitlements`,
+      body: req,
+    });
+  }
+
+  /* ── Painel Executivo Vértice (CEO) (7 endpoints) ──────────────────────── */
+
+  getPlatformOverview(): Promise<PlatformOverviewMetrics> {
+    return this.request<PlatformOverviewMetrics>({
+      method: "GET",
+      path: "/admin/overview",
+    });
+  }
+
+  getPlatformAdminDetails(): Promise<PlatformAdminDetails> {
+    return this.request<PlatformAdminDetails>({
+      method: "GET",
+      path: "/admin/details",
+    });
+  }
+
+  createOrganization(req: CreateOrganizationRequest): Promise<OrganizationSummary> {
+    return this.request<OrganizationSummary>({
+      method: "POST",
+      path: "/admin/organizations",
+      idempotencyKey: true,
+      body: req,
+    });
+  }
+
+  updateOrganizationAdmin(
+    orgId: string,
+    req: UpdateOrganizationAdminRequest,
+  ): Promise<OrganizationSummary> {
+    return this.request<OrganizationSummary>({
+      method: "PATCH",
+      path: `/admin/organizations/${encodeSegment(orgId)}`,
+      body: req,
+    });
+  }
+
+  updateGlobalConnectorAvailability(
+    slug: string,
+    availability: ConnectorAvailability,
+  ): Promise<ConnectorDefinition> {
+    return this.request<ConnectorDefinition>({
+      method: "PATCH",
+      path: `/admin/connectors/${encodeSegment(slug)}/availability`,
+      body: { availability },
+    });
+  }
+
+  listGlobalSupportTickets(): Promise<SupportTicket[]> {
+    return this.request<SupportTicket[]>({
+      method: "GET",
+      path: "/admin/support-tickets",
+    });
+  }
+
+  resolveSupportTicket(
+    ticketId: string,
+    nextStatus?: "in_progress" | "resolved",
+  ): Promise<SupportTicket> {
+    return this.request<SupportTicket>({
+      method: "PATCH",
+      path: `/admin/support-tickets/${encodeSegment(ticketId)}`,
+      body: nextStatus !== undefined ? { status: nextStatus } : {},
+    });
+  }
+}

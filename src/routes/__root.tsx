@@ -15,12 +15,14 @@ import { AlertTriangle, ArrowLeft, Compass, RefreshCw } from "lucide-react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "../components/vt/AppShell";
+import { ApiErrorState } from "../components/vt/ApiErrorState";
 import { AuthGuard } from "../components/vt/AuthGuard";
 import { isPublicAuthPath } from "../components/vt/nav";
 import { PreferencesProvider } from "../components/vt/preferences";
 import { SessionProvider } from "../components/vt/session";
 import { OpaqueSurface, VtButton } from "../components/vt/surfaces";
 import { Toaster } from "../components/ui/sonner";
+import { isVerticeApiError } from "../lib/apiErrorHandler";
 
 export function NotFoundComponent() {
   return (
@@ -72,6 +74,36 @@ export function ErrorComponent({ error, reset }: ErrorComponentProps) {
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
+
+  if (isVerticeApiError(error)) {
+    return (
+      <div
+        data-testid="error-boundary-page"
+        className="flex min-h-screen flex-col items-center justify-center gap-6 bg-vt-canvas px-4 py-10 text-vt-graphite"
+      >
+        <img
+          src="/brand/vertice-horizontal-fundo-claro.svg"
+          alt="Vértice"
+          className="h-7 w-auto"
+        />
+        <ApiErrorState
+          error={error}
+          onRetry={() => {
+            router.invalidate();
+            reset();
+          }}
+          secondaryAction={
+            <a href="/inbox">
+              <VtButton variant="secondary" data-testid="error-back-inbox">
+                <ArrowLeft aria-hidden className="size-4" />
+                Ir para a Central de operações
+              </VtButton>
+            </a>
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div

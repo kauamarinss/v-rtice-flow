@@ -14,6 +14,7 @@ import { AuthCardLayout } from "@/components/vt/auth/AuthCardLayout";
 import { CeoAccessModal } from "@/components/vt/CeoAccessModal";
 import { VtButton } from "@/components/vt/surfaces";
 import { useOptionalSession } from "@/components/vt/session";
+import { extractFieldErrors } from "@/lib/apiErrorHandler";
 import {
   CEO_DEMO_EMAIL,
   CEO_DEMO_NAME,
@@ -26,10 +27,11 @@ import { getApiClient, getPrototypeTools, isMockMode } from "@/services/apiClien
 import type { PlatformRole } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/login")({
-  validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string; reason?: string } => ({
     ...(typeof search["redirect"] === "string" && search["redirect"].startsWith("/")
       ? { redirect: search["redirect"] }
       : {}),
+    ...(typeof search["reason"] === "string" ? { reason: search["reason"] } : {}),
   }),
   head: () => ({
     meta: [
@@ -64,10 +66,15 @@ function resolveSafeRedirect(raw: string | undefined): string {
 export function LoginPage() {
   const navigate = useNavigate();
   const session = useOptionalSession();
-  const searchRedirect = useRouterState({
+  const { searchRedirect, searchReason } = useRouterState({
     select: (s) => {
       const searchObj = s.location.search as Record<string, unknown>;
-      return typeof searchObj["redirect"] === "string" ? searchObj["redirect"] : undefined;
+      return {
+        searchRedirect:
+          typeof searchObj["redirect"] === "string" ? searchObj["redirect"] : undefined,
+        searchReason:
+          typeof searchObj["reason"] === "string" ? searchObj["reason"] : undefined,
+      };
     },
   });
 
@@ -86,7 +93,7 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       const normalized = targetEmail.trim().toLowerCase();
-      if (normalized === CEO_DEMO_EMAIL.toLowerCase()) {
+      if (isMockMode && normalized === CEO_DEMO_EMAIL.toLowerCase()) {
         if (targetPassword.trim() !== CEO_DEMO_PASSCODE) {
           setErrors({
             password: `Senha demonstrativa do CEO inválida. Utilize "${CEO_DEMO_PASSCODE}" no ambiente de teste.`,
@@ -104,15 +111,26 @@ export function LoginPage() {
       }
 
       if (session) {
-        await session.login(normalized);
+        await session.login(normalized, targetPassword);
       } else {
         await getApiClient().login(normalized, targetPassword);
       }
-      toast.success("Sessão visual restaurada (Mocks Locais).");
+      toast.success(
+        isMockMode
+          ? "Sessão visual restaurada (Mocks Locais)."
+          : "Autenticação concluída com sucesso.",
+      );
       void navigate({ to: destination });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Não foi possível entrar na plataforma.";
-      setErrors({ email: msg });
+      const extracted = extractFieldErrors(err);
+      if (extracted.byField["email"] || extracted.byField["password"]) {
+        setErrors({
+          email: extracted.byField["email"],
+          password: extracted.byField["password"],
+        });
+      } else {
+        setErrors({ email: extracted.formMessage || "Não foi possível entrar na plataforma." });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -164,6 +182,16 @@ export function LoginPage() {
           </span>
         }
       >
+        {searchReason === "session_expired" && (
+          <div
+            role="status"
+            data-testid="login-session-expired-banner"
+            className="mb-4 flex items-start gap-2 rounded-control border border-vt-warning/40 bg-vt-warning-bg px-3.5 py-2.5 text-xs font-medium text-vt-warning"
+          >
+            <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            <span>Sua sessão expirou. Entre novamente para retomar o trabalho de onde parou.</span>
+          </div>
+        )}
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div>
             <label

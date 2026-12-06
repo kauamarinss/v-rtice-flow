@@ -1,9 +1,25 @@
 import { VerticeApiError, type IPrototypeTools, type IVerticeApiClient } from "@/types/verticeApi";
+import { HttpVerticeApiClient, type HttpVerticeApiClientOptions } from "./httpVerticeApiClient";
 
-/** VITE_USE_MOCK_API=true por padrão. Um cliente HTTP real para o FastAPI entra na Etapa 20. */
+/**
+ * Controla o adaptador ativo de `IVerticeApiClient`:
+ * - `VITE_USE_MOCK_API !== "false"` (padrão): carrega `MockVerticeApiClient` via import dinâmico (lazy).
+ * - `VITE_USE_MOCK_API === "false"`: instancia `HttpVerticeApiClient` sem baixar o chunk de mocks.
+ */
 export const isMockMode = import.meta.env["VITE_USE_MOCK_API"] !== "false";
 
+/** URL base do backend FastAPI configurada via `VITE_API_BASE_URL` (usada quando `isMockMode === false`). */
+export const apiBaseUrl =
+  typeof import.meta.env["VITE_API_BASE_URL"] === "string"
+    ? import.meta.env["VITE_API_BASE_URL"].trim().replace(/\/+$/, "")
+    : "";
+
 const defaultMockLatencyMs = import.meta.env.MODE === "test" ? 0 : 120;
+
+export interface ApiClientFactoryOptions extends HttpVerticeApiClientOptions {
+  /** Override explícito do modo (usado em testes automatizados). */
+  useMockApi?: boolean;
+}
 
 type MockClientInstance = IVerticeApiClient & IPrototypeTools;
 
@@ -164,9 +180,32 @@ function createLazyPrototypeTools(): IPrototypeTools {
   };
 }
 
+/**
+ * Cria uma instância de `IVerticeApiClient` respeitando `VITE_USE_MOCK_API`
+ * (ou o override explícito em `options.useMockApi`).
+ * Em modo HTTP (`useMockApi: false`), o chunk de `MockVerticeApiClient` jamais é carregado.
+ */
+export function createApiClient(options: ApiClientFactoryOptions = {}): IVerticeApiClient {
+  const useMock = options.useMockApi ?? isMockMode;
+  if (!useMock) {
+    return new HttpVerticeApiClient({
+      baseUrl: options.baseUrl ?? apiBaseUrl,
+      ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
+      ...(options.fetchImpl !== undefined ? { fetchImpl: options.fetchImpl } : {}),
+      ...(options.getOrganizationId !== undefined
+        ? { getOrganizationId: options.getOrganizationId }
+        : {}),
+      ...(options.generateIdempotencyKey !== undefined
+        ? { generateIdempotencyKey: options.generateIdempotencyKey }
+        : {}),
+    });
+  }
+  return createLazyMockApiClient();
+}
+
 let client: IVerticeApiClient | null = null;
 export function getApiClient(): IVerticeApiClient {
-  client ??= createLazyMockApiClient();
+  client ??= createApiClient();
   return client;
 }
 
@@ -174,4 +213,11 @@ let prototypeTools: IPrototypeTools | null = null;
 export function getPrototypeTools(): IPrototypeTools {
   prototypeTools ??= createLazyPrototypeTools();
   return prototypeTools;
+}
+
+/** Reinicia os singletons em testes automatizados (não utilizado em produção). */
+export function resetApiClientForTests(): void {
+  client = null;
+  prototypeTools = null;
+  mockClientPromise = null;
 }

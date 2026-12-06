@@ -36,7 +36,7 @@ import { useOptionalSession } from "@/components/vt/session";
 import { FreezeWindowsSection } from "@/components/vt/settings/FreezeWindowsSection";
 import { OrgSecuritySection } from "@/components/vt/settings/OrgSecuritySection";
 import { MOCK_STORE_KEY } from "@/lib/storage";
-import { getPrototypeTools, isMockMode } from "@/services/apiClient";
+import { apiBaseUrl, getPrototypeTools, isMockMode } from "@/services/apiClient";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/settings")({
@@ -189,19 +189,22 @@ interface ReadinessCheck {
 
 const READINESS_CHECKS: readonly ReadinessCheck[] = [
   {
-    id: "no-llm-key",
-    title: "Nenhuma chave de LLM ativa no cliente",
-    detail: "Pareceres de IA e Assistente Vértice executam apenas como simulação visual de interface.",
+    id: "http-adapter-ready",
+    title: "Adaptador HttpVerticeApiClient (Contrato v2 · 96 operações)",
+    detail:
+      "fetch nativo com credentials: 'include', header X-Organization-Id automático, Idempotency-Key em mutações críticas e If-Match em revisões otimistas.",
   },
   {
-    id: "no-erp-creds",
-    title: "Nenhuma credencial de ERP/WMS no navegador",
-    detail: "Leituras de NFe, SAP S/4HANA e WMS são massas demonstrativas locais sem tráfego externo.",
+    id: "global-error-interceptor",
+    title: "Interceptador global 401 / 403 / 409 / 422 / 5xx",
+    detail:
+      "Integrado ao QueryCache e MutationCache: redireciona 401 para /login, notifica 403, preserva conflitos 409, extrai field_errors 422 e exibe ApiErrorState em 5xx.",
   },
   {
     id: "single-service-layer",
-    title: "Camada única IVerticeApiClient sem backend paralelo",
-    detail: "Sem Supabase ou Lovable Cloud acoplados; a conexão ao futuro FastAPI requer apenas trocar o adaptador com VITE_USE_MOCK_API=false.",
+    title: "Troca limpa por ambiente sem backend paralelo",
+    detail:
+      "Com VITE_USE_MOCK_API=false e VITE_API_BASE_URL configurados, o bundle HTTP nem sequer carrega o chunk de mocks. Especificação em docs/20-CONTRATO-ENDPOINTS-FASTAPI.md.",
   },
 ];
 
@@ -231,7 +234,7 @@ export function SettingsPage() {
   const { data: snapshot, isLoading: isLoadingSnapshot } = useQuery({
     queryKey: ["prototype-snapshot", activeOrgId],
     queryFn: () => getPrototypeTools().exportPrototypeSnapshot(),
-    enabled: canManageSettings,
+    enabled: canManageSettings && isMockMode,
     placeholderData: (prev) => prev,
   });
 
@@ -436,13 +439,24 @@ export function SettingsPage() {
                   : "Conectado ao servidor FastAPI da Vértice"}
               </span>
             </div>
-            <div className="mt-2.5 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+            <div className="mt-2.5 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
               <div className="rounded-control border border-vt-border-subtle bg-vt-surface px-3 py-2">
                 <span className="block text-[11px] font-medium text-vt-muted-text">Camada de serviço</span>
                 <span className="mt-0.5 block font-mono text-xs font-semibold text-vt-graphite">
                   {isMockMode
                     ? "VITE_USE_MOCK_API=true → MockVerticeApiClient"
                     : "VITE_USE_MOCK_API=false → HttpVerticeApiClient"}
+                </span>
+              </div>
+              <div className="rounded-control border border-vt-border-subtle bg-vt-surface px-3 py-2">
+                <span className="block text-[11px] font-medium text-vt-muted-text">
+                  URL base FastAPI (VITE_API_BASE_URL)
+                </span>
+                <span
+                  data-testid="settings-api-base-url"
+                  className="mt-0.5 block truncate font-mono text-xs font-semibold text-vt-graphite"
+                >
+                  {apiBaseUrl || "(mesma origem · /api/v1)"}
                 </span>
               </div>
               <div className="rounded-control border border-vt-border-subtle bg-vt-surface px-3 py-2">
@@ -622,8 +636,16 @@ export function SettingsPage() {
                   Prontidão para integração backend (Somente leitura)
                 </h2>
                 <p className="mt-0.5 text-sm text-vt-muted-text">
-                  Mapeamento oficial das 6 rotas aprovadas da Fase 1 sobre a interface tipada{" "}
-                  <code className="font-mono text-xs text-vt-graphite">IVerticeApiClient</code>.
+                  Adaptador{" "}
+                  <code className="font-mono text-xs text-vt-graphite">HttpVerticeApiClient</code>{" "}
+                  pronto sobre o contrato v2 (
+                  <code className="font-mono text-xs text-vt-graphite">IVerticeApiClient</code> ·{" "}
+                  <code className="font-mono text-xs text-vt-graphite">/api/v1/*</code>) com mapa
+                  oficial em{" "}
+                  <code className="font-mono text-xs text-vt-graphite">
+                    docs/20-CONTRATO-ENDPOINTS-FASTAPI.md
+                  </code>
+                  .
                 </p>
               </div>
             </div>

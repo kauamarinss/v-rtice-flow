@@ -708,20 +708,36 @@ export interface FieldValidationError {
 }
 
 export type ApiErrorCode =
-  | "REVISION_CONFLICT"
+  | "UNAUTHORIZED"
+  | "FORBIDDEN"
   | "NOT_FOUND"
+  | "REVISION_CONFLICT"
   | "INVALID_STATE"
-  | "VALIDATION_FAILED";
+  | "VALIDATION_FAILED"
+  | "VALIDATION_ERROR"
+  | "RATE_LIMITED"
+  | "INTERNAL_ERROR"
+  | "SERVICE_UNAVAILABLE"
+  | "NETWORK_ERROR"
+  | "TIMEOUT_ERROR";
 
 export class VerticeApiError extends Error {
+  /** Identificador de correlação retornado pelo servidor (`X-Request-Id` / `request_id`). */
+  public readonly request_id: string | undefined;
+  /** Lista de erros por campo (contrato snake_case FastAPI; espelha `fieldErrors`). */
+  public readonly field_errors: FieldValidationError[];
+
   constructor(
     public readonly code: ApiErrorCode,
     public readonly status: number,
     message: string,
     public readonly fieldErrors: FieldValidationError[] = [],
+    requestId?: string,
   ) {
     super(message);
     this.name = "VerticeApiError";
+    this.field_errors = fieldErrors;
+    this.request_id = requestId;
   }
 }
 
