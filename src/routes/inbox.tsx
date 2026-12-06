@@ -273,6 +273,7 @@ export function OperationsPage() {
             ariaLabel="Visualização da Central de operações"
             value={mainTab}
             onChange={setMainTab}
+            mobileWrap
             options={[
               {
                 value: "queue",
@@ -324,11 +325,12 @@ export function OperationsPage() {
                   </button>
                 )}
               </div>
-              <div className="max-w-full overflow-x-auto">
+              <div className={cn("max-w-full", isMobile ? "w-full" : "overflow-x-auto")}>
                 <SegmentedControl
                   ariaLabel="Filtrar fila"
                   value={filter}
                   onChange={setFilter}
+                  mobileWrap
                   options={[
                     { value: "all", label: "Todas", badge: o.queue.length },
                     { value: "approval", label: "Aprovações por alçada", badge: counts.approval },
@@ -681,7 +683,7 @@ function QueueDataTable({
       columns={columns}
       getRowKey={(q) => q.id}
       getRowTestId={(q) => `inbox-queue-row-${q.ref_id}`}
-      getRowClassName={() => "h-14"}
+      tbodyClassName="[&_tr]:h-14"
       tableMinWidthClass="min-w-[760px]"
       testId="inbox-queue"
       ariaLabel="Fila operacional priorizada"
@@ -692,7 +694,9 @@ function QueueDataTable({
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-sm font-semibold leading-snug text-vt-graphite">{q.title}</p>
+                <p className="break-words text-sm font-semibold leading-snug text-vt-graphite">
+                  {q.title}
+                </p>
                 <p className="mt-0.5 text-xs text-vt-muted-text">
                   <span className="font-mono">{q.workflow_code}</span> ·{" "}
                   <Link

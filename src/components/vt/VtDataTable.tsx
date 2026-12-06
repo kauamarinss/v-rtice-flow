@@ -79,7 +79,7 @@ export function VtDataTable<T>({
         role="list"
         aria-label={ariaLabel}
         data-testid={testId ? `${testId}-cards` : "vt-datatable-cards"}
-        className="divide-y divide-vt-border-subtle bg-vt-surface"
+        className="flex flex-col gap-3 bg-vt-surface p-3"
       >
         {rows.map((row) => {
           const key = getRowKey(row);
@@ -94,9 +94,10 @@ export function VtDataTable<T>({
                 data-testid={rowTestId}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 className={cn(
-                  "bg-vt-surface p-4 transition-colors",
+                  "rounded-inner-card border border-vt-border-subtle bg-vt-surface p-4 shadow-vt-xs transition-colors",
                   onRowClick && "cursor-pointer hover:bg-vt-surface-subtle/70",
                   rowClass,
+                  "relative h-auto min-h-0 max-h-none",
                 )}
               >
                 {renderMobileCard(row)}
@@ -111,9 +112,10 @@ export function VtDataTable<T>({
               data-testid={rowTestId}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
               className={cn(
-                "space-y-2.5 bg-vt-surface p-4 text-xs transition-colors",
+                "space-y-2.5 rounded-inner-card border border-vt-border-subtle bg-vt-surface p-4 text-xs shadow-vt-xs transition-colors",
                 onRowClick && "cursor-pointer hover:bg-vt-surface-subtle/70",
                 rowClass,
+                "relative h-auto min-h-0 max-h-none",
               )}
             >
               {columns

@@ -189,6 +189,14 @@ describe("Etapa 22 / PROMPT-LV-22 — Conexão MCP Governada (4 Passos) & Kit M�
     const modal = await screen.findByTestId("connect-mcp-modal");
     expect(modal.className).toContain("vt-surface-opaque");
 
+    // Indicadores de etapa exibem círculo numérico + nome sem repetir "1.", "2.", "3.", "4."
+    const progress = within(modal).getByTestId("mcp-wizard-progress");
+    expect(progress).toHaveTextContent("Endpoint");
+    expect(progress).not.toHaveTextContent("1. Endpoint");
+    expect(progress).not.toHaveTextContent("2. Descoberta");
+    expect(progress).not.toHaveTextContent("3. Políticas");
+    expect(progress).not.toHaveTextContent("4. Revisão");
+
     // Passo 1: Identificação & Endpoint
     fireEvent.change(within(modal).getByTestId("mcp-label-input"), {
       target: { value: "MCP · ERP Fiscal Matriz" },
@@ -379,7 +387,24 @@ describe("Etapa 22 / PROMPT-LV-22 — Conexão MCP Governada (4 Passos) & Kit M�
     const inboxCards = await screen.findByTestId("inbox-queue-cards");
     expect(inboxCards).toBeInTheDocument();
     expect(screen.queryByTestId("inbox-queue-table")).not.toBeInTheDocument();
-    expect(within(inboxCards).getAllByRole("listitem").length).toBeGreaterThan(0);
+    // Contentor de cartões mobile em fluxo vertical normal (flex-col), sem sobreposição/posicionamento absoluto
+    expect(inboxCards.className).toContain("flex-col");
+    const inboxItems = within(inboxCards).getAllByRole("listitem");
+    expect(inboxItems.length).toBeGreaterThan(0);
+    for (const card of inboxItems) {
+      expect(card.className).toContain("relative");
+      expect(card.className).toContain("h-auto");
+      expect(card.className).not.toContain("absolute");
+      expect(card.className).not.toContain("h-14");
+    }
+
+    // Barra de filtros mobile de /inbox em flex-wrap com botões whitespace-nowrap shrink-0
+    const inboxFilterList = screen.getByRole("tablist", { name: "Filtrar fila" });
+    expect(inboxFilterList.className).toContain("flex-wrap");
+    for (const tab of within(inboxFilterList).getAllByRole("tab")) {
+      expect(tab.className).toContain("whitespace-nowrap");
+      expect(tab.className).toContain("shrink-0");
+    }
 
     inboxView.unmount();
 
@@ -387,7 +412,21 @@ describe("Etapa 22 / PROMPT-LV-22 — Conexão MCP Governada (4 Passos) & Kit M�
     const runsCards = await screen.findByTestId("runs-list-cards");
     expect(runsCards).toBeInTheDocument();
     expect(screen.queryByTestId("runs-list-table")).not.toBeInTheDocument();
-    expect(within(runsCards).getAllByRole("listitem").length).toBeGreaterThan(0);
+    expect(runsCards.className).toContain("flex-col");
+    const runsItems = within(runsCards).getAllByRole("listitem");
+    expect(runsItems.length).toBeGreaterThan(0);
+    for (const card of runsItems) {
+      expect(card.className).toContain("relative");
+      expect(card.className).toContain("h-auto");
+      expect(card.className).not.toContain("absolute");
+    }
+
+    const runsFilterList = screen.getByRole("tablist", { name: "Filtrar por status operacional" });
+    expect(runsFilterList.className).toContain("flex-wrap");
+    for (const tab of within(runsFilterList).getAllByRole("tab")) {
+      expect(tab.className).toContain("whitespace-nowrap");
+      expect(tab.className).toContain("shrink-0");
+    }
   }, 15_000);
 
   it("renders compact mobile footer (< 640px) and item cards inside BatchApprovalDrawer", async () => {

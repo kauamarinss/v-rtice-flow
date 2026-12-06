@@ -1,6 +1,7 @@
 import * as React from "react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { ChevronDown, type LucideIcon } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 
 /* OpaqueSurface — #FFFFFF 100% opaco para tabelas, formulários, KPIs, gráficos. */
@@ -155,6 +156,8 @@ export interface SegmentedControlProps<T extends string> {
   value: T;
   onChange: (next: T) => void;
   className?: string;
+  /** Em viewports < 768 px, exibe botões `whitespace-nowrap shrink-0` em `flex-wrap` evitando quebra de palavras. */
+  mobileWrap?: boolean;
 }
 
 export function SegmentedControl<T extends string>({
@@ -163,7 +166,9 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   className,
+  mobileWrap = false,
 }: SegmentedControlProps<T>) {
+  const isMobile = useIsMobile();
   const refs = React.useRef<Array<HTMLButtonElement | null>>([]);
   const activeIndex = Math.max(0, options.findIndex((o) => o.value === value));
 
@@ -180,6 +185,58 @@ export function SegmentedControl<T extends string>({
     onChange(opt.value);
     refs.current[next]?.focus();
   };
+
+  if (mobileWrap && isMobile) {
+    return (
+      <div
+        role="tablist"
+        aria-label={ariaLabel}
+        onKeyDown={onKeyDown}
+        className={cn("flex w-full flex-wrap items-center gap-1.5 select-none", className)}
+      >
+        {options.map((opt, i) => {
+          const active = i === activeIndex;
+          const Icon = opt.icon;
+          return (
+            <button
+              key={opt.value}
+              ref={(el) => {
+                refs.current[i] = el;
+              }}
+              role="tab"
+              type="button"
+              aria-selected={active}
+              aria-label={opt.ariaLabel}
+              title={opt.title ?? opt.ariaLabel ?? opt.label}
+              tabIndex={active ? 0 : -1}
+              onClick={() => onChange(opt.value)}
+              className={cn(
+                "inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control border px-3 py-1.5 text-xs leading-tight transition-colors duration-150",
+                active
+                  ? "border-vt-border bg-vt-surface font-semibold text-vt-graphite shadow-vt-xs"
+                  : "border-vt-border-subtle bg-vt-surface-hover/80 font-medium text-vt-muted-text hover:text-vt-graphite",
+              )}
+            >
+              {Icon && <Icon aria-hidden className="size-3.5 shrink-0" />}
+              <span>{opt.label}</span>
+              {opt.badge !== undefined && (
+                <span
+                  className={cn(
+                    "vt-num shrink-0 rounded-pill px-1.5 text-[11px]",
+                    active
+                      ? "bg-vt-orange-mist text-vt-orange-deep"
+                      : "bg-vt-surface text-vt-muted-text",
+                  )}
+                >
+                  {opt.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <div

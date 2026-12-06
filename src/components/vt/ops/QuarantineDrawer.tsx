@@ -312,7 +312,7 @@ export function QuarantineDrawer({
                     renderMobileCard={(row) => (
                       <div className="space-y-2">
                         <div className="flex items-start justify-between gap-2">
-                          <div>
+                          <div className="min-w-0">
                             <p className="vt-num font-mono text-xs font-semibold text-vt-graphite">
                               Linha #{row.line_number} · {row.sku}
                             </p>
@@ -324,7 +324,7 @@ export function QuarantineDrawer({
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
                           <code className="font-mono text-vt-muted-text">{row.field}:</code>
-                          <code className="rounded-sm bg-vt-danger-bg px-1.5 py-0.5 font-mono text-[11px] font-medium text-vt-danger">
+                          <code className="break-all rounded-sm bg-vt-danger-bg px-1.5 py-0.5 font-mono text-[11px] font-medium text-vt-danger">
                             {row.raw_value}
                           </code>
                         </div>

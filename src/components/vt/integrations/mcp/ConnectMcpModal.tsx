@@ -46,10 +46,10 @@ export interface ConnectMcpModalProps {
 type WizardStep = 1 | 2 | 3 | 4;
 
 const STEP_META: ReadonlyArray<{ step: WizardStep; title: string; short: string }> = [
-  { step: 1, title: "Identificação & Endpoint", short: "1. Endpoint" },
-  { step: 2, title: "Autenticação & Descoberta", short: "2. Descoberta" },
-  { step: 3, title: "Ferramentas & Políticas", short: "3. Políticas" },
-  { step: 4, title: "Revisão Final & Salvar", short: "4. Revisão" },
+  { step: 1, title: "Identificação & Endpoint", short: "Endpoint" },
+  { step: 2, title: "Autenticação & Descoberta", short: "Descoberta" },
+  { step: 3, title: "Ferramentas & Políticas", short: "Políticas" },
+  { step: 4, title: "Revisão Final & Salvar", short: "Revisão" },
 ];
 
 const ENVIRONMENT_OPTIONS: ReadonlyArray<{ value: ConnectionEnvironment; label: string }> = [

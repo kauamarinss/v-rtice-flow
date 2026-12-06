@@ -407,11 +407,12 @@ export function RunsPage() {
           </div>
 
           {/* Filtro por período (Hoje / 7 dias / 30 dias / Tudo) */}
-          <div data-testid="runs-period-filter">
+          <div data-testid="runs-period-filter" className="max-w-full">
             <SegmentedControl<RunPeriodFilter>
               ariaLabel="Filtrar execuções por período"
               value={periodFilter}
               onChange={setPeriodFilter}
+              mobileWrap
               options={[
                 { value: "today", label: "Hoje" },
                 { value: "7d", label: "7 dias" },
@@ -429,11 +430,12 @@ export function RunsPage() {
           )}
         </div>
 
-        <div className="max-w-full overflow-x-auto">
+        <div className="w-full max-w-full md:w-auto md:overflow-x-auto">
           <SegmentedControl
             ariaLabel="Filtrar por status operacional"
             value={statusFilter}
             onChange={setStatusFilter}
+            mobileWrap
             options={[
               { value: "all", label: "Todas", badge: statusCounts.all },
               { value: "waiting_action", label: "Aguardando ação", badge: statusCounts.waiting_action },
