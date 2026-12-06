@@ -373,7 +373,7 @@ export function RunDetailPage({ runId }: { runId: string }) {
       />
 
       {/* 1. Metadados cronológicos e custo/tempo em superfície 100% opaca */}
-      <OpaqueSurface data-testid="run-detail-header" className="p-5 sm:p-6">
+      <OpaqueSurface data-testid="run-detail-header" className="p-4 sm:p-6">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3.5">
             <p className="text-[11px] font-medium text-vt-muted-text">Início e término</p>
@@ -659,7 +659,7 @@ export function RunDetailPage({ runId }: { runId: string }) {
         stackGapClass="gap-4"
         left={
         /* Timeline cronológica das etapas */
-        <OpaqueSurface data-testid="run-steps-timeline" className="p-5 sm:p-6">
+        <OpaqueSurface data-testid="run-steps-timeline" className="min-w-0 p-4 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-vt-border-subtle pb-3">
             <div>
               <h2 className="font-brand text-base font-bold tracking-h3 text-vt-graphite">
@@ -800,7 +800,7 @@ export function RunDetailPage({ runId }: { runId: string }) {
         /* Inspetor de Payload & Evidência (100% Opaco #FFFFFF) */
         <OpaqueSurface
           data-testid="step-payload-inspector"
-          className="flex flex-col gap-4 p-5 sm:p-6 xl:sticky xl:top-[84px] xl:self-start"
+          className="flex min-w-0 flex-col gap-4 p-4 sm:p-6 xl:sticky xl:top-[84px] xl:self-start"
         >
           <div className="flex items-start justify-between gap-2 border-b border-vt-border-subtle pb-3">
             <div>
@@ -822,7 +822,7 @@ export function RunDetailPage({ runId }: { runId: string }) {
           ) : (
             <div className="space-y-4">
               {/* Metadados da etapa selecionada */}
-              <div className="grid grid-cols-2 gap-2.5 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3 text-xs">
+              <div className="grid grid-cols-1 gap-2.5 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3 text-xs sm:grid-cols-2">
                 <div>
                   <p className="text-[11px] text-vt-muted-text">Identificador do nó</p>
                   <p className="mt-0.5 font-mono font-semibold text-vt-graphite">

@@ -132,6 +132,7 @@ const BRAND_LUCIDE_FALLBACK: Readonly<Record<string, LucideIcon>> = {
   "api-rest": Globe,
   webhooks: Webhook,
   "openapi-custom": Code2,
+  "mcp-server": Cpu,
   "erp-wms-generico": Boxes,
   "erp-generic": Boxes,
 

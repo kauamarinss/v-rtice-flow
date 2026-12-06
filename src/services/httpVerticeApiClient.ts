@@ -20,11 +20,13 @@ import {
   type CreateAgentRequest,
   type CreateCapacityRevisionRequest,
   type CreateConnectionRequest,
+  type CreateMcpConnectionRequest,
   type CreateOrganizationRequest,
   type CreateWorkflowRequest,
   type CustomRoleEntity,
   type DecideApprovalRequest,
   type DepartmentEntity,
+  type DiscoverMcpServerRequest,
   type EnvironmentVariable,
   type EscalateApprovalRequest,
   type ExternalOp,
@@ -34,6 +36,9 @@ import {
   type InstalledTemplateResult,
   type InviteMemberRequest,
   type InviteTokenResolution,
+  type McpDomainAllowlistRule,
+  type McpServerDiscoveryResult,
+  type McpToolChangeKind,
   type MemberActivitySummary,
   type NodeTestResult,
   type NotificationItem,
@@ -70,6 +75,7 @@ import {
   type TransitionWorkflowStatusRequest,
   type UpdateAgentRequest,
   type UpdateConnectionRequest,
+  type UpdateMcpToolPoliciesRequest,
   type UpdateMemberRequest,
   type UpdateOrganizationAdminRequest,
   type UpdateOrganizationEntitlementsRequest,
@@ -77,6 +83,7 @@ import {
   type UpsertCustomHttpOperationRequest,
   type UpsertDepartmentRequest,
   type UpsertFreezeWindowRequest,
+  type UpsertMcpDomainRuleRequest,
   type UpsertRoleRequest,
   type UpsertTeamRequest,
   type UpsertVariableRequest,
@@ -922,6 +929,85 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<void>({
       method: "DELETE",
       path: `/variables/${encodeSegment(id)}`,
+      expectVoid: true,
+    });
+  }
+
+  /* ── Servidores MCP Governados (8 endpoints — Etapa 22) ────────────────── */
+
+  discoverMcpServer(req: DiscoverMcpServerRequest): Promise<McpServerDiscoveryResult> {
+    return this.request<McpServerDiscoveryResult>({
+      method: "POST",
+      path: "/mcp/discover",
+      body: req,
+    });
+  }
+
+  createMcpConnection(req: CreateMcpConnectionRequest): Promise<ConnectorConnection> {
+    return this.request<ConnectorConnection>({
+      method: "POST",
+      path: "/mcp/connections",
+      idempotencyKey: true,
+      body: req,
+    });
+  }
+
+  updateMcpToolPolicies(
+    connectionId: string,
+    req: UpdateMcpToolPoliciesRequest,
+  ): Promise<ConnectorConnection> {
+    return this.request<ConnectorConnection>({
+      method: "PUT",
+      path: `/mcp/connections/${encodeSegment(connectionId)}/policies`,
+      body: req,
+    });
+  }
+
+  approveMcpToolChange(connectionId: string, toolKey: string): Promise<ConnectorConnection> {
+    return this.request<ConnectorConnection>({
+      method: "POST",
+      path: `/mcp/connections/${encodeSegment(connectionId)}/tools/${encodeSegment(toolKey)}/approve-change`,
+      idempotencyKey: true,
+    });
+  }
+
+  checkMcpServerChanges(
+    connectionId: string,
+    simulateDrift?: McpToolChangeKind,
+  ): Promise<ConnectorConnection> {
+    return this.request<ConnectorConnection>({
+      method: "POST",
+      path: `/mcp/connections/${encodeSegment(connectionId)}/check-changes`,
+      body: simulateDrift ? { simulate_drift: simulateDrift } : {},
+    });
+  }
+
+  listMcpDomainRules(): Promise<McpDomainAllowlistRule[]> {
+    return this.request<McpDomainAllowlistRule[]>({
+      method: "GET",
+      path: "/admin/mcp-domains",
+    });
+  }
+
+  upsertMcpDomainRule(req: UpsertMcpDomainRuleRequest): Promise<McpDomainAllowlistRule> {
+    if (req.id) {
+      return this.request<McpDomainAllowlistRule>({
+        method: "PUT",
+        path: `/admin/mcp-domains/${encodeSegment(req.id)}`,
+        body: req,
+      });
+    }
+    return this.request<McpDomainAllowlistRule>({
+      method: "POST",
+      path: "/admin/mcp-domains",
+      body: req,
+    });
+  }
+
+  deleteMcpDomainRule(id: string): Promise<void> {
+    return this.request<void>({
+      method: "DELETE",
+      path: `/admin/mcp-domains/${encodeSegment(id)}`,
       expectVoid: true,
     });
   }

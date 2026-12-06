@@ -19,6 +19,7 @@ import {
 import { CapacityRevisionModal } from "@/components/vt/billing/CapacityRevisionModal";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
+import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
 import { useOptionalSession } from "@/components/vt/session";
@@ -234,6 +235,7 @@ export function BillingPage() {
 
   return (
     <div data-testid="billing-page" className="space-y-6">
+      <MobileDesktopHintBanner message="Os painéis de cotas, consumo por departamento e módulos contratados são otimizados para tela ≥ 1024 px." />
       <PageHeader
         title="Uso e cotas"
         description={

@@ -1,6 +1,7 @@
 import * as React from "react";
 
 const MOBILE_BREAKPOINT = 768;
+const COMPACT_FOOTER_BREAKPOINT = 640;
 
 export type ShellBreakpoint = "mobile" | "compact" | "desktop";
 
@@ -89,19 +90,59 @@ export function useViewportLayout(): ViewportLayout {
   };
 }
 
-export function useIsMobile() {
-  const [isMobile, setIsMobile] = React.useState<boolean | undefined>(undefined);
+function evaluateBelow(breakpoint: number): boolean {
+  if (typeof window === "undefined") return false;
+  const query = `(max-width: ${breakpoint - 1}px)`;
+  const mqMatch = readMatch(query);
+  if (mqMatch) return true;
+  return typeof window.innerWidth === "number" && window.innerWidth > 0 && window.innerWidth < breakpoint;
+}
+
+export function useIsMobile(): boolean {
+  const [isMobile, setIsMobile] = React.useState<boolean>(() =>
+    evaluateBelow(MOBILE_BREAKPOINT),
+  );
 
   React.useEffect(() => {
+    if (typeof window === "undefined") return;
     const query = `(max-width: ${MOBILE_BREAKPOINT - 1}px)`;
-    const mql = window.matchMedia(query);
+    const mql = typeof window.matchMedia === "function" ? window.matchMedia(query) : null;
     const onChange = () => {
-      setIsMobile(readMatch(query) || window.innerWidth < MOBILE_BREAKPOINT);
+      setIsMobile(evaluateBelow(MOBILE_BREAKPOINT));
     };
-    mql.addEventListener("change", onChange);
+    mql?.addEventListener("change", onChange);
+    window.addEventListener("resize", onChange);
     onChange();
-    return () => mql.removeEventListener("change", onChange);
+    return () => {
+      mql?.removeEventListener("change", onChange);
+      window.removeEventListener("resize", onChange);
+    };
   }, []);
 
-  return !!isMobile;
+  return isMobile;
+}
+
+/** Retorna `true` quando a viewport é < 640 px (rodapé enxuto nas gavetas HITL). */
+export function useIsCompactFooter(): boolean {
+  const [isCompact, setIsCompact] = React.useState<boolean>(() =>
+    evaluateBelow(COMPACT_FOOTER_BREAKPOINT),
+  );
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const query = `(max-width: ${COMPACT_FOOTER_BREAKPOINT - 1}px)`;
+    const mql = typeof window.matchMedia === "function" ? window.matchMedia(query) : null;
+    const onChange = () => {
+      setIsCompact(evaluateBelow(COMPACT_FOOTER_BREAKPOINT));
+    };
+    mql?.addEventListener("change", onChange);
+    window.addEventListener("resize", onChange);
+    onChange();
+    return () => {
+      mql?.removeEventListener("change", onChange);
+      window.removeEventListener("resize", onChange);
+    };
+  }, []);
+
+  return isCompact;
 }

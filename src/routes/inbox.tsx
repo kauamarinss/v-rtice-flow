@@ -23,6 +23,8 @@ import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
 import { useOptionalSession } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
+import { VtDataTable, type VtDataTableColumn } from "@/components/vt/VtDataTable";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { ActivityHeatmap, DepartmentDonut, Gauge, Sparkline, VolumeChart } from "@/components/vt/ops/charts";
 import { BatchApprovalDrawer } from "@/components/vt/ops/BatchApprovalDrawer";
 import { QuarantineDrawer } from "@/components/vt/ops/QuarantineDrawer";
@@ -76,16 +78,18 @@ function MetricCard({
   foot?: ReactNode;
 }) {
   return (
-    <OpaqueSurface className="col-span-12 flex flex-col gap-2 p-4 sm:p-4 md:col-span-6 xl:col-span-3">
-      <p className="text-xs font-medium text-vt-muted-text">{title}</p>
+    <OpaqueSurface className="col-span-6 flex min-w-0 flex-col gap-1.5 p-3.5 sm:gap-2 sm:p-4 xl:col-span-3">
+      <p className="text-[11px] font-medium leading-tight text-vt-muted-text sm:text-xs">{title}</p>
       <div className="flex items-end justify-between gap-2">
         <div className="min-w-0">
-          <p className="vt-num text-[26px] font-semibold leading-none text-vt-graphite xl:text-[28px]">
+          <p className="vt-num text-[22px] font-semibold leading-none text-vt-graphite sm:text-[26px] xl:text-[28px]">
             {value}
           </p>
-          {sub && <p className="vt-num mt-1 text-[11px] text-vt-muted-text">{sub}</p>}
+          {sub && <p className="vt-num mt-1 line-clamp-2 text-[11px] text-vt-muted-text">{sub}</p>}
         </div>
-        <Sparkline data={spark} />
+        <div className="hidden shrink-0 sm:block">
+          <Sparkline data={spark} />
+        </div>
       </div>
       {foot && <div className="border-t border-vt-border-subtle pt-2 text-[11px]">{foot}</div>}
     </OpaqueSurface>
@@ -110,6 +114,7 @@ function slaSortKey(item: OperationalQueueItem): number {
 export function OperationsPage() {
   const session = useOptionalSession();
   const perms = usePermissions();
+  const isMobile = useIsMobile();
   const canViewInbox = perms.can("inbox.view");
   const canViewBilling = perms.can("billing.view");
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
@@ -291,23 +296,51 @@ export function OperationsPage() {
 
         {mainTab === "queue" ? (
           <OpaqueSurface variant="table" data-testid="inbox-operational-queue" className="col-span-12">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-vt-border-subtle px-6 py-3.5">
-              <h2 className="text-base font-semibold">Fila operacional priorizada</h2>
-              <SegmentedControl
-                ariaLabel="Filtrar fila"
-                value={filter}
-                onChange={setFilter}
-                options={[
-                  { value: "all", label: "Todas", badge: o.queue.length },
-                  { value: "approval", label: "Aprovações por alçada", badge: counts.approval },
-                  { value: "quarantine", label: "Quarentena de dados", badge: counts.quarantine },
-                  {
-                    value: "reconciliation",
-                    label: "Requer reconciliação",
-                    badge: counts.reconciliation,
-                  },
-                ]}
-              />
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-vt-border-subtle px-4 py-3.5 sm:px-6">
+              <div className="flex items-center justify-between gap-2 max-sm:w-full">
+                <h2 className="text-base font-semibold">Fila operacional priorizada</h2>
+                {isMobile && sortedQueue.length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="inbox-sla-sort-btn"
+                    onClick={toggleSlaSort}
+                    aria-label="Ordenar fila por SLA"
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-pill border px-2.5 py-1 text-xs font-medium transition-colors",
+                      slaSort !== "default"
+                        ? "border-vt-orange-deep bg-vt-orange-mist/60 font-semibold text-vt-orange-deep"
+                        : "border-vt-border bg-vt-surface text-vt-muted-text",
+                    )}
+                  >
+                    <Clock aria-hidden className="size-3" />
+                    SLA
+                    {slaSort === "asc" ? (
+                      <ArrowUp aria-hidden className="size-3" />
+                    ) : slaSort === "desc" ? (
+                      <ArrowDown aria-hidden className="size-3" />
+                    ) : (
+                      <ArrowUpDown aria-hidden className="size-3" />
+                    )}
+                  </button>
+                )}
+              </div>
+              <div className="max-w-full overflow-x-auto">
+                <SegmentedControl
+                  ariaLabel="Filtrar fila"
+                  value={filter}
+                  onChange={setFilter}
+                  options={[
+                    { value: "all", label: "Todas", badge: o.queue.length },
+                    { value: "approval", label: "Aprovações por alçada", badge: counts.approval },
+                    { value: "quarantine", label: "Quarentena de dados", badge: counts.quarantine },
+                    {
+                      value: "reconciliation",
+                      label: "Requer reconciliação",
+                      badge: counts.reconciliation,
+                    },
+                  ]}
+                />
+              </div>
             </div>
             {sortedQueue.length === 0 ? (
               <EmptyState
@@ -316,54 +349,15 @@ export function OperationsPage() {
                 description="Quando uma automação pedir intervenção, ela aparece aqui."
               />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[940px] text-sm">
-                  <thead className="text-left text-xs text-vt-muted-text">
-                    <tr className="h-10">
-                      <th className="px-6 font-medium">Item</th>
-                      <th className="font-medium">Tipo</th>
-                      <th className="font-medium">Modo</th>
-                      <th className="font-medium">Status</th>
-                      <th className="font-medium">
-                        <button
-                          type="button"
-                          data-testid="inbox-sla-sort-btn"
-                          onClick={toggleSlaSort}
-                          aria-label="Ordenar fila por SLA"
-                          className={cn(
-                            "inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium transition-colors hover:bg-vt-surface-hover hover:text-vt-graphite",
-                            slaSort !== "default" && "font-semibold text-vt-orange-deep",
-                          )}
-                        >
-                          <Clock aria-hidden className="size-3.5" />
-                          SLA
-                          {slaSort === "asc" ? (
-                            <ArrowUp aria-hidden className="size-3" />
-                          ) : slaSort === "desc" ? (
-                            <ArrowDown aria-hidden className="size-3" />
-                          ) : (
-                            <ArrowUpDown aria-hidden className="size-3" />
-                          )}
-                        </button>
-                      </th>
-                      <th className="pr-4 text-right font-medium">Impacto</th>
-                      <th className="px-6 text-right font-medium">Ação</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sortedQueue.map((q) => (
-                      <QueueRow
-                        key={q.id}
-                        q={q}
-                        isPrimaryCta={q.id === firstReconciliationId}
-                        onOpenApproval={() => setActiveApprovalId(q.ref_id)}
-                        onOpenQuarantine={() => setActiveQuarantineId(q.ref_id)}
-                        onOpenReconcile={() => setActiveReconcileId(q.ref_id)}
-                      />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <QueueDataTable
+                items={sortedQueue}
+                firstReconciliationId={firstReconciliationId}
+                slaSort={slaSort}
+                onToggleSlaSort={toggleSlaSort}
+                onOpenApproval={(refId) => setActiveApprovalId(refId)}
+                onOpenQuarantine={(refId) => setActiveQuarantineId(refId)}
+                onOpenReconcile={(refId) => setActiveReconcileId(refId)}
+              />
             )}
           </OpaqueSurface>
         ) : (
@@ -488,87 +482,251 @@ function ChartTitle({
   );
 }
 
-function QueueRow({
-  q,
-  isPrimaryCta,
+function renderQueueSlaPill(q: OperationalQueueItem) {
+  if (q.due_at) {
+    return (
+      <span
+        className={cn(
+          "vt-num inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-xs font-medium",
+          q.sla_near
+            ? "bg-vt-warning-bg font-semibold text-vt-warning"
+            : "bg-vt-surface-subtle text-vt-graphite",
+        )}
+      >
+        <Clock aria-hidden className="size-3" />
+        {formatDateTime(q.due_at)}
+      </span>
+    );
+  }
+  if (q.kind === "reconciliation") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-pill bg-vt-reconciliation-bg px-2 py-0.5 text-xs font-semibold text-vt-reconciliation">
+        Imediato
+      </span>
+    );
+  }
+  return <span className="text-xs text-vt-muted-text">Sem prazo SLA</span>;
+}
+
+function renderQueueActionButton(
+  q: OperationalQueueItem,
+  isPrimaryCta: boolean,
+  handlers: {
+    onOpenApproval: (refId: string) => void;
+    onOpenQuarantine: (refId: string) => void;
+    onOpenReconcile: (refId: string) => void;
+  },
+  fullWidth = false,
+) {
+  const cls = fullWidth ? "w-full justify-center" : undefined;
+  if (q.kind === "reconciliation") {
+    return (
+      <VtButton
+        size="sm"
+        variant={isPrimaryCta ? "primary" : "secondary"}
+        className={cls}
+        onClick={() => handlers.onOpenReconcile(q.ref_id)}
+      >
+        <Scale className="size-4" />
+        Reconciliar efeito
+      </VtButton>
+    );
+  }
+  if (q.kind === "approval") {
+    return (
+      <VtButton
+        size="sm"
+        variant="secondary"
+        className={cls}
+        onClick={() => handlers.onOpenApproval(q.ref_id)}
+      >
+        <ClipboardCheck className="size-4" />
+        Revisar lote
+      </VtButton>
+    );
+  }
+  return (
+    <VtButton
+      size="sm"
+      variant="secondary"
+      className={cls}
+      onClick={() => handlers.onOpenQuarantine(q.ref_id)}
+    >
+      <ShieldAlert className="size-4" />
+      Tratar quarentena
+    </VtButton>
+  );
+}
+
+function QueueDataTable({
+  items,
+  firstReconciliationId,
+  slaSort,
+  onToggleSlaSort,
   onOpenApproval,
   onOpenQuarantine,
   onOpenReconcile,
 }: {
-  q: OperationalQueueItem;
-  isPrimaryCta: boolean;
-  onOpenApproval: () => void;
-  onOpenQuarantine: () => void;
-  onOpenReconcile: () => void;
+  items: readonly OperationalQueueItem[];
+  firstReconciliationId: string | null;
+  slaSort: SlaSortOrder;
+  onToggleSlaSort: () => void;
+  onOpenApproval: (refId: string) => void;
+  onOpenQuarantine: (refId: string) => void;
+  onOpenReconcile: (refId: string) => void;
 }) {
-  const Icon =
-    q.kind === "approval" ? ClipboardCheck : q.kind === "quarantine" ? ShieldAlert : Scale;
+  const handlers = { onOpenApproval, onOpenQuarantine, onOpenReconcile };
+
+  const columns: VtDataTableColumn<OperationalQueueItem>[] = [
+    {
+      id: "item",
+      header: "Item",
+      priority: 1,
+      headerClassName: "px-6",
+      cellClassName: "px-6 py-2.5",
+      renderCell: (q) => (
+        <>
+          <p className="font-semibold text-vt-graphite">{q.title}</p>
+          <p className="text-xs text-vt-muted-text">
+            <span className="font-mono">{q.workflow_code}</span> ·{" "}
+            <Link to="/runs/$id" params={{ id: q.run_id }} className="font-mono hover:text-vt-orange-deep">
+              {q.run_id}
+            </Link>
+          </p>
+        </>
+      ),
+    },
+    {
+      id: "kind",
+      header: "Tipo",
+      priority: 3,
+      cellClassName: "py-2.5 pr-3",
+      renderCell: (q) => {
+        const Icon =
+          q.kind === "approval" ? ClipboardCheck : q.kind === "quarantine" ? ShieldAlert : Scale;
+        return (
+          <span className="inline-flex items-center gap-1.5 text-xs">
+            <Icon className="size-3.5 text-vt-muted-text" />
+            {KIND_LABEL[q.kind]}
+          </span>
+        );
+      },
+    },
+    {
+      id: "mode",
+      header: "Modo",
+      priority: 3,
+      cellClassName: "py-2.5 pr-3",
+      renderCell: (q) => <StatusBadge kind="mode" value={q.mode} />,
+    },
+    {
+      id: "status",
+      header: "Status",
+      priority: 1,
+      cellClassName: "py-2.5 pr-3",
+      renderCell: (q) => <StatusBadge kind="run" value={q.run_status} />,
+    },
+    {
+      id: "sla",
+      header: (
+        <button
+          type="button"
+          data-testid="inbox-sla-sort-btn"
+          onClick={onToggleSlaSort}
+          aria-label="Ordenar fila por SLA"
+          className={cn(
+            "inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium transition-colors hover:bg-vt-surface-hover hover:text-vt-graphite",
+            slaSort !== "default" && "font-semibold text-vt-orange-deep",
+          )}
+        >
+          <Clock aria-hidden className="size-3.5" />
+          SLA
+          {slaSort === "asc" ? (
+            <ArrowUp aria-hidden className="size-3" />
+          ) : slaSort === "desc" ? (
+            <ArrowDown aria-hidden className="size-3" />
+          ) : (
+            <ArrowUpDown aria-hidden className="size-3" />
+          )}
+        </button>
+      ),
+      priority: 2,
+      cellClassName: "vt-num whitespace-nowrap py-2.5 pr-3 text-xs",
+      renderCell: (q) => renderQueueSlaPill(q),
+    },
+    {
+      id: "impact",
+      header: "Impacto",
+      priority: 1,
+      align: "right",
+      headerClassName: "pr-4",
+      cellClassName: "vt-num py-2.5 pr-4 text-right font-semibold",
+      renderCell: (q) => formatDecimalBRL(q.amount_decimal),
+    },
+    {
+      id: "action",
+      header: "Ação",
+      priority: 1,
+      stickyAction: true,
+      align: "right",
+      headerClassName: "px-6",
+      cellClassName: "whitespace-nowrap px-6 py-2.5 text-right [&_button]:whitespace-nowrap",
+      renderCell: (q) => renderQueueActionButton(q, q.id === firstReconciliationId, handlers),
+    },
+  ];
+
   return (
-    <tr
-      data-testid={`inbox-queue-row-${q.ref_id}`}
-      className="h-14 border-t border-vt-border-subtle bg-vt-surface transition-colors hover:bg-vt-surface-subtle/60"
-    >
-      <td className="px-6 py-2.5">
-        <p className="font-semibold text-vt-graphite">{q.title}</p>
-        <p className="text-xs text-vt-muted-text">
-          <span className="font-mono">{q.workflow_code}</span> ·{" "}
-          <Link to="/runs/$id" params={{ id: q.run_id }} className="font-mono hover:text-vt-orange-deep">
-            {q.run_id}
-          </Link>
-        </p>
-      </td>
-      <td>
-        <span className="inline-flex items-center gap-1.5 text-xs">
-          <Icon className="size-3.5 text-vt-muted-text" />
-          {KIND_LABEL[q.kind]}
-        </span>
-      </td>
-      <td>
-        <StatusBadge kind="mode" value={q.mode} />
-      </td>
-      <td>
-        <StatusBadge kind="run" value={q.run_status} />
-      </td>
-      <td className="vt-num whitespace-nowrap pr-3 text-xs">
-        {q.due_at ? (
-          <span
-            className={cn(
-              "inline-flex items-center gap-1 rounded-pill px-2 py-0.5 font-medium",
-              q.sla_near
-                ? "bg-vt-warning-bg font-semibold text-vt-warning"
-                : "bg-vt-surface-subtle text-vt-graphite",
-            )}
-          >
-            <Clock aria-hidden className="size-3" />
-            {formatDateTime(q.due_at)}
-          </span>
-        ) : q.kind === "reconciliation" ? (
-          <span className="inline-flex items-center gap-1 rounded-pill bg-vt-reconciliation-bg px-2 py-0.5 font-semibold text-vt-reconciliation">
-            Imediato
-          </span>
-        ) : (
-          <span className="text-vt-muted-text">Sem prazo SLA</span>
-        )}
-      </td>
-      <td className="vt-num pr-4 text-right font-semibold">{formatDecimalBRL(q.amount_decimal)}</td>
-      <td className="whitespace-nowrap px-6 text-right [&_button]:whitespace-nowrap">
-        {q.kind === "reconciliation" ? (
-          <VtButton size="sm" variant={isPrimaryCta ? "primary" : "secondary"} onClick={onOpenReconcile}>
-            <Scale className="size-4" />
-            Reconciliar efeito
-          </VtButton>
-        ) : q.kind === "approval" ? (
-          <VtButton size="sm" variant="secondary" onClick={onOpenApproval}>
-            <ClipboardCheck className="size-4" />
-            Revisar lote
-          </VtButton>
-        ) : (
-          <VtButton size="sm" variant="secondary" onClick={onOpenQuarantine}>
-            <ShieldAlert className="size-4" />
-            Tratar quarentena
-          </VtButton>
-        )}
-      </td>
-    </tr>
+    <VtDataTable
+      rows={items}
+      columns={columns}
+      getRowKey={(q) => q.id}
+      getRowTestId={(q) => `inbox-queue-row-${q.ref_id}`}
+      getRowClassName={() => "h-14"}
+      tableMinWidthClass="min-w-[760px]"
+      testId="inbox-queue"
+      ariaLabel="Fila operacional priorizada"
+      renderMobileCard={(q) => {
+        const Icon =
+          q.kind === "approval" ? ClipboardCheck : q.kind === "quarantine" ? ShieldAlert : Scale;
+        return (
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold leading-snug text-vt-graphite">{q.title}</p>
+                <p className="mt-0.5 text-xs text-vt-muted-text">
+                  <span className="font-mono">{q.workflow_code}</span> ·{" "}
+                  <Link
+                    to="/runs/$id"
+                    params={{ id: q.run_id }}
+                    className="font-mono hover:text-vt-orange-deep"
+                  >
+                    {q.run_id}
+                  </Link>
+                </p>
+              </div>
+              <span className="vt-num shrink-0 text-sm font-bold text-vt-graphite">
+                {formatDecimalBRL(q.amount_decimal)}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <StatusBadge kind="run" value={q.run_status} />
+              <StatusBadge kind="mode" value={q.mode} />
+              <span className="inline-flex items-center gap-1 rounded-pill bg-vt-surface-subtle px-2 py-0.5 text-[11px] font-medium text-vt-muted-text">
+                <Icon aria-hidden className="size-3" />
+                {KIND_LABEL[q.kind]}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-vt-muted-text">Prazo SLA</span>
+              {renderQueueSlaPill(q)}
+            </div>
+
+            {renderQueueActionButton(q, q.id === firstReconciliationId, handlers, true)}
+          </div>
+        );
+      }}
+    />
   );
 }

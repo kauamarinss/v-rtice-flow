@@ -6,9 +6,17 @@ import type {
   ConnectorCapabilityFieldType,
   ConnectorCapabilityOutputField,
   ConnectorCategory,
+  McpAuthMethod,
+  McpDataClassification,
+  McpInputRequiredBehavior,
+  McpToolPermissionMode,
+  McpToolSuspensionScope,
+  McpTransportKind,
   VerticeSchema,
   VerticeSchemaProperty,
 } from "@/types/verticeApi";
+
+export const MCP_CONNECTOR_SLUG = "mcp-server";
 
 export const CONNECTOR_CATEGORY_ORDER: readonly ConnectorCategory[] = [
   "google_workspace",
@@ -20,6 +28,7 @@ export const CONNECTOR_CATEGORY_ORDER: readonly ConnectorCategory[] = [
   "data",
   "marketing_ecommerce",
   "generic_api",
+  "mcp_servers",
 ];
 
 export const CONNECTOR_CATEGORY_LABELS: Record<ConnectorCategory, string> = {
@@ -32,6 +41,7 @@ export const CONNECTOR_CATEGORY_LABELS: Record<ConnectorCategory, string> = {
   data: "Dados",
   marketing_ecommerce: "Marketing e e-commerce",
   generic_api: "Integrações genéricas",
+  mcp_servers: "Servidores MCP",
 };
 
 export const CONNECTOR_AVAILABILITY_LABELS: Record<ConnectorAvailability, string> = {
@@ -46,6 +56,41 @@ export const CONNECTOR_AUTH_TYPE_LABELS: Record<ConnectorAuthType, string> = {
   basic: "Usuário e senha (Basic)",
   webhook_secret: "Webhook + segredo",
   custom_http: "HTTP / OpenAPI personalizado",
+  mcp: "MCP (OAuth 2.1 / Cabeçalho / Cofre)",
+};
+
+export const MCP_TRANSPORT_LABELS: Record<McpTransportKind, string> = {
+  streamable_http: "Streamable HTTP (HTTPS)",
+  on_prem_gateway_planned: "Gateway On-Premise (em breve)",
+};
+
+export const MCP_AUTH_METHOD_LABELS: Record<McpAuthMethod, string> = {
+  oauth_2_1: "OAuth 2.1 (PKCE)",
+  static_header: "Cabeçalho estático (Bearer / API Key)",
+  secret_ref: "Segredo do cofre (/variables)",
+};
+
+export const MCP_DATA_CLASSIFICATION_LABELS: Record<McpDataClassification, string> = {
+  public_operational: "Operacional não sensível",
+  internal_business: "Corporativo interno",
+  fiscal_pii_restricted: "Restrito · Dados fiscais / PII",
+};
+
+export const MCP_INPUT_REQUIRED_LABELS: Record<McpInputRequiredBehavior, string> = {
+  create_human_pending: "Criar pendência humana",
+  fail_step: "Falhar etapa",
+};
+
+export const MCP_PERMISSION_MODE_LABELS: Record<McpToolPermissionMode, string> = {
+  read_only: "Somente leitura",
+  propose_with_approval: "Propor com aprovação",
+  execute_governed: "Executar governado",
+};
+
+export const MCP_SUSPENSION_SCOPE_LABELS: Record<McpToolSuspensionScope, string> = {
+  none: "Ativa",
+  agents_only: "Suspensa para Agentes de IA",
+  flows_and_agents: "Suspensa para Fluxos e Agentes",
 };
 
 export const CONNECTION_STATUS_LABELS: Record<ConnectionStatus, string> = {
@@ -68,6 +113,7 @@ export const CUSTOM_CONNECTOR_SLUGS: readonly string[] = [
   "custom-rest-api",
   "webhooks",
   "openapi-custom",
+  "mcp-server",
 ];
 
 export function isConnectionActive(status: ConnectionStatus): boolean {

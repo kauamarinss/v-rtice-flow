@@ -14,7 +14,8 @@ export type ConnectorCategory =
   | "erp_business"
   | "data"
   | "marketing_ecommerce"
-  | "generic_api";
+  | "generic_api"
+  | "mcp_servers";
 
 export type ConnectorAvailability = "available" | "beta_preview" | "planned";
 
@@ -23,7 +24,8 @@ export type ConnectorAuthType =
   | "api_key"
   | "basic"
   | "webhook_secret"
-  | "custom_http";
+  | "custom_http"
+  | "mcp";
 
 export type ConnectorCapabilityFieldType =
   | "string"
@@ -111,6 +113,8 @@ export interface ConnectorCapability {
   /** Metadados opcionais para operações nomeadas em `custom-rest-api`. */
   http_method?: CustomHttpMethod;
   http_path?: string;
+  /** Política governada vinculada quando `source === "mcp"`. */
+  mcp_policy?: McpToolPolicy;
   sample_output_fields: ConnectorCapabilityOutputField[];
 }
 
@@ -180,6 +184,8 @@ export interface ConnectorConnection {
   usage_workflow_ids: string[];
   /** IDs de agentes da organização que vinculam ferramentas nesta conexão (derivado dinamicamente). */
   usage_agent_ids?: string[];
+  /** Metadados e políticas de governança quando `connector_slug === "mcp-server"`. */
+  mcp_metadata?: McpServerMetadata | null;
 }
 
 export interface ConnectionUsageLog {
@@ -292,4 +298,141 @@ export interface UpsertVariableRequest {
   is_secret: boolean;
   environment: VariableEnvironment;
   description: string;
+}
+
+/* ── Servidores MCP Governados (Etapa 22 / PROMPT-LV-22) ─────────────────── */
+
+export type McpTransportKind = "streamable_http" | "on_prem_gateway_planned";
+
+export type McpAuthMethod = "oauth_2_1" | "static_header" | "secret_ref";
+
+export type McpDataClassification =
+  | "public_operational"
+  | "internal_business"
+  | "fiscal_pii_restricted";
+
+export type McpInputRequiredBehavior = "create_human_pending" | "fail_step";
+
+export type McpToolPermissionMode =
+  | "read_only"
+  | "propose_with_approval"
+  | "execute_governed";
+
+export type McpToolSuspensionScope = "none" | "agents_only" | "flows_and_agents";
+
+export type McpToolChangeKind = "description_changed" | "schema_changed";
+
+export interface McpToolSchemaChange {
+  tool_key: string;
+  tool_label: string;
+  kind: McpToolChangeKind;
+  detected_at: string;
+  previous_schema_hash: string;
+  next_schema_hash: string;
+  previous_description: string;
+  next_description: string;
+  previous_input_schema: VerticeSchema;
+  next_input_schema: VerticeSchema;
+  suspension_scope: McpToolSuspensionScope;
+  reason: string;
+}
+
+export interface McpToolPolicy {
+  tool_key: string;
+  enabled: boolean;
+  /** Perfil de risco confirmado pelo administrador (fail-closed para escrita). */
+  confirmed_risk_profile: CapabilityRiskProfile;
+  /** Exigido como `true` para habilitar qualquer ferramenta com `writes_external` ou `destructive`. */
+  risk_confirmed_by_admin: boolean;
+  permission_mode: McpToolPermissionMode;
+  on_input_required: McpInputRequiredBehavior;
+  /** Teto inteiro de chamadas permitidas por execução (zero float). */
+  max_calls_per_run: number;
+  approved_schema_hash: string;
+  approved_description_hash: string;
+  suspension_scope: McpToolSuspensionScope;
+  pending_change?: McpToolSchemaChange | null;
+}
+
+export interface McpServerMetadata {
+  endpoint_url: string;
+  transport: McpTransportKind;
+  auth_method: McpAuthMethod;
+  server_name: string;
+  server_version: string;
+  protocol_version: string;
+  resources_count: number;
+  data_classification: McpDataClassification;
+  allows_fiscal_pii: boolean;
+  discovered_at: string;
+  tool_policies: Record<string, McpToolPolicy>;
+}
+
+export interface DiscoverMcpServerRequest {
+  endpoint_url: string;
+  transport: McpTransportKind;
+  auth_method: McpAuthMethod;
+  auth_header_name?: string;
+  auth_token?: string;
+  secret_ref?: string;
+  allows_fiscal_pii?: boolean;
+}
+
+export interface McpDiscoveredTool {
+  key: string;
+  label: string;
+  description: string;
+  input_schema: VerticeSchema;
+  output_schema: VerticeSchema;
+  server_risk_hint: CapabilityRiskProfile;
+  schema_hash: string;
+  description_hash: string;
+  sample_output_fields: ConnectorCapabilityOutputField[];
+}
+
+export interface McpServerDiscoveryResult {
+  server_name: string;
+  server_version: string;
+  protocol_version: string;
+  detected_auth_method: McpAuthMethod;
+  resources_count: number;
+  tools: McpDiscoveredTool[];
+  discovered_at: string;
+  simulated: boolean;
+  notice: string;
+}
+
+export interface CreateMcpConnectionRequest {
+  account_label: string;
+  environment: ConnectionEnvironment;
+  endpoint_url: string;
+  transport: McpTransportKind;
+  auth_method: McpAuthMethod;
+  auth_header_name?: string;
+  auth_token?: string;
+  secret_ref?: string;
+  data_classification: McpDataClassification;
+  allows_fiscal_pii: boolean;
+  discovery: McpServerDiscoveryResult;
+  tool_policies: McpToolPolicy[];
+}
+
+export interface UpdateMcpToolPoliciesRequest {
+  tool_policies: McpToolPolicy[];
+}
+
+export interface McpDomainAllowlistRule {
+  id: string;
+  domain_pattern: string;
+  status: "allowed" | "blocked";
+  note: string;
+  updated_at: string;
+  updated_by: string;
+}
+
+export interface UpsertMcpDomainRuleRequest {
+  id?: string;
+  domain_pattern: string;
+  status: "allowed" | "blocked";
+  note: string;
 }

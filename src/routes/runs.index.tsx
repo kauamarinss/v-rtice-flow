@@ -34,6 +34,7 @@ import {
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { CursorPaginationBar } from "@/components/vt/PaginationBar";
+import { VtDataTable, type VtDataTableColumn } from "@/components/vt/VtDataTable";
 import { usePermissions } from "@/components/vt/permissions";
 import { useOptionalSession } from "@/components/vt/session";
 import { formatDateTime, formatDecimalBRL, formatDurationMs, formatTenths } from "@/lib/format";
@@ -210,7 +211,7 @@ export function RunsPage() {
       {/* Resumo compacto em 4 cards 100% opacos (#FFFFFF, .vt-num, zero float) */}
       <section
         aria-label="Resumo operacional das execuções"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
       >
         <OpaqueSurface data-testid="runs-kpi-total" className="flex flex-col justify-between gap-2.5 p-5">
           <div className="flex items-center justify-between gap-2">
@@ -466,35 +467,7 @@ export function RunsPage() {
             }
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] table-fixed text-sm">
-              <colgroup>
-                <col />
-                <col />
-                <col className="w-[172px]" />
-                <col className="w-[116px]" />
-                <col className="w-[120px]" />
-                <col />
-                <col className="w-[126px]" />
-              </colgroup>
-              <thead className="bg-vt-surface-subtle text-left text-[11px] uppercase tracking-caps text-vt-muted-text">
-                <tr>
-                  <th className="py-3 pl-4 pr-2.5 font-semibold">Execução</th>
-                  <th className="px-2.5 py-3 font-semibold">Automação & Versão</th>
-                  <th className="px-2 py-3 font-semibold">Status</th>
-                  <th className="px-2 py-3 font-semibold">Modo</th>
-                  <th className="whitespace-nowrap px-2 py-3 font-semibold">Início / Duração</th>
-                  <th className="px-2.5 py-3 text-right font-semibold">Impacto / Pendência</th>
-                  <th className="py-3 pl-2 pr-4 text-right font-semibold">Ação</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-vt-border-subtle bg-vt-surface">
-                {filteredRuns.map((run) => (
-                  <RunRow key={run.id} run={run} onInspect={() => inspectRun(run.id)} />
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <RunsDataTable runs={filteredRuns} onInspect={inspectRun} />
         )}
         <CursorPaginationBar
           testId="runs-pagination-bar"
@@ -575,109 +548,230 @@ function ModeMenuItem({
   );
 }
 
-function RunRow({ run, onInspect }: { run: RunSummary; onInspect: () => void }) {
-  return (
-    <tr
-      data-testid={`run-row-${run.id}`}
-      onClick={onInspect}
-      className="cursor-pointer bg-vt-surface transition-colors hover:bg-vt-surface-subtle/75"
-    >
-      <td className="py-3.5 pl-4 pr-2.5 align-top">
-        <Link
-          to="/runs/$id"
-          params={{ id: run.id }}
-          onClick={(ev) => ev.stopPropagation()}
-          className="block truncate font-mono text-xs font-semibold text-vt-graphite hover:text-vt-orange-deep"
-        >
-          {run.id}
-        </Link>
-        <p className="mt-0.5 truncate text-xs text-vt-muted-text" title={run.reference}>
-          {run.reference}
-        </p>
-      </td>
-
-      <td className="px-2.5 py-3.5 align-top">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="shrink-0 font-mono text-xs font-semibold text-vt-graphite">
-            {run.workflow_code}
-          </span>
-          {run.workflow_version && (
-            <span
-              title={run.workflow_version}
-              className="vt-num min-w-0 truncate rounded-pill border border-vt-border-subtle bg-vt-surface-subtle px-1.5 py-0.5 font-mono text-[10px] font-semibold text-vt-muted-text"
-            >
-              {run.workflow_version}
-            </span>
-          )}
-        </div>
-        <p className="mt-0.5 truncate text-xs text-vt-muted-text" title={run.workflow_name}>
-          {run.workflow_name}
-        </p>
-      </td>
-
-      <td className="px-2 py-3.5 align-top">
-        <StatusBadge kind="run" value={run.status} className="px-2 text-[11px]" />
-      </td>
-
-      <td className="px-2 py-3.5 align-top">
-        <StatusBadge kind="mode" value={run.mode} className="px-2 text-[11px]" />
-      </td>
-
-      <td className="vt-num px-2 py-3.5 align-top">
-        <p className="whitespace-nowrap text-xs font-medium text-vt-graphite">
-          {formatDateTime(run.started_at)}
-        </p>
-        <p className="mt-0.5 truncate text-xs text-vt-muted-text">
-          {formatDurationMs(run.duration_ms, run.finished_at ? "—" : "Em curso")}
-        </p>
-      </td>
-
-      <td className="px-2.5 py-3.5 text-right align-top">
-        <p className="vt-num whitespace-nowrap text-[13px] font-semibold text-vt-graphite">
-          {formatDecimalBRL(run.amount_decimal)}
-        </p>
-        {run.pending_summary ? (
-          <p
-            title={run.pending_summary}
-            className={cn(
-              "mt-0.5 flex min-w-0 items-center justify-end gap-1 text-xs font-semibold",
-              run.has_uncertain_external_op
-                ? "text-vt-reconciliation"
-                : run.has_pending_approval
-                  ? "text-vt-warning"
-                  : "text-vt-warning",
-            )}
+function RunsDataTable({
+  runs,
+  onInspect,
+}: {
+  runs: readonly RunSummary[];
+  onInspect: (runId: string) => void;
+}) {
+  const columns: VtDataTableColumn<RunSummary>[] = [
+    {
+      id: "run",
+      header: "Execução",
+      priority: 1,
+      headerClassName: "py-3 pl-4 pr-2.5 font-semibold",
+      cellClassName: "py-3.5 pl-4 pr-2.5 align-top",
+      renderCell: (run) => (
+        <>
+          <Link
+            to="/runs/$id"
+            params={{ id: run.id }}
+            onClick={(ev) => ev.stopPropagation()}
+            className="block truncate font-mono text-xs font-semibold text-vt-graphite hover:text-vt-orange-deep"
           >
-            {run.has_uncertain_external_op ? (
-              <Scale aria-hidden className="size-3 shrink-0" />
-            ) : run.has_pending_approval ? (
-              <ClipboardCheck aria-hidden className="size-3 shrink-0" />
-            ) : (
-              <ShieldAlert aria-hidden className="size-3 shrink-0" />
+            {run.id}
+          </Link>
+          <p className="mt-0.5 truncate text-xs text-vt-muted-text" title={run.reference}>
+            {run.reference}
+          </p>
+        </>
+      ),
+    },
+    {
+      id: "workflow",
+      header: "Automação & Versão",
+      priority: 2,
+      headerClassName: "px-2.5 py-3 font-semibold",
+      cellClassName: "px-2.5 py-3.5 align-top",
+      renderCell: (run) => (
+        <>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="shrink-0 font-mono text-xs font-semibold text-vt-graphite">
+              {run.workflow_code}
+            </span>
+            {run.workflow_version && (
+              <span
+                title={run.workflow_version}
+                className="vt-num min-w-0 truncate rounded-pill border border-vt-border-subtle bg-vt-surface-subtle px-1.5 py-0.5 font-mono text-[10px] font-semibold text-vt-muted-text"
+              >
+                {run.workflow_version}
+              </span>
             )}
-            <span className="truncate">{run.pending_summary}</span>
+          </div>
+          <p className="mt-0.5 truncate text-xs text-vt-muted-text" title={run.workflow_name}>
+            {run.workflow_name}
           </p>
-        ) : (
-          <p className="mt-0.5 truncate text-xs text-vt-muted-text" title="Sem pendências abertas">
-            Sem pendências abertas
+        </>
+      ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      priority: 1,
+      headerClassName: "px-2 py-3 font-semibold",
+      cellClassName: "px-2 py-3.5 align-top",
+      renderCell: (run) => <StatusBadge kind="run" value={run.status} className="px-2 text-[11px]" />,
+    },
+    {
+      id: "mode",
+      header: "Modo",
+      priority: 3,
+      headerClassName: "px-2 py-3 font-semibold",
+      cellClassName: "px-2 py-3.5 align-top",
+      renderCell: (run) => <StatusBadge kind="mode" value={run.mode} className="px-2 text-[11px]" />,
+    },
+    {
+      id: "started",
+      header: "Início / Duração",
+      priority: 3,
+      headerClassName: "whitespace-nowrap px-2 py-3 font-semibold",
+      cellClassName: "vt-num px-2 py-3.5 align-top",
+      renderCell: (run) => (
+        <>
+          <p className="whitespace-nowrap text-xs font-medium text-vt-graphite">
+            {formatDateTime(run.started_at)}
           </p>
-        )}
-      </td>
-
-      <td className="whitespace-nowrap py-3.5 pl-2 pr-4 text-right align-top">
+          <p className="mt-0.5 truncate text-xs text-vt-muted-text">
+            {formatDurationMs(run.duration_ms, run.finished_at ? "—" : "Em curso")}
+          </p>
+        </>
+      ),
+    },
+    {
+      id: "impact",
+      header: "Impacto / Pendência",
+      priority: 1,
+      align: "right",
+      headerClassName: "px-2.5 py-3 font-semibold",
+      cellClassName: "px-2.5 py-3.5 text-right align-top",
+      renderCell: (run) => (
+        <>
+          <p className="vt-num whitespace-nowrap text-[13px] font-semibold text-vt-graphite">
+            {formatDecimalBRL(run.amount_decimal)}
+          </p>
+          {run.pending_summary ? (
+            <p
+              title={run.pending_summary}
+              className={cn(
+                "mt-0.5 flex min-w-0 items-center justify-end gap-1 text-xs font-semibold",
+                run.has_uncertain_external_op ? "text-vt-reconciliation" : "text-vt-warning",
+              )}
+            >
+              {run.has_uncertain_external_op ? (
+                <Scale aria-hidden className="size-3 shrink-0" />
+              ) : run.has_pending_approval ? (
+                <ClipboardCheck aria-hidden className="size-3 shrink-0" />
+              ) : (
+                <ShieldAlert aria-hidden className="size-3 shrink-0" />
+              )}
+              <span className="truncate">{run.pending_summary}</span>
+            </p>
+          ) : (
+            <p className="mt-0.5 truncate text-xs text-vt-muted-text" title="Sem pendências abertas">
+              Sem pendências abertas
+            </p>
+          )}
+        </>
+      ),
+    },
+    {
+      id: "action",
+      header: "Ação",
+      priority: 1,
+      stickyAction: true,
+      align: "right",
+      headerClassName: "py-3 pl-2 pr-4 font-semibold",
+      cellClassName: "whitespace-nowrap py-3.5 pl-2 pr-4 text-right align-top",
+      renderCell: (run) => (
         <VtButton
           size="sm"
           variant="secondary"
           className="gap-1 px-2.5 text-xs"
           onClick={(ev) => {
             ev.stopPropagation();
-            onInspect();
+            onInspect(run.id);
           }}
         >
           Inspecionar
           <ArrowUpRight aria-hidden className="size-3.5 shrink-0" />
         </VtButton>
-      </td>
-    </tr>
+      ),
+    },
+  ];
+
+  return (
+    <VtDataTable
+      rows={runs}
+      columns={columns}
+      getRowKey={(run) => run.id}
+      getRowTestId={(run) => `run-row-${run.id}`}
+      onRowClick={(run) => onInspect(run.id)}
+      tableMinWidthClass="min-w-[740px]"
+      theadClassName="bg-vt-surface-subtle text-[11px] uppercase tracking-caps"
+      testId="runs-list"
+      ariaLabel="Lista de execuções"
+      renderMobileCard={(run) => (
+        <div className="space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Link
+                  to="/runs/$id"
+                  params={{ id: run.id }}
+                  onClick={(ev) => ev.stopPropagation()}
+                  className="font-mono text-xs font-bold text-vt-graphite hover:text-vt-orange-deep"
+                >
+                  {run.id}
+                </Link>
+                <span className="font-mono text-[11px] font-semibold text-vt-muted-text">
+                  {run.workflow_code}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs font-medium text-vt-graphite">{run.workflow_name}</p>
+              <p className="mt-0.5 truncate text-[11px] text-vt-muted-text">{run.reference}</p>
+            </div>
+            <span className="vt-num shrink-0 text-sm font-bold text-vt-graphite">
+              {formatDecimalBRL(run.amount_decimal)}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <StatusBadge kind="run" value={run.status} className="px-2 text-[11px]" />
+            <StatusBadge kind="mode" value={run.mode} className="px-2 text-[11px]" />
+          </div>
+
+          <div className="vt-num flex flex-wrap items-center justify-between gap-2 text-[11px] text-vt-muted-text">
+            <span>
+              {formatDateTime(run.started_at)} ·{" "}
+              {formatDurationMs(run.duration_ms, run.finished_at ? "—" : "Em curso")}
+            </span>
+            {run.pending_summary && (
+              <span
+                className={cn(
+                  "font-semibold",
+                  run.has_uncertain_external_op ? "text-vt-reconciliation" : "text-vt-warning",
+                )}
+              >
+                {run.pending_summary}
+              </span>
+            )}
+          </div>
+
+          <VtButton
+            size="sm"
+            variant="secondary"
+            className="w-full justify-center gap-1 text-xs"
+            onClick={(ev) => {
+              ev.stopPropagation();
+              onInspect(run.id);
+            }}
+          >
+            Inspecionar execução
+            <ArrowUpRight aria-hidden className="size-3.5 shrink-0" />
+          </VtButton>
+        </div>
+      )}
+    />
   );
 }

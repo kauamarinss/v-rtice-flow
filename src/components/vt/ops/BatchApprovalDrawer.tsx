@@ -9,6 +9,7 @@ import {
   Eye,
   FlaskConical,
   Lock,
+  MoreHorizontal,
   Send,
   Server,
   ShieldAlert,
@@ -17,8 +18,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/vt/StatusBadge";
-import { VtButton } from "@/components/vt/surfaces";
+import { GlassPopover, VtButton } from "@/components/vt/surfaces";
+import { VtDataTable, type VtDataTableColumn } from "@/components/vt/VtDataTable";
 import { usePermissions } from "@/components/vt/permissions";
+import { useIsCompactFooter } from "@/hooks/use-mobile";
 import { GroundedEvidenceBox } from "./GroundedEvidenceBox";
 import {
   calculateBatchTotalsCents,
@@ -33,7 +36,7 @@ import {
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
-import type { Approval, DecideApprovalRequest } from "@/types/verticeApi";
+import type { Approval, ApprovalBatchItem, DecideApprovalRequest } from "@/types/verticeApi";
 
 const nf = new Intl.NumberFormat("pt-BR");
 
@@ -52,7 +55,9 @@ export function BatchApprovalDrawer({
 }: BatchApprovalDrawerProps) {
   const qc = useQueryClient();
   const perms = usePermissions();
+  const isCompactFooter = useIsCompactFooter();
   const justificationRef = useRef<HTMLTextAreaElement | null>(null);
+  const [moreActionsOpen, setMoreActionsOpen] = useState(false);
 
   const { data: approval, isLoading, error } = useQuery({
     queryKey: ["approval", approvalId],
@@ -267,7 +272,7 @@ export function BatchApprovalDrawer({
           ) : (
             <>
               {/* Cabeçalho 100% opaco */}
-              <div className="border-b border-vt-border-subtle bg-vt-surface px-6 py-5">
+              <div className="border-b border-vt-border-subtle bg-vt-surface px-4 py-4 sm:px-6 sm:py-5">
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0 flex-1">
                     <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -387,7 +392,7 @@ export function BatchApprovalDrawer({
               </div>
 
               {/* Corpo rolável 100% opaco (#FFFFFF) */}
-              <div className="flex-1 space-y-5 overflow-y-auto bg-vt-surface px-6 py-5">
+              <div className="flex-1 space-y-5 overflow-y-auto bg-vt-surface px-4 py-4 sm:px-6 sm:py-5">
                 {approval.mode === "shadow" && (
                   <div className="flex items-start gap-2.5 rounded-inner-card border border-dashed border-vt-info bg-vt-info-bg px-4 py-3 text-xs text-vt-info">
                     <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
@@ -464,63 +469,83 @@ export function BatchApprovalDrawer({
                 )}
 
                 <div className="overflow-hidden rounded-inner-card border border-vt-border-subtle bg-vt-surface">
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[760px] text-sm">
-                      <thead className="bg-vt-surface-subtle text-left text-xs text-vt-muted-text">
-                        <tr className="h-10 border-b border-vt-border-subtle">
-                          <th className="w-11 px-4 font-medium">Sel.</th>
-                          <th className="px-3 font-medium">Item / SKU</th>
-                          <th className="px-3 text-right font-medium">Sugerido (teto +20%)</th>
-                          <th className="w-40 px-3 text-right font-medium">Qtd. aprovada</th>
-                          <th className="px-3 text-right font-medium">Preço unit.</th>
-                          <th className="px-3 text-right font-medium">Subtotal</th>
-                          <th className="px-4 text-right font-medium">Evidência</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-vt-border-subtle bg-vt-surface">
-                        {approval.items.map((item) => {
-                          const checked = selectedIds.has(item.id);
-                          const rawQty = qtyInputs[item.id] ?? String(item.suggested_qty);
-                          const canonicalQty = normalizeDecimalQuantityInput(rawQty);
-                          const rowErr = rowErrors.get(item.id);
-                          const lineCents =
-                            checked && canonicalQty !== null
-                              ? calculateItemLineCents(canonicalQty, item.unit_price_cents)
-                              : 0;
-                          const isEvidenceOpen = evidenceItemId === item.id;
-                          const maxQty = maxAllowanceQty(item.suggested_qty);
-
-                          return (
-                            <tr
-                              key={item.id}
-                              className={cn(
-                                "transition-colors",
-                                !checked && "bg-vt-surface-subtle/60 text-vt-muted-text",
-                                rowErr && "bg-vt-danger-bg/40",
-                              )}
-                            >
-                              <td className="px-4 py-3 align-top">
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={(ev) => handleToggleItem(item.id, ev.target.checked)}
-                                  aria-label={`Selecionar item ${item.sku}`}
-                                  className="mt-1 size-4 cursor-pointer rounded border-vt-border-control accent-vt-orange-deep"
-                                />
-                              </td>
-                              <td className="px-3 py-3 align-top">
-                                <p className="font-mono text-xs font-semibold text-vt-graphite">{item.sku}</p>
-                                <p className="text-xs text-vt-muted-text">{item.description}</p>
-                              </td>
-                              <td className="vt-num px-3 py-3 text-right align-top">
-                                <p className="font-medium text-vt-graphite">
-                                  {nf.format(item.suggested_qty)} {item.unit}
-                                </p>
-                                <p className="text-[11px] text-vt-muted-text">
-                                  máx. {nf.format(maxQty)} {item.unit}
-                                </p>
-                              </td>
-                              <td className="px-3 py-3 text-right align-top">
+                  <VtDataTable<ApprovalBatchItem>
+                    rows={approval.items}
+                    getRowKey={(item) => item.id}
+                    getRowClassName={(item) =>
+                      cn(
+                        !selectedIds.has(item.id) && "bg-vt-surface-subtle/60 text-vt-muted-text",
+                        rowErrors.has(item.id) && "bg-vt-danger-bg/40",
+                      )
+                    }
+                    tableMinWidthClass="min-w-[740px]"
+                    theadClassName="bg-vt-surface-subtle"
+                    testId="batch-approval-items"
+                    ariaLabel="Itens do lote para aprovação"
+                    columns={
+                      [
+                        {
+                          id: "sel",
+                          header: "Sel.",
+                          priority: 1,
+                          headerClassName: "w-11 px-4",
+                          cellClassName: "px-4 py-3 align-top",
+                          renderCell: (item) => (
+                            <input
+                              type="checkbox"
+                              checked={selectedIds.has(item.id)}
+                              onChange={(ev) => handleToggleItem(item.id, ev.target.checked)}
+                              aria-label={`Selecionar item ${item.sku}`}
+                              className="mt-1 size-4 cursor-pointer rounded border-vt-border-control accent-vt-orange-deep"
+                            />
+                          ),
+                        },
+                        {
+                          id: "sku",
+                          header: "Item / SKU",
+                          priority: 1,
+                          headerClassName: "px-3",
+                          cellClassName: "px-3 py-3 align-top",
+                          renderCell: (item) => (
+                            <>
+                              <p className="font-mono text-xs font-semibold text-vt-graphite">
+                                {item.sku}
+                              </p>
+                              <p className="text-xs text-vt-muted-text">{item.description}</p>
+                            </>
+                          ),
+                        },
+                        {
+                          id: "suggested",
+                          header: "Sugerido (teto +20%)",
+                          priority: 3,
+                          align: "right",
+                          headerClassName: "px-3",
+                          cellClassName: "vt-num px-3 py-3 text-right align-top",
+                          renderCell: (item) => (
+                            <>
+                              <p className="font-medium text-vt-graphite">
+                                {nf.format(item.suggested_qty)} {item.unit}
+                              </p>
+                              <p className="text-[11px] text-vt-muted-text">
+                                máx. {nf.format(maxAllowanceQty(item.suggested_qty))} {item.unit}
+                              </p>
+                            </>
+                          ),
+                        },
+                        {
+                          id: "qty",
+                          header: "Qtd. aprovada",
+                          priority: 1,
+                          align: "right",
+                          headerClassName: "w-40 px-3",
+                          cellClassName: "px-3 py-3 text-right align-top",
+                          renderCell: (item) => {
+                            const checked = selectedIds.has(item.id);
+                            const rawQty = qtyInputs[item.id] ?? String(item.suggested_qty);
+                            const rowErr = rowErrors.get(item.id);
+                            return (
+                              <>
                                 <div className="inline-flex items-center gap-1.5">
                                   <input
                                     type="text"
@@ -543,30 +568,139 @@ export function BatchApprovalDrawer({
                                     {rowErr}
                                   </p>
                                 )}
-                              </td>
-                              <td className="vt-num px-3 py-3 text-right align-top text-xs text-vt-muted-text">
-                                {formatCentsBRL(item.unit_price_cents)}
-                              </td>
-                              <td className="vt-num px-3 py-3 text-right align-top font-semibold text-vt-graphite">
-                                {formatCentsBRL(lineCents)}
-                              </td>
-                              <td className="px-4 py-3 text-right align-top">
-                                <VtButton
-                                  size="sm"
-                                  variant={isEvidenceOpen ? "secondary" : "ghost"}
-                                  aria-expanded={isEvidenceOpen}
-                                  onClick={() => setEvidenceItemId(isEvidenceOpen ? null : item.id)}
-                                >
-                                  <Eye className="size-3.5" />
-                                  Ver evidência
-                                </VtButton>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                              </>
+                            );
+                          },
+                        },
+                        {
+                          id: "unit_price",
+                          header: "Preço unit.",
+                          priority: 3,
+                          align: "right",
+                          headerClassName: "px-3",
+                          cellClassName:
+                            "vt-num px-3 py-3 text-right align-top text-xs text-vt-muted-text",
+                          renderCell: (item) => formatCentsBRL(item.unit_price_cents),
+                        },
+                        {
+                          id: "subtotal",
+                          header: "Subtotal",
+                          priority: 1,
+                          align: "right",
+                          headerClassName: "px-3",
+                          cellClassName:
+                            "vt-num px-3 py-3 text-right align-top font-semibold text-vt-graphite",
+                          renderCell: (item) => {
+                            const checked = selectedIds.has(item.id);
+                            const rawQty = qtyInputs[item.id] ?? String(item.suggested_qty);
+                            const canonicalQty = normalizeDecimalQuantityInput(rawQty);
+                            const lineCents =
+                              checked && canonicalQty !== null
+                                ? calculateItemLineCents(canonicalQty, item.unit_price_cents)
+                                : 0;
+                            return formatCentsBRL(lineCents);
+                          },
+                        },
+                        {
+                          id: "evidence",
+                          header: "Evidência",
+                          priority: 1,
+                          stickyAction: true,
+                          align: "right",
+                          headerClassName: "px-4",
+                          cellClassName: "px-4 py-3 text-right align-top",
+                          renderCell: (item) => {
+                            const isEvidenceOpen = evidenceItemId === item.id;
+                            return (
+                              <VtButton
+                                size="sm"
+                                variant={isEvidenceOpen ? "secondary" : "ghost"}
+                                aria-expanded={isEvidenceOpen}
+                                onClick={() => setEvidenceItemId(isEvidenceOpen ? null : item.id)}
+                              >
+                                <Eye className="size-3.5" />
+                                Ver evidência
+                              </VtButton>
+                            );
+                          },
+                        },
+                      ] satisfies VtDataTableColumn<ApprovalBatchItem>[]
+                    }
+                    renderMobileCard={(item) => {
+                      const checked = selectedIds.has(item.id);
+                      const rawQty = qtyInputs[item.id] ?? String(item.suggested_qty);
+                      const canonicalQty = normalizeDecimalQuantityInput(rawQty);
+                      const rowErr = rowErrors.get(item.id);
+                      const lineCents =
+                        checked && canonicalQty !== null
+                          ? calculateItemLineCents(canonicalQty, item.unit_price_cents)
+                          : 0;
+                      const isEvidenceOpen = evidenceItemId === item.id;
+                      const maxQty = maxAllowanceQty(item.suggested_qty);
+
+                      return (
+                        <div className="space-y-3">
+                          <div className="flex items-start gap-2.5">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(ev) => handleToggleItem(item.id, ev.target.checked)}
+                              aria-label={`Selecionar item ${item.sku}`}
+                              className="mt-1 size-4 shrink-0 cursor-pointer rounded border-vt-border-control accent-vt-orange-deep"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="font-mono text-xs font-semibold text-vt-graphite">
+                                {item.sku}
+                              </p>
+                              <p className="text-xs text-vt-muted-text">{item.description}</p>
+                            </div>
+                            <span className="vt-num shrink-0 text-sm font-bold text-vt-graphite">
+                              {formatCentsBRL(lineCents)}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="vt-num text-vt-muted-text">
+                              Sugerido: {nf.format(item.suggested_qty)} {item.unit} (máx.{" "}
+                              {nf.format(maxQty)}) · Unit. {formatCentsBRL(item.unit_price_cents)}
+                            </span>
+                            <div className="inline-flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                disabled={!checked}
+                                value={checked ? rawQty : "0"}
+                                aria-label={`Quantidade aprovada de ${item.sku}`}
+                                aria-invalid={Boolean(rowErr)}
+                                onChange={(ev) => handleQtyChange(item.id, ev.target.value)}
+                                className={cn(
+                                  "vt-num h-9 w-24 rounded-[10px] border bg-vt-surface px-2.5 text-right text-sm font-semibold text-vt-graphite",
+                                  rowErr ? "border-vt-danger" : "border-vt-border-control",
+                                  !checked && "bg-vt-disabled-bg text-vt-disabled-text",
+                                )}
+                              />
+                              <span className="text-xs text-vt-muted-text">{item.unit}</span>
+                            </div>
+                          </div>
+
+                          {rowErr && (
+                            <p className="text-[11px] font-medium text-vt-danger">{rowErr}</p>
+                          )}
+
+                          <VtButton
+                            size="sm"
+                            variant={isEvidenceOpen ? "secondary" : "ghost"}
+                            aria-expanded={isEvidenceOpen}
+                            className="w-full justify-center"
+                            onClick={() => setEvidenceItemId(isEvidenceOpen ? null : item.id)}
+                          >
+                            <Eye className="size-3.5" />
+                            {isEvidenceOpen ? "Ocultar evidência" : "Ver evidência"}
+                          </VtButton>
+                        </div>
+                      );
+                    }}
+                  />
                 </div>
 
                 {evidenceItem && (
@@ -618,27 +752,68 @@ export function BatchApprovalDrawer({
                 </div>
               </div>
 
-              {/* Rodapé 100% opaco com no máximo 1 CTA primário dominante */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-vt-border-subtle bg-vt-surface px-6 py-4">
-                <VtButton variant="ghost" onClick={() => onOpenChange(false)} disabled={decideMutation.isPending}>
-                  Cancelar
-                </VtButton>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <VtButton
-                    variant="secondary"
-                    className="text-vt-danger"
-                    disabled={
-                      decideMutation.isPending ||
-                      approval.status !== "pending" ||
-                      !canDecideApprovals
+              {/* Rodapé 100% opaco: compacto (< 640px) com 1 CTA principal + Mais ações; completo (>= 640px) */}
+              {isCompactFooter ? (
+                <div
+                  data-testid="batch-approval-mobile-footer"
+                  className="flex items-center gap-2 border-t border-vt-border-subtle bg-vt-surface px-4 py-3"
+                >
+                  <GlassPopover
+                    open={moreActionsOpen}
+                    onOpenChange={setMoreActionsOpen}
+                    align="start"
+                    ariaLabel="Mais ações da revisão de lote"
+                    className="w-[220px]"
+                    trigger={
+                      <VtButton
+                        variant="secondary"
+                        size="sm"
+                        data-testid="batch-approval-more-actions-btn"
+                        aria-label="Mais ações"
+                      >
+                        <MoreHorizontal aria-hidden className="size-4" />
+                        Mais ações
+                      </VtButton>
                     }
-                    onClick={() => handleSubmit("rejected")}
                   >
-                    <XCircle className="size-4" />
-                    Rejeitar lote
-                  </VtButton>
+                    <div role="menu" aria-label="Ações secundárias" className="flex flex-col gap-0.5">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="batch-approval-mobile-reject-item"
+                        disabled={
+                          decideMutation.isPending ||
+                          approval.status !== "pending" ||
+                          !canDecideApprovals
+                        }
+                        onClick={() => {
+                          setMoreActionsOpen(false);
+                          handleSubmit("rejected");
+                        }}
+                        className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-xs font-semibold text-vt-danger hover:bg-vt-danger-bg/60 disabled:opacity-50"
+                      >
+                        <XCircle aria-hidden className="size-4" />
+                        Rejeitar lote
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={decideMutation.isPending}
+                        onClick={() => {
+                          setMoreActionsOpen(false);
+                          onOpenChange(false);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-xs font-medium text-vt-graphite hover:bg-vt-surface-hover"
+                      >
+                        <X aria-hidden className="size-4" />
+                        Cancelar
+                      </button>
+                    </div>
+                  </GlassPopover>
+
                   <VtButton
                     variant="primary"
+                    className="flex-1 justify-center"
                     disabled={
                       decideMutation.isPending ||
                       approval.status !== "pending" ||
@@ -652,7 +827,42 @@ export function BatchApprovalDrawer({
                     Confirmar aprovação
                   </VtButton>
                 </div>
-              </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-vt-border-subtle bg-vt-surface px-6 py-4">
+                  <VtButton variant="ghost" onClick={() => onOpenChange(false)} disabled={decideMutation.isPending}>
+                    Cancelar
+                  </VtButton>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <VtButton
+                      variant="secondary"
+                      className="text-vt-danger"
+                      disabled={
+                        decideMutation.isPending ||
+                        approval.status !== "pending" ||
+                        !canDecideApprovals
+                      }
+                      onClick={() => handleSubmit("rejected")}
+                    >
+                      <XCircle className="size-4" />
+                      Rejeitar lote
+                    </VtButton>
+                    <VtButton
+                      variant="primary"
+                      disabled={
+                        decideMutation.isPending ||
+                        approval.status !== "pending" ||
+                        hasCeilingBlock ||
+                        hasRbacApprovalBlock ||
+                        noItemsSelected
+                      }
+                      onClick={() => handleSubmit("approved")}
+                    >
+                      <Check className="size-4" />
+                      Confirmar aprovação
+                    </VtButton>
+                  </div>
+                </div>
+              )}
             </>
           )}
         </Dialog.Content>

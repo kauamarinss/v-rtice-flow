@@ -17,6 +17,7 @@ import type {
   EnvironmentVariable,
   ExternalOp,
   FreezeWindowEntity,
+  McpDomainAllowlistRule,
   OrgSecuritySettings,
   OrganizationMember,
   OrganizationSummary,
@@ -62,6 +63,8 @@ export interface MockStore {
   read_notification_ids_by_org: Record<string, string[]>;
   /** Sobrescritas globais de disponibilidade de conectores gerenciadas pelo Fundador & CEO · Vértice (LV-15). */
   connector_availability_overrides: Record<string, ConnectorAvailability>;
+  /** Regras globais de domínios MCP permitidos/bloqueados pelo Fundador & CEO · Vértice (LV-22). */
+  mcp_domain_rules: McpDomainAllowlistRule[];
   /** Fila demonstrativa global de chamados cross-tenant (LV-15). */
   support_tickets: SupportTicket[];
   /** Trilha de ações administrativas realizadas no Painel Executivo Vértice (LV-15). */
@@ -348,6 +351,10 @@ function normalizeStoreLegacyValues(store: MockStore): { store: MockStore; chang
     store.capacity_revision_requests = [];
     changed = true;
   }
+  if (!Array.isArray(store.mcp_domain_rules)) {
+    store.mcp_domain_rules = [];
+    changed = true;
+  }
 
   for (const org of store.organizations) {
     if (!org || typeof org !== "object") continue;
@@ -396,6 +403,7 @@ export class MockStoreRepository {
             typeof parsed.read_notification_ids_by_org !== "object" ||
             !parsed.connector_availability_overrides ||
             typeof parsed.connector_availability_overrides !== "object" ||
+            !Array.isArray(parsed.mcp_domain_rules) ||
             !Array.isArray(parsed.support_tickets) ||
             !Array.isArray(parsed.admin_audit_logs);
 
@@ -447,6 +455,9 @@ export class MockStoreRepository {
                 typeof parsed.connector_availability_overrides === "object"
                   ? parsed.connector_availability_overrides
                   : {},
+              mcp_domain_rules: Array.isArray(parsed.mcp_domain_rules)
+                ? parsed.mcp_domain_rules
+                : fresh.mcp_domain_rules,
               support_tickets: Array.isArray(parsed.support_tickets)
                 ? parsed.support_tickets
                 : fresh.support_tickets,

@@ -615,6 +615,24 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     ],
   },
   {
+    subtype: "action_mcp_tool",
+    category: "action",
+    kind: "action",
+    label: "Ferramenta MCP",
+    shortDescription:
+      "Invoca ferramenta descoberta em Servidor MCP governado com validação por schema_hash e política fail-closed.",
+    icon: Cpu,
+    connectorSlug: "mcp-server",
+    defaultConfig: {
+      connector: "Selecionar Servidor MCP em /integrations/mcp-server",
+      failure_mode: "escalate",
+    },
+    defaultOutputSchema: [
+      { key: "mcp_status", label: "Status MCP", type: "string", example: "ok" },
+      { key: "result_json", label: "Resultado da ferramenta", type: "object", example: '{"ok":true}' },
+    ],
+  },
+  {
     subtype: "action_http",
     category: "action",
     kind: "action",

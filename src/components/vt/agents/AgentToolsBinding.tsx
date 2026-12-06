@@ -20,7 +20,12 @@ import {
   AGENT_TOOL_PERMISSION_LABELS,
   AGENT_TOOL_PERMISSION_ORDER,
 } from "@/lib/ai";
-import { getConnectorIcon } from "@/lib/integrations";
+import {
+  MCP_CONNECTOR_SLUG,
+  MCP_PERMISSION_MODE_LABELS,
+  MCP_SUSPENSION_SCOPE_LABELS,
+  getConnectorIcon,
+} from "@/lib/integrations";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
 import type {
@@ -28,6 +33,7 @@ import type {
   AgentRoleKind,
   AgentToolBinding,
   AgentToolPermissionMode,
+  ConnectorCapability,
   ConnectorConnection,
   ConnectorDefinition,
 } from "@/types/verticeApi";
@@ -99,13 +105,57 @@ export function AgentToolsBinding({
     enabled: Boolean(selectedConnId),
   });
 
-  const availableCapabilities = useMemo(
-    () =>
+  // Carrega capacidades dinâmicas (MCP / REST nomeadas) das conexões já vinculadas ao agente
+  const boundConnectionIds = useMemo(
+    () => Array.from(new Set(toolBindings.map((b) => b.connection_id))).sort(),
+    [toolBindings],
+  );
+  const { data: boundCapsByConn = {} } = useQuery({
+    queryKey: ["agent-bound-connection-capabilities", boundConnectionIds.join(",")],
+    queryFn: async (): Promise<Record<string, ConnectorCapability[]>> => {
+      const api = getApiClient();
+      const entries = await Promise.all(
+        boundConnectionIds.map(async (cid) => {
+          try {
+            const caps = await api.listConnectionCapabilities(cid);
+            return [cid, caps] as const;
+          } catch {
+            return [cid, [] as ConnectorCapability[]] as const;
+          }
+        }),
+      );
+      return Object.fromEntries(entries);
+    },
+    enabled: boundConnectionIds.length > 0,
+  });
+
+  const isSelectedConnMcp = selectedConnection?.connector_slug === MCP_CONNECTOR_SLUG;
+
+  const availableCapabilities = useMemo(() => {
+    const raw =
       connectionCapabilities && connectionCapabilities.length > 0
         ? connectionCapabilities
-        : (selectedConnectorDef?.capabilities ?? []),
-    [connectionCapabilities, selectedConnectorDef],
+        : (selectedConnectorDef?.capabilities ?? []);
+    if (!isSelectedConnMcp) return raw;
+    // Respeita a política MCP aprovada: exibe somente ferramentas habilitadas e não suspensas para agentes
+    return raw.filter((cap) => {
+      const pol =
+        cap.mcp_policy ?? selectedConnection?.mcp_metadata?.tool_policies?.[cap.key];
+      if (!pol) return true;
+      return pol.enabled && pol.suspension_scope === "none";
+    });
+  }, [connectionCapabilities, selectedConnectorDef, isSelectedConnMcp, selectedConnection]);
+
+  const selectedCapabilityObj = useMemo(
+    () => availableCapabilities.find((cap) => cap.key === selectedCapKey) ?? null,
+    [availableCapabilities, selectedCapKey],
   );
+
+  const selectedMcpPolicy =
+    selectedCapabilityObj?.mcp_policy ??
+    (selectedCapabilityObj
+      ? selectedConnection?.mcp_metadata?.tool_policies?.[selectedCapabilityObj.key]
+      : undefined);
 
   useEffect(() => {
     if (availableCapabilities.length === 0) {
@@ -116,6 +166,12 @@ export function AgentToolsBinding({
       setSelectedCapKey(availableCapabilities[0]?.key ?? "");
     }
   }, [availableCapabilities, selectedCapKey]);
+
+  // Ajusta permissão selecionada quando a política MCP da ferramenta for mais restritiva
+  useEffect(() => {
+    if (!selectedMcpPolicy) return;
+    setSelectedPermission(selectedMcpPolicy.permission_mode);
+  }, [selectedMcpPolicy?.tool_key, selectedMcpPolicy?.permission_mode]);
 
   const alreadyBound = useMemo(
     () =>
@@ -283,11 +339,19 @@ export function AgentToolsBinding({
                   }
                   className="mt-1 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-xs text-vt-graphite"
                 >
-                  {AGENT_TOOL_PERMISSION_ORDER.map((perm) => (
-                    <option key={perm} value={perm}>
-                      {AGENT_TOOL_PERMISSION_LABELS[perm]}
-                    </option>
-                  ))}
+                  {AGENT_TOOL_PERMISSION_ORDER.map((perm) => {
+                    const forbiddenByMcp =
+                      Boolean(selectedMcpPolicy) &&
+                      ((selectedMcpPolicy!.permission_mode === "read_only" &&
+                        perm !== "read_only") ||
+                        (selectedMcpPolicy!.permission_mode === "propose_with_approval" &&
+                          perm === "execute_governed"));
+                    return (
+                      <option key={perm} value={perm} disabled={forbiddenByMcp}>
+                        {AGENT_TOOL_PERMISSION_LABELS[perm]}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
             </div>
@@ -330,7 +394,16 @@ export function AgentToolsBinding({
             {toolBindings.map((binding) => {
               const conn = connectionById.get(binding.connection_id);
               const def = connectorBySlug.get(binding.connector_slug);
-              const cap = def?.capabilities.find((c) => c.key === binding.capability_key);
+              const dynamicCaps = boundCapsByConn[binding.connection_id] ?? [];
+              const cap =
+                dynamicCaps.find((c) => c.key === binding.capability_key) ??
+                def?.capabilities.find((c) => c.key === binding.capability_key);
+              const isMcp =
+                binding.connector_slug === MCP_CONNECTOR_SLUG || cap?.source === "mcp";
+              const mcpPolicy =
+                conn?.mcp_metadata?.tool_policies?.[binding.capability_key] ?? cap?.mcp_policy;
+              const isSuspendedForAgents =
+                Boolean(mcpPolicy) && mcpPolicy!.suspension_scope !== "none";
               const Icon = getConnectorIcon(def?.icon_key ?? "plug");
 
               return (
@@ -355,10 +428,23 @@ export function AgentToolsBinding({
                         <span className="rounded-md border border-vt-border-subtle bg-vt-surface-subtle px-1.5 py-0.5 font-mono text-[11px] text-vt-muted-text">
                           {binding.capability_key}
                         </span>
+                        {isMcp && (
+                          <span className="rounded-pill bg-vt-orange-mist px-2 py-0.5 text-[10px] font-semibold text-vt-orange-deep">
+                            MCP
+                          </span>
+                        )}
+                        {isSuspendedForAgents && mcpPolicy && (
+                          <span className="rounded-pill bg-vt-danger-bg px-2 py-0.5 text-[10px] font-semibold text-vt-danger">
+                            {MCP_SUSPENSION_SCOPE_LABELS[mcpPolicy.suspension_scope]}
+                          </span>
+                        )}
                       </div>
                       <p className="mt-0.5 text-xs text-vt-muted-text">
                         {def?.name ?? binding.connector_slug} ·{" "}
                         {conn?.account_label ?? binding.connection_id}
+                        {mcpPolicy
+                          ? ` · política MCP: ${MCP_PERMISSION_MODE_LABELS[mcpPolicy.permission_mode]} · ${mcpPolicy.approved_schema_hash}`
+                          : ""}
                       </p>
                     </div>
                   </div>

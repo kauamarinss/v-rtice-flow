@@ -28,10 +28,23 @@ import {
 } from "@/lib/integrationsDomain";
 import { CEO_DEMO_NAME } from "@/lib/tenant";
 import { CONNECTOR_CATALOG } from "./connectorsCatalog";
+import { buildSeedMcpConnectionAndCapabilities } from "./mcp";
 import { paginateItems } from "./pagination";
 import { computeSchemaHash } from "./schemaHelpers";
 import { clone, getActiveOrgId, type MockStore } from "./store";
 import { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID } from "./tenants";
+
+export {
+  approveMcpToolChangeOp,
+  buildSeedMcpDomainRules,
+  checkMcpServerChangesOp,
+  createMcpConnectionOp,
+  deleteMcpDomainRuleOp,
+  discoverMcpServerOp,
+  listMcpDomainRulesOp,
+  updateMcpToolPoliciesOp,
+  upsertMcpDomainRuleOp,
+} from "./mcp";
 
 function maskSecretValue(raw: string): string {
   const trimmed = raw.trim();
@@ -95,7 +108,9 @@ function buildConfigSummaryAndPreview(
 export function buildSeedConnections(): {
   connections: ConnectorConnection[];
   usageLogs: ConnectionUsageLog[];
+  connectionCapabilities: Record<string, ConnectorCapability[]>;
 } {
+  const seededMcp = buildSeedMcpConnectionAndCapabilities();
   const connections: ConnectorConnection[] = [
     /* ── Grupo Atlas Varejo ────────────────────────────────────────────────── */
     {
@@ -205,6 +220,7 @@ export function buildSeedConnections(): {
       created_at: "2026-10-05T11:30:00Z",
       usage_workflow_ids: ["wf_auto_03"],
     },
+    seededMcp.connection,
 
     /* ── Contabilidade Prisma Ltda. ────────────────────────────────────────── */
     {
@@ -502,7 +518,13 @@ export function buildSeedConnections(): {
     },
   ];
 
-  return { connections, usageLogs };
+  return {
+    connections,
+    usageLogs,
+    connectionCapabilities: {
+      [seededMcp.connection.id]: seededMcp.capabilities,
+    },
+  };
 }
 
 const VALID_CONNECTOR_AVAILABILITIES = new Set<ConnectorAvailability>([
@@ -1051,7 +1073,8 @@ export function listConnectionCapabilitiesOp(
     merged.set(cap.key, cap);
   }
   for (const cap of customCaps) {
-    merged.set(cap.key, cap);
+    const policy = existing.mcp_metadata?.tool_policies?.[cap.key];
+    merged.set(cap.key, policy ? { ...cap, mcp_policy: clone(policy) } : cap);
   }
   return clone([...merged.values()]);
 }

@@ -85,14 +85,31 @@ import type {
   ConnectorConnection,
   ConnectorDefinition,
   CreateConnectionRequest,
+  CreateMcpConnectionRequest,
   CustomHttpMethod,
   CustomHttpOperationInputField,
+  DiscoverMcpServerRequest,
   EnvironmentVariable,
+  McpAuthMethod,
+  McpDataClassification,
+  McpDiscoveredTool,
+  McpDomainAllowlistRule,
+  McpInputRequiredBehavior,
+  McpServerDiscoveryResult,
+  McpServerMetadata,
+  McpToolChangeKind,
+  McpToolPermissionMode,
+  McpToolPolicy,
+  McpToolSchemaChange,
+  McpToolSuspensionScope,
+  McpTransportKind,
   OAuthInitiationResult,
   TestConnectionRequest,
   TriggerDeliveryMode,
   UpdateConnectionRequest,
+  UpdateMcpToolPoliciesRequest,
   UpsertCustomHttpOperationRequest,
+  UpsertMcpDomainRuleRequest,
   UpsertVariableRequest,
   VariableEnvironment,
   VerticeSchema,
@@ -183,6 +200,7 @@ export type {
   CreateAgentRequest,
   CreateCapacityRevisionRequest,
   CreateConnectionRequest,
+  CreateMcpConnectionRequest,
   CreateOrganizationRequest,
   CustomHttpMethod,
   CustomHttpOperationInputField,
@@ -190,6 +208,7 @@ export type {
   DepartmentColorHint,
   DepartmentEntity,
   DepartmentUsageBreakdown,
+  DiscoverMcpServerRequest,
   EnabledPlatformModule,
   EnvironmentVariable,
   FreezeWindowEntity,
@@ -199,6 +218,19 @@ export type {
   InviteTokenResolution,
   InviteTokenStatus,
   InvoiceDemoRecord,
+  McpAuthMethod,
+  McpDataClassification,
+  McpDiscoveredTool,
+  McpDomainAllowlistRule,
+  McpInputRequiredBehavior,
+  McpServerDiscoveryResult,
+  McpServerMetadata,
+  McpToolChangeKind,
+  McpToolPermissionMode,
+  McpToolPolicy,
+  McpToolSchemaChange,
+  McpToolSuspensionScope,
+  McpTransportKind,
   MemberActivityEvent,
   MemberActivityEventKind,
   MemberActivitySummary,
@@ -240,6 +272,7 @@ export type {
   TriggerDeliveryMode,
   UpdateAgentRequest,
   UpdateConnectionRequest,
+  UpdateMcpToolPoliciesRequest,
   UpdateMemberRequest,
   UpdateOrganizationAdminRequest,
   UpdateOrganizationEntitlementsRequest,
@@ -247,6 +280,7 @@ export type {
   UpsertCustomHttpOperationRequest,
   UpsertDepartmentRequest,
   UpsertFreezeWindowRequest,
+  UpsertMcpDomainRuleRequest,
   UpsertRoleRequest,
   UpsertTeamRequest,
   UpsertVariableRequest,
@@ -967,6 +1001,22 @@ export interface IVerticeApiClient {
   listVariables(env?: VariableEnvironment): Promise<EnvironmentVariable[]>;
   upsertVariable(req: UpsertVariableRequest): Promise<EnvironmentVariable>;
   deleteVariable(id: string): Promise<void>;
+
+  /* ── Servidores MCP Governados (Etapa 22) ──────────────────────────────── */
+  discoverMcpServer(req: DiscoverMcpServerRequest): Promise<McpServerDiscoveryResult>;
+  createMcpConnection(req: CreateMcpConnectionRequest): Promise<ConnectorConnection>;
+  updateMcpToolPolicies(
+    connectionId: string,
+    req: UpdateMcpToolPoliciesRequest,
+  ): Promise<ConnectorConnection>;
+  approveMcpToolChange(connectionId: string, toolKey: string): Promise<ConnectorConnection>;
+  checkMcpServerChanges(
+    connectionId: string,
+    simulateDrift?: McpToolChangeKind,
+  ): Promise<ConnectorConnection>;
+  listMcpDomainRules(): Promise<McpDomainAllowlistRule[]>;
+  upsertMcpDomainRule(req: UpsertMcpDomainRuleRequest): Promise<McpDomainAllowlistRule>;
+  deleteMcpDomainRule(id: string): Promise<void>;
 
   /* ── Provedores de IA (BYOK) & Agentes ─────────────────────────────────── */
   listAiProviders(): Promise<AiProviderConfig[]>;

@@ -18,11 +18,13 @@ import type {
   CreateAgentRequest,
   CreateCapacityRevisionRequest,
   CreateConnectionRequest,
+  CreateMcpConnectionRequest,
   CreateOrganizationRequest,
   CreateWorkflowRequest,
   CustomRoleEntity,
   DecideApprovalRequest,
   DepartmentEntity,
+  DiscoverMcpServerRequest,
   EnvironmentVariable,
   EscalateApprovalRequest,
   ExternalOp,
@@ -32,6 +34,9 @@ import type {
   InstalledTemplateResult,
   InviteMemberRequest,
   InviteTokenResolution,
+  McpDomainAllowlistRule,
+  McpServerDiscoveryResult,
+  McpToolChangeKind,
   MemberActivitySummary,
   NodeTestResult,
   NotificationItem,
@@ -70,6 +75,7 @@ import type {
   TransitionWorkflowStatusRequest,
   UpdateAgentRequest,
   UpdateConnectionRequest,
+  UpdateMcpToolPoliciesRequest,
   UpdateMemberRequest,
   UpdateOrganizationAdminRequest,
   UpdateOrganizationEntitlementsRequest,
@@ -77,6 +83,7 @@ import type {
   UpsertCustomHttpOperationRequest,
   UpsertDepartmentRequest,
   UpsertFreezeWindowRequest,
+  UpsertMcpDomainRuleRequest,
   UpsertRoleRequest,
   UpsertTeamRequest,
   UpsertVariableRequest,
@@ -144,22 +151,30 @@ import {
   startRunOp,
 } from "./mock/runs";
 import {
+  approveMcpToolChangeOp,
+  checkMcpServerChangesOp,
   createConnectionOp,
+  createMcpConnectionOp,
+  deleteMcpDomainRuleOp,
   deleteVariableOp,
   disconnectConnectionOp,
+  discoverMcpServerOp,
   getConnectorOp,
   initiateConnectionOAuthOp,
   listConnectionCapabilitiesOp,
   listConnectionUsageOp,
   listConnectionsOp,
   listConnectorsOp,
+  listMcpDomainRulesOp,
   listVariablesOp,
   reauthorizeConnectionOp,
   refreshConnectionCapabilitiesOp,
   testConnectionOp,
   updateConnectionOp,
   updateGlobalConnectorAvailabilityOp,
+  updateMcpToolPoliciesOp,
   upsertCustomHttpOperationOp,
+  upsertMcpDomainRuleOp,
   upsertVariableOp,
 } from "./mock/integrations";
 import {
@@ -652,6 +667,71 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     await this.tick();
     const store = this.repo.load();
     deleteVariableOp(store, id);
+    this.repo.save(store);
+  }
+
+  /* ── Servidores MCP Governados (Etapa 22) ──────────────────────────────── */
+
+  async discoverMcpServer(req: DiscoverMcpServerRequest): Promise<McpServerDiscoveryResult> {
+    await this.tick();
+    return discoverMcpServerOp(this.repo.load(), req);
+  }
+
+  async createMcpConnection(req: CreateMcpConnectionRequest): Promise<ConnectorConnection> {
+    await this.tick();
+    const store = this.repo.load();
+    const created = createMcpConnectionOp(store, req);
+    this.repo.save(store);
+    return created;
+  }
+
+  async updateMcpToolPolicies(
+    connectionId: string,
+    req: UpdateMcpToolPoliciesRequest,
+  ): Promise<ConnectorConnection> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = updateMcpToolPoliciesOp(store, connectionId, req);
+    this.repo.save(store);
+    return updated;
+  }
+
+  async approveMcpToolChange(connectionId: string, toolKey: string): Promise<ConnectorConnection> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = approveMcpToolChangeOp(store, connectionId, toolKey);
+    this.repo.save(store);
+    return updated;
+  }
+
+  async checkMcpServerChanges(
+    connectionId: string,
+    simulateDrift?: McpToolChangeKind,
+  ): Promise<ConnectorConnection> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = checkMcpServerChangesOp(store, connectionId, simulateDrift);
+    this.repo.save(store);
+    return updated;
+  }
+
+  async listMcpDomainRules(): Promise<McpDomainAllowlistRule[]> {
+    await this.tick();
+    return listMcpDomainRulesOp(this.repo.load());
+  }
+
+  async upsertMcpDomainRule(req: UpsertMcpDomainRuleRequest): Promise<McpDomainAllowlistRule> {
+    await this.tick();
+    const store = this.repo.load();
+    const saved = upsertMcpDomainRuleOp(store, req);
+    this.repo.save(store);
+    return saved;
+  }
+
+  async deleteMcpDomainRule(id: string): Promise<void> {
+    await this.tick();
+    const store = this.repo.load();
+    deleteMcpDomainRuleOp(store, id);
     this.repo.save(store);
   }
 

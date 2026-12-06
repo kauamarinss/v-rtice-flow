@@ -26,6 +26,7 @@ import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { AgentPlaygroundPanel } from "@/components/vt/agents/AgentPlaygroundPanel";
 import { AgentToolsBinding } from "@/components/vt/agents/AgentToolsBinding";
 import { EmptyState } from "@/components/vt/EmptyState";
+import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
@@ -484,6 +485,7 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
 
   return (
     <div className="space-y-5">
+      <MobileDesktopHintBanner message="O Estúdio do Agente e o Playground lado a lado são otimizados para tela ≥ 1024 px." />
       {/* Barra superior 100% opaca */}
       <OpaqueSurface variant="card" className="p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">

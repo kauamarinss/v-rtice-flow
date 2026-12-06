@@ -21,7 +21,14 @@ import {
 import { SegmentedControl, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { formatCentsBRL } from "@/lib/format";
-import { CONNECTION_ENVIRONMENT_LABELS, CONNECTION_STATUS_LABELS } from "@/lib/integrations";
+import {
+  CONNECTION_ENVIRONMENT_LABELS,
+  CONNECTION_STATUS_LABELS,
+  MCP_CONNECTOR_SLUG,
+  MCP_INPUT_REQUIRED_LABELS,
+  MCP_PERMISSION_MODE_LABELS,
+  MCP_SUSPENSION_SCOPE_LABELS,
+} from "@/lib/integrations";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
 import type {
@@ -229,15 +236,34 @@ export function NodeInspectorPanel({
 
   const selectedConnection = connections.find((c) => c.id === node.connection_id) ?? null;
   const selectedConnectorSlug = selectedConnection?.connector_slug ?? node.connector_slug ?? null;
+  const isMcpNode =
+    node.subtype === "action_mcp_tool" || selectedConnectorSlug === MCP_CONNECTOR_SLUG;
+  const selectableConnections = isMcpNode
+    ? connections.filter((c) => c.connector_slug === MCP_CONNECTOR_SLUG)
+    : connections;
   const selectedConnectorDef = connectors.find(
     (c) => c.slug === selectedConnectorSlug,
   );
-  const availableCapabilities =
+  const rawCapabilities =
     perConnectionCapabilities && perConnectionCapabilities.length > 0
       ? perConnectionCapabilities
       : (selectedConnectorDef?.capabilities ?? []);
+  const availableCapabilities = isMcpNode
+    ? rawCapabilities.filter((cap) => {
+        const pol =
+          cap.mcp_policy ?? selectedConnection?.mcp_metadata?.tool_policies?.[cap.key];
+        return !pol || pol.enabled || cap.key === node.capability_key;
+      })
+    : rawCapabilities;
   const selectedCapability =
     availableCapabilities.find((cap) => cap.key === node.capability_key) ?? null;
+  const selectedMcpPolicy =
+    selectedCapability?.mcp_policy ??
+    (selectedCapability
+      ? selectedConnection?.mcp_metadata?.tool_policies?.[selectedCapability.key]
+      : undefined);
+  const mcpFlowBlockedByDrift =
+    Boolean(selectedMcpPolicy) && selectedMcpPolicy?.suspension_scope === "flows_and_agents";
   const draftConnBlockedInPublished =
     workflowStatus === "published" && selectedConnection?.environment === "draft";
   const compatibleProdConnections = selectedConnection
@@ -886,15 +912,26 @@ export function NodeInspectorPanel({
               <div className="flex items-center justify-between gap-2">
                 <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-vt-orange-deep">
                   <Plug aria-hidden className="size-3.5" />
-                  Integração & Ação
+                  {isMcpNode ? "Ferramenta MCP Governada" : "Integração & Ação"}
                 </p>
-                <Link
-                  to="/integrations"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-vt-orange-deep hover:underline"
-                >
-                  /integrations
-                  <ExternalLink aria-hidden className="size-3" />
-                </Link>
+                {isMcpNode ? (
+                  <Link
+                    to="/integrations/$slug"
+                    params={{ slug: MCP_CONNECTOR_SLUG }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-vt-orange-deep hover:underline"
+                  >
+                    /integrations/mcp-server
+                    <ExternalLink aria-hidden className="size-3" />
+                  </Link>
+                ) : (
+                  <Link
+                    to="/integrations"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-vt-orange-deep hover:underline"
+                  >
+                    /integrations
+                    <ExternalLink aria-hidden className="size-3" />
+                  </Link>
+                )}
               </div>
 
               {node.subtype === "action_http" ? (
@@ -947,7 +984,7 @@ export function NodeInspectorPanel({
                           size="xs"
                         />
                       )}
-                      <span>Conexão ativa da empresa</span>
+                      <span>{isMcpNode ? "Servidor MCP conectado" : "Conexão ativa da empresa"}</span>
                     </label>
                     <VtSelect
                       size="sm"
@@ -978,8 +1015,12 @@ export function NodeInspectorPanel({
                       }}
                       containerClassName="mt-1"
                     >
-                      <option value="">Selecionar conexão em /integrations…</option>
-                      {connections.map((conn) => (
+                      <option value="">
+                        {isMcpNode
+                          ? "Selecionar servidor MCP em /integrations/mcp-server…"
+                          : "Selecionar conexão em /integrations…"}
+                      </option>
+                      {selectableConnections.map((conn) => (
                         <option key={conn.id} value={conn.id}>
                           {conn.account_label} ({CONNECTION_ENVIRONMENT_LABELS[conn.environment]} · {CONNECTION_STATUS_LABELS[conn.status]})
                         </option>
@@ -993,7 +1034,7 @@ export function NodeInspectorPanel({
                         htmlFor="inspector-capability-select"
                         className="block text-[11px] font-semibold text-vt-graphite"
                       >
-                        Ação / Gatilho do conector
+                        {isMcpNode ? "Ferramenta MCP descoberta" : "Ação / Gatilho do conector"}
                       </label>
                       <VtSelect
                         size="sm"
@@ -1012,13 +1053,58 @@ export function NodeInspectorPanel({
                         }}
                         containerClassName="mt-1"
                       >
-                        <option value="">Selecionar capacidade…</option>
-                        {availableCapabilities.map((cap) => (
-                          <option key={cap.key} value={cap.key}>
-                            {cap.label} ({cap.key})
-                          </option>
-                        ))}
+                        <option value="">
+                          {isMcpNode ? "Selecionar ferramenta MCP…" : "Selecionar capacidade…"}
+                        </option>
+                        {availableCapabilities.map((cap) => {
+                          const pol =
+                            cap.mcp_policy ??
+                            selectedConnection?.mcp_metadata?.tool_policies?.[cap.key];
+                          const suspendedSuffix =
+                            pol && pol.suspension_scope === "flows_and_agents"
+                              ? " · [SUSPENSA]"
+                              : "";
+                          return (
+                            <option key={cap.key} value={cap.key}>
+                              {cap.label} ({cap.key}){suspendedSuffix}
+                            </option>
+                          );
+                        })}
                       </VtSelect>
+                    </div>
+                  )}
+
+                  {/* Governança MCP da ferramenta selecionada */}
+                  {isMcpNode && selectedMcpPolicy && (
+                    <div
+                      data-testid="inspector-mcp-policy-summary"
+                      className={cn(
+                        "space-y-1.5 rounded-[10px] border px-3 py-2 text-[11px]",
+                        mcpFlowBlockedByDrift
+                          ? "border-vt-danger/45 bg-vt-danger-bg text-vt-danger"
+                          : "border-vt-border-subtle bg-vt-surface text-vt-muted-text",
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="font-semibold text-vt-graphite">
+                          Política MCP · {MCP_PERMISSION_MODE_LABELS[selectedMcpPolicy.permission_mode]}
+                        </span>
+                        <code className="font-mono text-[10px]">
+                          {selectedMcpPolicy.approved_schema_hash}
+                        </code>
+                      </div>
+                      <p className="vt-num">
+                        Em <code className="font-mono">input_required</code>:{" "}
+                        <strong className="text-vt-graphite">
+                          {MCP_INPUT_REQUIRED_LABELS[selectedMcpPolicy.on_input_required]}
+                        </strong>{" "}
+                        · Máx. {selectedMcpPolicy.max_calls_per_run} chamada(s)/exec.
+                      </p>
+                      {selectedMcpPolicy.suspension_scope !== "none" && (
+                        <p className="font-semibold text-vt-danger">
+                          {MCP_SUSPENSION_SCOPE_LABELS[selectedMcpPolicy.suspension_scope]} — revise e aprove a alteração em /integrations/mcp-server.
+                        </p>
+                      )}
                     </div>
                   )}
 

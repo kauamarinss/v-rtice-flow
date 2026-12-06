@@ -76,8 +76,8 @@ describe("Central de Integrações (/integrations e /integrations/$slug — PROM
     expect(sapCard).toBeInTheDocument();
     expect(sapCard).not.toHaveTextContent("sap-s4hana");
     expect(screen.queryByTestId("integrations-prototype-badge")).not.toBeInTheDocument();
-    expect(screen.getByTestId("kpi-catalog-total")).toHaveTextContent("36");
-    expect(screen.getByTestId("kpi-active-connections")).toHaveTextContent("4");
+    expect(screen.getByTestId("kpi-catalog-total")).toHaveTextContent("37");
+    expect(screen.getByTestId("kpi-active-connections")).toHaveTextContent("5");
     expect(screen.getByTestId("kpi-needs-reauth")).toHaveTextContent("1");
 
     // Filter by category via GlassPopover -> ERP e gestão empresarial

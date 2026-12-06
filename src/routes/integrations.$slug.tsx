@@ -1,18 +1,22 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
   ArrowLeft,
   Clock,
   FileKey2,
+  HeartPulse,
   Info,
   KeyRound,
   Link2,
   Play,
   Plus,
+  Save,
+  ShieldAlert,
   ShieldCheck,
+  Wrench,
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -29,9 +33,19 @@ import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import { ConnectAccountModal } from "@/components/vt/integrations/ConnectAccountModal";
 import { ConnectionActionsBar } from "@/components/vt/integrations/ConnectionActionsBar";
 import { CustomRestOperationsSection } from "@/components/vt/integrations/CustomRestOperationsSection";
+import { ConnectMcpModal } from "@/components/vt/integrations/mcp/ConnectMcpModal";
+import { McpChangesDiffView } from "@/components/vt/integrations/mcp/McpChangesDiffView";
+import {
+  McpToolsPolicyTable,
+  type McpToolPolicyRowItem,
+} from "@/components/vt/integrations/mcp/McpToolsPolicyTable";
 import {
   CONNECTOR_AUTH_TYPE_LABELS,
   CONNECTOR_CATEGORY_LABELS,
+  MCP_AUTH_METHOD_LABELS,
+  MCP_CONNECTOR_SLUG,
+  MCP_DATA_CLASSIFICATION_LABELS,
+  MCP_TRANSPORT_LABELS,
   getConnectorIcon,
   getCredentialDaysRemaining,
 } from "@/lib/integrations";
@@ -40,6 +54,7 @@ import type {
   ConnectionUsageLog,
   ConnectorCapability,
   ConnectorConnection,
+  McpToolPolicy,
 } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/integrations/$slug")({
@@ -70,6 +85,7 @@ function IntegrationDetailRoute() {
 }
 
 type DetailTab = "connections" | "capabilities" | "usage";
+type McpDetailTab = "tools" | "changes" | "usage" | "health";
 
 const nf = new Intl.NumberFormat("pt-BR");
 
@@ -79,9 +95,15 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
   const perms = usePermissions();
   const canManageIntegrations = perms.can("integrations.manage");
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const isMcpConnector = slug === MCP_CONNECTOR_SLUG;
 
   const [activeTab, setActiveTab] = useState<DetailTab>("connections");
+  const [mcpTab, setMcpTab] = useState<McpDetailTab>("tools");
+  const [selectedMcpConnId, setSelectedMcpConnId] = useState<string>("");
+  const [draftMcpPolicies, setDraftMcpPolicies] = useState<Record<string, McpToolPolicy>>({});
+  const [mcpPoliciesDirty, setMcpPoliciesDirty] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [mcpModalOpen, setMcpModalOpen] = useState(false);
   const [editingConnection, setEditingConnection] = useState<ConnectorConnection | null>(null);
 
   const {
@@ -171,6 +193,76 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
     onError: (err: Error) => toast.error(err.message || "Não foi possível desativar."),
   });
 
+  const activeMcpConnection = useMemo(() => {
+    if (!isMcpConnector || connections.length === 0) return null;
+    return connections.find((c) => c.id === selectedMcpConnId) ?? connections[0] ?? null;
+  }, [isMcpConnector, connections, selectedMcpConnId]);
+
+  useEffect(() => {
+    if (!isMcpConnector) return;
+    if (activeMcpConnection && activeMcpConnection.id !== selectedMcpConnId) {
+      setSelectedMcpConnId(activeMcpConnection.id);
+    }
+  }, [isMcpConnector, activeMcpConnection, selectedMcpConnId]);
+
+  const { data: activeMcpCaps = [] } = useQuery({
+    queryKey: ["connection-capabilities", activeOrgId, activeMcpConnection?.id],
+    queryFn: () => getApiClient().listConnectionCapabilities(activeMcpConnection!.id),
+    enabled: Boolean(isMcpConnector && activeMcpConnection?.id),
+  });
+
+  useEffect(() => {
+    if (!activeMcpConnection?.mcp_metadata) {
+      setDraftMcpPolicies({});
+      setMcpPoliciesDirty(false);
+      return;
+    }
+    setDraftMcpPolicies({ ...activeMcpConnection.mcp_metadata.tool_policies });
+    setMcpPoliciesDirty(false);
+  }, [activeMcpConnection]);
+
+  const saveMcpPoliciesMutation = useMutation({
+    mutationFn: () => {
+      if (!activeMcpConnection) throw new Error("Nenhum servidor MCP selecionado.");
+      return getApiClient().updateMcpToolPolicies(activeMcpConnection.id, {
+        tool_policies: Object.values(draftMcpPolicies),
+      });
+    },
+    onSuccess: async (updated) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["connections"] }),
+        qc.invalidateQueries({ queryKey: ["connection-capabilities"] }),
+      ]);
+      setMcpPoliciesDirty(false);
+      toast.success(`Políticas MCP de "${updated.account_label}" salvas com sucesso.`);
+    },
+    onError: (err: Error) => toast.error(err.message || "Falha ao salvar políticas MCP."),
+  });
+
+  const mcpToolRows: McpToolPolicyRowItem[] = useMemo(() => {
+    if (!isMcpConnector || !activeMcpConnection) return [];
+    return activeMcpCaps
+      .map((cap) => {
+        const policy = draftMcpPolicies[cap.key] ?? cap.mcp_policy;
+        if (!policy) return null;
+        return {
+          key: cap.key,
+          label: cap.label,
+          description: cap.description,
+          schema_hash: cap.schema_hash,
+          policy,
+        };
+      })
+      .filter((r): r is McpToolPolicyRowItem => r !== null);
+  }, [isMcpConnector, activeMcpConnection, activeMcpCaps, draftMcpPolicies]);
+
+  const pendingMcpChangesCount = useMemo(() => {
+    if (!activeMcpConnection?.mcp_metadata) return 0;
+    return Object.values(activeMcpConnection.mcp_metadata.tool_policies).filter((p) =>
+      Boolean(p.pending_change),
+    ).length;
+  }, [activeMcpConnection]);
+
   const connectionLabelById = useMemo(
     () => new Map(connections.map((c) => [c.id, c.account_label])),
     [connections],
@@ -226,6 +318,10 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
 
   const openCreateModal = () => {
     if (isPlanned) return;
+    if (isMcpConnector) {
+      setMcpModalOpen(true);
+      return;
+    }
     setEditingConnection(null);
     setModalOpen(true);
   };
@@ -287,7 +383,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
               }
             >
               <Plus aria-hidden className="size-4" />
-              Conectar nova conta
+              {isMcpConnector ? "Conectar servidor MCP" : "Conectar nova conta"}
             </VtButton>
           }
         />
@@ -322,34 +418,306 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
         </OpaqueSurface>
       </div>
 
-      {/* Navegação interna por abas */}
-      <div className="max-w-full overflow-x-auto">
-        <SegmentedControl
-          ariaLabel="Seções do conector"
-          value={activeTab}
-          onChange={setActiveTab}
-          options={[
-            {
-              value: "connections",
-              label: "Conexões da empresa",
-              badge: connections.length,
-              icon: Link2,
-            },
-            {
-              value: "capabilities",
-              label: "Gatilhos e ações disponíveis",
-              badge: allCapabilities.length,
-              icon: Zap,
-            },
-            {
-              value: "usage",
-              label: "Histórico de utilização",
-              badge: usageLogs.length,
-              icon: Activity,
-            },
-          ]}
-        />
-      </div>
+      {/* Navegação interna por abas: visão MCP dedicada vs. conectores padrão */}
+      {isMcpConnector ? (
+        <div data-testid="mcp-detail-workspace" className="space-y-5">
+          {connections.length === 0 ? (
+            <OpaqueSurface>
+              <EmptyState
+                icon={Link2}
+                title="Nenhum servidor MCP conectado"
+                description="Use o assistente em 4 passos para descobrir ferramentas via Streamable HTTP e aplicar políticas fail-closed por schema_hash."
+                action={
+                  <VtButton
+                    variant="primary"
+                    size="sm"
+                    data-testid="mcp-connect-empty-btn"
+                    onClick={() => setMcpModalOpen(true)}
+                  >
+                    <Plus aria-hidden className="size-3.5" />
+                    Conectar primeiro servidor MCP
+                  </VtButton>
+                }
+              />
+            </OpaqueSurface>
+          ) : (
+            <>
+              {/* Seletor de servidor MCP quando há múltiplos servidores */}
+              <OpaqueSurface variant="card" className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <label htmlFor="mcp-server-selector" className="text-xs font-semibold text-vt-muted-text">
+                    Servidor MCP ativo:
+                  </label>
+                  <select
+                    id="mcp-server-selector"
+                    data-testid="mcp-server-selector"
+                    value={activeMcpConnection?.id ?? ""}
+                    onChange={(e) => setSelectedMcpConnId(e.target.value)}
+                    className="h-9 rounded-control border border-vt-border-control bg-vt-surface px-3 text-xs font-semibold text-vt-graphite"
+                  >
+                    {connections.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.account_label} ({c.mcp_metadata?.server_name ?? c.environment})
+                      </option>
+                    ))}
+                  </select>
+                  {activeMcpConnection && (
+                    <>
+                      <StatusBadge kind="connection_environment" value={activeMcpConnection.environment} />
+                      <StatusBadge kind="connection_status" value={activeMcpConnection.status} />
+                    </>
+                  )}
+                </div>
+
+                {activeMcpConnection?.mcp_metadata && (
+                  <span className="font-mono text-[11px] text-vt-muted-text">
+                    {activeMcpConnection.mcp_metadata.endpoint_url} · MCP{" "}
+                    {activeMcpConnection.mcp_metadata.protocol_version}
+                  </span>
+                )}
+              </OpaqueSurface>
+
+              {/* 4 Abas MCP: Ferramentas, Alterações detectadas, Histórico de uso, Saúde */}
+              <div className="max-w-full overflow-x-auto">
+                <SegmentedControl<McpDetailTab>
+                  ariaLabel="Seções do servidor MCP"
+                  value={mcpTab}
+                  onChange={setMcpTab}
+                  options={[
+                    {
+                      value: "tools",
+                      label: "Ferramentas",
+                      badge: mcpToolRows.length,
+                      icon: Wrench,
+                    },
+                    {
+                      value: "changes",
+                      label: "Alterações detectadas",
+                      badge: pendingMcpChangesCount,
+                      icon: ShieldAlert,
+                    },
+                    {
+                      value: "usage",
+                      label: "Histórico de uso",
+                      badge: usageLogs.filter((u) => u.connection_id === activeMcpConnection?.id).length,
+                      icon: Activity,
+                    },
+                    {
+                      value: "health",
+                      label: "Saúde",
+                      icon: HeartPulse,
+                    },
+                  ]}
+                />
+              </div>
+
+              {mcpTab === "tools" && activeMcpConnection && (
+                <section aria-label="Ferramentas MCP e políticas" className="space-y-4">
+                  <McpToolsPolicyTable
+                    tools={mcpToolRows}
+                    environment={activeMcpConnection.environment}
+                    onChangePolicy={(toolKey, nextPolicy) => {
+                      setDraftMcpPolicies((prev) => ({ ...prev, [toolKey]: nextPolicy }));
+                      setMcpPoliciesDirty(true);
+                    }}
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-vt-muted-text">
+                      {mcpPoliciesDirty
+                        ? "Há alterações não salvas nas políticas de ferramentas MCP."
+                        : "Todas as políticas estão sincronizadas com a conexão MCP."}
+                    </p>
+                    <VtButton
+                      variant="primary"
+                      size="sm"
+                      data-testid="mcp-save-policies-btn"
+                      disabled={!mcpPoliciesDirty || saveMcpPoliciesMutation.isPending}
+                      onClick={() => saveMcpPoliciesMutation.mutate()}
+                    >
+                      <Save aria-hidden className="size-3.5" />
+                      {saveMcpPoliciesMutation.isPending ? "Salvando…" : "Salvar políticas"}
+                    </VtButton>
+                  </div>
+                </section>
+              )}
+
+              {mcpTab === "changes" && activeMcpConnection && (
+                <section aria-label="Alterações detectadas MCP">
+                  <McpChangesDiffView connection={activeMcpConnection} />
+                </section>
+              )}
+
+              {mcpTab === "usage" && activeMcpConnection && (
+                <section aria-label="Histórico de uso MCP">
+                  {usageLogs.filter((u) => u.connection_id === activeMcpConnection.id).length === 0 ? (
+                    <OpaqueSurface>
+                      <EmptyState
+                        icon={Activity}
+                        title="Sem utilização registrada nos últimos 7 dias"
+                        description="Vincule ferramentas deste servidor MCP no Editor de Fluxos (bloco Ferramenta MCP) ou no Estúdio de Agentes para acompanhar o uso aqui."
+                      />
+                    </OpaqueSurface>
+                  ) : (
+                    <OpaqueSurface variant="table" data-testid="mcp-usage-table">
+                      <div className="overflow-x-auto">
+                        <table className="w-full min-w-[740px] text-sm">
+                          <thead className="bg-vt-surface-subtle text-left text-xs uppercase tracking-caps text-vt-muted-text">
+                            <tr>
+                              <th className="px-6 py-3 font-semibold">Automação / Agente</th>
+                              <th className="px-4 py-3 font-semibold">Ferramenta MCP</th>
+                              <th className="px-4 py-3 font-semibold">Último uso</th>
+                              <th className="px-6 py-3 text-right font-semibold">Chamadas (7d)</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-vt-border-subtle bg-vt-surface">
+                            {usageLogs
+                              .filter((u) => u.connection_id === activeMcpConnection.id)
+                              .map((log) => (
+                                <tr key={log.id} className="hover:bg-vt-surface-subtle/60">
+                                  <td className="px-6 py-3.5 font-semibold text-vt-graphite">
+                                    {log.workflow_code} · {log.workflow_name}
+                                  </td>
+                                  <td className="px-4 py-3.5">
+                                    <code className="rounded-md border border-vt-border-subtle bg-vt-surface-subtle px-2 py-0.5 font-mono text-xs text-vt-graphite">
+                                      {log.capability_key}
+                                    </code>
+                                  </td>
+                                  <td className="vt-num px-4 py-3.5 text-xs text-vt-muted-text">
+                                    {formatDateTime(log.last_used_at)}
+                                  </td>
+                                  <td className="vt-num px-6 py-3.5 text-right font-semibold text-vt-graphite">
+                                    {nf.format(log.calls_7d)}
+                                  </td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </OpaqueSurface>
+                  )}
+                </section>
+              )}
+
+              {mcpTab === "health" && activeMcpConnection && (
+                <section aria-label="Saúde do servidor MCP" data-testid="mcp-health-tab">
+                  <OpaqueSurface variant="card" className="space-y-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="font-brand text-base font-bold text-vt-graphite">
+                            {activeMcpConnection.account_label}
+                          </h2>
+                          <StatusBadge kind="connection_environment" value={activeMcpConnection.environment} />
+                          <StatusBadge kind="connection_status" value={activeMcpConnection.status} />
+                        </div>
+                        <p className="font-mono text-xs text-vt-muted-text">
+                          {activeMcpConnection.masked_credential_preview}
+                        </p>
+                      </div>
+                      <ConnectionActionsBar
+                        connection={activeMcpConnection}
+                        isBusy={busyConnectionId === activeMcpConnection.id}
+                        onTest={() => testMutation.mutate(activeMcpConnection.id)}
+                        onReconnect={() => reconnectMutation.mutate(activeMcpConnection.id)}
+                        onDisconnect={() => disconnectMutation.mutate(activeMcpConnection.id)}
+                      />
+                    </div>
+
+                    {activeMcpConnection.mcp_metadata && (
+                      <dl className="grid grid-cols-1 gap-3 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                        <div>
+                          <dt className="text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text">
+                            Servidor &amp; Versão
+                          </dt>
+                          <dd className="mt-1 font-semibold text-vt-graphite">
+                            {activeMcpConnection.mcp_metadata.server_name} v
+                            {activeMcpConnection.mcp_metadata.server_version}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text">
+                            Transporte &amp; Protocolo
+                          </dt>
+                          <dd className="mt-1 font-semibold text-vt-graphite">
+                            {MCP_TRANSPORT_LABELS[activeMcpConnection.mcp_metadata.transport]} · MCP{" "}
+                            {activeMcpConnection.mcp_metadata.protocol_version}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text">
+                            Autenticação
+                          </dt>
+                          <dd className="mt-1 font-semibold text-vt-graphite">
+                            {MCP_AUTH_METHOD_LABELS[activeMcpConnection.mcp_metadata.auth_method]}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text">
+                            Classificação de dados
+                          </dt>
+                          <dd className="mt-1 font-semibold text-vt-graphite">
+                            {MCP_DATA_CLASSIFICATION_LABELS[activeMcpConnection.mcp_metadata.data_classification]}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text">
+                            Dados fiscais / PII
+                          </dt>
+                          <dd className="mt-1 font-semibold text-vt-graphite">
+                            {activeMcpConnection.mcp_metadata.allows_fiscal_pii
+                              ? "Permitido com auditoria"
+                              : "Bloqueado (sem PII fiscal)"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text">
+                            Última descoberta
+                          </dt>
+                          <dd className="vt-num mt-1 font-semibold text-vt-graphite">
+                            {formatDateTime(activeMcpConnection.mcp_metadata.discovered_at)}
+                          </dd>
+                        </div>
+                      </dl>
+                    )}
+
+                    <div className="border-t border-vt-border-subtle pt-3 text-xs text-vt-muted-text">
+                      {activeMcpConnection.last_test_note ?? "Nenhum teste recente registrado."}
+                    </div>
+                  </OpaqueSurface>
+                </section>
+              )}
+            </>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="max-w-full overflow-x-auto">
+            <SegmentedControl
+              ariaLabel="Seções do conector"
+              value={activeTab}
+              onChange={setActiveTab}
+              options={[
+                {
+                  value: "connections",
+                  label: "Conexões da empresa",
+                  badge: connections.length,
+                  icon: Link2,
+                },
+                {
+                  value: "capabilities",
+                  label: "Gatilhos e ações disponíveis",
+                  badge: allCapabilities.length,
+                  icon: Zap,
+                },
+                {
+                  value: "usage",
+                  label: "Histórico de utilização",
+                  badge: usageLogs.length,
+                  icon: Activity,
+                },
+              ]}
+            />
+          </div>
 
       {/* Aba 1: Conexões da empresa (multi-conta) */}
       {activeTab === "connections" && (
@@ -637,11 +1005,20 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
       )}
 
       {/* Modal 100% opaco para criar ou editar conta */}
+      </>
+      )}
+
       <ConnectAccountModal
         open={modalOpen}
         onOpenChange={setModalOpen}
         connector={connector}
         initialConnection={editingConnection}
+      />
+
+      <ConnectMcpModal
+        open={mcpModalOpen}
+        onOpenChange={setMcpModalOpen}
+        onSaved={(saved) => setSelectedMcpConnId(saved.id)}
       />
     </div>
   );

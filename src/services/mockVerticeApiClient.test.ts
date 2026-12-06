@@ -795,6 +795,7 @@ describe("Central de Integrações Extensível e Conexões Multi-Conta (Etapa 9 
       "generic_api",
       "google_workspace",
       "marketing_ecommerce",
+      "mcp_servers",
       "productivity",
       "support",
     ]);
@@ -921,12 +922,13 @@ describe("Central de Integrações Extensível e Conexões Multi-Conta (Etapa 9 
   });
 
   it("enforces strict multi-tenant isolation of connections and usage logs across organizations", async () => {
-    // Atlas seed: SAP, WMS, SEFAZ/REST, Slack, Google Sheets (5 connections)
+    // Atlas seed: SAP, WMS, SEFAZ/REST, Slack, Google Sheets, MCP · CRM & Atendimento (6 connections)
     const atlasConns = await api.listConnections();
     expect(atlasConns.map((c) => c.connector_slug).sort()).toEqual([
       "custom-rest-api",
       "erp-wms-generico",
       "google-sheets",
+      "mcp-server",
       "sap-s4hana",
       "slack",
     ]);

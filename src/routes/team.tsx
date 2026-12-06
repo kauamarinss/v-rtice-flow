@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
+import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
 import { VtTableSkeleton } from "@/components/vt/Skeletons";
@@ -128,6 +129,7 @@ export function TeamPage() {
 
   return (
     <div className="space-y-6" data-testid="team-page">
+      <MobileDesktopHintBanner message="A matriz RBAC, alçadas financeiras e gestão de equipe oferecem melhor leitura em tela ≥ 1024 px." />
       <PageHeader
         className="mb-0"
         title="Equipe e permissões"

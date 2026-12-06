@@ -22,6 +22,7 @@ import { GlobalConnectorsManager } from "@/components/vt/admin/GlobalConnectorsM
 import { PlatformHealthView } from "@/components/vt/admin/PlatformHealthView";
 import { SupportTicketsView } from "@/components/vt/admin/SupportTicketsView";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { useSession } from "@/components/vt/session";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { formatCentsBRL } from "@/lib/format";
@@ -179,6 +180,7 @@ export function SuperAdminPage() {
 
   return (
     <div data-testid="super-admin-page" className="space-y-6">
+      <MobileDesktopHintBanner message="O Painel Executivo multi-tenant possui tabelas densas recomendadas para visualização em desktop (≥ 1024 px)." />
       <PageHeader
         title="Painel Executivo Vértice"
         description="Gestão executiva multi-tenant de empresas clientes, cotas operacionais, módulos habilitados, catálogo de conectores e suporte — Kauã Marins (Fundador & CEO · Vértice)."

@@ -102,7 +102,7 @@ O backend FastAPI deve retornar erros JSON no envelope canônico abaixo (o `Http
 
 ## 5. Mapa Completo de Endpoints (`/api/v1/...`)
 
-Total mapeado: **96 métodos** de `IVerticeApiClient` (distribuídos em 7 domínios, incluindo variantes `POST`/`PUT` de upsert e `POST /connections/test` vs `POST /connections/{id}/test`) + **1 endpoint interno** de sincronização de cotas CPQ.
+Total mapeado: **104 métodos** de `IVerticeApiClient` (distribuídos em 8 domínios, incluindo variantes `POST`/`PUT` de upsert, `POST /connections/test` vs `POST /connections/{id}/test` e governança de Servidores MCP) + **1 endpoint interno** de sincronização de cotas CPQ.
 
 ### 5.1 Sessão & Multi-Tenant (9 métodos)
 
@@ -236,6 +236,21 @@ Todos os endpoints `/api/v1/admin/*` exigem autenticação com papel `super_admi
 | 94 | `updateGlobalConnectorAvailability(slug, availability)` | `PATCH /api/v1/admin/connectors/{slug}/availability` | Cookie | Body `{ availability }`. Retorna `ConnectorDefinition`. |
 | 95 | `listGlobalSupportTickets()` | `GET /api/v1/admin/support-tickets` | Cookie | Retorna `SupportTicket[]`. |
 | 96 | `resolveSupportTicket(ticketId, nextStatus?)` | `PATCH /api/v1/admin/support-tickets/{ticketId}` | Cookie | Body `{ status? }`. Retorna `SupportTicket`. |
+
+### 5.8 Servidores MCP Governados & Allowlist Global (8 métodos — Etapa 22)
+
+A comunicação real Streamable HTTP / OAuth 2.1 com servidores MCP ocorre exclusivamente no backend FastAPI (nunca no navegador). Todas as políticas de ferramentas aplicam regra *fail-closed* para escrita externa e rastreamento de `schema_hash` / descrição (proteção contra *tool poisoning*).
+
+| # | Método `IVerticeApiClient` | HTTP & Path | Headers | Query / Body / Retorno |
+| --- | --- | --- | --- | --- |
+| 97 | `discoverMcpServer(req)` | `POST /api/v1/mcp/discover` | Cookie, `X-Organization-Id` | Body `DiscoverMcpServerRequest`. Valida allowlist/blocklist de domínios e executa `server/discover` + `tools/list`. Retorna `McpServerDiscoveryResult`. |
+| 98 | `createMcpConnection(req)` | `POST /api/v1/mcp/connections` | Cookie, `X-Organization-Id`, **`Idempotency-Key`** | Body `CreateMcpConnectionRequest`. Aplica validação *fail-closed* nas políticas por ferramenta. Retorna `ConnectorConnection` (`connector_slug: "mcp-server"`). |
+| 99 | `updateMcpToolPolicies(connectionId, req)` | `PUT /api/v1/mcp/connections/{connectionId}/policies` | Cookie, `X-Organization-Id` | Body `UpdateMcpToolPoliciesRequest`. Atualiza `enabled`, confirmação de risco, `permission_mode`, `on_input_required` e `max_calls_per_run`. Retorna `ConnectorConnection`. |
+| 100 | `approveMcpToolChange(connectionId, toolKey)` | `POST /api/v1/mcp/connections/{connectionId}/tools/{toolKey}/approve-change` | Cookie, `X-Organization-Id`, **`Idempotency-Key`** | Aprova alteração pendente de descrição ou `input_schema`, atualiza `approved_schema_hash` e remove suspensão. Retorna `ConnectorConnection`. |
+| 101 | `checkMcpServerChanges(connectionId, simulateDrift?)` | `POST /api/v1/mcp/connections/{connectionId}/check-changes` | Cookie, `X-Organization-Id` | Reconsulta `tools/list` e compara `schema_hash` / descrição. Diff de descrição suspende para Agentes (`agents_only`); diff de schema suspende para Fluxos e Agentes (`flows_and_agents`). Retorna `ConnectorConnection`. |
+| 102 | `listMcpDomainRules()` | `GET /api/v1/admin/mcp-domains` | Cookie | Restrito ao Fundador & CEO (`super_admin`). Retorna `McpDomainAllowlistRule[]`. |
+| 103 | `upsertMcpDomainRule(req)` | `POST /api/v1/admin/mcp-domains` *(novo)* ou `PUT /api/v1/admin/mcp-domains/{id}` *(edição)* | Cookie | Restrito ao Fundador & CEO. Body `UpsertMcpDomainRuleRequest` (`allowed \| blocked`). Retorna `McpDomainAllowlistRule`. |
+| 104 | `deleteMcpDomainRule(id)` | `DELETE /api/v1/admin/mcp-domains/{id}` | Cookie | Restrito ao Fundador & CEO. Retorna `204 No Content`. |
 
 ---
 

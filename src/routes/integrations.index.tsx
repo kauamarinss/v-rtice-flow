@@ -36,11 +36,14 @@ import { VtCardsSkeleton, VtTableSkeleton } from "@/components/vt/Skeletons";
 import { ConnectorCard } from "@/components/vt/integrations/ConnectorCard";
 import { ConnectionActionsBar } from "@/components/vt/integrations/ConnectionActionsBar";
 import { ConnectAccountModal } from "@/components/vt/integrations/ConnectAccountModal";
+import { ConnectMcpModal } from "@/components/vt/integrations/mcp/ConnectMcpModal";
+import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import {
   CONNECTOR_AUTH_TYPE_LABELS,
   CONNECTOR_CATEGORY_LABELS,
   CONNECTOR_CATEGORY_ORDER,
   CUSTOM_CONNECTOR_SLUGS,
+  MCP_CONNECTOR_SLUG,
   getConnectorIcon,
 } from "@/lib/integrations";
 import { formatDateTime } from "@/lib/format";
@@ -124,7 +127,9 @@ export function IntegrationsPage() {
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [catPopoverOpen, setCatPopoverOpen] = useState(false);
 
+  const [customPopoverOpen, setCustomPopoverOpen] = useState(false);
   const [customModalOpen, setCustomModalOpen] = useState(false);
+  const [mcpModalOpen, setMcpModalOpen] = useState(false);
   const [selectedCustomSlug, setSelectedCustomSlug] = useState<string>("custom-rest-api");
 
   const {
@@ -197,6 +202,14 @@ export function IntegrationsPage() {
   }, [connections]);
 
   const customConnectors = useMemo(
+    () =>
+      connectors.filter(
+        (c) => CUSTOM_CONNECTOR_SLUGS.includes(c.slug) && c.slug !== MCP_CONNECTOR_SLUG,
+      ),
+    [connectors],
+  );
+
+  const customMenuConnectors = useMemo(
     () => connectors.filter((c) => CUSTOM_CONNECTOR_SLUGS.includes(c.slug)),
     [connectors],
   );
@@ -238,6 +251,7 @@ export function IntegrationsPage() {
       data: 0,
       marketing_ecommerce: 0,
       generic_api: 0,
+      mcp_servers: 0,
     };
 
     if (mainTab === "connections") {
@@ -314,25 +328,73 @@ export function IntegrationsPage() {
 
   return (
     <>
+      <MobileDesktopHintBanner message="A Central de Integrações e o assistente de Servidores MCP oferecem melhor visualização em tela ≥ 1024 px." />
       <PageHeader
         title="Integrações"
         description={
           session?.activeOrganization
-            ? `Conecte ERPs, planilhas, mensageria, CRMs e APIs para ${session.activeOrganization.name}.`
+            ? `Conecte ERPs, planilhas, mensageria, CRMs, APIs e Servidores MCP para ${session.activeOrganization.name}.`
             : "Conecte ferramentas corporativas e reutilize contas autenticadas em fluxos e agentes."
         }
         actions={
-          <VtButton
-            variant="primary"
-            data-testid="open-custom-connector-btn"
-            disabled={!activeCustomConnector}
-            onClick={() => {
-              setSelectedCustomSlug("custom-rest-api");
-              setCustomModalOpen(true);
-            }}
+          <GlassPopover
+            open={customPopoverOpen}
+            onOpenChange={setCustomPopoverOpen}
+            align="end"
+            ariaLabel="Escolher tipo de conector personalizado"
+            className="w-[296px]"
+            trigger={
+              <VtButton
+                variant="primary"
+                data-testid="open-custom-connector-btn"
+                disabled={customMenuConnectors.length === 0}
+              >
+                + Conector personalizado
+                <ChevronDown aria-hidden className="size-4" />
+              </VtButton>
+            }
           >
-            + Conector personalizado
-          </VtButton>
+            <div role="menu" aria-label="Opções de conector personalizado" className="flex flex-col gap-0.5">
+              {customMenuConnectors.map((item) => {
+                const ItemIcon = getConnectorIcon(item.icon_key);
+                const isMcp = item.slug === MCP_CONNECTOR_SLUG;
+                return (
+                  <button
+                    key={item.slug}
+                    type="button"
+                    role="menuitem"
+                    data-testid={`custom-connector-option-${item.slug}`}
+                    onClick={() => {
+                      setCustomPopoverOpen(false);
+                      if (isMcp) {
+                        setMcpModalOpen(true);
+                      } else {
+                        setSelectedCustomSlug(item.slug);
+                        setCustomModalOpen(true);
+                      }
+                    }}
+                    className="flex w-full items-start gap-2.5 rounded-control px-3 py-2 text-left transition-colors hover:bg-vt-surface-hover"
+                  >
+                    <ItemIcon
+                      aria-hidden
+                      className={cn(
+                        "mt-0.5 size-4 shrink-0",
+                        isMcp ? "text-vt-orange-deep" : "text-vt-muted-text",
+                      )}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-semibold text-vt-graphite">{item.name}</p>
+                      <p className="text-[11px] text-vt-muted-text">
+                        {isMcp
+                          ? "Assistente 4 passos · Streamable HTTP & schema_hash"
+                          : CONNECTOR_AUTH_TYPE_LABELS[item.auth_type]}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </GlassPopover>
         }
       />
 
@@ -778,6 +840,13 @@ export function IntegrationsPage() {
           onSaved={(saved) => openConnector(saved.connector_slug)}
         />
       )}
+
+      {/* Assistente MCP em 4 passos */}
+      <ConnectMcpModal
+        open={mcpModalOpen}
+        onOpenChange={setMcpModalOpen}
+        onSaved={(saved) => openConnector(saved.connector_slug)}
+      />
     </>
   );
 }

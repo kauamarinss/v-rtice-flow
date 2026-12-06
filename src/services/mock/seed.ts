@@ -21,7 +21,7 @@ import {
   buildSeedOrganizations,
   buildSeedSupportTickets,
 } from "./tenants";
-import { buildSeedConnections, buildSeedVariables } from "./integrations";
+import { buildSeedConnections, buildSeedMcpDomainRules, buildSeedVariables } from "./integrations";
 import { buildSeedAgents, buildSeedAiData } from "./ai";
 import { buildSeedTeamData } from "./team";
 
@@ -1972,7 +1972,7 @@ export function createSeedStore(): MockStore {
     external_ops: [...atlas.external_ops],
     connections: seededIntegrations.connections,
     connection_usage_logs: seededIntegrations.usageLogs,
-    connection_capabilities: {},
+    connection_capabilities: seededIntegrations.connectionCapabilities,
     ai_providers: seededAi.providers,
     ai_fallback_policies: seededAi.fallbackPolicies,
     environment_variables: seededVariables,
@@ -1986,6 +1986,7 @@ export function createSeedStore(): MockStore {
     capacity_revision_requests: [],
     read_notification_ids_by_org: {},
     connector_availability_overrides: {},
+    mcp_domain_rules: buildSeedMcpDomainRules(),
     support_tickets: buildSeedSupportTickets(),
     admin_audit_logs: buildSeedAdminAuditLogs(),
     reference_at: DEMO_REFERENCE_AT,

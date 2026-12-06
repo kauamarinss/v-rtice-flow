@@ -1,16 +1,18 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Building2, Search } from "lucide-react";
+import { Ban, Building2, GlobeLock, Plus, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { StatusBadge } from "@/components/vt/StatusBadge";
-import { OpaqueSurface, VtSelect } from "@/components/vt/surfaces";
+import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
 import {
   CONNECTOR_AUTH_TYPE_LABELS,
   CONNECTOR_AVAILABILITY_LABELS,
   CONNECTOR_CATEGORY_LABELS,
   getConnectorIcon,
 } from "@/lib/integrations";
+import { formatDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
 import type {
   ConnectorAvailability,
@@ -40,6 +42,47 @@ export function GlobalConnectorsManager({
     "all",
   );
   const [updatingSlug, setUpdatingSlug] = useState<string | null>(null);
+  const [newDomainPattern, setNewDomainPattern] = useState("");
+  const [newDomainStatus, setNewDomainStatus] = useState<"allowed" | "blocked">("allowed");
+  const [newDomainNote, setNewDomainNote] = useState("");
+
+  const { data: mcpDomainRules = [] } = useQuery({
+    queryKey: ["admin-mcp-domains"],
+    queryFn: () => getApiClient().listMcpDomainRules(),
+  });
+
+  const upsertDomainMutation = useMutation({
+    mutationFn: () =>
+      getApiClient().upsertMcpDomainRule({
+        domain_pattern: newDomainPattern.trim(),
+        status: newDomainStatus,
+        note: newDomainNote.trim() || "Regra configurada no Painel Executivo Vértice.",
+      }),
+    onSuccess: async (saved) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["admin-mcp-domains"] }),
+        qc.invalidateQueries({ queryKey: ["admin-details"] }),
+      ]);
+      setNewDomainPattern("");
+      setNewDomainNote("");
+      toast.success(
+        `Domínio MCP "${saved.domain_pattern}" salvo como ${saved.status === "allowed" ? "Permitido" : "Bloqueado"}.`,
+      );
+    },
+    onError: (err: Error) => toast.error(err.message || "Falha ao salvar regra de domínio MCP."),
+  });
+
+  const deleteDomainMutation = useMutation({
+    mutationFn: (id: string) => getApiClient().deleteMcpDomainRule(id),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["admin-mcp-domains"] }),
+        qc.invalidateQueries({ queryKey: ["admin-details"] }),
+      ]);
+      toast.success("Regra de domínio MCP removida.");
+    },
+    onError: (err: Error) => toast.error(err.message || "Não foi possível remover regra MCP."),
+  });
 
   const categories = useMemo(() => {
     const unique = new Set(connectors.map((c) => c.category));
@@ -236,6 +279,124 @@ export function GlobalConnectorsManager({
               })}
             </tbody>
           </table>
+        </div>
+      </OpaqueSurface>
+      {/* Seção compacta: Domínios MCP permitidos/bloqueados pelo CEO */}
+      <OpaqueSurface
+        data-testid="admin-mcp-domains-section"
+        className="space-y-4 p-5"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-inner-card bg-vt-surface-subtle text-vt-graphite">
+              <GlobeLock aria-hidden className="size-4" />
+            </span>
+            <div>
+              <h3 className="font-brand text-sm font-bold text-vt-graphite">
+                Domínios MCP permitidos / bloqueados (Allowlist Global)
+              </h3>
+              <p className="mt-0.5 text-xs text-vt-muted-text">
+                Política executiva válida para todas as organizações ao conectar novos servidores MCP via Streamable HTTP.
+              </p>
+            </div>
+          </div>
+          <span className="vt-num rounded-pill bg-vt-surface-hover px-2.5 py-0.5 text-xs font-semibold text-vt-graphite">
+            {mcpDomainRules.length} regra(s)
+          </span>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!newDomainPattern.trim()) return;
+            upsertDomainMutation.mutate();
+          }}
+          className="grid grid-cols-1 gap-2.5 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3 md:grid-cols-[minmax(0,1.2fr)_148px_minmax(0,1.4fr)_auto]"
+        >
+          <input
+            type="text"
+            data-testid="admin-mcp-domain-input"
+            aria-label="Padrão de domínio MCP"
+            value={newDomainPattern}
+            onChange={(e) => setNewDomainPattern(e.target.value)}
+            placeholder="Ex.: *.parceiro.com.br ou mcp.bloqueado.net"
+            className="h-9 rounded-[9px] border border-vt-border-control bg-vt-surface px-3 font-mono text-xs text-vt-graphite placeholder:font-sans placeholder:text-vt-muted-text"
+          />
+          <VtSelect
+            size="sm"
+            aria-label="Ação da regra MCP"
+            data-testid="admin-mcp-domain-status"
+            value={newDomainStatus}
+            onChange={(e) => setNewDomainStatus(e.target.value as "allowed" | "blocked")}
+          >
+            <option value="allowed">Permitido</option>
+            <option value="blocked">Bloqueado</option>
+          </VtSelect>
+          <input
+            type="text"
+            aria-label="Justificativa da regra MCP"
+            value={newDomainNote}
+            onChange={(e) => setNewDomainNote(e.target.value)}
+            placeholder="Nota de segurança ou homologação (opcional)"
+            className="h-9 rounded-[9px] border border-vt-border-control bg-vt-surface px-3 text-xs text-vt-graphite placeholder:text-vt-muted-text"
+          />
+          <VtButton
+            type="submit"
+            size="sm"
+            variant="secondary"
+            data-testid="admin-mcp-domain-add-btn"
+            disabled={!newDomainPattern.trim() || upsertDomainMutation.isPending}
+          >
+            <Plus aria-hidden className="size-3.5" />
+            Salvar regra
+          </VtButton>
+        </form>
+
+        <div className="divide-y divide-vt-border-subtle rounded-inner-card border border-vt-border-subtle bg-vt-surface">
+          {mcpDomainRules.map((rule) => (
+            <div
+              key={rule.id}
+              data-testid={`admin-mcp-domain-row-${rule.domain_pattern}`}
+              className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+            >
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-[11px] font-semibold",
+                    rule.status === "allowed"
+                      ? "bg-vt-success-bg text-vt-success"
+                      : "bg-vt-danger-bg text-vt-danger",
+                  )}
+                >
+                  {rule.status === "allowed" ? (
+                    <ShieldCheck aria-hidden className="size-3" />
+                  ) : (
+                    <Ban aria-hidden className="size-3" />
+                  )}
+                  {rule.status === "allowed" ? "Permitido" : "Bloqueado"}
+                </span>
+                <code className="font-mono font-semibold text-vt-graphite">
+                  {rule.domain_pattern}
+                </code>
+                <span className="truncate text-vt-muted-text">{rule.note}</span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="vt-num hidden text-[11px] text-vt-muted-text sm:inline">
+                  {formatDateTime(rule.updated_at)}
+                </span>
+                <VtButton
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`Remover regra ${rule.domain_pattern}`}
+                  disabled={deleteDomainMutation.isPending}
+                  onClick={() => deleteDomainMutation.mutate(rule.id)}
+                >
+                  <Trash2 aria-hidden className="size-3.5 text-vt-muted-text" />
+                </VtButton>
+              </div>
+            </div>
+          ))}
         </div>
       </OpaqueSurface>
     </div>

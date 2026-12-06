@@ -30,6 +30,7 @@ import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { useViewportLayout } from "@/hooks/use-mobile";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
+import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { usePermissions } from "@/components/vt/permissions";
 import { FLOW_DEV_MODE_KEY, useOptionalPreferences } from "@/components/vt/preferences";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
@@ -1015,6 +1016,10 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
         isDevMode ? "h-dvh w-full gap-2 bg-vt-canvas p-2.5" : "h-full gap-3",
       )}
     >
+      <MobileDesktopHintBanner
+        className="mb-0 shrink-0"
+        message="O Editor Visual de Fluxos recomenda tela ≥ 1024 px. No celular, o modo Lista acessível segue utilizável."
+      />
       {/* 1. Barra Superior do Editor — Ultracompacta (44px) no Modo Desenvolvedor ou Opaca Compacta no Modo Padrão */}
       {isDevMode ? (
         <OpaqueSurface

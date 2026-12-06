@@ -15,6 +15,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
+import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
@@ -180,6 +181,7 @@ export function AiProvidersPage() {
 
   return (
     <div className="space-y-6">
+      <MobileDesktopHintBanner message="A Central BYOK de Provedores de IA e a cadeia de fallback são otimizadas para tela ≥ 1024 px." />
       <PageHeader
         title="Provedores de IA"
         description={

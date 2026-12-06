@@ -1,7 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Bot, ExternalLink, Plug, Search, X, Zap } from "lucide-react";
+import { Bot, Cpu, ExternalLink, Plug, Search, X, Zap } from "lucide-react";
 import { VtButton } from "@/components/vt/surfaces";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { cn } from "@/lib/utils";
@@ -89,17 +89,19 @@ export function NodeCatalogDrawer({
       .filter((c) => c.status !== "disabled")
       .map((conn) => {
         const def = connectorBySlug.get(conn.connector_slug);
+        const isMcp = conn.connector_slug === "mcp-server";
         const defaultActionCap =
           def?.capabilities.find((cap) => cap.kind === "action") ?? def?.capabilities[0];
         return {
-          subtype: "action_connector",
+          subtype: isMcp ? "action_mcp_tool" : "action_connector",
           category: "action",
           kind: "action",
           label: formatCatalogConnectionLabel(def?.name ?? conn.connector_slug, conn.account_label),
-          shortDescription:
-            defaultActionCap?.description ??
-            `Ação conectada via ${conn.account_label} (${conn.environment}).`,
-          icon: Zap,
+          shortDescription: isMcp
+            ? `Ferramentas MCP descobertas em ${conn.mcp_metadata?.server_name ?? conn.account_label} (${conn.environment}).`
+            : (defaultActionCap?.description ??
+              `Ação conectada via ${conn.account_label} (${conn.environment}).`),
+          icon: isMcp ? Cpu : Zap,
           connectionId: conn.id,
           connectorSlug: conn.connector_slug,
           ...(defaultActionCap ? { capabilityKey: defaultActionCap.key } : {}),

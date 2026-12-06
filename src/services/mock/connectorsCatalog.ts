@@ -1866,6 +1866,52 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
     docs_notes:
       "Prévia Beta: a descoberta automática de endpoints a partir de OpenAPI 3.x será processada pelo compilador do servidor.",
   },
+
+  /* ── 10. Servidores MCP (1) ─────────────────────────────────────────────── */
+  {
+    slug: "mcp-server",
+    name: "Servidor MCP",
+    short_description:
+      "Conecta servidores Model Context Protocol (Streamable HTTP) com descoberta de ferramentas, governança por schema_hash e política fail-closed.",
+    category: "mcp_servers",
+    availability: "available",
+    auth_type: "mcp",
+    icon_key: "cpu",
+    scopes: ["mcp:discover", "mcp:tools.read", "mcp:tools.call"],
+    config_fields: [
+      {
+        key: "endpoint_url",
+        label: "URL do servidor MCP (Streamable HTTP)",
+        type: "url",
+        required: true,
+        placeholder: "https://mcp.crm.empresa.com.br/mcp",
+      },
+      {
+        key: "auth_method",
+        label: "Método de autenticação",
+        type: "select",
+        required: true,
+        options: ["oauth_2_1", "static_header", "secret_ref"],
+      },
+      {
+        key: "auth_token",
+        label: "Token / Cabeçalho estático (opcional)",
+        type: "secret",
+        required: false,
+        placeholder: "mcp_tok_...",
+      },
+      {
+        key: "secret_ref",
+        label: "Segredo vinculado no cofre (/variables)",
+        type: "secret_ref",
+        required: false,
+        placeholder: "Selecione uma variável/segredo do cofre",
+      },
+    ],
+    capabilities: [],
+    docs_notes:
+      "Servidores MCP utilizam transporte Streamable HTTP gerenciado pelo futuro backend FastAPI. No Modo Protótipo, a descoberta de ferramentas e o rastreamento de schema_hash são simulados localmente (UI-HONESTY-01).",
+  },
 ];
 
 export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = RAW_CONNECTOR_CATALOG.map(

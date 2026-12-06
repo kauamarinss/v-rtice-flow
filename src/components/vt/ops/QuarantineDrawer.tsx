@@ -7,6 +7,7 @@ import {
   Download,
   FlaskConical,
   Lock,
+  MoreHorizontal,
   RotateCcw,
   Server,
   ShieldAlert,
@@ -14,11 +15,13 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { VtButton } from "@/components/vt/surfaces";
+import { GlassPopover, VtButton } from "@/components/vt/surfaces";
+import { VtDataTable, type VtDataTableColumn } from "@/components/vt/VtDataTable";
 import { usePermissions } from "@/components/vt/permissions";
+import { useIsCompactFooter } from "@/hooks/use-mobile";
 import { buildQuarantineCsv, formatCentsBRL, formatDateTime, formatDecimalBRL } from "@/lib/format";
 import { getApiClient, isMockMode } from "@/services/apiClient";
-import type { QuarantineRecord } from "@/types/verticeApi";
+import type { QuarantineRecord, QuarantineRow } from "@/types/verticeApi";
 
 const nf = new Intl.NumberFormat("pt-BR");
 
@@ -37,8 +40,10 @@ export function QuarantineDrawer({
 }: QuarantineDrawerProps) {
   const qc = useQueryClient();
   const perms = usePermissions();
+  const isCompactFooter = useIsCompactFooter();
   const canResolveQuarantine = perms.can("quarantine.resolve");
   const justificationRef = useRef<HTMLTextAreaElement | null>(null);
+  const [moreActionsOpen, setMoreActionsOpen] = useState(false);
 
   const { data: record, isLoading, error } = useQuery({
     queryKey: ["quarantine", quarantineId],
@@ -134,7 +139,7 @@ export function QuarantineDrawer({
           ) : (
             <>
               {/* Cabeçalho 100% opaco */}
-              <div className="border-b border-vt-border-subtle bg-vt-surface px-6 py-5">
+              <div className="border-b border-vt-border-subtle bg-vt-surface px-4 py-4 sm:px-6 sm:py-5">
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0 flex-1">
                     <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -199,7 +204,7 @@ export function QuarantineDrawer({
               </div>
 
               {/* Corpo rolável 100% opaco (#FFFFFF) */}
-              <div className="flex-1 space-y-5 overflow-y-auto bg-vt-surface px-6 py-5">
+              <div className="flex-1 space-y-5 overflow-y-auto bg-vt-surface px-4 py-4 sm:px-6 sm:py-5">
                 {!canResolveQuarantine && (
                   <div
                     role="alert"
@@ -231,49 +236,105 @@ export function QuarantineDrawer({
                 </div>
 
                 <div className="overflow-hidden rounded-inner-card border border-vt-border-subtle bg-vt-surface">
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[740px] text-sm">
-                      <thead className="bg-vt-surface-subtle text-left text-xs text-vt-muted-text">
-                        <tr className="h-10 border-b border-vt-border-subtle">
-                          <th className="px-4 font-medium">Linha / Origem</th>
-                          <th className="px-3 font-medium">SKU</th>
-                          <th className="px-3 font-medium">Campo &amp; Valor recebido</th>
-                          <th className="px-3 font-medium">Anomalia detectada</th>
-                          <th className="px-4 text-right font-medium">Impacto</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-vt-border-subtle bg-vt-surface">
-                        {record.rows.map((row) => (
-                          <tr key={row.id} className="align-top">
-                            <td className="px-4 py-3">
+                  <VtDataTable<QuarantineRow>
+                    rows={record.rows}
+                    getRowKey={(row) => row.id}
+                    tableMinWidthClass="min-w-[680px]"
+                    theadClassName="bg-vt-surface-subtle"
+                    testId="quarantine-rows"
+                    ariaLabel="Linhas retidas na Quarentena"
+                    columns={
+                      [
+                        {
+                          id: "line",
+                          header: "Linha / Origem",
+                          priority: 1,
+                          headerClassName: "px-4",
+                          cellClassName: "px-4 py-3 align-top",
+                          renderCell: (row) => (
+                            <>
                               <p className="vt-num font-mono text-xs font-semibold text-vt-graphite">
                                 Linha #{row.line_number}
                               </p>
                               <p className="text-xs text-vt-muted-text">{row.source_ref}</p>
-                            </td>
-                            <td className="px-3 py-3 font-mono text-xs font-semibold text-vt-graphite">
-                              {row.sku}
-                            </td>
-                            <td className="px-3 py-3">
+                            </>
+                          ),
+                        },
+                        {
+                          id: "sku",
+                          header: "SKU",
+                          priority: 1,
+                          headerClassName: "px-3",
+                          cellClassName: "px-3 py-3 align-top font-mono text-xs font-semibold text-vt-graphite",
+                          renderCell: (row) => row.sku,
+                        },
+                        {
+                          id: "field",
+                          header: "Campo & Valor recebido",
+                          priority: 2,
+                          headerClassName: "px-3",
+                          cellClassName: "px-3 py-3 align-top",
+                          renderCell: (row) => (
+                            <>
                               <p className="font-mono text-xs text-vt-graphite">{row.field}</p>
                               <p className="mt-0.5 inline-block rounded-sm bg-vt-danger-bg px-1.5 py-0.5 font-mono text-[11px] font-medium text-vt-danger">
                                 {row.raw_value}
                               </p>
-                            </td>
-                            <td className="px-3 py-3">
+                            </>
+                          ),
+                        },
+                        {
+                          id: "anomaly",
+                          header: "Anomalia detectada",
+                          priority: 1,
+                          headerClassName: "px-3",
+                          cellClassName: "px-3 py-3 align-top",
+                          renderCell: (row) => (
+                            <>
                               <p className="text-xs font-semibold text-vt-graphite">{row.reason}</p>
                               <p className="mt-0.5 text-[11px] text-vt-muted-text">
                                 <span className="font-mono">{row.error_code}</span> · {row.expected_rule}
                               </p>
-                            </td>
-                            <td className="vt-num px-4 py-3 text-right font-semibold text-vt-graphite">
-                              {formatCentsBRL(row.amount_cents)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                            </>
+                          ),
+                        },
+                        {
+                          id: "impact",
+                          header: "Impacto",
+                          priority: 1,
+                          align: "right",
+                          headerClassName: "px-4",
+                          cellClassName: "vt-num px-4 py-3 text-right align-top font-semibold text-vt-graphite",
+                          renderCell: (row) => formatCentsBRL(row.amount_cents),
+                        },
+                      ] satisfies VtDataTableColumn<QuarantineRow>[]
+                    }
+                    renderMobileCard={(row) => (
+                      <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="vt-num font-mono text-xs font-semibold text-vt-graphite">
+                              Linha #{row.line_number} · {row.sku}
+                            </p>
+                            <p className="text-[11px] text-vt-muted-text">{row.source_ref}</p>
+                          </div>
+                          <span className="vt-num shrink-0 text-sm font-bold text-vt-graphite">
+                            {formatCentsBRL(row.amount_cents)}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          <code className="font-mono text-vt-muted-text">{row.field}:</code>
+                          <code className="rounded-sm bg-vt-danger-bg px-1.5 py-0.5 font-mono text-[11px] font-medium text-vt-danger">
+                            {row.raw_value}
+                          </code>
+                        </div>
+                        <p className="text-xs font-semibold text-vt-graphite">{row.reason}</p>
+                        <p className="text-[11px] text-vt-muted-text">
+                          <span className="font-mono">{row.error_code}</span> · {row.expected_rule}
+                        </p>
+                      </div>
+                    )}
+                  />
                 </div>
 
                 <div className="rounded-inner-card border border-vt-border-subtle bg-vt-surface p-4">
@@ -315,38 +376,109 @@ export function QuarantineDrawer({
                 </div>
               </div>
 
-              {/* Rodapé 100% opaco com 1 CTA primário dominante + ação secundária de descarte */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-vt-border-subtle bg-vt-surface px-6 py-4">
-                <VtButton variant="ghost" onClick={() => onOpenChange(false)} disabled={resolveMutation.isPending}>
-                  Cancelar
-                </VtButton>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <VtButton
-                    variant="secondary"
-                    data-testid="quarantine-discard-btn"
-                    className="text-vt-danger"
-                    disabled={
-                      resolveMutation.isPending || record.status !== "open" || !canResolveQuarantine
+              {/* Rodapé 100% opaco: enxuto (< 640px) ou completo (>= 640px) */}
+              {isCompactFooter ? (
+                <div
+                  data-testid="quarantine-mobile-footer"
+                  className="flex items-center gap-2 border-t border-vt-border-subtle bg-vt-surface px-4 py-3"
+                >
+                  <GlassPopover
+                    open={moreActionsOpen}
+                    onOpenChange={setMoreActionsOpen}
+                    align="start"
+                    ariaLabel="Mais ações da quarentena"
+                    className="w-[244px]"
+                    trigger={
+                      <VtButton
+                        variant="secondary"
+                        size="sm"
+                        data-testid="quarantine-more-actions-btn"
+                        aria-label="Mais ações"
+                      >
+                        <MoreHorizontal aria-hidden className="size-4" />
+                        Mais ações
+                      </VtButton>
                     }
-                    onClick={() => handleResolve("discard")}
                   >
-                    <Trash2 className="size-4" />
-                    Descartar linhas justificadamente
-                  </VtButton>
+                    <div role="menu" aria-label="Ações secundárias de quarentena" className="flex flex-col gap-0.5">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="quarantine-discard-btn"
+                        disabled={
+                          resolveMutation.isPending || record.status !== "open" || !canResolveQuarantine
+                        }
+                        onClick={() => {
+                          setMoreActionsOpen(false);
+                          handleResolve("discard");
+                        }}
+                        className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-xs font-semibold text-vt-danger hover:bg-vt-danger-bg/60 disabled:opacity-50"
+                      >
+                        <Trash2 aria-hidden className="size-4" />
+                        Descartar linhas justificadamente
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={resolveMutation.isPending}
+                        onClick={() => {
+                          setMoreActionsOpen(false);
+                          onOpenChange(false);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-xs font-medium text-vt-graphite hover:bg-vt-surface-hover"
+                      >
+                        <X aria-hidden className="size-4" />
+                        Cancelar
+                      </button>
+                    </div>
+                  </GlassPopover>
+
                   <VtButton
                     variant="primary"
                     data-testid="quarantine-release-btn"
-                    title="Liberar para reprocessamento após correção na origem"
+                    className="flex-1 justify-center"
                     disabled={
                       resolveMutation.isPending || record.status !== "open" || !canResolveQuarantine
                     }
                     onClick={() => handleResolve("release")}
                   >
                     <RotateCcw className="size-4" />
-                    Liberar para reprocessamento
+                    Liberar linhas
                   </VtButton>
                 </div>
-              </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-vt-border-subtle bg-vt-surface px-6 py-4">
+                  <VtButton variant="ghost" onClick={() => onOpenChange(false)} disabled={resolveMutation.isPending}>
+                    Cancelar
+                  </VtButton>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <VtButton
+                      variant="secondary"
+                      data-testid="quarantine-discard-btn"
+                      className="text-vt-danger"
+                      disabled={
+                        resolveMutation.isPending || record.status !== "open" || !canResolveQuarantine
+                      }
+                      onClick={() => handleResolve("discard")}
+                    >
+                      <Trash2 className="size-4" />
+                      Descartar linhas justificadamente
+                    </VtButton>
+                    <VtButton
+                      variant="primary"
+                      data-testid="quarantine-release-btn"
+                      title="Liberar para reprocessamento após correção na origem"
+                      disabled={
+                        resolveMutation.isPending || record.status !== "open" || !canResolveQuarantine
+                      }
+                      onClick={() => handleResolve("release")}
+                    >
+                      <RotateCcw className="size-4" />
+                      Liberar para reprocessamento
+                    </VtButton>
+                  </div>
+                </div>
+              )}
             </>
           )}
         </Dialog.Content>

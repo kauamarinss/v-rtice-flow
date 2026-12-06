@@ -1865,11 +1865,30 @@ function validateToolBindings(
       );
     }
     const connectorDef = catalogBySlug.get(b.connector_slug);
-    if (!connectorDef || !connectorDef.capabilities.some((cap) => cap.key === b.capability_key)) {
+    const dynamicCaps = store.connection_capabilities[b.connection_id] ?? [];
+    const matchedCap =
+      dynamicCaps.find((cap) => cap.key === b.capability_key) ??
+      connectorDef?.capabilities.find((cap) => cap.key === b.capability_key);
+    if (!connectorDef || !matchedCap) {
       throw new VerticeApiError(
         "VALIDATION_FAILED",
         422,
         `Capacidade "${b.capability_key}" não encontrada no conector "${b.connector_slug}".`,
+      );
+    }
+    const mcpPolicy = conn.mcp_metadata?.tool_policies?.[b.capability_key] ?? matchedCap.mcp_policy;
+    if (mcpPolicy && !mcpPolicy.enabled) {
+      throw new VerticeApiError(
+        "INVALID_STATE",
+        422,
+        `A ferramenta MCP "${b.capability_key}" está desativada pela política de governança.`,
+      );
+    }
+    if (mcpPolicy && mcpPolicy.suspension_scope !== "none") {
+      throw new VerticeApiError(
+        "INVALID_STATE",
+        422,
+        `A ferramenta MCP "${b.capability_key}" está suspensa para agentes até revisão de alteração de schema/descrição.`,
       );
     }
     if (!VALID_TOOL_PERMISSIONS.has(b.permission_mode)) {
@@ -2464,35 +2483,62 @@ export function runAgentPlaygroundDemoOp(
   for (const binding of agent.tool_bindings) {
     const conn = connById.get(binding.connection_id);
     const def = catalogBySlug.get(binding.connector_slug);
-    const cap = def?.capabilities.find((c) => c.key === binding.capability_key);
-    const toolLabel = `${def?.name ?? binding.connector_slug} · ${cap?.label ?? binding.capability_key}`;
-    const accountInfo = conn ? ` (${conn.account_label})` : "";
+    const connCaps = store.connection_capabilities[binding.connection_id] ?? [];
+    const cap =
+      connCaps.find((c) => c.key === binding.capability_key) ??
+      def?.capabilities.find((c) => c.key === binding.capability_key);
+    const isMcp = binding.connector_slug === "mcp-server" || cap?.source === "mcp";
+    const mcpPolicy = conn?.mcp_metadata?.tool_policies?.[binding.capability_key] ?? cap?.mcp_policy;
+    const toolLabel = isMcp
+      ? `MCP · ${conn?.account_label ?? "Servidor MCP"} · ${cap?.label ?? binding.capability_key}`
+      : `${def?.name ?? binding.connector_slug} · ${cap?.label ?? binding.capability_key}`;
+    const accountInfo = conn && !isMcp ? ` (${conn.account_label})` : "";
+
+    const effectivePermission =
+      mcpPolicy && mcpPolicy.permission_mode === "read_only"
+        ? "read_only"
+        : mcpPolicy &&
+            mcpPolicy.permission_mode === "propose_with_approval" &&
+            binding.permission_mode === "execute_governed"
+          ? "propose_with_approval"
+          : binding.permission_mode;
 
     const isWriteAction =
-      binding.permission_mode === "propose_with_approval" ||
-      (binding.permission_mode === "execute_governed" &&
+      effectivePermission === "propose_with_approval" ||
+      Boolean(cap?.risk_profile?.writes_external) ||
+      (effectivePermission === "execute_governed" &&
         /(post|create|send|append|upload|upsert|update|write)/i.test(binding.capability_key));
 
     if (
-      binding.permission_mode === "propose_with_approval" ||
+      effectivePermission === "propose_with_approval" ||
       (agent.memory_config.require_human_approval_for_writes && isWriteAction)
     ) {
       wouldPauseForApproval = true;
     }
 
-    const permLabel = AGENT_TOOL_PERMISSION_LABELS[binding.permission_mode];
-    const summary =
-      binding.permission_mode === "read_only"
-        ? `Consulta simulada em modo ${permLabel}${accountInfo} para reunir evidências referentes ao cenário informado (nenhuma chamada externa efetuada).`
-        : binding.permission_mode === "propose_with_approval"
-          ? `Ação preparada em prévia auditável${accountInfo} — execução pausada aguardando aprovação humana (${permLabel}).`
-          : agent.memory_config.require_human_approval_for_writes && isWriteAction
-            ? `Escrita retida pela trava "Exigir aprovação humana em escritas externas"${accountInfo} (simulação local).`
-            : `Ação marcada como pronta para ${permLabel}${accountInfo} (nenhuma escrita real executada).`;
+    const permLabel = AGENT_TOOL_PERMISSION_LABELS[effectivePermission];
+    let summary: string;
+    if (isMcp && mcpPolicy && (!mcpPolicy.enabled || mcpPolicy.suspension_scope !== "none")) {
+      summary = `Bloqueada pela governança MCP (${mcpPolicy.suspension_scope !== "none" ? "alteração pendente de schema/descrição — proteção contra tool poisoning" : "ferramenta desativada"}).`;
+    } else if (isMcp) {
+      summary =
+        effectivePermission === "read_only"
+          ? `Chamada MCP simulada (${binding.capability_key} · hash ${mcpPolicy?.approved_schema_hash ?? cap?.schema_hash ?? "n/d"} · limite ${mcpPolicy?.max_calls_per_run ?? 20}/exec) em modo ${permLabel}.`
+          : `Chamada MCP governada (${binding.capability_key} · hash ${mcpPolicy?.approved_schema_hash ?? cap?.schema_hash ?? "n/d"}) pausada para aprovação humana (${permLabel} · nenhuma escrita externa executada).`;
+    } else {
+      summary =
+        effectivePermission === "read_only"
+          ? `Consulta simulada em modo ${permLabel}${accountInfo} para reunir evidências referentes ao cenário informado (nenhuma chamada externa efetuada).`
+          : effectivePermission === "propose_with_approval"
+            ? `Ação preparada em prévia auditável${accountInfo} — execução pausada aguardando aprovação humana (${permLabel}).`
+            : agent.memory_config.require_human_approval_for_writes && isWriteAction
+              ? `Escrita retida pela trava "Exigir aprovação humana em escritas externas"${accountInfo} (simulação local).`
+              : `Ação marcada como pronta para ${permLabel}${accountInfo} (nenhuma escrita real executada).`;
+    }
 
     simulatedToolCalls.push({
       tool_label: toolLabel,
-      permission_mode: permLabel,
+      permission_mode: isMcp ? `MCP · ${permLabel}` : permLabel,
       summary,
     });
   }
