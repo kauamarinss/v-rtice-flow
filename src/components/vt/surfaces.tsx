@@ -338,3 +338,50 @@ export const VtSelect = React.forwardRef<HTMLSelectElement, VtSelectProps>(
   ),
 );
 VtSelect.displayName = "VtSelect";
+
+/* DrawerResizeHandle — alça invisível de 8px na borda esquerda de drawers laterais redimensionáveis. */
+export interface DrawerResizeHandleProps {
+  handleProps: {
+    role: "separator";
+    "aria-orientation": "vertical";
+    "aria-label": string;
+    "aria-valuenow": number;
+    "aria-valuemin": number;
+    "aria-valuemax": number;
+    tabIndex: number;
+    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
+    onDoubleClick: () => void;
+    onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => void;
+  };
+  isResizing: boolean;
+  className?: string;
+}
+
+export function DrawerResizeHandle({
+  handleProps,
+  isResizing,
+  className,
+}: DrawerResizeHandleProps) {
+  return (
+    <div
+      {...handleProps}
+      data-testid="drawer-resize-handle"
+      data-resizing={isResizing ? "true" : "false"}
+      title="Arraste para redimensionar · Duplo clique para restaurar largura padrão"
+      className={cn(
+        "group absolute inset-y-0 left-0 z-20 flex w-2 cursor-col-resize select-none touch-none items-center justify-center outline-none",
+        className,
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "h-12 w-1 rounded-full transition-colors duration-150",
+          isResizing
+            ? "bg-vt-orange-deep"
+            : "bg-transparent group-hover:bg-vt-border-control/75 group-focus-visible:bg-vt-orange-deep",
+        )}
+      />
+    </div>
+  );
+}

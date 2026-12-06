@@ -25,7 +25,6 @@ import type {
   AgentEntity,
   ConnectorDefinition,
   PaginatedResponse,
-  WorkflowDetail,
   WorkflowSummary,
 } from "@/types/verticeApi";
 import { AuthGuard } from "./AuthGuard";
@@ -36,6 +35,7 @@ import { OrgSwitcherPopover } from "./OrgSwitcherPopover";
 import { usePermissions } from "./permissions";
 import { EnsurePreferencesProvider, usePreferences } from "./preferences";
 import { EnsureSessionProvider, useSession } from "./session";
+import { AppShellContext } from "./shellContext";
 import { UserSessionPopover } from "./UserSessionPopover";
 
 function normalizePathname(pathname: string): string {
@@ -50,12 +50,31 @@ function isFlowEditorPath(pathname: string): boolean {
   return /^\/flows\/[^/]+$/.test(normalizePathname(pathname));
 }
 
+function isEntityTitleRoute(pathname: string): boolean {
+  const normalized = normalizePathname(pathname);
+  return /^\/(runs|integrations)\/[^/]+$/.test(normalized);
+}
+
+function formatFriendlyCodeFallback(rawId: string): string {
+  const wfMatch = rawId.match(/^wf_([a-z]+)_(\d+)$/i);
+  if (wfMatch && wfMatch[1] && wfMatch[2]) {
+    return `${wfMatch[1].toUpperCase()}-${wfMatch[2]}`;
+  }
+  const agtMatch = rawId.match(/^agt_([a-z]+)_(\d+)$/i);
+  if (agtMatch && agtMatch[1] && agtMatch[2]) {
+    return `AGT-${agtMatch[2]}`;
+  }
+  return rawId;
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <EnsurePreferencesProvider>
       <EnsureSessionProvider>
         <AuthGuard>
-          <ShellInner>{children}</ShellInner>
+          <AppShellContext.Provider value={true}>
+            <ShellInner>{children}</ShellInner>
+          </AppShellContext.Provider>
         </AuthGuard>
       </EnsureSessionProvider>
     </EnsurePreferencesProvider>
@@ -223,8 +242,10 @@ function ShellInner({ children }: { children: ReactNode }) {
             isDevModeActive
               ? "flex min-h-0 flex-1 flex-col overflow-hidden p-0"
               : isFlowEditor
-                ? "flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-3 pt-3 sm:px-6"
-                : "mx-auto max-w-[1440px] px-4 pb-12 pt-5 sm:px-6 sm:pt-6",
+                ? "flex min-h-0 flex-1 w-full max-w-none flex-col overflow-hidden px-4 pb-3 pt-3 sm:px-6"
+                : isWorkspaceRoute
+                  ? "w-full max-w-none px-4 pb-12 pt-4 sm:px-6 sm:pt-5"
+                  : "mx-auto w-full max-w-[1600px] px-4 pb-12 pt-4 sm:px-6 sm:pt-5",
           )}
         >
           {!isDevModeActive && supportSession?.active && (
@@ -397,7 +418,7 @@ function FloatingSidebar({
               : "z-40 w-[256px]",
       )}
     >
-      <div className="flex h-11 items-center justify-between px-1.5">
+      <div className="relative flex h-11 items-center justify-center px-1.5">
         <Link
           to="/inbox"
           aria-label="Vértice — início"
@@ -405,7 +426,7 @@ function FloatingSidebar({
             if (isMobileDrawer) onCloseMobileDrawer();
             if (isOverlayMode) onCloseOverlay();
           }}
-          className={cn("flex items-center", c ? "mx-auto" : "px-0.5")}
+          className="flex items-center justify-center"
         >
           {c ? (
             <img src="/brand/vertice-simbolo-fundo-claro.svg" alt="Vértice" className="h-8 w-8" />
@@ -423,7 +444,7 @@ function FloatingSidebar({
             onClick={onCloseMobileDrawer}
             aria-label="Fechar menu de navegação"
             data-testid="mobile-sidebar-close"
-            className="flex size-9 items-center justify-center rounded-control text-vt-muted-text transition-colors hover:bg-vt-surface-hover hover:text-vt-graphite"
+            className="absolute right-1 flex size-9 items-center justify-center rounded-control text-vt-muted-text transition-colors hover:bg-vt-surface-hover hover:text-vt-graphite"
           >
             <X className="size-4" />
           </button>
@@ -504,11 +525,8 @@ function FloatingSidebar({
         ))}
       </nav>
 
-      <div className="flex flex-col gap-2 border-t border-vt-border-subtle pt-3">
-        {/* Card compacto do Usuário / Perfil ativo (GlassPopover) */}
-        <UserSessionPopover collapsed={c} />
-
-        {!isMobileDrawer && (
+      {!isMobileDrawer && (
+        <div className="flex flex-col border-t border-vt-border-subtle pt-3">
           <button
             type="button"
             data-testid="sidebar-collapse-toggle"
@@ -522,8 +540,8 @@ function FloatingSidebar({
             {c ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
             {!c && "Recolher"}
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </aside>
   );
 }
@@ -557,6 +575,36 @@ function FloatingHeader({
   const rawPath = useRouterState({ select: (s) => s.location.pathname });
   const path = normalizePathname(rawPath);
 
+  const flowMatch = path.match(/^\/flows\/([^/]+)$/);
+  const flowDetailId = flowMatch?.[1] ? decodeURIComponent(flowMatch[1]) : null;
+  const agentMatch = path.match(/^\/agents\/([^/]+)$/);
+  const agentDetailId = agentMatch?.[1] ? decodeURIComponent(agentMatch[1]) : null;
+  const integrationMatch = path.match(/^\/integrations\/([^/]+)$/);
+  const integrationSlug = integrationMatch?.[1] ? decodeURIComponent(integrationMatch[1]) : null;
+
+  const { data: workflowDetail } = useQuery({
+    queryKey: ["workflow", flowDetailId],
+    queryFn: () => getApiClient().getWorkflow(flowDetailId!),
+    enabled: Boolean(flowDetailId),
+    retry: false,
+  });
+
+  const { data: agentDetail } = useQuery({
+    queryKey: ["agent", activeOrgId, agentDetailId],
+    queryFn: () => getApiClient().getAgent(agentDetailId!),
+    enabled: Boolean(agentDetailId),
+    retry: false,
+  });
+
+  const { data: connectorDetail } = useQuery({
+    queryKey: ["connector", integrationSlug],
+    queryFn: () => getApiClient().getConnector(integrationSlug!),
+    enabled: Boolean(integrationSlug),
+    retry: false,
+  });
+
+  const promoteHeaderHeading = !isEntityTitleRoute(path);
+
   const breadcrumbs: BreadcrumbSegment[] = (() => {
     if (path === "/dev") {
       return [
@@ -565,16 +613,15 @@ function FloatingHeader({
       ];
     }
 
-    const flowMatch = path.match(/^\/flows\/([^/]+)$/);
-    if (flowMatch && flowMatch[1]) {
-      const wfId = decodeURIComponent(flowMatch[1]);
-      const cachedDetail = qc.getQueryData<WorkflowDetail>(["workflow", wfId]);
+    if (flowDetailId) {
       const cachedList = qc.getQueryData<PaginatedResponse<WorkflowSummary>>([
         "workflows",
         activeOrgId,
+        undefined,
       ]);
-      const fromList = cachedList?.items.find((w) => w.id === wfId);
-      const label = cachedDetail?.code ?? fromList?.code ?? wfId;
+      const fromList = cachedList?.items.find((w) => w.id === flowDetailId);
+      const label =
+        workflowDetail?.code ?? fromList?.code ?? formatFriendlyCodeFallback(flowDetailId);
       return [{ label: "Automações", to: "/flows" }, { label }];
     }
 
@@ -586,23 +633,19 @@ function FloatingHeader({
       ];
     }
 
-    const agentMatch = path.match(/^\/agents\/([^/]+)$/);
-    if (agentMatch && agentMatch[1]) {
-      const agtId = decodeURIComponent(agentMatch[1]);
-      const cachedDetail = qc.getQueryData<AgentEntity>(["agent", activeOrgId, agtId]);
+    if (agentDetailId) {
       const cachedList = qc.getQueryData<AgentEntity[]>(["agents", activeOrgId]);
-      const fromList = cachedList?.find((a) => a.id === agtId);
-      const label = cachedDetail?.code ?? fromList?.code ?? agtId;
+      const fromList = cachedList?.find((a) => a.id === agentDetailId);
+      const label =
+        agentDetail?.code ?? fromList?.code ?? formatFriendlyCodeFallback(agentDetailId);
       return [{ label: "Agentes de IA", to: "/agents" }, { label }];
     }
 
-    const integrationMatch = path.match(/^\/integrations\/([^/]+)$/);
-    if (integrationMatch && integrationMatch[1]) {
-      const slug = decodeURIComponent(integrationMatch[1]);
-      const cachedDef = qc.getQueryData<ConnectorDefinition>(["connector", slug]);
+    if (integrationSlug) {
       const cachedList = qc.getQueryData<ConnectorDefinition[]>(["connectors"]);
-      const fromList = cachedList?.find((c) => c.slug === slug);
-      const label = cachedDef?.name ?? fromList?.name ?? formatSlugLabel(slug);
+      const fromList = cachedList?.find((c) => c.slug === integrationSlug);
+      const label =
+        connectorDetail?.name ?? fromList?.name ?? formatSlugLabel(integrationSlug);
       return [{ label: "Integrações", to: "/integrations" }, { label }];
     }
 
@@ -618,7 +661,10 @@ function FloatingHeader({
 
   return (
     <div className={cn("z-30 shrink-0 px-4 pt-3.5 sm:px-6", sticky && "sticky top-0")}>
-      <header className="vt-glass-nav flex h-[60px] items-center gap-2.5 rounded-[20px] px-3 sm:gap-3 sm:px-4">
+      <header
+        data-testid="app-header"
+        className="vt-glass-nav flex h-[60px] items-center gap-2.5 rounded-[20px] px-3 sm:gap-3 sm:px-4"
+      >
         {isMobileShell && (
           <button
             type="button"
@@ -650,12 +696,23 @@ function FloatingHeader({
                     {seg.label}
                   </Link>
                 ) : isLast ? (
-                  <span
-                    aria-current="page"
-                    className="truncate font-brand text-[15px] font-semibold tracking-h3 text-vt-graphite"
-                  >
-                    {seg.label}
-                  </span>
+                  promoteHeaderHeading ? (
+                    <h1
+                      aria-current="page"
+                      data-testid="header-page-title"
+                      className="truncate font-brand text-[15px] font-semibold tracking-h3 text-vt-graphite"
+                    >
+                      {seg.label}
+                    </h1>
+                  ) : (
+                    <span
+                      aria-current="page"
+                      data-testid="header-page-title"
+                      className="truncate font-brand text-[15px] font-semibold tracking-h3 text-vt-graphite"
+                    >
+                      {seg.label}
+                    </span>
+                  )
                 ) : (
                   <span className="hidden truncate text-xs font-medium text-vt-muted-text sm:inline">
                     {seg.label}
@@ -668,7 +725,7 @@ function FloatingHeader({
         {isMockMode && (
           <span
             data-testid="shell-prototype-badge"
-            className="hidden items-center gap-1.5 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-0.5 text-xs font-semibold text-vt-warning md:inline-flex"
+            className="hidden items-center gap-1.5 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-0.5 text-xs font-semibold text-vt-warning xl:inline-flex"
             title="Dados e validações são simulações locais no navegador; nada é homologado pelo servidor."
           >
             <FlaskConical aria-hidden className="size-3.5 shrink-0" />
@@ -681,7 +738,7 @@ function FloatingHeader({
             onClick={onOpenPalette}
             data-testid="command-palette-trigger"
             aria-label="Buscar… (⌘K ou Ctrl+K)"
-            className="flex h-9 w-9 items-center justify-center gap-2 rounded-control border border-vt-border bg-vt-surface/70 px-2 text-sm text-vt-muted-text transition-colors hover:bg-vt-surface sm:w-[210px] sm:justify-start sm:px-3 lg:w-[260px]"
+            className="flex h-9 w-9 items-center justify-center gap-2 rounded-control border border-vt-border bg-vt-surface/70 px-2 text-sm text-vt-muted-text transition-colors hover:bg-vt-surface sm:w-[190px] sm:justify-start sm:px-3 lg:w-[230px]"
           >
             <Search aria-hidden className="size-4 shrink-0" />
             <span className="hidden flex-1 truncate text-left sm:inline">Buscar…</span>
@@ -690,6 +747,7 @@ function FloatingHeader({
             </kbd>
           </button>
           <NotificationCenterPopover />
+          <UserSessionPopover placement="header" />
         </div>
       </header>
     </div>

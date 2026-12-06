@@ -577,7 +577,7 @@ export function discoverMcpServerOp(
     discovered_at: new Date().toISOString(),
     simulated: true,
     notice:
-      "Simulação visual de interface (UI-HONESTY-01): server/discover e tools/list simulados localmente — no ambiente de produção a descoberta MCP Streamable HTTP será executada pelo servidor FastAPI.",
+      "Simulação visual de interface: server/discover e tools/list simulados localmente — no ambiente de produção a descoberta MCP Streamable HTTP será executada pelo servidor FastAPI.",
   };
 }
 

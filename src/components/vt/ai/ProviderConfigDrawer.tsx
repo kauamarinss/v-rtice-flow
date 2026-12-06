@@ -17,7 +17,8 @@ import { toast } from "sonner";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { EmptyState } from "@/components/vt/EmptyState";
-import { SegmentedControl, VtButton, VtSelect } from "@/components/vt/surfaces";
+import { DrawerResizeHandle, SegmentedControl, VtButton, VtSelect } from "@/components/vt/surfaces";
+import { useResizableDrawer } from "@/hooks/useResizableDrawer";
 import {
   AI_KEY_SCOPE_LABELS,
   AI_PROVIDER_KIND_LABELS,
@@ -51,6 +52,7 @@ export function ProviderConfigDrawer({
   provider,
 }: ProviderConfigDrawerProps) {
   const qc = useQueryClient();
+  const resizable = useResizableDrawer({ defaultWidth: 680, minWidth: 480, maxWidth: 1280 });
   const [activeTab, setActiveTab] = useState<DrawerTab>("keys");
 
   // Formulário de nova chave BYOK
@@ -263,8 +265,15 @@ export function ProviderConfigDrawer({
         <Dialog.Content
           aria-describedby="provider-drawer-desc"
           data-testid="provider-config-drawer"
-          className="vt-surface-opaque vt-drawer-panel fixed bottom-0 right-0 top-0 z-50 flex w-full max-w-[680px] flex-col border-l border-vt-border bg-vt-surface text-vt-graphite shadow-vt-overlay outline-none"
+          style={resizable.drawerStyle}
+          className="vt-surface-opaque vt-drawer-panel fixed bottom-0 right-0 top-0 z-50 flex w-full flex-col border-l border-vt-border bg-vt-surface text-vt-graphite shadow-vt-overlay outline-none"
         >
+          {resizable.canResize && (
+            <DrawerResizeHandle
+              handleProps={resizable.handleProps}
+              isResizing={resizable.isResizing}
+            />
+          )}
           {/* Header opaco do Drawer */}
           <div className="flex items-start justify-between gap-4 border-b border-vt-border-subtle bg-vt-surface px-6 py-5">
             <div className="flex min-w-0 items-start gap-3">

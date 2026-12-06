@@ -223,10 +223,10 @@ export function AgentsPage() {
         />
       )}
 
-      {/* Filtros e alternador Grade | Lista */}
-      <section aria-label="Filtros de agentes de IA" className="mb-6 space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[240px] flex-1 sm:max-w-md">
+      {/* Filtros compactos e alternador Grade | Lista */}
+      <section aria-label="Filtros de agentes de IA" className="mb-5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative min-w-[220px] flex-1 sm:max-w-xs lg:max-w-sm">
             <Search
               aria-hidden
               className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
@@ -251,25 +251,12 @@ export function AgentsPage() {
             )}
           </div>
 
-          <div className="ml-auto">
-            <SegmentedControl
-              ariaLabel="Alternar visualização de agentes"
-              value={viewMode}
-              onChange={setViewMode}
-              options={[
-                { value: "grid", label: "Grade", icon: LayoutGrid },
-                { value: "list", label: "Lista", icon: List },
-              ]}
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="max-w-full overflow-x-auto">
             <SegmentedControl
               ariaLabel="Filtrar agentes por tipo ou status"
               value={filter}
               onChange={setFilter}
+              mobileWrap
               options={[
                 { value: "all", label: "Todos", badge: filterCounts.all },
                 { value: "specialist", label: "Especialistas", badge: filterCounts.specialist },
@@ -280,12 +267,23 @@ export function AgentsPage() {
             />
           </div>
 
-          {hasActiveFilters && (
-            <VtButton variant="ghost" size="sm" onClick={clearFilters}>
-              <RotateCcw aria-hidden className="size-3.5" />
-              Limpar filtros
-            </VtButton>
-          )}
+          <div className="ml-auto flex items-center gap-2">
+            {hasActiveFilters && (
+              <VtButton variant="ghost" size="sm" onClick={clearFilters}>
+                <RotateCcw aria-hidden className="size-3.5" />
+                Limpar filtros
+              </VtButton>
+            )}
+            <SegmentedControl
+              ariaLabel="Alternar visualização de agentes"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { value: "grid", label: "Grade", icon: LayoutGrid },
+                { value: "list", label: "Lista", icon: List },
+              ]}
+            />
+          </div>
         </div>
       </section>
 

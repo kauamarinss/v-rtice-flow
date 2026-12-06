@@ -33,7 +33,13 @@ import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { usePermissions } from "@/components/vt/permissions";
 import { FLOW_DEV_MODE_KEY, useOptionalPreferences } from "@/components/vt/preferences";
-import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
+import {
+  DrawerResizeHandle,
+  OpaqueSurface,
+  SegmentedControl,
+  VtButton,
+} from "@/components/vt/surfaces";
+import { useResizableDrawer } from "@/hooks/useResizableDrawer";
 import {
   SAFE_LAYOUT_STORAGE,
   VtResizableSplit,
@@ -209,6 +215,12 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   const [rightTab, setRightTab] = useState<"inspector" | "assistant" | "output">("inspector");
   const [viewMode, setViewMode] = useState<"canvas" | "list">("canvas");
   const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
+  const inspectorDrawerResizable = useResizableDrawer({
+    defaultWidth: 420,
+    minWidth: 420,
+    maxWidth: 1280,
+    viewportPadding: 24,
+  });
   const [devPaletteOpen, setDevPaletteOpen] = useState(true);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [versionsModalOpen, setVersionsModalOpen] = useState(false);
@@ -1487,8 +1499,20 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
                   role="complementary"
                   aria-label="Inspetor e Assistente do fluxo"
                   data-testid="editor-inspector-drawer"
-                  className="fixed bottom-3 right-0 top-3 z-50 flex w-[min(420px,calc(100vw-24px))] flex-col overflow-hidden"
+                  style={inspectorDrawerResizable.drawerStyle}
+                  className={cn(
+                    "fixed right-0 z-50 flex flex-col overflow-hidden",
+                    inspectorDrawerResizable.canResize
+                      ? "bottom-3 top-3"
+                      : "inset-y-0 w-full",
+                  )}
                 >
+                  {inspectorDrawerResizable.canResize && (
+                    <DrawerResizeHandle
+                      handleProps={inspectorDrawerResizable.handleProps}
+                      isResizing={inspectorDrawerResizable.isResizing}
+                    />
+                  )}
                   {sidePanelSurface(true)}
                 </aside>
               </>

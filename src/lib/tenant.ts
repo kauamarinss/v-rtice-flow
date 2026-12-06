@@ -157,8 +157,8 @@ export const ENABLED_MODULE_LABELS: Record<EnabledPlatformModule, string> = {
 };
 
 export const AI_BILLING_MODE_LABELS: Record<AiBillingMode, string> = {
-  byok: "BYOK (Chave própria da organização)",
-  managed_quota: "Cota gerenciada (teto técnico)",
+  byok: "BYOK (Chave própria)",
+  managed_quota: "Cota gerenciada",
 };
 
 export function formatApprovalCeiling(cents: number | null): string {

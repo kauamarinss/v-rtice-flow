@@ -1910,7 +1910,7 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
     ],
     capabilities: [],
     docs_notes:
-      "Servidores MCP utilizam transporte Streamable HTTP gerenciado pelo futuro backend FastAPI. No Modo Protótipo, a descoberta de ferramentas e o rastreamento de schema_hash são simulados localmente (UI-HONESTY-01).",
+      "Servidores MCP utilizam transporte Streamable HTTP gerenciado pelo futuro backend FastAPI. No Modo Protótipo, a descoberta de ferramentas e o rastreamento de schema_hash são simulados localmente.",
   },
 ];
 

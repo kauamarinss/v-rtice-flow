@@ -1035,7 +1035,7 @@ export function initiateConnectionOAuthOp(
     expires_at: expiresAt,
     simulated: true,
     notice:
-      "Simulação visual de interface (UI-HONESTY-01): nenhum redirecionamento OAuth real ocorre no navegador; o fluxo real será conduzido pelo servidor FastAPI.",
+      "Simulação visual de interface: nenhum redirecionamento OAuth real ocorre no navegador; o fluxo real será conduzido pelo servidor FastAPI.",
   };
 }
 

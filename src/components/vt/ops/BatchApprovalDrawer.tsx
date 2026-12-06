@@ -18,10 +18,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/vt/StatusBadge";
-import { GlassPopover, VtButton } from "@/components/vt/surfaces";
+import { DrawerResizeHandle, GlassPopover, VtButton } from "@/components/vt/surfaces";
 import { VtDataTable, type VtDataTableColumn } from "@/components/vt/VtDataTable";
 import { usePermissions } from "@/components/vt/permissions";
 import { useIsCompactFooter } from "@/hooks/use-mobile";
+import { useResizableDrawer } from "@/hooks/useResizableDrawer";
 import { GroundedEvidenceBox } from "./GroundedEvidenceBox";
 import {
   calculateBatchTotalsCents,
@@ -56,6 +57,7 @@ export function BatchApprovalDrawer({
   const qc = useQueryClient();
   const perms = usePermissions();
   const isCompactFooter = useIsCompactFooter();
+  const resizable = useResizableDrawer({ defaultWidth: 960, minWidth: 480, maxWidth: 1280 });
   const justificationRef = useRef<HTMLTextAreaElement | null>(null);
   const [moreActionsOpen, setMoreActionsOpen] = useState(false);
 
@@ -256,8 +258,16 @@ export function BatchApprovalDrawer({
         <Dialog.Overlay className="vt-scrim vt-scrim-motion fixed inset-0 z-50" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="vt-drawer-panel fixed inset-y-0 right-0 z-50 flex w-full max-w-[960px] flex-col border-l border-vt-border bg-vt-surface text-vt-graphite shadow-vt-overlay outline-none"
+          data-testid="batch-approval-drawer"
+          style={resizable.drawerStyle}
+          className="vt-drawer-panel fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-vt-border bg-vt-surface text-vt-graphite shadow-vt-overlay outline-none"
         >
+          {resizable.canResize && (
+            <DrawerResizeHandle
+              handleProps={resizable.handleProps}
+              isResizing={resizable.isResizing}
+            />
+          )}
           {isLoading ? (
             <div className="flex flex-1 items-center justify-center p-8 text-sm text-vt-muted-text">
               Carregando lote para revisão…

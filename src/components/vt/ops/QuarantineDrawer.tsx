@@ -15,10 +15,11 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { GlassPopover, VtButton } from "@/components/vt/surfaces";
+import { DrawerResizeHandle, GlassPopover, VtButton } from "@/components/vt/surfaces";
 import { VtDataTable, type VtDataTableColumn } from "@/components/vt/VtDataTable";
 import { usePermissions } from "@/components/vt/permissions";
 import { useIsCompactFooter } from "@/hooks/use-mobile";
+import { useResizableDrawer } from "@/hooks/useResizableDrawer";
 import { buildQuarantineCsv, formatCentsBRL, formatDateTime, formatDecimalBRL } from "@/lib/format";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import type { QuarantineRecord, QuarantineRow } from "@/types/verticeApi";
@@ -41,6 +42,7 @@ export function QuarantineDrawer({
   const qc = useQueryClient();
   const perms = usePermissions();
   const isCompactFooter = useIsCompactFooter();
+  const resizable = useResizableDrawer({ defaultWidth: 920, minWidth: 480, maxWidth: 1280 });
   const canResolveQuarantine = perms.can("quarantine.resolve");
   const justificationRef = useRef<HTMLTextAreaElement | null>(null);
   const [moreActionsOpen, setMoreActionsOpen] = useState(false);
@@ -123,8 +125,15 @@ export function QuarantineDrawer({
         <Dialog.Content
           aria-describedby={undefined}
           data-testid="quarantine-drawer"
-          className="vt-drawer-panel fixed inset-y-0 right-0 z-50 flex w-full max-w-[920px] flex-col border-l border-vt-border bg-vt-surface text-vt-graphite shadow-vt-overlay outline-none"
+          style={resizable.drawerStyle}
+          className="vt-drawer-panel fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-vt-border bg-vt-surface text-vt-graphite shadow-vt-overlay outline-none"
         >
+          {resizable.canResize && (
+            <DrawerResizeHandle
+              handleProps={resizable.handleProps}
+              isResizing={resizable.isResizing}
+            />
+          )}
           {isLoading ? (
             <div className="flex flex-1 items-center justify-center p-8 text-sm text-vt-muted-text">
               Carregando registros em Quarentena…

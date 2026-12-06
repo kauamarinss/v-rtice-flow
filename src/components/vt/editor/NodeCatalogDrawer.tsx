@@ -2,8 +2,9 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Bot, Cpu, ExternalLink, Plug, Search, X, Zap } from "lucide-react";
-import { VtButton } from "@/components/vt/surfaces";
+import { DrawerResizeHandle, VtButton } from "@/components/vt/surfaces";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
+import { useResizableDrawer } from "@/hooks/useResizableDrawer";
 import { cn } from "@/lib/utils";
 import type {
   AgentEntity,
@@ -63,6 +64,12 @@ export function NodeCatalogDrawer({
   aiProviders = [],
   onSelectTemplate,
 }: NodeCatalogDrawerProps) {
+  const resizable = useResizableDrawer({
+    defaultWidth: 560,
+    minWidth: 420,
+    maxWidth: 1280,
+    viewportPadding: 32,
+  });
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState<NodeCategory | "all">("all");
 
@@ -204,8 +211,20 @@ export function NodeCatalogDrawer({
         <Dialog.Content
           aria-describedby="node-catalog-desc"
           data-testid="node-catalog-drawer"
-          className="fixed bottom-4 right-4 top-4 z-50 flex w-[min(560px,calc(100vw-32px))] flex-col overflow-hidden rounded-modal border border-vt-border bg-vt-surface text-vt-graphite shadow-vt-overlay outline-none"
+          style={resizable.drawerStyle}
+          className={cn(
+            "fixed z-50 flex flex-col overflow-hidden bg-vt-surface text-vt-graphite shadow-vt-overlay outline-none",
+            resizable.canResize
+              ? "bottom-4 right-4 top-4 rounded-modal border border-vt-border"
+              : "inset-0 w-full border-0",
+          )}
         >
+          {resizable.canResize && (
+            <DrawerResizeHandle
+              handleProps={resizable.handleProps}
+              isResizing={resizable.isResizing}
+            />
+          )}
           {/* Cabeçalho 100% opaco (#FFFFFF) */}
           <div className="flex items-start justify-between gap-4 border-b border-vt-border-subtle bg-vt-surface px-6 py-5">
             <div>

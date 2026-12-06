@@ -283,11 +283,11 @@ export function FlowsPage() {
         </div>
       )}
 
-      {/* Barra superior de busca, status, departamento e modo de exibição */}
-      <section aria-label="Filtros e visualização de automações" className="mb-6 space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
+      {/* Barra superior compacta de busca, departamento, status e modo de exibição */}
+      <section aria-label="Filtros e visualização de automações" className="mb-5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {/* Busca: 40px altura (h-10), 12px raio (rounded-control), borda #858780 (border-vt-border-control) */}
-          <div className="relative min-w-[240px] flex-1 sm:max-w-md">
+          <div className="relative min-w-[220px] flex-1 sm:max-w-xs lg:max-w-sm">
             <Search
               aria-hidden
               className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
@@ -369,8 +369,28 @@ export function FlowsPage() {
             </div>
           </GlassPopover>
 
-          {/* Alternador Grade | Lista */}
-          <div className="ml-auto">
+          <div className="max-w-full overflow-x-auto">
+            <SegmentedControl
+              ariaLabel="Filtrar por status"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              mobileWrap
+              options={[
+                { value: "all", label: "Todos", badge: statusCounts.all },
+                { value: "published", label: "Publicados", badge: statusCounts.published },
+                { value: "shadow", label: "Modo sombra", badge: statusCounts.shadow },
+                { value: "draft_only", label: "Rascunhos", badge: statusCounts.draft_only },
+              ]}
+            />
+          </div>
+
+          <div className="ml-auto flex items-center gap-2">
+            {hasActiveFilters && (
+              <VtButton variant="ghost" size="sm" onClick={clearFilters}>
+                <RotateCcw aria-hidden className="size-3.5" />
+                Limpar filtros
+              </VtButton>
+            )}
             <SegmentedControl
               ariaLabel="Alternar visualização"
               value={viewMode}
@@ -381,29 +401,6 @@ export function FlowsPage() {
               ]}
             />
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="max-w-full overflow-x-auto">
-            <SegmentedControl
-              ariaLabel="Filtrar por status"
-              value={statusFilter}
-              onChange={setStatusFilter}
-              options={[
-                { value: "all", label: "Todos", badge: statusCounts.all },
-                { value: "published", label: "Publicados", badge: statusCounts.published },
-                { value: "shadow", label: "Modo sombra", badge: statusCounts.shadow },
-                { value: "draft_only", label: "Rascunhos", badge: statusCounts.draft_only },
-              ]}
-            />
-          </div>
-
-          {hasActiveFilters && (
-            <VtButton variant="ghost" size="sm" onClick={clearFilters}>
-              <RotateCcw aria-hidden className="size-3.5" />
-              Limpar filtros
-            </VtButton>
-          )}
         </div>
       </section>
 

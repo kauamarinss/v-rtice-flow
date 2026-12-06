@@ -13,7 +13,8 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { VtButton } from "@/components/vt/surfaces";
+import { DrawerResizeHandle, VtButton } from "@/components/vt/surfaces";
+import { useResizableDrawer } from "@/hooks/useResizableDrawer";
 import { formatTokensCompact, formatTokensExact } from "@/lib/ai";
 import { formatCentsBRL, formatDateTime } from "@/lib/format";
 import { formatApprovalCeiling, getUserInitials, PLATFORM_ROLE_LABELS } from "@/lib/tenant";
@@ -64,6 +65,7 @@ export function MemberActivityDrawer({
   open,
   onOpenChange,
 }: MemberActivityDrawerProps) {
+  const resizable = useResizableDrawer({ defaultWidth: 720, minWidth: 420, maxWidth: 1280 });
   const { data: summary, isLoading, error } = useQuery({
     queryKey: ["member-activity", member?.id],
     queryFn: () => getApiClient().getMemberActivitySummary(member?.id ?? ""),
@@ -77,8 +79,15 @@ export function MemberActivityDrawer({
         <Dialog.Content
           aria-describedby={undefined}
           data-testid="member-activity-drawer"
-          className="vt-drawer-panel fixed inset-y-0 right-0 z-50 flex w-full max-w-[720px] flex-col border-l border-vt-border bg-vt-surface text-vt-graphite shadow-vt-overlay outline-none"
+          style={resizable.drawerStyle}
+          className="vt-drawer-panel fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-vt-border bg-vt-surface text-vt-graphite shadow-vt-overlay outline-none"
         >
+          {resizable.canResize && (
+            <DrawerResizeHandle
+              handleProps={resizable.handleProps}
+              isResizing={resizable.isResizing}
+            />
+          )}
           {!member ? null : (
             <>
               {/* Cabeçalho 100% opaco (#FFFFFF) */}

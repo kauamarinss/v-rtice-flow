@@ -335,6 +335,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
     <div className="space-y-6">
       <div data-testid="integration-detail-header" className="space-y-4">
         <PageHeader
+          showTitle
           className="mb-0"
           eyebrow={
             <>

@@ -161,7 +161,7 @@ export function VtDataTable<T>({
                   getAlignClass(col.align),
                   getPriorityVisibilityClass(col.priority),
                   col.stickyAction &&
-                    "sticky right-0 z-10 bg-vt-surface-subtle shadow-[-6px_0_12px_-10px_rgba(34,35,33,0.18)]",
+                    "sticky right-0 z-10 bg-vt-surface-subtle shadow-[-6px_0_12px_-10px_rgba(34,35,33,0.18)] xl:static xl:shadow-none",
                   col.headerClassName,
                 )}
               >
@@ -194,7 +194,7 @@ export function VtDataTable<T>({
                       getAlignClass(col.align),
                       getPriorityVisibilityClass(col.priority),
                       col.stickyAction &&
-                        "sticky right-0 z-10 bg-vt-surface shadow-[-6px_0_12px_-10px_rgba(34,35,33,0.16)]",
+                        "sticky right-0 z-10 bg-vt-surface shadow-[-6px_0_12px_-10px_rgba(34,35,33,0.16)] xl:static xl:shadow-none",
                       col.cellClassName,
                     )}
                   >

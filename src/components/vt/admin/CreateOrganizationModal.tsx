@@ -471,8 +471,8 @@ export function CreateOrganizationModal({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div className="space-y-1.5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                  <div className="space-y-1.5 sm:col-span-5">
                     <label
                       htmlFor="create-org-ai-mode"
                       className="block text-xs font-semibold text-vt-graphite"
@@ -493,7 +493,7 @@ export function CreateOrganizationModal({
                     </VtSelect>
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5 sm:col-span-4">
                     <label
                       htmlFor="create-org-ai-budget"
                       className="block text-xs font-semibold text-vt-graphite"
@@ -512,12 +512,12 @@ export function CreateOrganizationModal({
                     />
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5 sm:col-span-3">
                     <label
                       htmlFor="create-org-ext-ref"
                       className="block text-xs font-semibold text-vt-graphite"
                     >
-                      Ref. contrato externo (opcional)
+                      Ref. contrato externo
                     </label>
                     <input
                       id="create-org-ext-ref"
@@ -525,7 +525,7 @@ export function CreateOrganizationModal({
                       type="text"
                       value={externalContractRef}
                       onChange={(e) => setExternalContractRef(e.target.value)}
-                      placeholder="Ex.: CTR-2026-042"
+                      placeholder="CTR-2026-042"
                       className="h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 font-mono text-xs text-vt-graphite placeholder:font-sans placeholder:text-vt-muted-text"
                     />
                   </div>

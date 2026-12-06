@@ -451,10 +451,10 @@ export function IntegrationsPage() {
         />
       </section>
 
-      {/* Barra de filtros: Busca, SegmentedControl, Categoria (GlassPopover) e Grade/Lista */}
-      <section aria-label="Filtros da central de integrações" className="mb-6 space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[240px] flex-1 sm:max-w-md">
+      {/* Barra compacta de filtros: Busca, Categoria, Abas e Grade/Lista */}
+      <section aria-label="Filtros da central de integrações" className="mb-5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative min-w-[220px] flex-1 sm:max-w-xs lg:max-w-sm">
             <Search
               aria-hidden
               className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
@@ -536,8 +536,34 @@ export function IntegrationsPage() {
             </div>
           </GlassPopover>
 
-          {mainTab !== "connections" && (
-            <div className="ml-auto">
+          <div className="max-w-full overflow-x-auto">
+            <SegmentedControl
+              ariaLabel="Visualizar integrações"
+              value={mainTab}
+              onChange={setMainTab}
+              mobileWrap
+              options={[
+                { value: "catalog", label: "Catálogo", badge: kpis.totalCatalog },
+                { value: "connections", label: "Minhas conexões", badge: connections.length },
+                { value: "planned", label: "Planejados", badge: kpis.plannedConnectors },
+              ]}
+            />
+          </div>
+
+          <div className="ml-auto flex items-center gap-2">
+            {hasActiveFilters && (
+              <VtButton
+                variant="ghost"
+                size="sm"
+                data-testid="integrations-clear-filters"
+                onClick={clearFilters}
+              >
+                <RotateCcw aria-hidden className="size-3.5" />
+                Limpar filtros
+              </VtButton>
+            )}
+
+            {mainTab !== "connections" && (
               <SegmentedControl
                 ariaLabel="Alternar visualização do catálogo"
                 value={viewMode}
@@ -547,35 +573,8 @@ export function IntegrationsPage() {
                   { value: "list", label: "Lista", icon: List },
                 ]}
               />
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="max-w-full overflow-x-auto">
-            <SegmentedControl
-              ariaLabel="Visualizar integrações"
-              value={mainTab}
-              onChange={setMainTab}
-              options={[
-                { value: "catalog", label: "Catálogo", badge: kpis.totalCatalog },
-                { value: "connections", label: "Minhas conexões", badge: connections.length },
-                { value: "planned", label: "Planejados", badge: kpis.plannedConnectors },
-              ]}
-            />
+            )}
           </div>
-
-          {hasActiveFilters && (
-            <VtButton
-              variant="ghost"
-              size="sm"
-              data-testid="integrations-clear-filters"
-              onClick={clearFilters}
-            >
-              <RotateCcw aria-hidden className="size-3.5" />
-              Limpar filtros
-            </VtButton>
-          )}
         </div>
       </section>
 

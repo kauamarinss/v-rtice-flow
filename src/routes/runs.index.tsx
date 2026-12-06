@@ -201,7 +201,7 @@ export function RunsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         className="mb-0"
         title="Execuções"
@@ -211,9 +211,9 @@ export function RunsPage() {
       {/* Resumo compacto em 4 cards 100% opacos (#FFFFFF, .vt-num, zero float) */}
       <section
         aria-label="Resumo operacional das execuções"
-        className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
+        className="grid grid-cols-2 gap-3 sm:gap-3.5 xl:grid-cols-4"
       >
-        <OpaqueSurface data-testid="runs-kpi-total" className="flex flex-col justify-between gap-2.5 p-5">
+        <OpaqueSurface data-testid="runs-kpi-total" className="flex flex-col justify-between gap-2 p-4">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
               Total de execuções
@@ -231,7 +231,7 @@ export function RunsPage() {
           </div>
         </OpaqueSurface>
 
-        <OpaqueSurface data-testid="runs-kpi-active" className="flex flex-col justify-between gap-2.5 p-5">
+        <OpaqueSurface data-testid="runs-kpi-active" className="flex flex-col justify-between gap-2 p-4">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
               Execuções pendentes
@@ -252,7 +252,7 @@ export function RunsPage() {
         <OpaqueSurface
           data-testid="runs-kpi-reconciliation"
           className={cn(
-            "flex flex-col justify-between gap-2.5 p-5",
+            "flex flex-col justify-between gap-2 p-4",
             metrics.reconciliation > 0 && "border-vt-reconciliation/25",
           )}
         >
@@ -285,7 +285,7 @@ export function RunsPage() {
           </div>
         </OpaqueSurface>
 
-        <OpaqueSurface data-testid="runs-kpi-completion" className="flex flex-col justify-between gap-2.5 p-5">
+        <OpaqueSurface data-testid="runs-kpi-completion" className="flex flex-col justify-between gap-2 p-4">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
               Taxa de conclusão
@@ -305,10 +305,10 @@ export function RunsPage() {
         </OpaqueSurface>
       </section>
 
-      {/* Barra de filtros: Busca + Modo (GlassPopover) + Status operacional (SegmentedControl) */}
-      <section aria-label="Filtros de execuções" className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[260px] flex-1 sm:max-w-lg">
+      {/* Barra compacta de filtros em até 2 linhas alinhadas no desktop */}
+      <section aria-label="Filtros de execuções" className="space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative min-w-[220px] flex-1 sm:max-w-sm lg:max-w-md">
             <Search
               aria-hidden
               className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
@@ -388,14 +388,14 @@ export function RunsPage() {
           </GlassPopover>
 
           {/* Filtro por automação */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <Workflow aria-hidden className="size-4 shrink-0 text-vt-muted-text" />
             <VtSelect
               aria-label="Filtrar por automação"
               data-testid="runs-workflow-filter"
               value={workflowFilter}
               onChange={(ev) => setWorkflowFilter(ev.target.value)}
-              containerClassName="w-auto max-w-[260px]"
+              containerClassName="w-auto max-w-[220px]"
             >
               <option value="all">Todas as automações</option>
               {workflowOptions.map((wf) => (
@@ -407,7 +407,7 @@ export function RunsPage() {
           </div>
 
           {/* Filtro por período (Hoje / 7 dias / 30 dias / Tudo) */}
-          <div data-testid="runs-period-filter" className="max-w-full">
+          <div data-testid="runs-period-filter" className="max-w-full lg:ml-auto">
             <SegmentedControl<RunPeriodFilter>
               ariaLabel="Filtrar execuções por período"
               value={periodFilter}
@@ -421,6 +421,24 @@ export function RunsPage() {
               ]}
             />
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="w-full max-w-full md:w-auto md:overflow-x-auto">
+            <SegmentedControl
+              ariaLabel="Filtrar por status operacional"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              mobileWrap
+              options={[
+                { value: "all", label: "Todas", badge: statusCounts.all },
+                { value: "waiting_action", label: "Aguardando ação", badge: statusCounts.waiting_action },
+                { value: "reconciliation", label: "Reconciliação", badge: statusCounts.reconciliation },
+                { value: "succeeded", label: "Concluídas", badge: statusCounts.succeeded },
+                { value: "failed_other", label: "Falhas/Outras", badge: statusCounts.failed_other },
+              ]}
+            />
+          </div>
 
           {hasActiveFilters && (
             <VtButton variant="ghost" size="sm" onClick={clearFilters}>
@@ -428,22 +446,6 @@ export function RunsPage() {
               Limpar filtros
             </VtButton>
           )}
-        </div>
-
-        <div className="w-full max-w-full md:w-auto md:overflow-x-auto">
-          <SegmentedControl
-            ariaLabel="Filtrar por status operacional"
-            value={statusFilter}
-            onChange={setStatusFilter}
-            mobileWrap
-            options={[
-              { value: "all", label: "Todas", badge: statusCounts.all },
-              { value: "waiting_action", label: "Aguardando ação", badge: statusCounts.waiting_action },
-              { value: "reconciliation", label: "Reconciliação", badge: statusCounts.reconciliation },
-              { value: "succeeded", label: "Concluídas", badge: statusCounts.succeeded },
-              { value: "failed_other", label: "Falhas/Outras", badge: statusCounts.failed_other },
-            ]}
-          />
         </div>
       </section>
 
@@ -562,32 +564,36 @@ function RunsDataTable({
       id: "run",
       header: "Execução",
       priority: 1,
-      headerClassName: "py-3 pl-4 pr-2.5 font-semibold",
-      cellClassName: "py-3.5 pl-4 pr-2.5 align-top",
+      headerClassName: "max-w-[165px] py-3 pl-4 pr-3 font-semibold",
+      cellClassName: "max-w-[165px] overflow-hidden py-3.5 pl-4 pr-3 align-top",
       renderCell: (run) => (
-        <>
+        <div className="min-w-0 max-w-[150px]">
           <Link
             to="/runs/$id"
             params={{ id: run.id }}
             onClick={(ev) => ev.stopPropagation()}
+            title={run.id}
             className="block truncate font-mono text-xs font-semibold text-vt-graphite hover:text-vt-orange-deep"
           >
             {run.id}
           </Link>
-          <p className="mt-0.5 truncate text-xs text-vt-muted-text" title={run.reference}>
+          <p
+            className="mt-0.5 overflow-hidden text-ellipsis whitespace-nowrap text-xs text-vt-muted-text"
+            title={run.reference}
+          >
             {run.reference}
           </p>
-        </>
+        </div>
       ),
     },
     {
       id: "workflow",
       header: "Automação & Versão",
       priority: 2,
-      headerClassName: "px-2.5 py-3 font-semibold",
-      cellClassName: "px-2.5 py-3.5 align-top",
+      headerClassName: "max-w-[220px] px-3 py-3 font-semibold",
+      cellClassName: "max-w-[220px] overflow-hidden px-3 py-3.5 align-top",
       renderCell: (run) => (
-        <>
+        <div className="min-w-0 max-w-[210px]">
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="shrink-0 font-mono text-xs font-semibold text-vt-graphite">
               {run.workflow_code}
@@ -601,34 +607,38 @@ function RunsDataTable({
               </span>
             )}
           </div>
-          <p className="mt-0.5 truncate text-xs text-vt-muted-text" title={run.workflow_name}>
+          <p
+            data-testid={`run-workflow-name-${run.id}`}
+            className="mt-0.5 truncate overflow-hidden text-ellipsis whitespace-nowrap text-xs text-vt-muted-text"
+            title={run.workflow_name}
+          >
             {run.workflow_name}
           </p>
-        </>
+        </div>
       ),
     },
     {
       id: "status",
       header: "Status",
       priority: 1,
-      headerClassName: "px-2 py-3 font-semibold",
-      cellClassName: "px-2 py-3.5 align-top",
+      headerClassName: "whitespace-nowrap px-3 py-3 font-semibold",
+      cellClassName: "whitespace-nowrap px-3 py-3.5 align-top",
       renderCell: (run) => <StatusBadge kind="run" value={run.status} className="px-2 text-[11px]" />,
     },
     {
       id: "mode",
       header: "Modo",
       priority: 3,
-      headerClassName: "px-2 py-3 font-semibold",
-      cellClassName: "px-2 py-3.5 align-top",
+      headerClassName: "whitespace-nowrap px-3 py-3 font-semibold",
+      cellClassName: "whitespace-nowrap px-3 py-3.5 align-top",
       renderCell: (run) => <StatusBadge kind="mode" value={run.mode} className="px-2 text-[11px]" />,
     },
     {
       id: "started",
       header: "Início / Duração",
       priority: 3,
-      headerClassName: "whitespace-nowrap px-2 py-3 font-semibold",
-      cellClassName: "vt-num px-2 py-3.5 align-top",
+      headerClassName: "whitespace-nowrap px-3 py-3 font-semibold",
+      cellClassName: "vt-num whitespace-nowrap px-3 py-3.5 align-top",
       renderCell: (run) => (
         <>
           <p className="whitespace-nowrap text-xs font-medium text-vt-graphite">
@@ -645,10 +655,10 @@ function RunsDataTable({
       header: "Impacto / Pendência",
       priority: 1,
       align: "right",
-      headerClassName: "px-2.5 py-3 font-semibold",
-      cellClassName: "px-2.5 py-3.5 text-right align-top",
+      headerClassName: "max-w-[180px] whitespace-nowrap px-3 py-3 font-semibold",
+      cellClassName: "max-w-[180px] overflow-hidden px-3 py-3.5 text-right align-top",
       renderCell: (run) => (
-        <>
+        <div className="ml-auto min-w-0 max-w-[168px]">
           <p className="vt-num whitespace-nowrap text-[13px] font-semibold text-vt-graphite">
             {formatDecimalBRL(run.amount_decimal)}
           </p>
@@ -674,7 +684,7 @@ function RunsDataTable({
               Sem pendências abertas
             </p>
           )}
-        </>
+        </div>
       ),
     },
     {
@@ -683,7 +693,7 @@ function RunsDataTable({
       priority: 1,
       stickyAction: true,
       align: "right",
-      headerClassName: "py-3 pl-2 pr-4 font-semibold",
+      headerClassName: "whitespace-nowrap py-3 pl-2 pr-4 font-semibold",
       cellClassName: "whitespace-nowrap py-3.5 pl-2 pr-4 text-right align-top",
       renderCell: (run) => (
         <VtButton
@@ -709,7 +719,7 @@ function RunsDataTable({
       getRowKey={(run) => run.id}
       getRowTestId={(run) => `run-row-${run.id}`}
       onRowClick={(run) => onInspect(run.id)}
-      tableMinWidthClass="min-w-[740px]"
+      tableMinWidthClass="min-w-[740px] xl:min-w-0"
       theadClassName="bg-vt-surface-subtle text-[11px] uppercase tracking-caps"
       testId="runs-list"
       ariaLabel="Lista de execuções"

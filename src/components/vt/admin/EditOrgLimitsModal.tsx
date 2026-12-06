@@ -324,8 +324,8 @@ export function EditOrgLimitsModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div className="space-y-1.5">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                <div className="space-y-1.5 sm:col-span-5">
                   <label
                     htmlFor="edit-org-ai-mode"
                     className="block text-xs font-semibold text-vt-graphite"
@@ -346,7 +346,7 @@ export function EditOrgLimitsModal({
                   </VtSelect>
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 sm:col-span-4">
                   <label
                     htmlFor="edit-org-ai-budget"
                     className="block text-xs font-semibold text-vt-graphite"
@@ -364,7 +364,7 @@ export function EditOrgLimitsModal({
                   />
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 sm:col-span-3">
                   <label
                     htmlFor="edit-org-ext-ref"
                     className="block text-xs font-semibold text-vt-graphite"

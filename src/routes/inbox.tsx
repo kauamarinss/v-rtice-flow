@@ -24,6 +24,13 @@ import { usePermissions } from "@/components/vt/permissions";
 import { useOptionalSession } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { VtDataTable, type VtDataTableColumn } from "@/components/vt/VtDataTable";
+import {
+  VtDateRangePicker,
+  createPresetDateRange,
+  formatDateRangeComparisonLabel,
+  mapDateRangeToOverviewPeriod,
+  type VtDateRangeValue,
+} from "@/components/vt/VtDateRangePicker";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ActivityHeatmap, DepartmentDonut, Gauge, Sparkline, VolumeChart } from "@/components/vt/ops/charts";
 import { BatchApprovalDrawer } from "@/components/vt/ops/BatchApprovalDrawer";
@@ -31,7 +38,7 @@ import { QuarantineDrawer } from "@/components/vt/ops/QuarantineDrawer";
 import { ReconciliationModal } from "@/components/vt/ops/ReconciliationModal";
 import { formatCentsBRL, formatDateTime, formatDecimalBRL, formatTenths } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { OperationalQueueItem, OverviewPeriod, QueueKind } from "@/types/verticeApi";
+import type { OperationalQueueItem, QueueKind } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/inbox")({
   head: () => ({
@@ -47,11 +54,6 @@ export const Route = createFileRoute("/inbox")({
   component: OperationsPage,
 });
 
-const PERIOD_LABEL: Record<OverviewPeriod, string> = {
-  today: "Comparado às 24 horas anteriores",
-  "7d": "Comparado aos 7 dias anteriores",
-  "30d": "Comparado aos 30 dias anteriores",
-};
 const nf = new Intl.NumberFormat("pt-BR");
 
 type InboxMainTab = "queue" | "analytics";
@@ -119,7 +121,10 @@ export function OperationsPage() {
   const canViewBilling = perms.can("billing.view");
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
 
-  const [period, setPeriod] = useState<OverviewPeriod>("7d");
+  const [dateRange, setDateRange] = useState<VtDateRangeValue>(() =>
+    createPresetDateRange("7d"),
+  );
+  const apiPeriod = mapDateRangeToOverviewPeriod(dateRange);
   const [mainTab, setMainTab] = useState<InboxMainTab>("queue");
   const [filter, setFilter] = useState<QueueFilter>("all");
   const [slaSort, setSlaSort] = useState<SlaSortOrder>("default");
@@ -134,8 +139,8 @@ export function OperationsPage() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["overview", period, activeOrgId],
-    queryFn: () => getApiClient().getOperationsOverview(period),
+    queryKey: ["overview", apiPeriod, dateRange.startDate, dateRange.endDate, activeOrgId],
+    queryFn: () => getApiClient().getOperationsOverview(apiPeriod),
     enabled: canViewInbox,
     placeholderData: (prev) => prev,
   });
@@ -162,17 +167,12 @@ export function OperationsPage() {
   const header = (
     <PageHeader
       title="Central de operações"
-      description={`${PERIOD_LABEL[period]} · dados demonstrativos${isMockMode ? " · Modo Protótipo (Mocks Locais)" : ""}`}
+      description={`${formatDateRangeComparisonLabel(dateRange)} · dados demonstrativos${isMockMode ? " · Modo Protótipo (Mocks Locais)" : ""}`}
       actions={
-        <SegmentedControl
-          ariaLabel="Período"
-          value={period}
-          onChange={setPeriod}
-          options={[
-            { value: "today", label: "Hoje" },
-            { value: "7d", label: "7 dias" },
-            { value: "30d", label: "30 dias" },
-          ]}
+        <VtDateRangePicker
+          ariaLabel="Período da Central de operações"
+          value={dateRange}
+          onChange={setDateRange}
         />
       }
     />
