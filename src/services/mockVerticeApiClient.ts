@@ -8,11 +8,15 @@ import type {
   AiProviderConfig,
   Approval,
   ApprovalStatus,
+  CapacityRevisionRequest,
+  ConnectionTestResult,
   ConnectionUsageLog,
   ConnectorAvailability,
+  ConnectorCapability,
   ConnectorConnection,
   ConnectorDefinition,
   CreateAgentRequest,
+  CreateCapacityRevisionRequest,
   CreateConnectionRequest,
   CreateOrganizationRequest,
   CreateWorkflowRequest,
@@ -23,19 +27,24 @@ import type {
   EscalateApprovalRequest,
   ExternalOp,
   FreezeWindowEntity,
+  IPrototypeTools,
   IVerticeApiClient,
   InstalledTemplateResult,
   InviteMemberRequest,
   InviteTokenResolution,
   MemberActivitySummary,
-  NodeDemoTestResult,
+  NodeTestResult,
   NotificationItem,
+  OAuthInitiationResult,
   OrgSecuritySettings,
+  OrganizationEntitlements,
   OrganizationMember,
   OrganizationPlan,
   OrganizationSummary,
   OrganizationUsageSummary,
   OverviewPeriod,
+  PageRequest,
+  PaginatedResponse,
   PatchDraftRequest,
   PlatformAdminDetails,
   PlatformOverviewMetrics,
@@ -52,17 +61,20 @@ import type {
   SaveOrgSecuritySettingsRequest,
   SessionState,
   StartRunRequest,
-  SupportTicketDemo,
+  SupportTicket,
   TeamEntity,
   TemplateItem,
   TemplateKind,
   TemplateSegment,
+  TestConnectionRequest,
   TransitionWorkflowStatusRequest,
   UpdateAgentRequest,
   UpdateConnectionRequest,
   UpdateMemberRequest,
   UpdateOrganizationAdminRequest,
+  UpdateOrganizationEntitlementsRequest,
   UpsertAiProviderRequest,
+  UpsertCustomHttpOperationRequest,
   UpsertDepartmentRequest,
   UpsertFreezeWindowRequest,
   UpsertRoleRequest,
@@ -90,10 +102,12 @@ import {
   exitCeoSupportModeOp,
   getPlatformAdminDetailsOp,
   getPlatformOverviewOp,
+  listCapacityRevisionRequestsOp,
   listGlobalSupportTicketsOp,
   listOrganizationsOp,
   loginDemoOp,
   logoutDemoOp,
+  requestCapacityRevisionOp,
   resolveInviteTokenOp,
   resolveSessionState,
   resolveSupportTicketDemoOp,
@@ -101,6 +115,7 @@ import {
   switchOrganizationOp,
   unlockCeoTestModeOp,
   updateOrganizationAdminOp,
+  updateOrganizationEntitlementsOp,
 } from "./mock/tenants";
 import {
   createWorkflowOp,
@@ -133,14 +148,18 @@ import {
   deleteVariableOp,
   disconnectConnectionOp,
   getConnectorOp,
-  listConnectionsOp,
+  initiateConnectionOAuthOp,
+  listConnectionCapabilitiesOp,
   listConnectionUsageOp,
+  listConnectionsOp,
   listConnectorsOp,
   listVariablesOp,
-  reconnectConnectionDemoOp,
-  testConnectionDemoOp,
+  reauthorizeConnectionOp,
+  refreshConnectionCapabilitiesOp,
+  testConnectionOp,
   updateConnectionOp,
   updateGlobalConnectorAvailabilityOp,
+  upsertCustomHttpOperationOp,
   upsertVariableOp,
 } from "./mock/integrations";
 import {
@@ -193,10 +212,11 @@ export { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY };
 const delay = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Fachada do cliente mock multi-tenant: delega cada domínio aos módulos de `src/services/mock/*`
+ * Fachada do cliente mock multi-tenant: implementa tanto o contrato de produção FastAPI
+ * (`IVerticeApiClient`) quanto os utilitários locais de demonstração (`IPrototypeTools`),
  * com persistência em localStorage (fallback em memória no SSR).
  */
-export class MockVerticeApiClient implements IVerticeApiClient {
+export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools {
   readonly isMockMode = true;
   private readonly repo = new MockStoreRepository();
 
@@ -248,23 +268,7 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return next;
   }
 
-  async switchDemoRole(role: PlatformRole): Promise<SessionState> {
-    await this.tick();
-    const store = this.repo.load();
-    const next = switchDemoRoleOp(store.organizations, store.session, role);
-    this.repo.save(store);
-    return next;
-  }
-
-  async unlockCeoTestMode(passcode: string): Promise<SessionState> {
-    await this.tick();
-    const store = this.repo.load();
-    const next = unlockCeoTestModeOp(store.organizations, store.session, passcode);
-    this.repo.save(store);
-    return next;
-  }
-
-  async loginDemo(email: string): Promise<SessionState> {
+  async login(email: string, _password?: string): Promise<SessionState> {
     await this.tick();
     const store = this.repo.load();
     const next = loginDemoOp(store.organizations, store.session, email);
@@ -272,7 +276,7 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return next;
   }
 
-  async logoutDemo(): Promise<SessionState> {
+  async logout(): Promise<SessionState> {
     await this.tick();
     const store = this.repo.load();
     const next = logoutDemoOp(store.organizations, store.session);
@@ -286,7 +290,7 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return resolveInviteTokenOp(store, token);
   }
 
-  async acceptInviteDemo(token: string, req: AcceptInviteRequest): Promise<SessionState> {
+  async acceptInvite(token: string, req: AcceptInviteRequest): Promise<SessionState> {
     await this.tick();
     const store = this.repo.load();
     const next = acceptInviteDemoOp(store, token, req);
@@ -296,9 +300,9 @@ export class MockVerticeApiClient implements IVerticeApiClient {
 
   /* ── Automações (Workflows) ────────────────────────────────────────────── */
 
-  async listWorkflows(): Promise<WorkflowSummary[]> {
+  async listWorkflows(page?: PageRequest): Promise<PaginatedResponse<WorkflowSummary>> {
     await this.tick();
-    return listWorkflowsOp(this.repo.load());
+    return listWorkflowsOp(this.repo.load(), page);
   }
 
   async getWorkflow(id: string): Promise<WorkflowDetail> {
@@ -359,18 +363,18 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return restored;
   }
 
-  async testWorkflowNodeDemo(
+  async testWorkflowNode(
     workflowId: string,
     nodeId: string,
     draftGraph: WorkflowGraph,
-  ): Promise<NodeDemoTestResult> {
+  ): Promise<NodeTestResult> {
     await this.tick();
     return testWorkflowNodeDemoOp(this.repo.load(), workflowId, nodeId, draftGraph);
   }
 
   /* ── Execuções, Aprovações, Quarentena e Reconciliação ─────────────────── */
 
-  async listRuns(filter: RunFilter = {}): Promise<RunSummary[]> {
+  async listRuns(filter: RunFilter = {}): Promise<PaginatedResponse<RunSummary>> {
     await this.tick();
     return listRunsOp(this.repo.load(), filter);
   }
@@ -459,7 +463,7 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return resolved;
   }
 
-  /* ── Central de Integrações & Conexões Multi-Conta ─────────────────────── */
+  /* ── Central de Integrações v2 & Conexões Multi-Conta ──────────────────── */
 
   async listConnectors(): Promise<ConnectorDefinition[]> {
     await this.tick();
@@ -495,12 +499,16 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return updated;
   }
 
-  async testConnectionDemo(id: string): Promise<ConnectorConnection> {
+  async testConnection(
+    reqOrId: string | TestConnectionRequest,
+  ): Promise<ConnectionTestResult> {
     await this.tick();
     const store = this.repo.load();
-    const tested = testConnectionDemoOp(store, id);
-    this.repo.save(store);
-    return tested;
+    const result = testConnectionOp(store, reqOrId);
+    if (typeof reqOrId === "string") {
+      this.repo.save(store);
+    }
+    return result;
   }
 
   async disconnectConnection(id: string): Promise<ConnectorConnection> {
@@ -511,17 +519,52 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return disconnected;
   }
 
-  async reconnectConnectionDemo(id: string): Promise<ConnectorConnection> {
+  async initiateConnectionOAuth(connectionId: string): Promise<OAuthInitiationResult> {
     await this.tick();
     const store = this.repo.load();
-    const reconnected = reconnectConnectionDemoOp(store, id);
+    const initiated = initiateConnectionOAuthOp(store, connectionId);
     this.repo.save(store);
-    return reconnected;
+    return initiated;
   }
 
-  async listConnectionUsage(connectionId: string): Promise<ConnectionUsageLog[]> {
+  async reauthorizeConnection(connectionId: string): Promise<ConnectorConnection> {
     await this.tick();
-    return listConnectionUsageOp(this.repo.load(), connectionId);
+    const store = this.repo.load();
+    const reauthorized = reauthorizeConnectionOp(store, connectionId);
+    this.repo.save(store);
+    return reauthorized;
+  }
+
+  async listConnectionCapabilities(connectionId: string): Promise<ConnectorCapability[]> {
+    await this.tick();
+    return listConnectionCapabilitiesOp(this.repo.load(), connectionId);
+  }
+
+  async refreshConnectionCapabilities(connectionId: string): Promise<ConnectorCapability[]> {
+    await this.tick();
+    const store = this.repo.load();
+    const caps = refreshConnectionCapabilitiesOp(store, connectionId);
+    this.repo.save(store);
+    return caps;
+  }
+
+  async upsertCustomHttpOperation(
+    connectionId: string,
+    op: UpsertCustomHttpOperationRequest,
+  ): Promise<ConnectorCapability> {
+    await this.tick();
+    const store = this.repo.load();
+    const saved = upsertCustomHttpOperationOp(store, connectionId, op);
+    this.repo.save(store);
+    return saved;
+  }
+
+  async listConnectionUsage(
+    connectionId: string,
+    page?: PageRequest,
+  ): Promise<PaginatedResponse<ConnectionUsageLog>> {
+    await this.tick();
+    return listConnectionUsageOp(this.repo.load(), connectionId, page);
   }
 
   /* ── Central de Provedores de IA (BYOK) & Fallback ─────────────────────── */
@@ -558,7 +601,7 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return updated;
   }
 
-  async validateAiKeyFormatDemo(
+  async validateAiKeyFormat(
     providerId: string,
     keyId: string,
   ): Promise<AiKeyFormatValidationResult> {
@@ -656,7 +699,7 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return restored;
   }
 
-  async runAgentPlaygroundDemo(id: string, prompt: string): Promise<AgentPlaygroundMessage> {
+  async runAgentPlayground(id: string, prompt: string): Promise<AgentPlaygroundMessage> {
     await this.tick();
     return runAgentPlaygroundDemoOp(this.repo.load(), id, prompt);
   }
@@ -709,9 +752,9 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return saved;
   }
 
-  async listMembers(): Promise<OrganizationMember[]> {
+  async listMembers(page?: PageRequest): Promise<PaginatedResponse<OrganizationMember>> {
     await this.tick();
-    return listMembersOp(this.repo.load());
+    return listMembersOp(this.repo.load(), page);
   }
 
   async getMemberActivitySummary(memberId: string): Promise<MemberActivitySummary> {
@@ -778,7 +821,7 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return saved;
   }
 
-  /* ── Templates Multi-Segmento, Notificações & Consumo/Plano (LV-14) ────── */
+  /* ── Templates Multi-Segmento, Notificações & Cotas/Telemetria ─────────── */
 
   async listTemplates(kind?: TemplateKind, segment?: TemplateSegment): Promise<TemplateItem[]> {
     await this.tick();
@@ -793,9 +836,9 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return installed;
   }
 
-  async listNotifications(): Promise<NotificationItem[]> {
+  async listNotifications(page?: PageRequest): Promise<PaginatedResponse<NotificationItem>> {
     await this.tick();
-    return listNotificationsOp(this.repo.load());
+    return listNotificationsOp(this.repo.load(), page);
   }
 
   async markNotificationRead(id: string): Promise<NotificationItem> {
@@ -819,10 +862,28 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return getOrganizationUsageOp(this.repo.load());
   }
 
-  async requestPlanChangeDemo(newPlan: OrganizationPlan): Promise<OrganizationSummary> {
+  async requestCapacityRevision(
+    req: CreateCapacityRevisionRequest,
+  ): Promise<CapacityRevisionRequest> {
     await this.tick();
     const store = this.repo.load();
-    const updated = requestPlanChangeDemoOp(store, newPlan);
+    const created = requestCapacityRevisionOp(store, req);
+    this.repo.save(store);
+    return created;
+  }
+
+  async listCapacityRevisionRequests(orgId?: string): Promise<CapacityRevisionRequest[]> {
+    await this.tick();
+    return listCapacityRevisionRequestsOp(this.repo.load(), orgId);
+  }
+
+  async updateOrganizationEntitlements(
+    orgId: string,
+    req: UpdateOrganizationEntitlementsRequest,
+  ): Promise<OrganizationEntitlements> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = updateOrganizationEntitlementsOp(store, orgId, req);
     this.repo.save(store);
     return updated;
   }
@@ -869,15 +930,15 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return updated;
   }
 
-  async listGlobalSupportTickets(): Promise<SupportTicketDemo[]> {
+  async listGlobalSupportTickets(): Promise<SupportTicket[]> {
     await this.tick();
     return listGlobalSupportTicketsOp(this.repo.load());
   }
 
-  async resolveSupportTicketDemo(
+  async resolveSupportTicket(
     ticketId: string,
     nextStatus: "in_progress" | "resolved" = "resolved",
-  ): Promise<SupportTicketDemo> {
+  ): Promise<SupportTicket> {
     await this.tick();
     const store = this.repo.load();
     const updated = resolveSupportTicketDemoOp(store, ticketId, nextStatus);
@@ -885,12 +946,38 @@ export class MockVerticeApiClient implements IVerticeApiClient {
     return updated;
   }
 
-  /* ── Visão Executiva & Snapshot ────────────────────────────────────────── */
+  /* ── Visão Executiva ───────────────────────────────────────────────────── */
 
   async getOperationsOverview(period: OverviewPeriod) {
     await this.tick();
     const store = this.repo.load();
     return computeOverview(scopeStoreForOrg(store, getActiveOrgId(store)), period);
+  }
+
+  /* ── IPrototypeTools (Exclusivo Modo Protótipo Local) ──────────────────── */
+
+  async switchDemoRole(role: PlatformRole): Promise<SessionState> {
+    await this.tick();
+    const store = this.repo.load();
+    const next = switchDemoRoleOp(store.organizations, store.session, role);
+    this.repo.save(store);
+    return next;
+  }
+
+  async unlockCeoTestMode(passcode: string): Promise<SessionState> {
+    await this.tick();
+    const store = this.repo.load();
+    const next = unlockCeoTestModeOp(store.organizations, store.session, passcode);
+    this.repo.save(store);
+    return next;
+  }
+
+  async requestPlanChangeDemo(newPlan: OrganizationPlan): Promise<OrganizationSummary> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = requestPlanChangeDemoOp(store, newPlan);
+    this.repo.save(store);
+    return updated;
   }
 
   async exportPrototypeSnapshot(): Promise<PrototypeSnapshot> {

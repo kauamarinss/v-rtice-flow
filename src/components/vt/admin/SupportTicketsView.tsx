@@ -37,7 +37,7 @@ export function SupportTicketsView({ tickets, auditLogs }: SupportTicketsViewPro
     }: {
       ticketId: string;
       nextStatus: "in_progress" | "resolved";
-    }) => getApiClient().resolveSupportTicketDemo(ticketId, nextStatus),
+    }) => getApiClient().resolveSupportTicket(ticketId, nextStatus),
     onMutate: ({ ticketId }) => {
       setMutatingTicketId(ticketId);
     },

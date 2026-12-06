@@ -78,15 +78,15 @@ export function NodeCatalogDrawer({
 
   const defaultProvider = useMemo(
     () =>
-      aiProviders.find((p) => p.is_default_provider && p.status === "configured_demo") ??
-      aiProviders.find((p) => p.status === "configured_demo") ??
+      aiProviders.find((p) => p.is_default_provider && p.status === "active") ??
+      aiProviders.find((p) => p.status === "active") ??
       null,
     [aiProviders],
   );
 
   const dynamicActionTemplates = useMemo<CatalogNodeTemplate[]>(() => {
     return connections
-      .filter((c) => c.status !== "disconnected")
+      .filter((c) => c.status !== "disabled")
       .map((conn) => {
         const def = connectorBySlug.get(conn.connector_slug);
         const defaultActionCap =

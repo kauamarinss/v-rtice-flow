@@ -1,18 +1,24 @@
 /**
- * Contratos tipados Vértice ↔ FastAPI (v2.1.1 + Multi-Tenant Fase 2).
+ * Contratos tipados Vértice ↔ FastAPI (Contrato v2 — PROMPT-LV-19).
  * Regras: dinheiro em centavos inteiros (`*_cents`) ou string decimal (`*_decimal`), nunca float;
- * controle otimista sempre via `expected_revision`.
+ * controle otimista sempre via `expected_revision`; separação estrita entre `IVerticeApiClient`
+ * (produção FastAPI) e `IPrototypeTools` (utilitários locais de protótipo).
  */
 
 import type {
   AcceptInviteRequest,
   AdminAuditActionKind,
   AdminAuditLogEntry,
+  AiBillingMode,
+  CapacityRevisionRequest,
+  CapacityRevisionRequestStatus,
+  CreateCapacityRevisionRequest,
   CreateOrganizationRequest,
   CustomRoleEntity,
   DepartmentColorHint,
   DepartmentEntity,
   DepartmentUsageBreakdown,
+  EnabledPlatformModule,
   FreezeWindowEntity,
   FreezeWindowScope,
   GlobalReconciliationSummary,
@@ -30,6 +36,7 @@ import type {
   NotificationSeverity,
   OrgSecuritySettings,
   OrganizationAdminUsageRow,
+  OrganizationEntitlements,
   OrganizationMember,
   OrganizationMemberStatus,
   OrganizationPlan,
@@ -46,20 +53,26 @@ import type {
   SessionUser,
   SsoProvider,
   SupportSessionState,
+  SupportTicket,
   SupportTicketDemo,
   SupportTicketSeverity,
   SupportTicketStatus,
   TeamEntity,
   UpdateMemberRequest,
   UpdateOrganizationAdminRequest,
+  UpdateOrganizationEntitlementsRequest,
   UpsertDepartmentRequest,
   UpsertFreezeWindowRequest,
   UpsertRoleRequest,
   UpsertTeamRequest,
 } from "./domains/tenant";
 import type {
+  CapabilityRiskDeclaredBy,
+  CapabilityRiskProfile,
+  CapabilitySource,
   ConnectionEnvironment,
   ConnectionStatus,
+  ConnectionTestResult,
   ConnectionUsageLog,
   ConnectorAuthType,
   ConnectorAvailability,
@@ -68,13 +81,24 @@ import type {
   ConnectorCapabilityOutputField,
   ConnectorCategory,
   ConnectorConfigField,
+  ConnectorConfigFieldType,
   ConnectorConnection,
   ConnectorDefinition,
   CreateConnectionRequest,
+  CustomHttpMethod,
+  CustomHttpOperationInputField,
   EnvironmentVariable,
+  OAuthInitiationResult,
+  TestConnectionRequest,
+  TriggerDeliveryMode,
   UpdateConnectionRequest,
+  UpsertCustomHttpOperationRequest,
   UpsertVariableRequest,
   VariableEnvironment,
+  VerticeSchema,
+  VerticeSchemaFormat,
+  VerticeSchemaProperty,
+  VerticeSchemaType,
 } from "./domains/integrations";
 import type {
   AddAiProviderKeyRequest,
@@ -128,6 +152,7 @@ export type {
   AiApiKeyRecord,
   AiApiKeyScope,
   AiApiKeyStatus,
+  AiBillingMode,
   AiFallbackChainEntry,
   AiFallbackPolicy,
   AiFallbackTrigger,
@@ -136,8 +161,14 @@ export type {
   AiProviderConfig,
   AiProviderKind,
   AiProviderStatus,
+  CapabilityRiskDeclaredBy,
+  CapabilityRiskProfile,
+  CapabilitySource,
+  CapacityRevisionRequest,
+  CapacityRevisionRequestStatus,
   ConnectionEnvironment,
   ConnectionStatus,
+  ConnectionTestResult,
   ConnectionUsageLog,
   ConnectorAuthType,
   ConnectorAvailability,
@@ -146,15 +177,20 @@ export type {
   ConnectorCapabilityOutputField,
   ConnectorCategory,
   ConnectorConfigField,
+  ConnectorConfigFieldType,
   ConnectorConnection,
   ConnectorDefinition,
   CreateAgentRequest,
+  CreateCapacityRevisionRequest,
   CreateConnectionRequest,
   CreateOrganizationRequest,
+  CustomHttpMethod,
+  CustomHttpOperationInputField,
   CustomRoleEntity,
   DepartmentColorHint,
   DepartmentEntity,
   DepartmentUsageBreakdown,
+  EnabledPlatformModule,
   EnvironmentVariable,
   FreezeWindowEntity,
   FreezeWindowScope,
@@ -171,8 +207,10 @@ export type {
   NotificationItem,
   NotificationKind,
   NotificationSeverity,
+  OAuthInitiationResult,
   OrgSecuritySettings,
   OrganizationAdminUsageRow,
+  OrganizationEntitlements,
   OrganizationMember,
   OrganizationMemberStatus,
   OrganizationPlan,
@@ -190,6 +228,7 @@ export type {
   SessionUser,
   SsoProvider,
   SupportSessionState,
+  SupportTicket,
   SupportTicketDemo,
   SupportTicketSeverity,
   SupportTicketStatus,
@@ -197,17 +236,25 @@ export type {
   TemplateItem,
   TemplateKind,
   TemplateSegment,
+  TestConnectionRequest,
+  TriggerDeliveryMode,
   UpdateAgentRequest,
   UpdateConnectionRequest,
   UpdateMemberRequest,
   UpdateOrganizationAdminRequest,
+  UpdateOrganizationEntitlementsRequest,
   UpsertAiProviderRequest,
+  UpsertCustomHttpOperationRequest,
   UpsertDepartmentRequest,
   UpsertFreezeWindowRequest,
   UpsertRoleRequest,
   UpsertTeamRequest,
   UpsertVariableRequest,
   VariableEnvironment,
+  VerticeSchema,
+  VerticeSchemaFormat,
+  VerticeSchemaProperty,
+  VerticeSchemaType,
 };
 
 export type WorkflowStatus = "draft_only" | "shadow" | "published" | "archived";
@@ -306,7 +353,7 @@ export interface WorkflowVersionRecord {
   graph: WorkflowGraph;
 }
 
-export interface NodeDemoTestResult {
+export interface NodeTestResult {
   workflow_id: string;
   node_id: string;
   node_label: string;
@@ -319,6 +366,9 @@ export interface NodeDemoTestResult {
   warnings: string[];
   simulation_notice: string;
 }
+
+/** @deprecated Utilize `NodeTestResult`. */
+export type NodeDemoTestResult = NodeTestResult;
 
 export interface WorkflowSummary {
   id: string;
@@ -639,6 +689,24 @@ export interface ReconcileExternalOpRequest {
   expected_revision?: number;
 }
 
+export interface PageRequest {
+  cursor?: string;
+  limit?: number;
+  search?: string;
+}
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  next_cursor: string | null;
+  total: number;
+}
+
+export interface FieldValidationError {
+  field: string;
+  message: string;
+  code?: string;
+}
+
 export type ApiErrorCode =
   | "REVISION_CONFLICT"
   | "NOT_FOUND"
@@ -650,13 +718,14 @@ export class VerticeApiError extends Error {
     public readonly code: ApiErrorCode,
     public readonly status: number,
     message: string,
+    public readonly fieldErrors: FieldValidationError[] = [],
   ) {
     super(message);
     this.name = "VerticeApiError";
   }
 }
 
-export interface RunFilter {
+export interface RunFilter extends PageRequest {
   workflow_id?: string;
   status?: RunStatus;
   mode?: RunMode;
@@ -806,20 +875,26 @@ export type InstalledTemplateResult =
       agent: AgentEntity;
     };
 
+/**
+ * Contrato de produção Vértice ↔ FastAPI (100% livre de métodos `*Demo` ou de protótipo).
+ * Utilitários exclusivos do ambiente de demonstração local ficam isolados em `IPrototypeTools`.
+ */
 export interface IVerticeApiClient {
   readonly isMockMode: boolean;
+
+  /* ── Sessão & Multi-Tenant ─────────────────────────────────────────────── */
   getSession(): Promise<SessionState>;
   switchOrganization(orgId: string): Promise<SessionState>;
   enterCeoSupportMode(orgId: string, reason: string): Promise<SessionState>;
   exitCeoSupportMode(): Promise<SessionState>;
-  switchDemoRole(role: PlatformRole): Promise<SessionState>;
-  unlockCeoTestMode(passcode: string): Promise<SessionState>;
-  loginDemo(email: string): Promise<SessionState>;
-  logoutDemo(): Promise<SessionState>;
+  login(email: string, password?: string): Promise<SessionState>;
+  logout(): Promise<SessionState>;
   resolveInviteToken(token: string): Promise<InviteTokenResolution>;
-  acceptInviteDemo(token: string, req: AcceptInviteRequest): Promise<SessionState>;
+  acceptInvite(token: string, req: AcceptInviteRequest): Promise<SessionState>;
   listOrganizations(): Promise<OrganizationSummary[]>;
-  listWorkflows(): Promise<WorkflowSummary[]>;
+
+  /* ── Automações (Workflows) ────────────────────────────────────────────── */
+  listWorkflows(page?: PageRequest): Promise<PaginatedResponse<WorkflowSummary>>;
   getWorkflow(id: string): Promise<WorkflowDetail>;
   createWorkflow(req: CreateWorkflowRequest): Promise<WorkflowDetail>;
   duplicateWorkflow(id: string): Promise<WorkflowDetail>;
@@ -831,12 +906,14 @@ export interface IVerticeApiClient {
     revision: number,
     expectedRevision: number,
   ): Promise<WorkflowDetail>;
-  testWorkflowNodeDemo(
+  testWorkflowNode(
     workflowId: string,
     nodeId: string,
     draftGraph: WorkflowGraph,
-  ): Promise<NodeDemoTestResult>;
-  listRuns(filter?: RunFilter): Promise<RunSummary[]>;
+  ): Promise<NodeTestResult>;
+
+  /* ── Execuções, Aprovações, Quarentena e Reconciliação ─────────────────── */
+  listRuns(filter?: RunFilter): Promise<PaginatedResponse<RunSummary>>;
   getRun(id: string): Promise<RunDetail>;
   startRun(req: StartRunRequest): Promise<RunDetail>;
   reconcileRun(id: string, req: ReconcileRequest): Promise<RunDetail>;
@@ -850,36 +927,52 @@ export interface IVerticeApiClient {
   getQuarantine(id: string): Promise<QuarantineRecord>;
   resolveQuarantine(id: string, req: ResolveQuarantineRequest): Promise<QuarantineRecord>;
   getOperationsOverview(period: OverviewPeriod): Promise<OperationsOverview>;
+
+  /* ── Central de Integrações v2 & Variáveis ─────────────────────────────── */
   listConnectors(): Promise<ConnectorDefinition[]>;
   getConnector(slug: string): Promise<ConnectorDefinition>;
   listConnections(connectorSlug?: string): Promise<ConnectorConnection[]>;
   createConnection(req: CreateConnectionRequest): Promise<ConnectorConnection>;
   updateConnection(id: string, req: UpdateConnectionRequest): Promise<ConnectorConnection>;
-  testConnectionDemo(id: string): Promise<ConnectorConnection>;
+  testConnection(reqOrId: string | TestConnectionRequest): Promise<ConnectionTestResult>;
   disconnectConnection(id: string): Promise<ConnectorConnection>;
-  reconnectConnectionDemo(id: string): Promise<ConnectorConnection>;
-  listConnectionUsage(connectionId: string): Promise<ConnectionUsageLog[]>;
+  initiateConnectionOAuth(connectionId: string): Promise<OAuthInitiationResult>;
+  reauthorizeConnection(connectionId: string): Promise<ConnectorConnection>;
+  listConnectionCapabilities(connectionId: string): Promise<ConnectorCapability[]>;
+  refreshConnectionCapabilities(connectionId: string): Promise<ConnectorCapability[]>;
+  upsertCustomHttpOperation(
+    connectionId: string,
+    op: UpsertCustomHttpOperationRequest,
+  ): Promise<ConnectorCapability>;
+  listConnectionUsage(
+    connectionId: string,
+    page?: PageRequest,
+  ): Promise<PaginatedResponse<ConnectionUsageLog>>;
+  listVariables(env?: VariableEnvironment): Promise<EnvironmentVariable[]>;
+  upsertVariable(req: UpsertVariableRequest): Promise<EnvironmentVariable>;
+  deleteVariable(id: string): Promise<void>;
+
+  /* ── Provedores de IA (BYOK) & Agentes ─────────────────────────────────── */
   listAiProviders(): Promise<AiProviderConfig[]>;
   upsertAiProvider(req: UpsertAiProviderRequest): Promise<AiProviderConfig>;
   addAiProviderKey(providerId: string, req: AddAiProviderKeyRequest): Promise<AiProviderConfig>;
   revokeAiProviderKey(providerId: string, keyId: string): Promise<AiProviderConfig>;
-  validateAiKeyFormatDemo(
+  validateAiKeyFormat(
     providerId: string,
     keyId: string,
   ): Promise<AiKeyFormatValidationResult>;
   setDefaultAiModel(providerId: string, modelId: string): Promise<AiProviderConfig>;
   getAiFallbackPolicy(): Promise<AiFallbackPolicy>;
   saveAiFallbackPolicy(policy: SaveAiFallbackPolicyRequest): Promise<AiFallbackPolicy>;
-  listVariables(env?: VariableEnvironment): Promise<EnvironmentVariable[]>;
-  upsertVariable(req: UpsertVariableRequest): Promise<EnvironmentVariable>;
-  deleteVariable(id: string): Promise<void>;
   listAgents(): Promise<AgentEntity[]>;
   getAgent(id: string): Promise<AgentEntity>;
   createAgent(req: CreateAgentRequest): Promise<AgentEntity>;
   updateAgent(id: string, req: UpdateAgentRequest): Promise<AgentEntity>;
   duplicateAgent(id: string): Promise<AgentEntity>;
   restoreAgentVersion(id: string, version: number): Promise<AgentEntity>;
-  runAgentPlaygroundDemo(id: string, prompt: string): Promise<AgentPlaygroundMessage>;
+  runAgentPlayground(id: string, prompt: string): Promise<AgentPlaygroundMessage>;
+
+  /* ── Equipe, Governança, Notificações & Cotas/Telemetria ───────────────── */
   listDepartments(): Promise<DepartmentEntity[]>;
   upsertDepartment(req: UpsertDepartmentRequest): Promise<DepartmentEntity>;
   deleteDepartment(id: string): Promise<void>;
@@ -887,7 +980,7 @@ export interface IVerticeApiClient {
   upsertTeam(req: UpsertTeamRequest): Promise<TeamEntity>;
   listRoles(): Promise<CustomRoleEntity[]>;
   upsertRole(req: UpsertRoleRequest): Promise<CustomRoleEntity>;
-  listMembers(): Promise<OrganizationMember[]>;
+  listMembers(page?: PageRequest): Promise<PaginatedResponse<OrganizationMember>>;
   getMemberActivitySummary(memberId: string): Promise<MemberActivitySummary>;
   inviteMember(req: InviteMemberRequest): Promise<OrganizationMember>;
   updateMember(id: string, req: UpdateMemberRequest): Promise<OrganizationMember>;
@@ -899,11 +992,18 @@ export interface IVerticeApiClient {
   saveOrgSecuritySettings(req: SaveOrgSecuritySettingsRequest): Promise<OrgSecuritySettings>;
   listTemplates(kind?: TemplateKind, segment?: TemplateSegment): Promise<TemplateItem[]>;
   installTemplate(templateId: string): Promise<InstalledTemplateResult>;
-  listNotifications(): Promise<NotificationItem[]>;
+  listNotifications(page?: PageRequest): Promise<PaginatedResponse<NotificationItem>>;
   markNotificationRead(id: string): Promise<NotificationItem>;
   markAllNotificationsRead(): Promise<NotificationItem[]>;
   getOrganizationUsage(): Promise<OrganizationUsageSummary>;
-  requestPlanChangeDemo(newPlan: OrganizationPlan): Promise<OrganizationSummary>;
+  requestCapacityRevision(req: CreateCapacityRevisionRequest): Promise<CapacityRevisionRequest>;
+  listCapacityRevisionRequests(orgId?: string): Promise<CapacityRevisionRequest[]>;
+  updateOrganizationEntitlements(
+    orgId: string,
+    req: UpdateOrganizationEntitlementsRequest,
+  ): Promise<OrganizationEntitlements>;
+
+  /* ── Painel Executivo Vértice (CEO) ────────────────────────────────────── */
   getPlatformOverview(): Promise<PlatformOverviewMetrics>;
   getPlatformAdminDetails(): Promise<PlatformAdminDetails>;
   createOrganization(req: CreateOrganizationRequest): Promise<OrganizationSummary>;
@@ -915,11 +1015,22 @@ export interface IVerticeApiClient {
     slug: string,
     availability: ConnectorAvailability,
   ): Promise<ConnectorDefinition>;
-  listGlobalSupportTickets(): Promise<SupportTicketDemo[]>;
-  resolveSupportTicketDemo(
+  listGlobalSupportTickets(): Promise<SupportTicket[]>;
+  resolveSupportTicket(
     ticketId: string,
     nextStatus?: "in_progress" | "resolved",
-  ): Promise<SupportTicketDemo>;
+  ): Promise<SupportTicket>;
+}
+
+/**
+ * Ferramentas exclusivas do ambiente local de demonstração/protótipo (`VITE_USE_MOCK_API=true`).
+ * Nunca expostas no contrato de produção FastAPI (`IVerticeApiClient`).
+ */
+export interface IPrototypeTools {
+  switchDemoRole(role: PlatformRole): Promise<SessionState>;
+  unlockCeoTestMode(passcode: string): Promise<SessionState>;
   exportPrototypeSnapshot(): Promise<PrototypeSnapshot>;
   resetPrototypeStore(): Promise<void>;
+  /** Atalho demonstrativo legado para alternar perfil de cotas de referência no protótipo. */
+  requestPlanChangeDemo(newPlan: OrganizationPlan): Promise<OrganizationSummary>;
 }

@@ -19,6 +19,7 @@ import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfa
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
 import { useOptionalSession } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
@@ -121,7 +122,13 @@ export function OperationsPage() {
   const [activeQuarantineId, setActiveQuarantineId] = useState<string | null>(null);
   const [activeReconcileId, setActiveReconcileId] = useState<string | null>(null);
 
-  const { data: o, isLoading } = useQuery({
+  const {
+    data: o,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ["overview", period, activeOrgId],
     queryFn: () => getApiClient().getOperationsOverview(period),
     enabled: canViewInbox,
@@ -165,6 +172,21 @@ export function OperationsPage() {
       }
     />
   );
+  if (isError && !o) {
+    return (
+      <>
+        {header}
+        <QueryErrorState
+          title="Não foi possível carregar a Central de operações"
+          error={error}
+          onRetry={() => {
+            void refetch();
+          }}
+          testId="inbox-error-state"
+        />
+      </>
+    );
+  }
   if (isLoading || !o) {
     return (
       <>

@@ -10,7 +10,7 @@ import {
   CEO_DEMO_PASSCODE,
 } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
-import { getApiClient } from "@/services/apiClient";
+import { getPrototypeTools } from "@/services/apiClient";
 
 export interface CeoAccessModalProps {
   open: boolean;
@@ -53,7 +53,7 @@ export function CeoAccessModal({
       if (session) {
         await session.unlockCeoTestMode(trimmed);
       } else {
-        await getApiClient().unlockCeoTestMode(trimmed);
+        await getPrototypeTools().unlockCeoTestMode(trimmed);
       }
       toast.success(
         `Acesso executivo liberado — ${CEO_DEMO_NAME} (Fundador & CEO · Vértice).`,

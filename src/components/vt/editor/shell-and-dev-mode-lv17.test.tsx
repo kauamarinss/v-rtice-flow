@@ -185,6 +185,83 @@ describe("Etapa 17 (PROMPT-LV-17) — Shell Responsivo, Modo Desenvolvedor, Hist
     expect(screen.getByTestId("unsaved-changes-badge")).toBeInTheDocument();
   });
 
+  it("keeps sidebar collapsed (68px) and synchronized with content padding when exiting Developer Mode in /flows/wf_auto_01 (PROMPT-LV-19C)", async () => {
+    mockViewportWidth(1536);
+    const desktopView = renderShellWithEditor("/flows/wf_auto_01");
+
+    await screen.findByTestId("hybrid-graph-canvas", undefined, { timeout: 5000 });
+
+    // Initial state on desktop workspace route: sidebar collapsed (68px) and content offset synced
+    const initialSidebar = screen.getByTestId("app-sidebar");
+    const content = screen.getByTestId("app-shell-content");
+    expect(initialSidebar).toHaveAttribute("data-sidebar-collapsed", "true");
+    expect(initialSidebar).toHaveAttribute("data-sidebar-overlay", "false");
+    expect(initialSidebar.className).toContain("w-[68px]");
+    expect(content.className).toContain("pl-[calc(68px+26px)]");
+
+    // Expanding sidebar via toggle button on desktop /flows/$id pushes content in sync (no overlap)
+    fireEvent.click(screen.getByTestId("sidebar-collapse-toggle"));
+    await waitFor(() => {
+      const expandedSidebar = screen.getByTestId("app-sidebar");
+      expect(expandedSidebar).toHaveAttribute("data-sidebar-collapsed", "false");
+      expect(expandedSidebar).toHaveAttribute("data-sidebar-overlay", "false");
+      expect(expandedSidebar.className).toContain("w-[256px]");
+      expect(screen.getByTestId("app-shell-content").className).toContain("pl-[calc(256px+26px)]");
+    });
+    expect(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBeNull();
+
+    // Enter Developer Mode while sidebar was expanded, then click "Sair do Modo Desenvolvedor"
+    fireEvent.click(screen.getByTestId("toggle-dev-mode-btn"));
+    await waitFor(() => {
+      expect(screen.getByTestId("app-shell-dev-mode")).toBeInTheDocument();
+      expect(screen.queryByTestId("app-sidebar")).not.toBeInTheDocument();
+      expect(screen.getByTestId("app-shell-content").className).toContain("pl-0");
+    });
+
+    fireEvent.click(screen.getByTestId("toggle-dev-mode-btn"));
+    await waitFor(() => {
+      const restoredSidebar = screen.getByTestId("app-sidebar");
+      expect(screen.getByTestId("flow-editor-root")).toHaveAttribute("data-dev-mode", "false");
+      expect(restoredSidebar).toHaveAttribute("data-sidebar-collapsed", "true");
+      expect(restoredSidebar).toHaveAttribute("data-sidebar-overlay", "false");
+      expect(restoredSidebar.className).toContain("w-[68px]");
+      expect(restoredSidebar.className).not.toContain("w-[256px]");
+      expect(screen.getByTestId("app-shell-content").className).toContain("pl-[calc(68px+26px)]");
+    });
+
+    desktopView.unmount();
+
+    // Compact shell (1280px): temporary hover/overlay expansion must also reset on exiting Dev Mode
+    mockViewportWidth(1280);
+    window.localStorage.removeItem(FLOW_DEV_MODE_KEY);
+    renderShellWithEditor("/flows/wf_auto_01");
+
+    await screen.findByTestId("hybrid-graph-canvas", undefined, { timeout: 5000 });
+    fireEvent.mouseEnter(screen.getByTestId("app-sidebar"));
+    await waitFor(() => {
+      expect(screen.getByTestId("app-sidebar")).toHaveAttribute("data-sidebar-overlay", "true");
+      expect(screen.getByTestId("compact-sidebar-backdrop")).toBeInTheDocument();
+    });
+
+    // Enter Dev Mode via Shift+D while compact overlay is open (unmounts sidebar without mouseLeave)
+    fireEvent.keyDown(window, { key: "D", shiftKey: true });
+    await waitFor(() => {
+      expect(screen.getByTestId("app-shell-dev-mode")).toBeInTheDocument();
+      expect(screen.queryByTestId("compact-sidebar-backdrop")).not.toBeInTheDocument();
+    });
+
+    // Exit Dev Mode via button -> sidebar returns collapsed (68px), no stale overlay
+    fireEvent.click(screen.getByTestId("toggle-dev-mode-btn"));
+    await waitFor(() => {
+      const restoredCompactSidebar = screen.getByTestId("app-sidebar");
+      expect(restoredCompactSidebar).toHaveAttribute("data-sidebar-collapsed", "true");
+      expect(restoredCompactSidebar).toHaveAttribute("data-sidebar-overlay", "false");
+      expect(restoredCompactSidebar.className).toContain("w-[68px]");
+      expect(screen.queryByTestId("compact-sidebar-backdrop")).not.toBeInTheDocument();
+      expect(screen.getByTestId("app-shell-content").className).toContain("pl-[calc(68px+26px)]");
+    });
+  });
+
   it("supports local graph Undo/Redo via Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z and dock controls", async () => {
     renderShellWithEditor("/flows/wf_auto_01");
 
@@ -337,7 +414,7 @@ describe("Etapa 17 (PROMPT-LV-17) — Shell Responsivo, Modo Desenvolvedor, Hist
         slug: "google-sheets",
         name: "Google Sheets",
         category: "google_workspace",
-        availability: "available_demo",
+        availability: "available",
         icon_key: "google-sheets",
         short_description: "Planilhas colaborativas",
         auth_type: "oauth2",
@@ -350,6 +427,16 @@ describe("Etapa 17 (PROMPT-LV-17) — Shell Responsivo, Modo Desenvolvedor, Hist
             label: "Inserir linha",
             kind: "action",
             description: "Adiciona linha na planilha",
+            source: "catalog",
+            input_schema: { type: "object", properties: {} },
+            risk_profile: {
+              reads_external: true,
+              writes_external: true,
+              destructive: false,
+              idempotent: false,
+              declared_by: "vertice",
+            },
+            schema_hash: "sch_test_01",
             sample_output_fields: [],
           },
         ],
@@ -362,7 +449,7 @@ describe("Etapa 17 (PROMPT-LV-17) — Shell Responsivo, Modo Desenvolvedor, Hist
         connector_slug: "google-sheets",
         account_label: "Google Sheets · Compras",
         environment: "production",
-        status: "configured_demo",
+        status: "active",
         auth_type: "oauth2",
         masked_credential_preview: "oauth_demo_•••42",
         scopes: [],

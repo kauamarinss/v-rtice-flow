@@ -1,5 +1,7 @@
 import type {
+  AiBillingMode,
   DepartmentColorHint,
+  EnabledPlatformModule,
   OrganizationPlan,
   OrganizationSegment,
   OrganizationStatus,
@@ -136,6 +138,27 @@ export const ORGANIZATION_PLAN_LABELS: Record<OrganizationPlan, string> = {
   starter: "Starter",
   growth: "Growth",
   enterprise: "Enterprise",
+};
+
+export const ENABLED_MODULE_ORDER: readonly EnabledPlatformModule[] = [
+  "core_governance",
+  "enterprise_security_sso",
+  "freeze_windows_sod",
+  "on_prem_gateway",
+  "mcp_connectors",
+];
+
+export const ENABLED_MODULE_LABELS: Record<EnabledPlatformModule, string> = {
+  core_governance: "Governança Core (Alçadas, Quarentena e Reconciliação)",
+  enterprise_security_sso: "Segurança Enterprise (SSO / SAML & MFA)",
+  freeze_windows_sod: "Janelas de Congelamento & SoD",
+  on_prem_gateway: "Gateway On-Premises / mTLS",
+  mcp_connectors: "Conectores MCP & Ferramentas Dinâmicas",
+};
+
+export const AI_BILLING_MODE_LABELS: Record<AiBillingMode, string> = {
+  byok: "BYOK (Chave própria da organização)",
+  managed_quota: "Cota gerenciada (teto técnico)",
 };
 
 export function formatApprovalCeiling(cents: number | null): string {

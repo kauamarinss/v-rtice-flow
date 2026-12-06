@@ -7,13 +7,21 @@ import {
   type OrganizationPlan,
   type OrganizationSummary,
   type OrganizationUsageSummary,
+  type PageRequest,
+  type PaginatedResponse,
 } from "@/types/verticeApi";
 import { computeUsagePercentInt } from "@/lib/ai";
 import { PLAN_TIER_SPECS } from "@/lib/billing";
 import { formatCentsBRL } from "@/lib/format";
 import { buildQueue } from "../mockOverview";
+import { paginateItems } from "./pagination";
 import { clone, getActiveOrgId, scopeStoreForOrg, type MockStore } from "./store";
-import { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID } from "./tenants";
+import {
+  DEFAULT_ORG_ID,
+  PRISMA_ORG_ID,
+  VANGUARDA_ORG_ID,
+  buildDefaultEntitlementsForOrg,
+} from "./tenants";
 
 const VALID_PLANS = new Set<OrganizationPlan>(["starter", "growth", "enterprise"]);
 const SEVERITY_RANK: Record<NotificationItem["severity"], number> = {
@@ -155,41 +163,53 @@ export function getOrganizationUsageOp(store: MockStore): OrganizationUsageSumma
       id: `inv_${org.slug}_2026_11`,
       month_label: "Novembro / 2026 (ciclo atual)",
       amount_cents: baseFee,
-      status: "open_demo",
+      status: "open",
     },
     {
       id: `inv_${org.slug}_2026_10`,
       month_label: "Outubro / 2026",
       amount_cents: baseFee,
-      status: "paid_demo",
+      status: "paid",
     },
     {
       id: `inv_${org.slug}_2026_09`,
       month_label: "Setembro / 2026",
       amount_cents: baseFee,
-      status: "paid_demo",
+      status: "paid",
     },
     {
       id: `inv_${org.slug}_2026_08`,
       month_label: "Agosto / 2026",
       amount_cents: baseFee,
-      status: "paid_demo",
+      status: "paid",
     },
   ];
+
+  const entitlements = org.entitlements ?? buildDefaultEntitlementsForOrg(org);
+  const activeAgents = store.agents.filter(
+    (a) => a.organization_id === activeOrgId && a.status !== "archived",
+  ).length;
+  const capacityRequests = store.capacity_revision_requests
+    .filter((r) => r.organization_id === activeOrgId)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 
   return {
     organization_id: activeOrgId,
     plan: org.plan,
     billing_cycle_label: "01/11/2026 – 30/11/2026",
     runs_used: runsUsed,
-    runs_limit: runsLimit,
+    runs_limit: entitlements.monthly_run_limit,
     ai_tokens_used: aiTokensUsed,
     ai_spend_cents: aiSpendCents,
-    ai_budget_cents: aiBudgetCents,
+    ai_budget_cents: entitlements.monthly_ai_budget_cents,
     active_members: activeMembers,
     members_limit: planSpec.membersLimit,
     active_workflows: activeWorkflows,
-    workflows_limit: planSpec.workflowsLimit,
+    workflows_limit: entitlements.max_active_flows,
+    active_agents: activeAgents,
+    agents_limit: entitlements.max_active_agents,
+    entitlements: clone(entitlements),
+    capacity_revision_requests: clone(capacityRequests),
     by_department: byDepartment,
     by_user: byUser,
     invoices_demo: invoicesDemo,
@@ -218,6 +238,11 @@ export function requestPlanChangeDemoOp(
   org.plan = newPlan;
   org.monthly_run_limit = spec.monthlyRunLimit;
   org.monthly_ai_budget_cents = spec.monthlyAiBudgetCents;
+  org.entitlements = {
+    ...buildDefaultEntitlementsForOrg(org),
+    max_active_flows: spec.workflowsLimit,
+    updated_at: new Date().toISOString(),
+  };
 
   return clone(org);
 }
@@ -361,9 +386,11 @@ function deriveNotificationsForActiveOrg(store: MockStore): NotificationItem[] {
     });
   }
 
-  // 5. Conexões sinalizadas para reconexão
+  // 5. Conexões sinalizadas para reautorização ou expiradas
   const reauthConns = store.connections.filter(
-    (c) => c.organization_id === activeOrgId && c.status === "needs_reauth_demo",
+    (c) =>
+      c.organization_id === activeOrgId &&
+      (c.status === "needs_reauth" || c.status === "expired"),
   );
   for (const conn of reauthConns) {
     const id = `notif_system_conn_${conn.id}`;
@@ -372,7 +399,7 @@ function deriveNotificationsForActiveOrg(store: MockStore): NotificationItem[] {
       organization_id: activeOrgId,
       severity: "info",
       kind: "system",
-      title: `Conexão requer reconexão · ${conn.account_label}`,
+      title: `Conexão requer reautorização · ${conn.account_label}`,
       description: `Renove as credenciais em Integrações para manter os fluxos vinculados operantes.`,
       target_route: `/integrations/${conn.connector_slug}`,
       read: readSet.has(id),
@@ -389,8 +416,15 @@ function deriveNotificationsForActiveOrg(store: MockStore): NotificationItem[] {
   return items;
 }
 
-export function listNotificationsOp(store: MockStore): NotificationItem[] {
-  return clone(deriveNotificationsForActiveOrg(store));
+export function listNotificationsOp(
+  store: MockStore,
+  page?: PageRequest,
+): PaginatedResponse<NotificationItem> {
+  const items = clone(deriveNotificationsForActiveOrg(store));
+  return paginateItems(items, page, {
+    searchMatcher: (item, q) =>
+      item.title.toLowerCase().includes(q) || item.description.toLowerCase().includes(q),
+  });
 }
 
 export function markNotificationReadOp(store: MockStore, id: string): NotificationItem {

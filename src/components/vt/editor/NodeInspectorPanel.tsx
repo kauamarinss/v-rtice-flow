@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Bot,
@@ -21,6 +21,7 @@ import {
 import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { formatCentsBRL } from "@/lib/format";
+import { CONNECTION_ENVIRONMENT_LABELS, CONNECTION_STATUS_LABELS } from "@/lib/integrations";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
 import type {
@@ -31,9 +32,10 @@ import type {
   EnvironmentVariable,
   GraphEdge,
   GraphNode,
-  NodeDemoTestResult,
   NodeKind,
+  NodeTestResult,
   WorkflowGraph,
+  WorkflowStatus,
 } from "@/types/verticeApi";
 import {
   FAILURE_MODE_OPTIONS,
@@ -54,9 +56,11 @@ import {
   resolveNodeCategory,
 } from "./nodeCatalog";
 import { DataMappingPicker } from "./DataMappingPicker";
+import { SchemaInputForm } from "./SchemaInputForm";
 
 export interface NodeInspectorPanelProps {
   workflowId: string;
+  workflowStatus?: WorkflowStatus;
   node: GraphNode | null;
   allNodes: readonly GraphNode[];
   edges: readonly GraphEdge[];
@@ -129,6 +133,7 @@ function parseSwitchCases(raw: unknown): SwitchCaseRule[] {
 
 export function NodeInspectorPanel({
   workflowId,
+  workflowStatus,
   node,
   allNodes,
   edges,
@@ -148,7 +153,14 @@ export function NodeInspectorPanel({
   const [targetToConnect, setTargetToConnect] = useState("");
   const [edgeCondition, setEdgeCondition] = useState("");
   const [aiMode, setAiMode] = useState<"agent" | "direct">("agent");
-  const [lastTestResult, setLastTestResult] = useState<NodeDemoTestResult | null>(null);
+  const [lastTestResult, setLastTestResult] = useState<NodeTestResult | null>(null);
+
+  const selectedConnIdForQuery = node?.connection_id ?? null;
+  const { data: perConnectionCapabilities } = useQuery({
+    queryKey: ["connection-capabilities", selectedConnIdForQuery],
+    queryFn: () => getApiClient().listConnectionCapabilities(selectedConnIdForQuery!),
+    enabled: Boolean(selectedConnIdForQuery),
+  });
 
   useEffect(() => {
     if (!node) return;
@@ -171,7 +183,7 @@ export function NodeInspectorPanel({
   const testNodeMutation = useMutation({
     mutationFn: async () => {
       if (!node) throw new Error("Nenhuma etapa selecionada.");
-      return getApiClient().testWorkflowNodeDemo(workflowId, node.id, draftGraphForTest);
+      return getApiClient().testWorkflowNode(workflowId, node.id, draftGraphForTest);
     },
     onSuccess: (res) => {
       setLastTestResult(res);
@@ -220,7 +232,22 @@ export function NodeInspectorPanel({
   const selectedConnectorDef = connectors.find(
     (c) => c.slug === selectedConnectorSlug,
   );
-  const availableCapabilities = selectedConnectorDef?.capabilities ?? [];
+  const availableCapabilities =
+    perConnectionCapabilities && perConnectionCapabilities.length > 0
+      ? perConnectionCapabilities
+      : (selectedConnectorDef?.capabilities ?? []);
+  const selectedCapability =
+    availableCapabilities.find((cap) => cap.key === node.capability_key) ?? null;
+  const draftConnBlockedInPublished =
+    workflowStatus === "published" && selectedConnection?.environment === "draft";
+  const compatibleProdConnections = selectedConnection
+    ? connections.filter(
+        (c) =>
+          c.connector_slug === selectedConnection.connector_slug &&
+          c.environment === "production" &&
+          c.status === "active",
+      )
+    : [];
 
   const selectedAgent = node.agent_id ? agents.find((a) => a.id === node.agent_id) ?? null : null;
   const selectedProvider =
@@ -951,7 +978,7 @@ export function NodeInspectorPanel({
                       <option value="">Selecionar conexão em /integrations…</option>
                       {connections.map((conn) => (
                         <option key={conn.id} value={conn.id}>
-                          {conn.account_label} ({conn.status === "configured_demo" ? "ativa" : conn.status === "needs_reauth_demo" ? "reconectar" : "desconectada"})
+                          {conn.account_label} ({CONNECTION_ENVIRONMENT_LABELS[conn.environment]} · {CONNECTION_STATUS_LABELS[conn.status]})
                         </option>
                       ))}
                     </select>
@@ -991,7 +1018,61 @@ export function NodeInspectorPanel({
                     </div>
                   )}
 
-                  {(!selectedConnection || selectedConnection.status !== "configured_demo") && (
+                  {/* Bloqueio explícito de conexão draft em fluxo published */}
+                  {draftConnBlockedInPublished && selectedConnection && (
+                    <div
+                      role="alert"
+                      data-testid="inspector-draft-connection-blocked"
+                      className="space-y-2 rounded-[10px] border border-vt-danger/45 bg-vt-danger-bg px-3 py-2.5 text-[11px] text-vt-danger"
+                    >
+                      <div className="flex items-start gap-2">
+                        <ShieldAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                        <div>
+                          <p className="font-semibold">
+                            Conexão em Rascunho (draft) bloqueada em fluxo publicado
+                          </p>
+                          <p className="mt-0.5 text-vt-graphite">
+                            A conta <strong>{selectedConnection.account_label}</strong> está no
+                            ambiente Rascunho e não pode operar em fluxos publicados. Troque para uma
+                            conexão de Produção.
+                          </p>
+                        </div>
+                      </div>
+                      {compatibleProdConnections.length > 0 && (
+                        <VtButton
+                          size="sm"
+                          variant="secondary"
+                          data-testid="inspector-quick-switch-prod-btn"
+                          onClick={() => {
+                            const prodConn = compatibleProdConnections[0]!;
+                            onUpdateNode(node.id, (prev) => ({
+                              ...prev,
+                              connection_id: prodConn.id,
+                              config: { ...prev.config, connector: prodConn.account_label },
+                            }));
+                          }}
+                        >
+                          Trocar para {compatibleProdConnections[0]!.account_label} (Produção)
+                        </VtButton>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Formulário dinâmico gerado a partir do input_schema da capacidade */}
+                  {selectedCapability && selectedCapability.input_schema && (
+                    <SchemaInputForm
+                      node={node}
+                      allNodes={allNodes}
+                      edges={edges}
+                      variables={variables}
+                      schema={selectedCapability.input_schema}
+                      riskProfile={selectedCapability.risk_profile}
+                      capabilityLabel={selectedCapability.label}
+                      onUpdateNode={onUpdateNode}
+                    />
+                  )}
+
+                  {(!selectedConnection || selectedConnection.status !== "active") && (
                     <div
                       data-testid="inspector-missing-connection-alert"
                       className="flex items-start gap-2 rounded-[10px] border border-vt-warning/40 bg-vt-warning-bg px-2.5 py-2 text-[11px] text-vt-warning"
@@ -1001,13 +1082,13 @@ export function NodeInspectorPanel({
                         <p className="font-semibold">
                           {!selectedConnection
                             ? "Conexão corporativa ainda não vinculada"
-                            : "Conexão selecionada requer atenção"}
+                            : `Conexão selecionada requer atenção (${CONNECTION_STATUS_LABELS[selectedConnection.status]})`}
                         </p>
                         <Link
                           to="/integrations"
                           className="mt-0.5 inline-flex items-center gap-1 font-semibold underline"
                         >
-                          Configurar ou reconectar em /integrations
+                          Configurar ou reautorizar em /integrations
                           <ExternalLink aria-hidden className="size-3" />
                         </Link>
                       </div>
@@ -1138,7 +1219,7 @@ export function NodeInspectorPanel({
                       <option value="">Herdar padrão da organização</option>
                       {aiProviders.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.display_name} ({p.status === "configured_demo" ? "ativo" : p.status})
+                          {p.display_name} ({p.status === "active" ? "ativo" : p.status})
                         </option>
                       ))}
                     </select>

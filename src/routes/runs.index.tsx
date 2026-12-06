@@ -30,6 +30,7 @@ import {
 } from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { EmptyState } from "@/components/vt/EmptyState";
+import { CursorPaginationBar } from "@/components/vt/PaginationBar";
 import { usePermissions } from "@/components/vt/permissions";
 import { useOptionalSession } from "@/components/vt/session";
 import { formatDateTime, formatDecimalBRL, formatDurationMs, formatTenths } from "@/lib/format";
@@ -79,13 +80,22 @@ export function RunsPage() {
   const [workflowFilter, setWorkflowFilter] = useState<string>("all");
   const [periodFilter, setPeriodFilter] = useState<RunPeriodFilter>("all");
   const [modePopoverOpen, setModePopoverOpen] = useState(false);
+  const [cursorHistory, setCursorHistory] = useState<Array<string | undefined>>([undefined]);
+  const currentCursor = cursorHistory[cursorHistory.length - 1];
 
-  const { data: runs = [], isLoading } = useQuery({
-    queryKey: ["runs", "all", activeOrgId],
-    queryFn: () => getApiClient().listRuns({}),
+  const { data: runsPage, isLoading } = useQuery({
+    queryKey: ["runs", "all", activeOrgId, currentCursor],
+    queryFn: () =>
+      getApiClient().listRuns({
+        limit: 25,
+        ...(currentCursor ? { cursor: currentCursor } : {}),
+      }),
     enabled: canViewRuns,
     placeholderData: (prev) => prev,
   });
+  const runs = runsPage?.items ?? [];
+  const totalRuns = runsPage?.total ?? runs.length;
+  const nextCursor = runsPage?.next_cursor ?? null;
 
   const referenceMs = useMemo(() => {
     let latest = 0;
@@ -498,6 +508,18 @@ export function RunsPage() {
             </table>
           </div>
         )}
+        <CursorPaginationBar
+          testId="runs-pagination-bar"
+          shownCount={filteredRuns.length}
+          totalCount={hasActiveFilters ? filteredRuns.length : totalRuns}
+          hasPrev={cursorHistory.length > 1}
+          hasNext={Boolean(nextCursor)}
+          itemLabel="execuções"
+          onPrev={() => setCursorHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev))}
+          onNext={() => {
+            if (nextCursor) setCursorHistory((prev) => [...prev, nextCursor]);
+          }}
+        />
       </OpaqueSurface>
     </div>
   );

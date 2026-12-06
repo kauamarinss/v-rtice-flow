@@ -29,6 +29,8 @@ import { StatusBadge } from "@/components/vt/StatusBadge";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { CursorPaginationBar } from "@/components/vt/PaginationBar";
+import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
 import { useOptionalSession } from "@/components/vt/session";
 import { Sparkline } from "@/components/vt/ops/charts";
@@ -101,12 +103,27 @@ export function FlowsPage() {
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [deptPopoverOpen, setDeptPopoverOpen] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [cursorHistory, setCursorHistory] = useState<Array<string | undefined>>([undefined]);
+  const currentCursor = cursorHistory[cursorHistory.length - 1];
 
-  const { data: workflows = [], isLoading } = useQuery({
-    queryKey: ["workflows", activeOrgId],
-    queryFn: () => getApiClient().listWorkflows(),
+  const {
+    data: workflowsPage,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ["workflows", activeOrgId, currentCursor],
+    queryFn: () =>
+      getApiClient().listWorkflows({
+        limit: 24,
+        ...(currentCursor ? { cursor: currentCursor } : {}),
+      }),
     placeholderData: (prev) => prev,
   });
+  const workflows = workflowsPage?.items ?? [];
+  const totalWorkflows = workflowsPage?.total ?? workflows.length;
+  const nextWorkflowCursor = workflowsPage?.next_cursor ?? null;
 
   const { data: orgDepartments = [] } = useQuery({
     queryKey: ["departments", activeOrgId],
@@ -238,6 +255,17 @@ export function FlowsPage() {
           </VtButton>
         }
       />
+
+      {isError && !workflowsPage && (
+        <QueryErrorState
+          title="Não foi possível carregar as automações"
+          error={error}
+          onRetry={() => {
+            void refetch();
+          }}
+          testId="flows-error-state"
+        />
+      )}
 
       {!canEditWorkflows && (
         <div
@@ -463,6 +491,23 @@ export function FlowsPage() {
               </tbody>
             </table>
           </div>
+        </OpaqueSurface>
+      )}
+
+      {filteredWorkflows.length > 0 && (
+        <OpaqueSurface variant="table" className="mt-4">
+          <CursorPaginationBar
+            testId="flows-pagination-bar"
+            shownCount={filteredWorkflows.length}
+            totalCount={hasActiveFilters ? filteredWorkflows.length : totalWorkflows}
+            hasPrev={cursorHistory.length > 1}
+            hasNext={Boolean(nextWorkflowCursor)}
+            itemLabel="automações"
+            onPrev={() => setCursorHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev))}
+            onNext={() => {
+              if (nextWorkflowCursor) setCursorHistory((prev) => [...prev, nextWorkflowCursor]);
+            }}
+          />
         </OpaqueSurface>
       )}
 

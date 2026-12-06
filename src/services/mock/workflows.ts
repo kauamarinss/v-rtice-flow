@@ -2,10 +2,13 @@ import {
   VerticeApiError,
   type CreateWorkflowRequest,
   type Department,
+  type FieldValidationError,
   type GraphNode,
   type JsonValue,
-  type NodeDemoTestResult,
   type NodeOutputField,
+  type NodeTestResult,
+  type PageRequest,
+  type PaginatedResponse,
   type PatchDraftRequest,
   type TransitionWorkflowStatusRequest,
   type ValidationIssue,
@@ -22,6 +25,7 @@ import {
   syncWorkflowGraphCounts,
 } from "./seed";
 import { CONNECTOR_CATALOG } from "./connectorsCatalog";
+import { paginateItems } from "./pagination";
 import { clone, getActiveOrgId, type MockStore } from "./store";
 import { DEFAULT_ORG_ID } from "./tenants";
 
@@ -230,11 +234,21 @@ function findScopedWorkflow(store: MockStore, id: string): WorkflowDetail | unde
   return store.workflows.find((w) => w.id === id && (w.organization_id ?? DEFAULT_ORG_ID) === orgId);
 }
 
-export function listWorkflowsOp(store: MockStore): WorkflowSummary[] {
+export function listWorkflowsOp(
+  store: MockStore,
+  page?: PageRequest,
+): PaginatedResponse<WorkflowSummary> {
   const orgId = getActiveOrgId(store);
-  return store.workflows
+  const all = store.workflows
     .filter((w) => (w.organization_id ?? DEFAULT_ORG_ID) === orgId)
     .map(toWorkflowSummary);
+  return paginateItems(all, page, {
+    searchMatcher: (wf, q) =>
+      wf.code.toLowerCase().includes(q) ||
+      wf.name.toLowerCase().includes(q) ||
+      wf.description.toLowerCase().includes(q) ||
+      wf.owner.toLowerCase().includes(q),
+  });
 }
 
 export function getWorkflowOp(store: MockStore, id: string): WorkflowDetail {
@@ -474,6 +488,31 @@ export function transitionWorkflowStatusOp(
         `Corrija os erros estruturais antes de promover o fluxo: ${firstError.message}`,
       );
     }
+    if (req.target_status === "published") {
+      const orgId = getActiveOrgId(store);
+      const draftFieldErrors: FieldValidationError[] = [];
+      for (const node of wf.graph.nodes) {
+        if (!node.connection_id) continue;
+        const conn = store.connections.find(
+          (c) => c.id === node.connection_id && c.organization_id === orgId,
+        );
+        if (conn && conn.environment === "draft") {
+          draftFieldErrors.push({
+            field: `nodes.${node.id}.connection_id`,
+            message: `Etapa "${node.label}" utiliza a conexão "${conn.account_label}" em ambiente Rascunho (draft). Mapeie para uma conexão de Produção antes de publicar.`,
+            code: "DRAFT_CONNECTION_FORBIDDEN",
+          });
+        }
+      }
+      if (draftFieldErrors.length > 0) {
+        throw new VerticeApiError(
+          "VALIDATION_FAILED",
+          422,
+          draftFieldErrors[0]!.message,
+          draftFieldErrors,
+        );
+      }
+    }
   }
 
   ensureWorkflowVersions(wf);
@@ -630,7 +669,7 @@ export function testWorkflowNodeDemoOp(
   workflowId: string,
   nodeId: string,
   draftGraph: WorkflowGraph,
-): NodeDemoTestResult {
+): NodeTestResult {
   const wf = findScopedWorkflow(store, workflowId);
   if (!wf) throw new VerticeApiError("NOT_FOUND", 404, `Fluxo ${workflowId} não encontrado.`);
 
@@ -690,10 +729,14 @@ export function testWorkflowNodeDemoOp(
     );
     if (!conn) {
       warnings.push("A conexão vinculada não foi localizada na organização ativa.");
-    } else if (conn.status === "disconnected") {
-      warnings.push(`A conexão "${conn.account_label}" está desconectada em /integrations.`);
-    } else if (conn.status === "needs_reauth_demo") {
-      warnings.push(`A conexão "${conn.account_label}" requer reconexão em /integrations.`);
+    } else if (conn.status === "disabled") {
+      warnings.push(`A conexão "${conn.account_label}" está desativada em /integrations.`);
+    } else if (
+      conn.status === "needs_reauth" ||
+      conn.status === "expired" ||
+      conn.status === "pending_authorization"
+    ) {
+      warnings.push(`A conexão "${conn.account_label}" requer reautorização em /integrations.`);
     } else {
       outputPayload["connection_label"] = conn.account_label;
     }
@@ -703,7 +746,12 @@ export function testWorkflowNodeDemoOp(
 
   if (node.connector_slug && node.capability_key) {
     const connectorDef = CONNECTOR_CATALOG.find((c) => c.slug === node.connector_slug);
-    const capability = connectorDef?.capabilities.find((cap) => cap.key === node.capability_key);
+    const customCaps = node.connection_id
+      ? (store.connection_capabilities[node.connection_id] ?? [])
+      : [];
+    const capability =
+      customCaps.find((cap) => cap.key === node.capability_key) ??
+      connectorDef?.capabilities.find((cap) => cap.key === node.capability_key);
     if (
       capability &&
       capability.sample_output_fields.length > 0 &&
@@ -768,6 +816,25 @@ export function validateWorkflowOp(
   const wf = getWorkflowOp(store, id);
   const graphToCheck = draftGraph ?? wf.graph;
   const issues = runLocalStructuralCheck(graphToCheck);
+
+  if (wf.status === "published") {
+    const orgId = getActiveOrgId(store);
+    for (const node of graphToCheck.nodes) {
+      if (!node.connection_id) continue;
+      const conn = store.connections.find(
+        (c) => c.id === node.connection_id && c.organization_id === orgId,
+      );
+      if (conn && conn.environment === "draft") {
+        issues.push({
+          severity: "error",
+          code: "DRAFT_CONNECTION_IN_PRODUCTION",
+          message: `"${node.label}" referencia a conexão "${conn.account_label}" em ambiente Rascunho (proibido em fluxos publicados).`,
+          node_id: node.id,
+        });
+      }
+    }
+  }
+
   return {
     workflow_id: id,
     revision: wf.revision,

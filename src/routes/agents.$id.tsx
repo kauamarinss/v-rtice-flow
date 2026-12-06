@@ -146,10 +146,11 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
     queryFn: () => getApiClient().listConnectors(),
   });
 
-  const { data: workflows = [] } = useQuery({
+  const { data: workflowsPage } = useQuery({
     queryKey: ["workflows", activeOrgId],
-    queryFn: () => getApiClient().listWorkflows(),
+    queryFn: () => getApiClient().listWorkflows({ limit: 100 }),
   });
+  const workflows = workflowsPage?.items ?? [];
 
   const [savedSnapshot, setSavedSnapshot] = useState<AgentEntity | null>(null);
   const [activeTab, setActiveTab] = useState<StudioTab>("identity");

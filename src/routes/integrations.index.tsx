@@ -29,6 +29,7 @@ import { StatusBadge } from "@/components/vt/StatusBadge";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
@@ -126,46 +127,58 @@ export function IntegrationsPage() {
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [selectedCustomSlug, setSelectedCustomSlug] = useState<string>("custom-rest-api");
 
-  const { data: connectors = [], isLoading: loadingConnectors } = useQuery({
+  const {
+    data: connectors = [],
+    isLoading: loadingConnectors,
+    isError: isConnectorsError,
+    error: connectorsError,
+    refetch: refetchConnectors,
+  } = useQuery({
     queryKey: ["connectors"],
     queryFn: () => getApiClient().listConnectors(),
   });
 
-  const { data: connections = [], isLoading: loadingConnections } = useQuery({
+  const {
+    data: connections = [],
+    isLoading: loadingConnections,
+    isError: isConnectionsError,
+    error: connectionsError,
+    refetch: refetchConnections,
+  } = useQuery({
     queryKey: ["connections", activeOrgId],
     queryFn: () => getApiClient().listConnections(),
     placeholderData: (prev) => prev,
   });
 
   const testMutation = useMutation({
-    mutationFn: (id: string) => getApiClient().testConnectionDemo(id),
-    onSuccess: (updated) => {
+    mutationFn: (id: string) => getApiClient().testConnection(id),
+    onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ["connections"] });
-      toast.success(
-        `Teste simulado concluído para "${updated.account_label}" (sem chamada externa).`,
-      );
+      if (res.ok) {
+        toast.success(`Conexão verificada (HTTP ${res.http_status} · ${res.latency_ms} ms).`);
+      } else {
+        toast.warning(res.summary);
+      }
     },
-    onError: (err: Error) => toast.error(err.message || "Falha no teste simulado."),
+    onError: (err: Error) => toast.error(err.message || "Falha no teste de conexão."),
   });
 
   const reconnectMutation = useMutation({
-    mutationFn: (id: string) => getApiClient().reconnectConnectionDemo(id),
+    mutationFn: (id: string) => getApiClient().reauthorizeConnection(id),
     onSuccess: (updated) => {
       void qc.invalidateQueries({ queryKey: ["connections"] });
-      toast.success(
-        `Reconexão registrada localmente para "${updated.account_label}" (simulação visual).`,
-      );
+      toast.success(`Autorização renovada para "${updated.account_label}".`);
     },
-    onError: (err: Error) => toast.error(err.message || "Não foi possível reconectar."),
+    onError: (err: Error) => toast.error(err.message || "Não foi possível reautorizar."),
   });
 
   const disconnectMutation = useMutation({
     mutationFn: (id: string) => getApiClient().disconnectConnection(id),
     onSuccess: (updated) => {
       void qc.invalidateQueries({ queryKey: ["connections"] });
-      toast.success(`Conta "${updated.account_label}" desconectada localmente.`);
+      toast.success(`Conta "${updated.account_label}" desativada.`);
     },
-    onError: (err: Error) => toast.error(err.message || "Não foi possível desconectar."),
+    onError: (err: Error) => toast.error(err.message || "Não foi possível desativar."),
   });
 
   const connectorBySlug = useMemo(
@@ -196,8 +209,13 @@ export function IntegrationsPage() {
 
   // KPIs opacos derivados diretamente do catálogo e conexões da empresa ativa
   const kpis = useMemo(() => {
-    const activeCount = connections.filter((c) => c.status === "configured_demo").length;
-    const needsReauthCount = connections.filter((c) => c.status === "needs_reauth_demo").length;
+    const activeCount = connections.filter((c) => c.status === "active").length;
+    const needsReauthCount = connections.filter(
+      (c) =>
+        c.status === "needs_reauth" ||
+        c.status === "expired" ||
+        c.status === "pending_authorization",
+    ).length;
     const plannedCount = connectors.filter((c) => c.availability === "planned").length;
     return {
       totalCatalog: connectors.length,
@@ -328,6 +346,18 @@ export function IntegrationsPage() {
           </div>
         }
       />
+
+      {(isConnectorsError || isConnectionsError) && (
+        <QueryErrorState
+          title="Não foi possível carregar integrações e conexões"
+          error={connectorsError ?? connectionsError}
+          onRetry={() => {
+            void refetchConnectors();
+            void refetchConnections();
+          }}
+          testId="integrations-error-state"
+        />
+      )}
 
       {/* 4 Cards KPI 100% opacos (.vt-num) */}
       <section

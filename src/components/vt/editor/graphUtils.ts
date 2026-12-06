@@ -464,8 +464,8 @@ function detectIntegrationsInPrompt(
     if (!pattern.regex.test(lower)) continue;
     const def = connectors.find((c) => c.slug === pattern.slug);
     const matchingConns = connections.filter((c) => c.connector_slug === pattern.slug);
-    const activeConn = matchingConns.find((c) => c.status === "configured_demo");
-    const reauthConn = matchingConns.find((c) => c.status === "needs_reauth_demo");
+    const activeConn = matchingConns.find((c) => c.status === "active");
+    const reauthConn = matchingConns.find((c) => c.status === "needs_reauth" || c.status === "expired" || c.status === "pending_authorization");
 
     if (activeConn) {
       found.push({
@@ -503,8 +503,8 @@ function suggestAgentsForPrompt(
   const agents = context?.agents ?? [];
   const providers = context?.providers ?? [];
   const defaultProvider =
-    providers.find((p) => p.is_default_provider && p.status === "configured_demo") ??
-    providers.find((p) => p.status === "configured_demo");
+    providers.find((p) => p.is_default_provider && p.status === "active") ??
+    providers.find((p) => p.status === "active");
   const defaultModelLabel = defaultProvider
     ? `${defaultProvider.display_name} · ${defaultProvider.default_model_id}`
     : "Modelo padrão da organização";
@@ -575,8 +575,8 @@ export function buildAssistantProposal(
   const suggestedAgents = suggestAgentsForPrompt(prompt, context);
   const primaryAgent = suggestedAgents[0];
   const defaultProvider =
-    context?.providers?.find((p) => p.is_default_provider && p.status === "configured_demo") ??
-    context?.providers?.find((p) => p.status === "configured_demo");
+    context?.providers?.find((p) => p.is_default_provider && p.status === "active") ??
+    context?.providers?.find((p) => p.status === "active");
 
   // Detecta teto citado no prompt (ex.: "15.000" ou "25000") em centavos inteiros, sem float
   const moneyMatch = /r\$\s*([\d.,]+)/i.exec(prompt);

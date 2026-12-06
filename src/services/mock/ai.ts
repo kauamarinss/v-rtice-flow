@@ -247,7 +247,7 @@ export function buildSeedAiData(): {
       organization_id: DEFAULT_ORG_ID,
       kind: "openai",
       display_name: "OpenAI",
-      status: "configured_demo",
+      status: "active",
       base_url: null,
       is_default_provider: true,
       default_model_id: "gpt-4.1-mini",
@@ -258,7 +258,7 @@ export function buildSeedAiData(): {
           label: "Chave Principal · Controladoria",
           masked_key: "sk-proj-••••9a4f",
           scope: "organization",
-          status: "active_demo",
+          status: "active",
           last_checked_at: "2026-11-29T12:10:00Z",
           monthly_budget_cents: 450_000,
           estimated_spend_cents: 318_400,
@@ -271,7 +271,7 @@ export function buildSeedAiData(): {
           label: "Agente Fiscal · 3-Way Match",
           masked_key: "sk-proj-••••4b2c",
           scope: "agent_override",
-          status: "active_demo",
+          status: "active",
           last_checked_at: "2026-11-28T16:40:00Z",
           monthly_budget_cents: 150_000,
           estimated_spend_cents: 94_100,
@@ -291,7 +291,7 @@ export function buildSeedAiData(): {
       organization_id: DEFAULT_ORG_ID,
       kind: "anthropic",
       display_name: "Anthropic",
-      status: "configured_demo",
+      status: "active",
       base_url: null,
       is_default_provider: false,
       default_model_id: "claude-sonnet-4",
@@ -302,7 +302,7 @@ export function buildSeedAiData(): {
           label: "Auditoria Documental & Jurídico",
           masked_key: "sk-ant-••••71e2",
           scope: "organization",
-          status: "active_demo",
+          status: "active",
           last_checked_at: "2026-11-29T10:25:00Z",
           monthly_budget_cents: 450_000,
           estimated_spend_cents: 385_000,
@@ -334,7 +334,7 @@ export function buildSeedAiData(): {
       organization_id: DEFAULT_ORG_ID,
       kind: "google_gemini",
       display_name: "Google Gemini",
-      status: "configured_demo",
+      status: "active",
       base_url: null,
       is_default_provider: false,
       default_model_id: "gemini-2.5-flash",
@@ -345,7 +345,7 @@ export function buildSeedAiData(): {
           label: "Processamento Longo de XMLs",
           masked_key: "AIza••••3d91",
           scope: "organization",
-          status: "active_demo",
+          status: "active",
           last_checked_at: "2026-11-29T11:00:00Z",
           monthly_budget_cents: 300_000,
           estimated_spend_cents: 148_200,
@@ -365,7 +365,7 @@ export function buildSeedAiData(): {
       organization_id: DEFAULT_ORG_ID,
       kind: "deepseek",
       display_name: "DeepSeek",
-      status: "degraded_demo",
+      status: "degraded",
       base_url: "https://api.deepseek.com/v1",
       is_default_provider: false,
       default_model_id: "deepseek-chat",
@@ -376,7 +376,7 @@ export function buildSeedAiData(): {
           label: "Classificação em Lote (Contingência)",
           masked_key: "sk-••••c81a",
           scope: "workflow_override",
-          status: "active_demo",
+          status: "active",
           last_checked_at: "2026-11-29T08:45:00Z",
           monthly_budget_cents: 150_000,
           estimated_spend_cents: 42_800,
@@ -432,7 +432,7 @@ export function buildSeedAiData(): {
       organization_id: PRISMA_ORG_ID,
       kind: "anthropic",
       display_name: "Anthropic",
-      status: "configured_demo",
+      status: "active",
       base_url: null,
       is_default_provider: true,
       default_model_id: "claude-sonnet-4",
@@ -443,7 +443,7 @@ export function buildSeedAiData(): {
           label: "Equipe Fiscal SPED",
           masked_key: "sk-ant-••••55a0",
           scope: "organization",
-          status: "active_demo",
+          status: "active",
           last_checked_at: "2026-11-29T09:15:00Z",
           monthly_budget_cents: 350_000,
           estimated_spend_cents: 162_000,
@@ -461,7 +461,7 @@ export function buildSeedAiData(): {
       organization_id: PRISMA_ORG_ID,
       kind: "openai",
       display_name: "OpenAI",
-      status: "configured_demo",
+      status: "active",
       base_url: null,
       is_default_provider: false,
       default_model_id: "gpt-4.1-mini",
@@ -472,7 +472,7 @@ export function buildSeedAiData(): {
           label: "Fallback Contábil",
           masked_key: "sk-proj-••••21e9",
           scope: "organization",
-          status: "active_demo",
+          status: "active",
           last_checked_at: "2026-11-28T14:20:00Z",
           monthly_budget_cents: 250_000,
           estimated_spend_cents: 54_500,
@@ -560,7 +560,7 @@ export function buildSeedAiData(): {
       organization_id: VANGUARDA_ORG_ID,
       kind: "google_gemini",
       display_name: "Google Gemini",
-      status: "configured_demo",
+      status: "active",
       base_url: null,
       is_default_provider: true,
       default_model_id: "gemini-2.5-flash",
@@ -571,7 +571,7 @@ export function buildSeedAiData(): {
           label: "Mesa Comercial B2B",
           masked_key: "AIza••••88f2",
           scope: "organization",
-          status: "active_demo",
+          status: "active",
           last_checked_at: "2026-11-29T10:40:00Z",
           monthly_budget_cents: 150_000,
           estimated_spend_cents: 76_400,
@@ -589,7 +589,7 @@ export function buildSeedAiData(): {
       organization_id: VANGUARDA_ORG_ID,
       kind: "openai",
       display_name: "OpenAI",
-      status: "configured_demo",
+      status: "active",
       base_url: null,
       is_default_provider: false,
       default_model_id: "gpt-4.1",
@@ -600,7 +600,7 @@ export function buildSeedAiData(): {
           label: "Propostas Enterprise",
           masked_key: "sk-proj-••••7f12",
           scope: "agent_override",
-          status: "active_demo",
+          status: "active",
           last_checked_at: "2026-11-28T13:10:00Z",
           monthly_budget_cents: 100_000,
           estimated_spend_cents: 41_000,
@@ -957,7 +957,7 @@ export function upsertAiProviderOp(
       : (catalogModels[0]?.id ?? "");
 
   const isLocal = req.kind === "local_self_hosted";
-  const nextStatus = isLocal ? "planned_local" : (req.status ?? "configured_demo");
+  const nextStatus = isLocal ? "planned_local" : (req.status ?? "active");
 
   const created: AiProviderConfig = {
     id: `aip_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
@@ -1033,7 +1033,7 @@ export function addAiProviderKeyOp(
     label,
     masked_key: maskedKey,
     scope: req.scope,
-    status: "active_demo",
+    status: "active",
     last_checked_at: null,
     monthly_budget_cents: budgetCents,
     estimated_spend_cents: 0,
@@ -1043,7 +1043,7 @@ export function addAiProviderKeyOp(
 
   provider.keys.unshift(newRecord);
   if (provider.status === "disabled") {
-    provider.status = "configured_demo";
+    provider.status = "active";
     provider.latency_p50_ms_demo ??= 690;
   }
 
@@ -1143,7 +1143,7 @@ export function setDefaultAiModelOp(
 
   provider.default_model_id = model.id;
   if (provider.status === "disabled") {
-    provider.status = "configured_demo";
+    provider.status = "active";
   }
 
   for (const p of store.ai_providers) {
@@ -2014,7 +2014,7 @@ function synthesizeAgentFromNaturalLanguage(
 
   // Suggest compatible tools strictly from active organization's non-disconnected connections
   const activeConns = store.connections.filter(
-    (c) => c.organization_id === orgId && c.status !== "disconnected",
+    (c) => c.organization_id === orgId && c.status !== "disabled",
   );
   const catalogBySlug = new Map(CONNECTOR_CATALOG.map((c) => [c.slug, c]));
   const suggestedTools: AgentToolBinding[] = [];

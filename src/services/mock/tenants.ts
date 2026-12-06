@@ -2,11 +2,17 @@ import {
   VerticeApiError,
   type AcceptInviteRequest,
   type AdminAuditLogEntry,
+  type AiBillingMode,
+  type CapacityRevisionRequest,
+  type CreateCapacityRevisionRequest,
   type CreateOrganizationRequest,
   type DepartmentEntity,
+  type EnabledPlatformModule,
+  type FieldValidationError,
   type GlobalReconciliationSummary,
   type InviteTokenResolution,
   type OrganizationAdminUsageRow,
+  type OrganizationEntitlements,
   type OrganizationMember,
   type OrganizationPlan,
   type OrganizationSegment,
@@ -18,8 +24,9 @@ import {
   type SessionState,
   type SessionUser,
   type SupportSessionState,
-  type SupportTicketDemo,
+  type SupportTicket,
   type UpdateOrganizationAdminRequest,
+  type UpdateOrganizationEntitlementsRequest,
 } from "@/types/verticeApi";
 import { formatCentsBRL } from "@/lib/format";
 import {
@@ -49,8 +56,59 @@ export interface StoredSession {
   user: SessionUser;
 }
 
+export function buildDefaultEntitlementsForOrg(
+  org: Pick<
+    OrganizationSummary,
+    "slug" | "plan" | "monthly_run_limit" | "monthly_ai_budget_cents" | "created_at"
+  >,
+): OrganizationEntitlements {
+  if (org.plan === "enterprise") {
+    return {
+      contract_label: "Contrato Corporativo Enterprise",
+      external_contract_ref: `CPQ-${org.slug.toUpperCase()}-2026`,
+      monthly_run_limit: org.monthly_run_limit,
+      max_active_agents: 25,
+      max_active_flows: 50,
+      ai_billing_mode: "byok",
+      monthly_ai_budget_cents: org.monthly_ai_budget_cents,
+      enabled_modules: [
+        "core_governance",
+        "enterprise_security_sso",
+        "freeze_windows_sod",
+        "on_prem_gateway",
+        "mcp_connectors",
+      ],
+      updated_at: org.created_at,
+    };
+  }
+  if (org.plan === "growth") {
+    return {
+      contract_label: "Contrato Operacional Growth",
+      external_contract_ref: `CPQ-${org.slug.toUpperCase()}-2026`,
+      monthly_run_limit: org.monthly_run_limit,
+      max_active_agents: 10,
+      max_active_flows: 20,
+      ai_billing_mode: "byok",
+      monthly_ai_budget_cents: org.monthly_ai_budget_cents,
+      enabled_modules: ["core_governance", "freeze_windows_sod", "mcp_connectors"],
+      updated_at: org.created_at,
+    };
+  }
+  return {
+    contract_label: "Contrato Operacional Inicial",
+    external_contract_ref: `CPQ-${org.slug.toUpperCase()}-2026`,
+    monthly_run_limit: org.monthly_run_limit,
+    max_active_agents: 3,
+    max_active_flows: 8,
+    ai_billing_mode: "byok",
+    monthly_ai_budget_cents: org.monthly_ai_budget_cents,
+    enabled_modules: ["core_governance"],
+    updated_at: org.created_at,
+  };
+}
+
 export function buildSeedOrganizations(): OrganizationSummary[] {
-  return [
+  const baseOrgs: OrganizationSummary[] = [
     {
       id: DEFAULT_ORG_ID,
       slug: "atlas-varejo",
@@ -88,6 +146,10 @@ export function buildSeedOrganizations(): OrganizationSummary[] {
       created_at: "2026-10-18T10:15:00Z",
     },
   ];
+  return baseOrgs.map((org) => ({
+    ...org,
+    entitlements: buildDefaultEntitlementsForOrg(org),
+  }));
 }
 
 export function buildDefaultSession(): StoredSession {
@@ -559,7 +621,7 @@ function normalizeCnpj(raw: string): string | null {
   return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12, 14)}`;
 }
 
-export function buildSeedSupportTickets(): SupportTicketDemo[] {
+export function buildSeedSupportTickets(): SupportTicket[] {
   return [
     {
       id: "tkt_901",
@@ -720,10 +782,10 @@ export function getPlatformAdminDetailsOp(store: MockStore): PlatformAdminDetail
     };
   });
 
-  // Empresas distintas por conector com ao menos 1 conexão não desconectada
+  // Empresas distintas por conector com ao menos 1 conexão não desativada
   const orgSetsByConnector = new Map<string, Set<string>>();
   for (const conn of store.connections) {
-    if (conn.status === "disconnected") continue;
+    if (conn.status === "disabled") continue;
     const set = orgSetsByConnector.get(conn.connector_slug) ?? new Set<string>();
     set.add(conn.organization_id);
     orgSetsByConnector.set(conn.connector_slug, set);
@@ -865,6 +927,7 @@ export function createOrganizationOp(
     monthly_ai_budget_cents: req.monthly_ai_budget_cents,
     created_at: now,
   };
+  createdOrg.entitlements = buildDefaultEntitlementsForOrg(createdOrg);
   store.organizations.push(createdOrg);
 
   // 1. Papéis RBAC de sistema da nova organização
@@ -995,6 +1058,10 @@ export function updateOrganizationAdminOp(
   }
   if (req.monthly_run_limit !== undefined && req.monthly_run_limit !== org.monthly_run_limit) {
     org.monthly_run_limit = req.monthly_run_limit;
+    if (org.entitlements) {
+      org.entitlements.monthly_run_limit = req.monthly_run_limit;
+      org.entitlements.updated_at = new Date().toISOString();
+    }
     changes.push(`limite: ${org.monthly_run_limit.toLocaleString("pt-BR")} execuções/mês`);
   }
   if (
@@ -1002,6 +1069,10 @@ export function updateOrganizationAdminOp(
     req.monthly_ai_budget_cents !== org.monthly_ai_budget_cents
   ) {
     org.monthly_ai_budget_cents = req.monthly_ai_budget_cents;
+    if (org.entitlements) {
+      org.entitlements.monthly_ai_budget_cents = req.monthly_ai_budget_cents;
+      org.entitlements.updated_at = new Date().toISOString();
+    }
     changes.push(`orçamento IA: ${formatCentsBRL(org.monthly_ai_budget_cents)}`);
   }
 
@@ -1018,13 +1089,13 @@ export function updateOrganizationAdminOp(
   return cloneValue(org);
 }
 
-export function listGlobalSupportTicketsOp(store: MockStore): SupportTicketDemo[] {
-  const rank: Record<SupportTicketDemo["status"], number> = {
+export function listGlobalSupportTicketsOp(store: MockStore): SupportTicket[] {
+  const rank: Record<SupportTicket["status"], number> = {
     open: 0,
     in_progress: 1,
     resolved: 2,
   };
-  const sevRank: Record<SupportTicketDemo["severity"], number> = {
+  const sevRank: Record<SupportTicket["severity"], number> = {
     high: 0,
     medium: 1,
     low: 2,
@@ -1042,7 +1113,7 @@ export function resolveSupportTicketDemoOp(
   store: MockStore,
   ticketId: string,
   nextStatus: "in_progress" | "resolved" = "resolved",
-): SupportTicketDemo {
+): SupportTicket {
   const ticket = store.support_tickets.find((t) => t.id === ticketId);
   if (!ticket) {
     throw new VerticeApiError("NOT_FOUND", 404, `Chamado "${ticketId}" não encontrado.`);
@@ -1066,4 +1137,232 @@ export function resolveSupportTicketDemoOp(
   );
 
   return cloneValue(ticket);
+}
+
+/* ── Cotas Operacionais (Entitlements) & Revisão de Capacidade (LV-19, Sem CPQ) ── */
+
+const VALID_ENABLED_MODULES = new Set<EnabledPlatformModule>([
+  "core_governance",
+  "enterprise_security_sso",
+  "freeze_windows_sod",
+  "on_prem_gateway",
+  "mcp_connectors",
+]);
+
+const VALID_AI_BILLING_MODES = new Set<AiBillingMode>(["byok", "managed_quota"]);
+
+export function requestCapacityRevisionOp(
+  store: MockStore,
+  req: CreateCapacityRevisionRequest,
+): CapacityRevisionRequest {
+  const fieldErrors: FieldValidationError[] = [];
+  const notes = req.notes.trim();
+  if (notes.length < 5) {
+    fieldErrors.push({
+      field: "notes",
+      message: "Descreva a necessidade operacional com pelo menos 5 caracteres.",
+      code: "MIN_LENGTH",
+    });
+  }
+  if (
+    req.requested_monthly_runs !== undefined &&
+    (!Number.isInteger(req.requested_monthly_runs) || req.requested_monthly_runs <= 0)
+  ) {
+    fieldErrors.push({
+      field: "requested_monthly_runs",
+      message: "O volume mensal solicitado deve ser um inteiro maior que zero.",
+      code: "INVALID_INTEGER",
+    });
+  }
+  if (
+    req.requested_max_agents !== undefined &&
+    (!Number.isInteger(req.requested_max_agents) || req.requested_max_agents <= 0)
+  ) {
+    fieldErrors.push({
+      field: "requested_max_agents",
+      message: "O limite de agentes ativos deve ser um inteiro maior que zero.",
+      code: "INVALID_INTEGER",
+    });
+  }
+  if (
+    req.requested_max_flows !== undefined &&
+    (!Number.isInteger(req.requested_max_flows) || req.requested_max_flows <= 0)
+  ) {
+    fieldErrors.push({
+      field: "requested_max_flows",
+      message: "O limite de fluxos ativos deve ser um inteiro maior que zero.",
+      code: "INVALID_INTEGER",
+    });
+  }
+  if (req.requested_modules !== undefined) {
+    for (const mod of req.requested_modules) {
+      if (!VALID_ENABLED_MODULES.has(mod)) {
+        fieldErrors.push({
+          field: "requested_modules",
+          message: `Módulo desconhecido: "${String(mod)}".`,
+          code: "INVALID_ENUM",
+        });
+      }
+    }
+  }
+  if (fieldErrors.length > 0) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      fieldErrors[0]!.message,
+      fieldErrors,
+    );
+  }
+
+  const activeOrgId = store.session.user.active_organization_id || DEFAULT_ORG_ID;
+  const created: CapacityRevisionRequest = {
+    id: `caprev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    organization_id: activeOrgId,
+    ...(req.requested_monthly_runs !== undefined
+      ? { requested_monthly_runs: req.requested_monthly_runs }
+      : {}),
+    ...(req.requested_max_agents !== undefined
+      ? { requested_max_agents: req.requested_max_agents }
+      : {}),
+    ...(req.requested_max_flows !== undefined
+      ? { requested_max_flows: req.requested_max_flows }
+      : {}),
+    ...(req.requested_modules && req.requested_modules.length > 0
+      ? { requested_modules: [...new Set(req.requested_modules)] }
+      : {}),
+    notes,
+    status: "requested",
+    created_at: new Date().toISOString(),
+  };
+
+  store.capacity_revision_requests.unshift(created);
+  return cloneValue(created);
+}
+
+export function listCapacityRevisionRequestsOp(
+  store: MockStore,
+  orgId?: string,
+): CapacityRevisionRequest[] {
+  const targetOrgId = orgId ?? (store.session.user.active_organization_id || DEFAULT_ORG_ID);
+  const filtered = store.capacity_revision_requests.filter(
+    (item) => item.organization_id === targetOrgId,
+  );
+  filtered.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  return cloneValue(filtered);
+}
+
+export function updateOrganizationEntitlementsOp(
+  store: MockStore,
+  orgId: string,
+  req: UpdateOrganizationEntitlementsRequest,
+): OrganizationEntitlements {
+  const org = store.organizations.find((o) => o.id === orgId);
+  if (!org) {
+    throw new VerticeApiError("NOT_FOUND", 404, `Organização "${orgId}" não encontrada.`);
+  }
+
+  const fieldErrors: FieldValidationError[] = [];
+  if (
+    req.monthly_run_limit !== undefined &&
+    (!Number.isInteger(req.monthly_run_limit) || req.monthly_run_limit <= 0)
+  ) {
+    fieldErrors.push({
+      field: "monthly_run_limit",
+      message: "O limite mensal de execuções deve ser um inteiro maior que zero.",
+      code: "INVALID_INTEGER",
+    });
+  }
+  if (
+    req.max_active_agents !== undefined &&
+    (!Number.isInteger(req.max_active_agents) || req.max_active_agents <= 0)
+  ) {
+    fieldErrors.push({
+      field: "max_active_agents",
+      message: "O máximo de agentes ativos deve ser um inteiro maior que zero.",
+      code: "INVALID_INTEGER",
+    });
+  }
+  if (
+    req.max_active_flows !== undefined &&
+    (!Number.isInteger(req.max_active_flows) || req.max_active_flows <= 0)
+  ) {
+    fieldErrors.push({
+      field: "max_active_flows",
+      message: "O máximo de fluxos ativos deve ser um inteiro maior que zero.",
+      code: "INVALID_INTEGER",
+    });
+  }
+  if (
+    req.monthly_ai_budget_cents !== undefined &&
+    (!Number.isInteger(req.monthly_ai_budget_cents) || req.monthly_ai_budget_cents < 0)
+  ) {
+    fieldErrors.push({
+      field: "monthly_ai_budget_cents",
+      message: "O teto técnico mensal de IA deve ser um inteiro em centavos >= 0.",
+      code: "INVALID_INTEGER",
+    });
+  }
+  if (req.ai_billing_mode !== undefined && !VALID_AI_BILLING_MODES.has(req.ai_billing_mode)) {
+    fieldErrors.push({
+      field: "ai_billing_mode",
+      message: `Modo de controle de IA inválido: "${String(req.ai_billing_mode)}".`,
+      code: "INVALID_ENUM",
+    });
+  }
+  if (req.enabled_modules !== undefined) {
+    for (const mod of req.enabled_modules) {
+      if (!VALID_ENABLED_MODULES.has(mod)) {
+        fieldErrors.push({
+          field: "enabled_modules",
+          message: `Módulo inválido: "${String(mod)}".`,
+          code: "INVALID_ENUM",
+        });
+      }
+    }
+  }
+  if (fieldErrors.length > 0) {
+    throw new VerticeApiError("VALIDATION_FAILED", 422, fieldErrors[0]!.message, fieldErrors);
+  }
+
+  const current = org.entitlements ?? buildDefaultEntitlementsForOrg(org);
+  const now = new Date().toISOString();
+  const nextExternalRef =
+    req.external_contract_ref !== undefined
+      ? req.external_contract_ref.trim()
+      : (current.external_contract_ref ?? "");
+  const next: OrganizationEntitlements = {
+    contract_label: req.contract_label?.trim() || current.contract_label,
+    ...(nextExternalRef ? { external_contract_ref: nextExternalRef } : {}),
+    monthly_run_limit: req.monthly_run_limit ?? current.monthly_run_limit,
+    max_active_agents: req.max_active_agents ?? current.max_active_agents,
+    max_active_flows: req.max_active_flows ?? current.max_active_flows,
+    ai_billing_mode: req.ai_billing_mode ?? current.ai_billing_mode,
+    monthly_ai_budget_cents: req.monthly_ai_budget_cents ?? current.monthly_ai_budget_cents,
+    enabled_modules: req.enabled_modules
+      ? [...new Set(req.enabled_modules)]
+      : [...current.enabled_modules],
+    updated_at: now,
+  };
+
+  org.entitlements = next;
+  org.monthly_run_limit = next.monthly_run_limit;
+  org.monthly_ai_budget_cents = next.monthly_ai_budget_cents;
+
+  for (const revReq of store.capacity_revision_requests) {
+    if (
+      revReq.organization_id === orgId &&
+      (revReq.status === "requested" || revReq.status === "in_review")
+    ) {
+      revReq.status = "applied";
+    }
+  }
+
+  appendAdminAudit(
+    store,
+    "org_entitlements_updated",
+    org.name,
+    `Cotas operacionais atualizadas: ${next.monthly_run_limit.toLocaleString("pt-BR")} exec./mês, ${next.max_active_agents} agentes, ${next.max_active_flows} fluxos, teto técnico IA ${formatCentsBRL(next.monthly_ai_budget_cents)}.`,
+  );
+
+  return cloneValue(next);
 }

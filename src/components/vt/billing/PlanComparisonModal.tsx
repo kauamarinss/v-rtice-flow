@@ -16,7 +16,7 @@ import { VtButton } from "@/components/vt/surfaces";
 import { PLAN_TIER_ORDER, PLAN_TIER_SPECS } from "@/lib/billing";
 import { formatCentsBRL } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { getApiClient, isMockMode } from "@/services/apiClient";
+import { getPrototypeTools, isMockMode } from "@/services/apiClient";
 import type { OrganizationPlan, OrganizationSummary } from "@/types/verticeApi";
 
 export interface PlanComparisonModalProps {
@@ -52,7 +52,7 @@ export function PlanComparisonModal({
   }, [open, initialTargetPlan, currentPlan]);
 
   const changePlanMutation = useMutation({
-    mutationFn: (plan: OrganizationPlan) => getApiClient().requestPlanChangeDemo(plan),
+    mutationFn: (plan: OrganizationPlan) => getPrototypeTools().requestPlanChangeDemo(plan),
     onSuccess: (updatedOrg) => {
       void qc.invalidateQueries({ queryKey: SESSION_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: ["billing-usage"] });

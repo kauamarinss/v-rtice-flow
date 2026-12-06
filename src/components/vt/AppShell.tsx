@@ -31,12 +31,16 @@ import { EnsurePreferencesProvider, usePreferences } from "./preferences";
 import { EnsureSessionProvider, useSession } from "./session";
 import { UserSessionPopover } from "./UserSessionPopover";
 
+function normalizePathname(pathname: string): string {
+  return pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+}
+
 function isWorkspaceAutoCollapsePath(pathname: string): boolean {
-  return /^\/(flows|agents)\/[^/]+$/.test(pathname);
+  return /^\/(flows|agents)\/[^/]+$/.test(normalizePathname(pathname));
 }
 
 function isFlowEditorPath(pathname: string): boolean {
-  return /^\/flows\/[^/]+$/.test(pathname);
+  return /^\/flows\/[^/]+$/.test(normalizePathname(pathname));
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -63,28 +67,36 @@ function ShellInner({ children }: { children: ReactNode }) {
   const [createWorkflowOpen, setCreateWorkflowOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [overlayExpanded, setOverlayExpanded] = useState(false);
+  const [workspaceExpanded, setWorkspaceExpanded] = useState(false);
 
   const isWorkspaceRoute = isWorkspaceAutoCollapsePath(path);
   const isFlowEditor = isFlowEditorPath(path);
   const isDevModeActive = isFlowEditor && flowDeveloperMode;
+  const isDesktopWorkspace = shellBreakpoint === "desktop" && isWorkspaceRoute;
 
-  // Fecha gaveta/expansão temporária ao trocar de rota
+  // Overlay flutuante é exclusivo do breakpoint compacto (1024px–1439px);
+  // em desktop (>= 1440px), expandir/recolher em rotas de workspace sincroniza o recuo do conteúdo.
+  const isOverlayExpanded = isCompactShell && overlayExpanded && !isDevModeActive;
+
+  // Fecha gavetas e expansões temporárias ao trocar de rota, breakpoint ou alternar Modo Desenvolvedor
   useEffect(() => {
     setMobileDrawerOpen(false);
     setOverlayExpanded(false);
-  }, [path]);
+    setWorkspaceExpanded(false);
+  }, [path, shellBreakpoint, flowDeveloperMode, isDevModeActive]);
 
-  // Fecha gaveta mobile com Esc
+  // Fecha gaveta mobile ou overlay compacto com Esc
   useEffect(() => {
-    if (!mobileDrawerOpen) return;
+    if (!mobileDrawerOpen && !isOverlayExpanded) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setMobileDrawerOpen(false);
+        setOverlayExpanded(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mobileDrawerOpen]);
+  }, [mobileDrawerOpen, isOverlayExpanded]);
 
   // Atalho global ⌘K / Ctrl+K
   useEffect(() => {
@@ -99,27 +111,34 @@ function ShellInner({ children }: { children: ReactNode }) {
   }, []);
 
   // Recolhimento efetivo da sidebar nos 3 estados sem mutar `sidebarCollapsed` em rotas de workspace
-  const usesOverlaySidebar = isCompactShell || (shellBreakpoint === "desktop" && isWorkspaceRoute);
   const railCollapsed = isMobileShell
     ? false
-    : usesOverlaySidebar
-      ? !overlayExpanded
-      : sidebarCollapsed;
+    : isCompactShell
+      ? !isOverlayExpanded
+      : isDesktopWorkspace
+        ? !workspaceExpanded
+        : sidebarCollapsed;
 
-  // Recuo estrutural do conteúdo (nunca muda em expansão sobreposta ou mobile)
+  // Recuo estrutural 100% sincronizado com a largura real do <aside> (68px ↔ 94px, 256px ↔ 282px)
   const contentPaddingClass = isMobileShell
     ? "pl-0"
-    : usesOverlaySidebar || sidebarCollapsed
+    : isCompactShell
       ? "pl-[calc(68px+26px)]"
-      : "pl-[calc(256px+26px)]";
+      : railCollapsed
+        ? "pl-[calc(68px+26px)]"
+        : "pl-[calc(256px+26px)]";
 
   const handleSidebarToggle = () => {
     if (isMobileShell) {
       setMobileDrawerOpen((v) => !v);
       return;
     }
-    if (usesOverlaySidebar) {
+    if (isCompactShell) {
       setOverlayExpanded((v) => !v);
+      return;
+    }
+    if (isDesktopWorkspace) {
+      setWorkspaceExpanded((v) => !v);
       return;
     }
     toggleSidebar();
@@ -144,17 +163,28 @@ function ShellInner({ children }: { children: ReactNode }) {
         />
       )}
 
+      {/* Backdrop clicável para fechar overlay temporário em telas compactas (1024px–1439px) sem camada extra de blur */}
+      {!isDevModeActive && isOverlayExpanded && (
+        <div
+          aria-hidden="true"
+          data-testid="compact-sidebar-backdrop"
+          onClick={() => setOverlayExpanded(false)}
+          className="fixed inset-0 z-40 bg-[rgba(34,35,33,0.12)] transition-opacity duration-200"
+        />
+      )}
+
       {!isDevModeActive && (
         <FloatingSidebar
           shellBreakpoint={shellBreakpoint}
           collapsed={railCollapsed}
-          isOverlayMode={usesOverlaySidebar && overlayExpanded}
+          isOverlayMode={isOverlayExpanded}
           isMobileDrawer={isMobileShell}
           mobileDrawerOpen={mobileDrawerOpen}
           onCloseMobileDrawer={() => setMobileDrawerOpen(false)}
+          onCloseOverlay={() => setOverlayExpanded(false)}
           onToggleCollapse={handleSidebarToggle}
           onOverlayHoverChange={(hovering) => {
-            if (isCompactShell) {
+            if (isCompactShell && !isDevModeActive) {
               setOverlayExpanded(hovering);
             }
           }}
@@ -294,6 +324,7 @@ interface FloatingSidebarProps {
   isMobileDrawer: boolean;
   mobileDrawerOpen: boolean;
   onCloseMobileDrawer: () => void;
+  onCloseOverlay: () => void;
   onToggleCollapse: () => void;
   onOverlayHoverChange: (hovering: boolean) => void;
 }
@@ -305,6 +336,7 @@ function FloatingSidebar({
   isMobileDrawer,
   mobileDrawerOpen,
   onCloseMobileDrawer,
+  onCloseOverlay,
   onToggleCollapse,
   onOverlayHoverChange,
 }: FloatingSidebarProps) {
@@ -319,11 +351,12 @@ function FloatingSidebar({
     queryFn: () => getApiClient().getOperationsOverview("7d"),
     placeholderData: (prev) => prev,
   });
-  const { data: runs = [] } = useQuery({
+  const { data: runsPage } = useQuery({
     queryKey: ["runs", "all", activeOrgId],
-    queryFn: () => getApiClient().listRuns({}),
+    queryFn: () => getApiClient().listRuns({ limit: 100 }),
     placeholderData: (prev) => prev,
   });
+  const runs = runsPage?.items ?? [];
 
   const inboxPending = overview?.human_pending.value ?? 0;
   const runsAttention = countPendingAttentionRuns(runs);
@@ -364,6 +397,7 @@ function FloatingSidebar({
           aria-label="Vértice — início"
           onClick={() => {
             if (isMobileDrawer) onCloseMobileDrawer();
+            if (isOverlayMode) onCloseOverlay();
           }}
           className={cn("flex items-center", c ? "mx-auto" : "px-0.5")}
         >
@@ -413,6 +447,7 @@ function FloatingSidebar({
                   to={item.to}
                   onClick={() => {
                     if (isMobileDrawer) onCloseMobileDrawer();
+                    if (isOverlayMode) onCloseOverlay();
                   }}
                   data-testid={`sidebar-nav-${item.to.slice(1)}`}
                   title={c ? (badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label) : undefined}

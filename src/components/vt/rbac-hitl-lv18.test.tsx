@@ -27,7 +27,7 @@ import { TeamPage } from "@/routes/team";
 import { TemplatesPage } from "@/routes/templates";
 import { VariablesPage } from "@/routes/variables";
 import { MOCK_STORE_KEY } from "@/lib/storage";
-import { getApiClient } from "@/services/apiClient";
+import { getApiClient, getPrototypeTools } from "@/services/apiClient";
 
 function renderLv18App(initialPath = "/inbox") {
   const queryClient = new QueryClient({
@@ -162,7 +162,7 @@ describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personifi
 
   it("hides administrative sidebar entries and blocks /billing, /team, /ai-providers, /variables, /settings for operator, while keeping /flows read-only", async () => {
     // Log in directly as Operator (Lucas Ferreira)
-    await getApiClient().loginDemo("lucas.ferreira@atlasvarejo.com.br");
+    await getApiClient().login("lucas.ferreira@atlasvarejo.com.br");
 
     const { router } = renderLv18App("/inbox");
     expect(
@@ -266,7 +266,7 @@ describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personifi
   });
 
   it("allows Operator to escalate above-ceiling approval in BatchApprovalDrawer and keeps technical hash in collapsible details", async () => {
-    await getApiClient().loginDemo("lucas.ferreira@atlasvarejo.com.br");
+    await getApiClient().login("lucas.ferreira@atlasvarejo.com.br");
     renderLv18App("/inbox");
 
     await screen.findByTestId("inbox-operational-queue");
@@ -368,7 +368,7 @@ describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personifi
   });
 
   it("enforces CEO support mode justification modal in /admin, shows persistent banner in AppShell, and logs start/end on exit", async () => {
-    await getApiClient().unlockCeoTestMode("vertice-ceo");
+    await getPrototypeTools().unlockCeoTestMode("vertice-ceo");
     const { router } = renderLv18App("/admin");
 
     expect(await screen.findByTestId("super-admin-page")).toBeInTheDocument();

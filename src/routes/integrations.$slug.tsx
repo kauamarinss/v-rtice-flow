@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
   Activity,
+  AlertTriangle,
   ArrowLeft,
   Clock,
+  FileKey2,
   FlaskConical,
   Info,
   KeyRound,
@@ -25,10 +27,12 @@ import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
 import { ConnectAccountModal } from "@/components/vt/integrations/ConnectAccountModal";
 import { ConnectionActionsBar } from "@/components/vt/integrations/ConnectionActionsBar";
+import { CustomRestOperationsSection } from "@/components/vt/integrations/CustomRestOperationsSection";
 import {
   CONNECTOR_AUTH_TYPE_LABELS,
   CONNECTOR_CATEGORY_LABELS,
   getConnectorIcon,
+  getCredentialDaysRemaining,
 } from "@/lib/integrations";
 import { formatDateTime } from "@/lib/format";
 import type {
@@ -101,41 +105,69 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
     queryKey: ["connection-usage", activeOrgId, slug, connectionIdsKey],
     queryFn: async (): Promise<ConnectionUsageLog[]> => {
       const api = getApiClient();
-      const lists = await Promise.all(connections.map((c) => api.listConnectionUsage(c.id)));
-      return lists.flat().sort((a, b) => Date.parse(b.last_used_at) - Date.parse(a.last_used_at));
+      const pages = await Promise.all(
+        connections.map((c) => api.listConnectionUsage(c.id, { limit: 100 })),
+      );
+      return pages
+        .flatMap((p) => p.items)
+        .sort((a, b) => Date.parse(b.last_used_at) - Date.parse(a.last_used_at));
     },
     enabled: connections.length > 0,
   });
 
-  const testMutation = useMutation({
-    mutationFn: (id: string) => getApiClient().testConnectionDemo(id),
-    onSuccess: (updated) => {
-      void qc.invalidateQueries({ queryKey: ["connections"] });
-      toast.success(
-        `Teste simulado concluído para "${updated.account_label}" (sem chamada externa).`,
+  const { data: dynamicCapabilities = [] } = useQuery({
+    queryKey: ["connection-capabilities", activeOrgId, slug, connectionIdsKey],
+    queryFn: async (): Promise<ConnectorCapability[]> => {
+      if (connections.length === 0) return connector?.capabilities ?? [];
+      const api = getApiClient();
+      const lists = await Promise.all(
+        connections.map((c) => api.listConnectionCapabilities(c.id)),
       );
+      const merged = new Map<string, ConnectorCapability>();
+      for (const cap of connector?.capabilities ?? []) {
+        merged.set(cap.key, cap);
+      }
+      for (const cap of lists.flat()) {
+        merged.set(cap.key, cap);
+      }
+      return [...merged.values()];
     },
-    onError: (err: Error) => toast.error(err.message || "Falha no teste simulado."),
+    enabled: Boolean(connector),
+  });
+
+  const testMutation = useMutation({
+    mutationFn: (id: string) => getApiClient().testConnection(id),
+    onSuccess: (res) => {
+      void qc.invalidateQueries({ queryKey: ["connections"] });
+      if (res.ok) {
+        toast.success(
+          `Conexão verificada (HTTP ${res.http_status} · ${res.latency_ms} ms).`,
+        );
+      } else {
+        toast.warning(res.summary);
+      }
+    },
+    onError: (err: Error) => toast.error(err.message || "Falha ao testar conexão."),
   });
 
   const reconnectMutation = useMutation({
-    mutationFn: (id: string) => getApiClient().reconnectConnectionDemo(id),
+    mutationFn: (id: string) => getApiClient().reauthorizeConnection(id),
     onSuccess: (updated) => {
       void qc.invalidateQueries({ queryKey: ["connections"] });
       toast.success(
-        `Reconexão registrada localmente para "${updated.account_label}" (simulação visual).`,
+        `Autorização renovada para "${updated.account_label}".`,
       );
     },
-    onError: (err: Error) => toast.error(err.message || "Não foi possível reconectar."),
+    onError: (err: Error) => toast.error(err.message || "Não foi possível reautorizar."),
   });
 
   const disconnectMutation = useMutation({
     mutationFn: (id: string) => getApiClient().disconnectConnection(id),
     onSuccess: (updated) => {
       void qc.invalidateQueries({ queryKey: ["connections"] });
-      toast.success(`Conta "${updated.account_label}" desconectada localmente.`);
+      toast.success(`Conta "${updated.account_label}" desativada.`);
     },
-    onError: (err: Error) => toast.error(err.message || "Não foi possível desconectar."),
+    onError: (err: Error) => toast.error(err.message || "Não foi possível desativar."),
   });
 
   const connectionLabelById = useMemo(
@@ -190,8 +222,10 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
 
   const Icon = getConnectorIcon(connector.icon_key);
   const isPlanned = connector.availability === "planned";
-  const triggers = connector.capabilities.filter((c) => c.kind === "trigger");
-  const actions = connector.capabilities.filter((c) => c.kind === "action");
+  const allCapabilities =
+    dynamicCapabilities.length > 0 ? dynamicCapabilities : connector.capabilities;
+  const triggers = allCapabilities.filter((c) => c.kind === "trigger");
+  const actions = allCapabilities.filter((c) => c.kind === "action");
 
   const openCreateModal = () => {
     if (isPlanned) return;
@@ -318,7 +352,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
             {
               value: "capabilities",
               label: "Gatilhos e ações disponíveis",
-              badge: connector.capabilities.length,
+              badge: allCapabilities.length,
               icon: Zap,
             },
             {
@@ -396,6 +430,38 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
                     />
                   </div>
 
+                  {/* Alerta visual de vencimento próximo de Certificado A1 (<= 30 dias) */}
+                  {(() => {
+                    const daysLeft = getCredentialDaysRemaining(conn.credential_expires_at);
+                    if (daysLeft === null || daysLeft > 30) return null;
+                    const expired = daysLeft < 0;
+                    return (
+                      <div
+                        role="alert"
+                        data-testid={`cert-expiry-alert-${conn.id}`}
+                        className={
+                          expired
+                            ? "flex items-start gap-2.5 rounded-inner-card border border-vt-danger/40 bg-vt-danger-bg px-3.5 py-2.5 text-xs text-vt-danger"
+                            : "flex items-start gap-2.5 rounded-inner-card border border-vt-warning/45 bg-vt-warning-bg px-3.5 py-2.5 text-xs text-vt-warning"
+                        }
+                      >
+                        <FileKey2 aria-hidden className="mt-0.5 size-4 shrink-0" />
+                        <p className="leading-relaxed">
+                          <strong>
+                            {expired
+                              ? `Certificado A1 / credencial vencido há ${Math.abs(daysLeft)} dia(s)`
+                              : `Certificado A1 / credencial vence em ${daysLeft} dia(s)`}
+                          </strong>{" "}
+                          (validade:{" "}
+                          <span className="vt-num font-mono">
+                            {formatDateTime(conn.credential_expires_at!)}
+                          </span>
+                          ). Renove a credencial para evitar interrupção em produção.
+                        </p>
+                      </div>
+                    );
+                  })()}
+
                   {/* Metadados e escopos em bloco interno concêntrico 14px */}
                   <div className="grid grid-cols-1 gap-4 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4 lg:grid-cols-2">
                     <div className="space-y-2">
@@ -470,6 +536,10 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
       {/* Aba 2: Gatilhos e ações disponíveis */}
       {activeTab === "capabilities" && (
         <section aria-label="Gatilhos e ações disponíveis" className="space-y-5">
+          {connector.slug === "custom-rest-api" && (
+            <CustomRestOperationsSection connections={connections} />
+          )}
+
           {triggers.length > 0 && (
             <div className="space-y-3">
               <h2 className="font-brand text-base font-bold text-vt-graphite">
@@ -619,6 +689,21 @@ function CapabilityCard({ capability }: { capability: ConnectorCapability }) {
               {isTrigger ? "Gatilho" : "Ação"}
             </span>
             <span className="font-mono text-xs text-vt-muted-text">{capability.key}</span>
+            {capability.source === "http_operation" && (
+              <span className="rounded-pill bg-vt-orange-mist px-2 py-0.5 font-mono text-[10px] font-semibold text-vt-orange-deep">
+                {capability.http_method ?? "HTTP"} {capability.http_path ?? ""}
+              </span>
+            )}
+            {capability.risk_profile.writes_external ? (
+              <span className="inline-flex items-center gap-1 rounded-pill bg-vt-warning-bg px-2 py-0.5 text-[10px] font-semibold text-vt-warning">
+                <AlertTriangle aria-hidden className="size-2.5" />
+                {capability.risk_profile.destructive ? "Escrita destrutiva" : "Escrita externa"}
+              </span>
+            ) : (
+              <span className="rounded-pill bg-vt-success-bg px-2 py-0.5 text-[10px] font-semibold text-vt-success">
+                Somente leitura
+              </span>
+            )}
           </div>
           <h3 className="font-brand text-[15px] font-bold text-vt-graphite">
             {capability.label}

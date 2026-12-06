@@ -5,6 +5,7 @@ import {
   type DecideApprovalRequest,
   type EscalateApprovalRequest,
   type ExternalOp,
+  type PaginatedResponse,
   type QuarantineRecord,
   type ReconcileExternalOpRequest,
   type ReconcileRequest,
@@ -16,6 +17,7 @@ import {
   type StartRunRequest,
   type WorkflowGraph,
 } from "@/types/verticeApi";
+import { paginateItems } from "./pagination";
 import {
   calculateItemLineCents,
   centsToDecimal,
@@ -215,9 +217,12 @@ function toRunSummary(r: RunDetail, store: MockStore): RunSummary {
   };
 }
 
-export function listRunsOp(store: MockStore, filter: RunFilter = {}): RunSummary[] {
+export function listRunsOp(
+  store: MockStore,
+  filter: RunFilter = {},
+): PaginatedResponse<RunSummary> {
   const orgId = getActiveOrgId(store);
-  return store.runs
+  const filtered = store.runs
     .filter(
       (r) =>
         (r.organization_id ?? DEFAULT_ORG_ID) === orgId &&
@@ -226,6 +231,13 @@ export function listRunsOp(store: MockStore, filter: RunFilter = {}): RunSummary
         (!filter.mode || r.mode === filter.mode),
     )
     .map((r) => toRunSummary(r, store));
+  return paginateItems(filtered, filter, {
+    searchMatcher: (run, q) =>
+      run.id.toLowerCase().includes(q) ||
+      run.workflow_code.toLowerCase().includes(q) ||
+      run.workflow_name.toLowerCase().includes(q) ||
+      run.reference.toLowerCase().includes(q),
+  });
 }
 
 export function getRunOp(store: MockStore, id: string): RunDetail {

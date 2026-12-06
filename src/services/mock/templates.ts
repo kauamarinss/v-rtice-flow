@@ -732,7 +732,7 @@ function attachMatchingOrgConnections(
   graph: WorkflowGraph,
 ): WorkflowGraph {
   const activeConns = store.connections.filter(
-    (c) => c.organization_id === orgId && c.status !== "disconnected",
+    (c) => c.organization_id === orgId && c.status !== "disabled",
   );
   const connBySlug = new Map<string, string>();
   for (const conn of activeConns) {
@@ -760,7 +760,7 @@ function buildMatchingAgentTools(
   requiredSlugs: readonly string[],
 ): AgentToolBinding[] {
   const activeConns = store.connections.filter(
-    (c) => c.organization_id === orgId && c.status !== "disconnected",
+    (c) => c.organization_id === orgId && c.status !== "disabled",
   );
   const catalogBySlug = new Map(CONNECTOR_CATALOG.map((c) => [c.slug, c]));
   const bindings: AgentToolBinding[] = [];

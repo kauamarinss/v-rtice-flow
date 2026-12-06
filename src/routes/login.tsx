@@ -22,7 +22,7 @@ import {
   formatApprovalCeiling,
 } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
-import { getApiClient, isMockMode } from "@/services/apiClient";
+import { getApiClient, getPrototypeTools, isMockMode } from "@/services/apiClient";
 import type { PlatformRole } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/login")({
@@ -96,7 +96,7 @@ export function LoginPage() {
         if (session) {
           await session.unlockCeoTestMode(targetPassword.trim());
         } else {
-          await getApiClient().unlockCeoTestMode(targetPassword.trim());
+          await getPrototypeTools().unlockCeoTestMode(targetPassword.trim());
         }
         toast.success(`Bem-vindo, ${CEO_DEMO_NAME} — Fundador & CEO · Vértice.`);
         void navigate({ to: destination === "/inbox" ? "/admin" : destination });
@@ -106,7 +106,7 @@ export function LoginPage() {
       if (session) {
         await session.login(normalized);
       } else {
-        await getApiClient().loginDemo(normalized);
+        await getApiClient().login(normalized, targetPassword);
       }
       toast.success("Sessão visual restaurada (Mocks Locais).");
       void navigate({ to: destination });

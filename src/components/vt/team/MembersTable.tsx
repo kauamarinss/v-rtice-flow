@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/vt/EmptyState";
+import { CursorPaginationBar } from "@/components/vt/PaginationBar";
 import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { formatDateTime } from "@/lib/format";
 import { formatApprovalCeiling, getUserInitials } from "@/lib/tenant";
@@ -32,6 +33,11 @@ import type {
 
 export interface MembersTableProps {
   members: readonly OrganizationMember[];
+  totalMembers?: number;
+  hasPrevPage?: boolean;
+  hasNextPage?: boolean;
+  onPrevPage?: () => void;
+  onNextPage?: () => void;
   departments: readonly DepartmentEntity[];
   activePlatformRole?: PlatformRole;
   onEditMember: (member: OrganizationMember) => void;
@@ -59,6 +65,11 @@ function canSuperviseMember(
 
 export function MembersTable({
   members,
+  totalMembers,
+  hasPrevPage = false,
+  hasNextPage = false,
+  onPrevPage,
+  onNextPage,
   departments,
   activePlatformRole = "org_admin",
   onEditMember,
@@ -407,6 +418,23 @@ export function MembersTable({
               })}
             </tbody>
           </table>
+          <CursorPaginationBar
+            testId="members-pagination-bar"
+            shownCount={filtered.length}
+            totalCount={
+              searchQuery.trim() ||
+              statusFilter !== "all" ||
+              departmentFilter !== "all" ||
+              hierarchyFilter !== "all"
+                ? filtered.length
+                : (totalMembers ?? members.length)
+            }
+            hasPrev={hasPrevPage}
+            hasNext={hasNextPage}
+            itemLabel="colaboradores"
+            onPrev={() => onPrevPage?.()}
+            onNext={() => onNextPage?.()}
+          />
         </div>
       )}
     </div>

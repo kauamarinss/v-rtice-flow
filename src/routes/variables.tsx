@@ -83,11 +83,23 @@ export function VariablesPage() {
     placeholderData: (prev) => prev,
   });
 
-  const { data: workflows = [] } = useQuery({
+  const { data: workflowsPage } = useQuery({
     queryKey: ["workflows", activeOrgId],
-    queryFn: () => getApiClient().listWorkflows(),
+    queryFn: () => getApiClient().listWorkflows({ limit: 200 }),
     placeholderData: (prev) => prev,
   });
+  const workflows = workflowsPage?.items ?? [];
+
+  const { data: connections = [] } = useQuery({
+    queryKey: ["connections", activeOrgId],
+    queryFn: () => getApiClient().listConnections(),
+    placeholderData: (prev) => prev,
+  });
+
+  const connectionById = useMemo(
+    () => new Map(connections.map((c) => [c.id, c])),
+    [connections],
+  );
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => getApiClient().deleteVariable(id),
@@ -425,7 +437,8 @@ export function VariablesPage() {
                       </td>
 
                       <td className="px-4 py-4 align-top">
-                        {workflowCodes.length === 0 ? (
+                        {workflowCodes.length === 0 &&
+                        (item.used_in_connection_ids?.length ?? 0) === 0 ? (
                           <span className="text-xs text-vt-muted-text">Nenhuma ainda</span>
                         ) : (
                           <div className="flex flex-wrap gap-1">
@@ -435,6 +448,15 @@ export function VariablesPage() {
                                 className="rounded-md border border-vt-border-subtle bg-vt-surface-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold text-vt-graphite"
                               >
                                 {code}
+                              </span>
+                            ))}
+                            {(item.used_in_connection_ids ?? []).map((connId) => (
+                              <span
+                                key={connId}
+                                data-testid={`variable-conn-ref-${item.key}-${connId}`}
+                                className="rounded-md border border-vt-orange-deep/30 bg-vt-orange-mist/60 px-1.5 py-0.5 text-[11px] font-semibold text-vt-orange-deep"
+                              >
+                                Conexão: {connectionById.get(connId)?.account_label ?? connId}
                               </span>
                             ))}
                           </div>
@@ -530,6 +552,20 @@ export function VariablesPage() {
                 do cofre da organização ativa. Automações que dependem dessa chave poderão falhar na
                 próxima execução.
               </Dialog.Description>
+              {deletingVar && (deletingVar.used_in_connection_ids?.length ?? 0) > 0 && (
+                <div
+                  role="alert"
+                  data-testid="delete-variable-secret-ref-warning"
+                  className="rounded-inner-card border border-vt-danger/40 bg-vt-danger-bg px-3.5 py-2.5 text-xs text-vt-danger"
+                >
+                  <strong>Exclusão bloqueada por referência cruzada (`secret_ref`):</strong> esta
+                  variável está vinculada a{" "}
+                  {deletingVar.used_in_connection_ids!
+                    .map((id) => connectionById.get(id)?.account_label ?? id)
+                    .join(", ")}
+                  . Remova o vínculo em Integrações antes de excluir.
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-2 border-t border-vt-border-subtle px-6 py-4">

@@ -97,7 +97,7 @@ export function AiProvidersPage() {
   const defaultProvider = useMemo(
     () =>
       providers.find((p) => p.is_default_provider) ??
-      providers.find((p) => p.status === "configured_demo") ??
+      providers.find((p) => p.status === "active") ??
       null,
     [providers],
   );
@@ -125,7 +125,7 @@ export function AiProvidersPage() {
     let providersBudgetCents = 0;
 
     for (const p of providers) {
-      if (p.status === "configured_demo" || p.status === "degraded_demo") {
+      if (p.status === "active" || p.status === "degraded") {
         activeProviders += 1;
       }
       totalTokens += Math.trunc(p.estimated_tokens_30d);
@@ -456,7 +456,7 @@ function ProviderCard({
   onManage: () => void;
 }) {
   const isPlanned = provider.status === "planned_local" || provider.kind === "local_self_hosted";
-  const activeKeys = provider.keys.filter((k) => k.status === "active_demo").length;
+  const activeKeys = provider.keys.filter((k) => k.status === "active").length;
   const revokedKeys = provider.keys.filter((k) => k.status === "revoked").length;
   const defaultModel = provider.available_models.find((m) => m.id === provider.default_model_id);
   const spendPct = computeUsagePercentInt(

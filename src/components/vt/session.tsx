@@ -7,7 +7,7 @@ import {
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_ORG_ID } from "@/lib/tenant";
-import { getApiClient } from "@/services/apiClient";
+import { getApiClient, getPrototypeTools } from "@/services/apiClient";
 import type {
   OrganizationSummary,
   PlatformRole,
@@ -40,7 +40,11 @@ export interface SessionContextValue {
   refreshSession: () => Promise<void>;
 }
 
-const SessionCtx = createContext<SessionContextValue | null>(null);
+const SESSION_CTX_KEY = Symbol.for("vertice.SessionCtx");
+const globalWithSessionCtx = globalThis as Record<symbol, ReturnType<typeof createContext<SessionContextValue | null>> | undefined>;
+const SessionCtx =
+  globalWithSessionCtx[SESSION_CTX_KEY] ??
+  (globalWithSessionCtx[SESSION_CTX_KEY] = createContext<SessionContextValue | null>(null));
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
@@ -82,14 +86,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   });
 
   const switchRoleMutation = useMutation({
-    mutationFn: (role: PlatformRole) => getApiClient().switchDemoRole(role),
+    mutationFn: (role: PlatformRole) => getPrototypeTools().switchDemoRole(role),
     onSuccess: (nextSession) => {
       qc.setQueryData(SESSION_QUERY_KEY, nextSession);
     },
   });
 
   const unlockCeoMutation = useMutation({
-    mutationFn: (passcode: string) => getApiClient().unlockCeoTestMode(passcode),
+    mutationFn: (passcode: string) => getPrototypeTools().unlockCeoTestMode(passcode),
     onSuccess: async (nextSession) => {
       qc.setQueryData(SESSION_QUERY_KEY, nextSession);
       await invalidateOrgScopedQueries();
@@ -97,7 +101,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   });
 
   const loginMutation = useMutation({
-    mutationFn: (email: string) => getApiClient().loginDemo(email),
+    mutationFn: (email: string) => getApiClient().login(email),
     onSuccess: async (nextSession) => {
       qc.setQueryData(SESSION_QUERY_KEY, nextSession);
       await invalidateOrgScopedQueries();
@@ -105,7 +109,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   });
 
   const logoutMutation = useMutation({
-    mutationFn: () => getApiClient().logoutDemo(),
+    mutationFn: () => getApiClient().logout(),
     onSuccess: (nextSession) => {
       qc.setQueryData(SESSION_QUERY_KEY, nextSession);
     },

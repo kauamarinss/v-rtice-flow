@@ -248,7 +248,7 @@ export function AssistantPanel({
                       const matchedProvider =
                         providers.find((p) => p.id === matchedAgent?.provider_id) ??
                         providers.find((p) => p.is_default_provider) ??
-                        providers.find((p) => p.status === "configured_demo");
+                        providers.find((p) => p.status === "active");
 
                       return (
                         <div

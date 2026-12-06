@@ -27,69 +27,21 @@ import {
   Webhook,
   type LucideIcon,
 } from "lucide-react";
-import type {
-  ConnectionEnvironment,
-  ConnectionStatus,
-  ConnectorAuthType,
-  ConnectorAvailability,
-  ConnectorCategory,
-} from "@/types/verticeApi";
 
-export const CONNECTOR_CATEGORY_ORDER: readonly ConnectorCategory[] = [
-  "google_workspace",
-  "communication",
-  "crm",
-  "productivity",
-  "support",
-  "erp_business",
-  "data",
-  "marketing_ecommerce",
-  "generic_api",
-];
-
-export const CONNECTOR_CATEGORY_LABELS: Record<ConnectorCategory, string> = {
-  google_workspace: "Google Workspace",
-  communication: "Comunicação",
-  crm: "CRM",
-  productivity: "Gestão e produtividade",
-  support: "Atendimento",
-  erp_business: "ERP e gestão empresarial",
-  data: "Dados",
-  marketing_ecommerce: "Marketing e e-commerce",
-  generic_api: "Integrações genéricas",
-};
-
-export const CONNECTOR_AVAILABILITY_LABELS: Record<ConnectorAvailability, string> = {
-  available_demo: "Demonstrativo",
-  beta_preview: "Prévia Beta",
-  planned: "Planejado",
-};
-
-export const CONNECTOR_AUTH_TYPE_LABELS: Record<ConnectorAuthType, string> = {
-  oauth2: "OAuth 2.0",
-  api_key: "Chave de API",
-  basic: "Usuário e senha (Basic)",
-  webhook_secret: "Webhook + segredo",
-  custom_http: "HTTP / OpenAPI personalizado",
-};
-
-export const CONNECTION_STATUS_LABELS: Record<ConnectionStatus, string> = {
-  configured_demo: "Conectada (demo)",
-  needs_reauth_demo: "Requer reconexão",
-  disconnected: "Desconectada",
-};
-
-export const CONNECTION_ENVIRONMENT_LABELS: Record<ConnectionEnvironment, string> = {
-  production: "Produção",
-  shadow: "Modo sombra",
-  draft: "Rascunho",
-};
-
-export const CUSTOM_CONNECTOR_SLUGS: readonly string[] = [
-  "custom-rest-api",
-  "webhooks",
-  "openapi-custom",
-];
+export {
+  CONNECTOR_AUTH_TYPE_LABELS,
+  CONNECTOR_AVAILABILITY_LABELS,
+  CONNECTOR_CATEGORY_LABELS,
+  CONNECTOR_CATEGORY_ORDER,
+  CONNECTION_ENVIRONMENT_LABELS,
+  CONNECTION_STATUS_LABELS,
+  CUSTOM_CONNECTOR_SLUGS,
+  connectionNeedsReauth,
+  getCredentialDaysRemaining,
+  inferOutputSchemaFromJsonSample,
+  isConnectionActive,
+  isConnectionDisabled,
+} from "./integrationsDomain";
 
 const CONNECTOR_ICON_REGISTRY: Record<string, LucideIcon> = {
   spreadsheet: FileSpreadsheet,

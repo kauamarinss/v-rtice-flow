@@ -989,8 +989,14 @@ export function getNodeDependencyWarning(
   }
   const conn = connections.find((c) => c.id === node.connection_id);
   if (!conn) return "Conexão não encontrada";
-  if (conn.status === "disconnected") return "Conexão desconectada";
-  if (conn.status === "needs_reauth_demo") return "Requer reconexão";
+  if (conn.status === "disabled") return "Conexão desativada";
+  if (
+    conn.status === "needs_reauth" ||
+    conn.status === "expired" ||
+    conn.status === "pending_authorization"
+  ) {
+    return "Requer reautorização";
+  }
   return null;
 }
 

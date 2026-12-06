@@ -65,7 +65,7 @@ export function ProviderConfigDrawer({
   const [baseUrl, setBaseUrl] = useState("");
   const [budgetBrl, setBudgetBrl] = useState("");
   const [tokenLimitInput, setTokenLimitInput] = useState("");
-  const [statusInput, setStatusInput] = useState<AiProviderStatus>("configured_demo");
+  const [statusInput, setStatusInput] = useState<AiProviderStatus>("active");
   const [limitsError, setLimitsError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -120,7 +120,7 @@ export function ProviderConfigDrawer({
 
   const validateKeyMutation = useMutation({
     mutationFn: ({ providerId, keyId }: { providerId: string; keyId: string }) =>
-      getApiClient().validateAiKeyFormatDemo(providerId, keyId),
+      getApiClient().validateAiKeyFormat(providerId, keyId),
     onSuccess: async (result) => {
       await invalidateAi();
       if (result.format_valid) {
@@ -183,7 +183,7 @@ export function ProviderConfigDrawer({
   if (!provider) return null;
 
   const isPlanned = provider.status === "planned_local" || provider.kind === "local_self_hosted";
-  const activeKeysCount = provider.keys.filter((k) => k.status === "active_demo").length;
+  const activeKeysCount = provider.keys.filter((k) => k.status === "active").length;
   const usagePct = computeUsagePercentInt(
     provider.estimated_spend_cents,
     provider.monthly_budget_cents,
@@ -891,8 +891,8 @@ export function ProviderConfigDrawer({
                         onChange={(e) => setStatusInput(e.target.value as AiProviderStatus)}
                         className="h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
                       >
-                        <option value="configured_demo">Configurado (demo)</option>
-                        <option value="degraded_demo">Degradado (demo)</option>
+                        <option value="active">Ativo</option>
+                        <option value="degraded">Degradado</option>
                         <option value="disabled">Desativado</option>
                       </select>
                     </div>

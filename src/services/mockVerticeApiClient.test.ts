@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { getApiClient, getPrototypeTools } from "./apiClient";
 import {
   LEGACY_MOCK_STORE_KEY,
   MOCK_STORE_KEY,
@@ -332,8 +333,10 @@ describe("Biblioteca /flows (LV-04): createWorkflow (conversa e templates) e dup
   });
 
   it("exposes hybrid node counts, department, active_version and 7d sparkline in listWorkflows()", async () => {
-    const list = await api.listWorkflows();
+    const page = await api.listWorkflows();
+    const list = page.items;
     expect(list.length).toBeGreaterThanOrEqual(4);
+    expect(page.total).toBe(list.length);
     for (const wf of list) {
       expect(wf.deterministic_node_count + wf.ai_node_count).toBe(wf.node_count);
       expect(wf.spark_7d).toHaveLength(7);
@@ -513,9 +516,9 @@ describe("Editor /flows/:id (LV-05): transições de estágio, validação mock_
     // Verify immediate visibility in listRuns and persistence after fresh client reload (F5)
     const reloaded = new MockVerticeApiClient(0);
     const afterRuns = await reloaded.listRuns();
-    expect(afterRuns.length).toBe(beforeRuns.length + 1);
-    expect(afterRuns[0]?.id).toBe(sim.id);
-    expect(afterRuns[0]?.mode).toBe("simulation");
+    expect(afterRuns.items.length).toBe(beforeRuns.items.length + 1);
+    expect(afterRuns.items[0]?.id).toBe(sim.id);
+    expect(afterRuns.items[0]?.mode).toBe("simulation");
 
     const fetchedDetail = await reloaded.getRun(sim.id);
     expect(fetchedDetail.steps).toHaveLength(sim.steps.length);
@@ -530,7 +533,7 @@ describe("Execuções /runs e /runs/:id (Etapa 6): trilha auditável, quarentena
   });
 
   it("enriches listRuns with workflow_version, dynamic pending flags and persists step audit_notes on governed decisions", async () => {
-    const runs = await api.listRuns();
+    const runs = (await api.listRuns()).items;
     const r1042 = runs.find((r) => r.id === "run_1042");
     const r1041 = runs.find((r) => r.id === "run_1041");
     const r1040 = runs.find((r) => r.id === "run_1040");
@@ -653,8 +656,8 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
     const initialSession = await api.getSession();
     expect(initialSession.authenticated).toBe(true);
     expect(initialSession.active_organization.id).toBe("org_atlas_varejo");
-    expect(await api.listWorkflows()).toHaveLength(4);
-    expect(await api.listRuns()).toHaveLength(7);
+    expect((await api.listWorkflows()).items).toHaveLength(4);
+    expect((await api.listRuns()).items).toHaveLength(7);
     expect(await api.listApprovals("pending")).toHaveLength(2);
     expect(await api.listQuarantines()).toHaveLength(1);
     await expect(api.getWorkflow("wf_prisma_01")).rejects.toMatchObject({
@@ -665,10 +668,10 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
     // 2. Switch to Contabilidade Prisma Ltda.
     const prismaSession = await api.switchOrganization("org_prisma_contabil");
     expect(prismaSession.active_organization.name).toBe("Contabilidade Prisma Ltda.");
-    const prismaWorkflows = await api.listWorkflows();
+    const prismaWorkflows = (await api.listWorkflows()).items;
     expect(prismaWorkflows).toHaveLength(2);
     expect(prismaWorkflows.map((w) => w.code).sort()).toEqual(["CONT-01", "CONT-02"]);
-    expect(await api.listRuns()).toHaveLength(2);
+    expect((await api.listRuns()).items).toHaveLength(2);
     expect(await api.listApprovals("pending")).toHaveLength(1);
     expect(await api.listQuarantines()).toHaveLength(0);
     const prismaOverview = await api.getOperationsOverview("7d");
@@ -689,10 +692,10 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
     // 3. Switch to Vanguarda Comercial B2B (0 pending items -> empty inbox state)
     const vanguardaSession = await api.switchOrganization("org_vanguarda_comercial");
     expect(vanguardaSession.active_organization.segment).toBe("comercial");
-    const vanguardaWorkflows = await api.listWorkflows();
+    const vanguardaWorkflows = (await api.listWorkflows()).items;
     expect(vanguardaWorkflows).toHaveLength(2);
     expect(vanguardaWorkflows.map((w) => w.code).sort()).toEqual(["COM-01", "COM-02"]);
-    expect(await api.listRuns()).toHaveLength(2);
+    expect((await api.listRuns()).items).toHaveLength(2);
     const vanguardaOverview = await api.getOperationsOverview("7d");
     expect(vanguardaOverview.human_pending.value).toBe(0);
     expect(vanguardaOverview.queue).toHaveLength(0);
@@ -710,12 +713,12 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
     const reloaded = new MockVerticeApiClient(0);
     const persistedSession = await reloaded.getSession();
     expect(persistedSession.active_organization.id).toBe("org_prisma_contabil");
-    const prismaWfs = await reloaded.listWorkflows();
+    const prismaWfs = (await reloaded.listWorkflows()).items;
     expect(prismaWfs.some((w) => w.id === createdInPrisma.id)).toBe(true);
 
     // Switching back to Atlas must not leak Prisma's new workflow
     await reloaded.switchOrganization("org_atlas_varejo");
-    const atlasWfs = await reloaded.listWorkflows();
+    const atlasWfs = (await reloaded.listWorkflows()).items;
     expect(atlasWfs.some((w) => w.id === createdInPrisma.id)).toBe(false);
     expect(atlasWfs).toHaveLength(4);
 
@@ -740,7 +743,7 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
     const migratedAuto01 = await migratedClient.getWorkflow("wf_auto_01");
     expect(migratedAuto01.name).toBe("AUTO-01 Migrado da v2.1.1");
     await migratedClient.switchOrganization("org_prisma_contabil");
-    expect(await migratedClient.listWorkflows()).toHaveLength(2);
+    expect((await migratedClient.listWorkflows()).items).toHaveLength(2);
   });
 
   it("switches demo role with exact integer approval ceiling and persists login/logout state", async () => {
@@ -757,13 +760,13 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
     expect((await reloaded.getSession()).user.platform_role).toBe("operator");
 
     // Logout & login
-    const loggedOut = await reloaded.logoutDemo();
+    const loggedOut = await reloaded.logout();
     expect(loggedOut.authenticated).toBe(false);
 
     const reloadedAfterLogout = new MockVerticeApiClient(0);
     expect((await reloadedAfterLogout.getSession()).authenticated).toBe(false);
 
-    const loggedIn = await reloadedAfterLogout.loginDemo("kaua.marins@vertice.ai");
+    const loggedIn = await reloadedAfterLogout.login("kaua.marins@vertice.ai");
     expect(loggedIn.authenticated).toBe(true);
     expect(loggedIn.user.platform_role).toBe("super_admin");
     expect(loggedIn.user.name).toBe("Kauã Marins");
@@ -797,7 +800,7 @@ describe("Central de Integrações Extensível e Conexões Multi-Conta (Etapa 9 
     ]);
 
     const availabilities = new Set(connectors.map((c) => c.availability));
-    expect([...availabilities].sort()).toEqual(["available_demo", "beta_preview", "planned"]);
+    expect([...availabilities].sort()).toEqual(["available", "beta_preview", "planned"]);
 
     const sap = await api.getConnector("sap-s4hana");
     expect(sap.name).toBe("SAP S/4HANA");
@@ -809,12 +812,12 @@ describe("Central de Integrações Extensível e Conexões Multi-Conta (Etapa 9 
     });
   });
 
-  it("supports full connection CRUD, multiple accounts per connector, honest demo test, disconnect/reconnect and reload persistence", async () => {
+  it("supports full connection CRUD, multiple accounts per connector, honest test, disconnect/reauthorize and reload persistence", async () => {
     // Seed already includes 1 Google Sheets account on Atlas
     const initialSheets = await api.listConnections("google-sheets");
     expect(initialSheets).toHaveLength(1);
 
-    // Create 2 additional accounts for the same connector (Google Sheets)
+    // Create 2 additional accounts for the same connector (Google Sheets -> OAuth starts pending_authorization)
     const sheetsCompras = await api.createConnection({
       connector_slug: "google-sheets",
       account_label: "Google Sheets · Compras",
@@ -831,7 +834,11 @@ describe("Central de Integrações Extensível e Conexões Multi-Conta (Etapa 9 
     });
 
     expect(sheetsCompras.id).not.toBe(sheetsFin.id);
-    expect(sheetsCompras.status).toBe("configured_demo");
+    expect(sheetsCompras.status).toBe("pending_authorization");
+
+    // Complete OAuth authorization on sheetsFin
+    const authorizedFin = await api.reauthorizeConnection(sheetsFin.id);
+    expect(authorizedFin.status).toBe("active");
 
     // Update account label and environment
     const updatedCompras = await api.updateConnection(sheetsCompras.id, {
@@ -841,11 +848,11 @@ describe("Central de Integrações Extensível e Conexões Multi-Conta (Etapa 9 
     expect(updatedCompras.account_label).toBe("Google Sheets · Compras Matriz");
     expect(updatedCompras.environment).toBe("shadow");
 
-    // Demo test records timestamp and honest simulation note (never claims real external check)
-    const tested = await api.testConnectionDemo(sheetsFin.id);
-    expect(tested.last_tested_at).not.toBeNull();
-    expect(tested.last_test_note?.toLowerCase()).toContain("simulação");
-    expect(tested.last_test_note?.toLowerCase()).toContain("nenhuma chamada externa");
+    // Structured test records timestamp and honest simulation note
+    const tested = await api.testConnection(sheetsFin.id);
+    expect(tested.ok).toBe(true);
+    expect(tested.http_status).toBe(200);
+    expect(tested.summary.toLowerCase()).toContain("simulação");
 
     // Secret masking on API Key connector (never exposes raw secret)
     const restConn = await api.createConnection({
@@ -861,23 +868,23 @@ describe("Central de Integrações Extensível e Conexões Multi-Conta (Etapa 9 
     expect(restConn.config_summary["credential_secret"]).toBe("••••9876");
     expect(restConn.masked_credential_preview).not.toContain("super_secret");
 
-    // Disconnect blocks demo test until reconnected
+    // Disconnect blocks test until reauthorized
     const disconnected = await api.disconnectConnection(sheetsFin.id);
-    expect(disconnected.status).toBe("disconnected");
-    await expect(api.testConnectionDemo(sheetsFin.id)).rejects.toMatchObject({
+    expect(disconnected.status).toBe("disabled");
+    await expect(api.testConnection(sheetsFin.id)).rejects.toMatchObject({
       code: "INVALID_STATE",
       status: 422,
     });
 
-    // Reconnect restores configured_demo with honest note
-    const reconnected = await api.reconnectConnectionDemo(sheetsFin.id);
-    expect(reconnected.status).toBe("configured_demo");
+    // Reauthorize restores active with honest note
+    const reconnected = await api.reauthorizeConnection(sheetsFin.id);
+    expect(reconnected.status).toBe("active");
     expect(reconnected.last_test_note?.toLowerCase()).toContain("simulação");
 
-    // Usage logs for seeded SAP connection
+    // Usage logs for seeded SAP connection (paginated)
     const sapUsage = await api.listConnectionUsage("conn_atlas_sap_01");
-    expect(sapUsage.length).toBeGreaterThanOrEqual(3);
-    expect(sapUsage.some((u) => u.workflow_code === "AUTO-01" && u.capability_key === "fetch_po")).toBe(
+    expect(sapUsage.items.length).toBeGreaterThanOrEqual(3);
+    expect(sapUsage.items.some((u) => u.workflow_code === "AUTO-01" && u.capability_key === "fetch_po")).toBe(
       true,
     );
 
@@ -942,7 +949,7 @@ describe("Central de Integrações Extensível e Conexões Multi-Conta (Etapa 9 
     expect(prismaConns.some((c) => c.id === atlasExtra.id)).toBe(false);
 
     // Cross-tenant mutation/reads must return 404 NOT_FOUND
-    await expect(api.testConnectionDemo(atlasExtra.id)).rejects.toMatchObject({
+    await expect(api.testConnection(atlasExtra.id)).rejects.toMatchObject({
       code: "NOT_FOUND",
       status: 404,
     });
@@ -1041,7 +1048,7 @@ describe("Provedores de IA (BYOK) e Cofre de Variáveis e Segredos (Etapa 10 / P
     const addedKey = updated.keys.find((k) => k.label === "Chave Compras BYOK")!;
     expect(addedKey).toBeTruthy();
     expect(addedKey.masked_key).toBe("sk-proj-••••77aa");
-    expect(addedKey.status).toBe("active_demo");
+    expect(addedKey.status).toBe("active");
     expect(addedKey.monthly_budget_cents).toBe(250_000);
 
     // Ensure raw secret never leaks into localStorage
@@ -1049,7 +1056,7 @@ describe("Provedores de IA (BYOK) e Cofre de Variáveis e Segredos (Etapa 10 / P
     expect(rawStoreJson).not.toContain(rawSecret);
 
     // Validate format locally (UI-HONESTY-01)
-    const validation = await api.validateAiKeyFormatDemo("aip_atlas_openai", addedKey.id);
+    const validation = await api.validateAiKeyFormat("aip_atlas_openai", addedKey.id);
     expect(validation.format_valid).toBe(true);
     expect(validation.validation_source).toBe("mock_client_preview");
     expect(validation.message).toContain("Verificação apenas de formato local");
@@ -1209,7 +1216,7 @@ describe("Estúdio de Agentes de IA, Ferramentas, Orquestração Multi-Agente e 
       status: 404,
     });
     await expect(
-      api.runAgentPlaygroundDemo("agt_atlas_01", "Teste cross-tenant"),
+      api.runAgentPlayground("agt_atlas_01", "Teste cross-tenant"),
     ).rejects.toMatchObject({
       code: "NOT_FOUND",
       status: 404,
@@ -1301,7 +1308,7 @@ describe("Estúdio de Agentes de IA, Ferramentas, Orquestração Multi-Agente e 
     expect(duplicated.used_in_workflow_ids).toEqual([]);
 
     // 6. Playground simulation on coordinator returns simulated delegation + tool calls + integer metrics
-    const coordPlayground = await api.runAgentPlaygroundDemo(
+    const coordPlayground = await api.runAgentPlayground(
       "agt_atlas_03",
       "Verifique impacto cruzado entre NFe retida na doca e risco de ruptura Curva A hoje.",
     );
@@ -1439,7 +1446,7 @@ describe("Equipe, Departamentos Dinâmicos, RBAC, SoD, Freeze Windows e Seguran�
 
     // Survives reload
     const reloaded = new MockVerticeApiClient(0);
-    const persisted = (await reloaded.listMembers()).find((m) => m.id === invited.id);
+    const persisted = (await reloaded.listMembers()).items.find((m) => m.id === invited.id);
     expect(persisted?.approval_ceiling_cents).toBe(3_000_000);
   });
 
@@ -1555,14 +1562,14 @@ describe("Templates Multi-Segmento, Central de Notificações e Consumo/Plano (E
 
     // Reload persistence (F5)
     const reloaded = new MockVerticeApiClient(0);
-    const workflowsAfter = await reloaded.listWorkflows();
+    const workflowsAfter = (await reloaded.listWorkflows()).items;
     const agentsAfter = await reloaded.listAgents();
     expect(workflowsAfter.some((w) => w.id === wfResult.created_id)).toBe(true);
     expect(agentsAfter.some((a) => a.id === agtResult.created_id)).toBe(true);
 
     // Multi-tenant isolation: switching to Prisma must not leak Atlas installed workflow/agent
     await reloaded.switchOrganization("org_prisma_contabil");
-    expect((await reloaded.listWorkflows()).some((w) => w.id === wfResult.created_id)).toBe(false);
+    expect((await reloaded.listWorkflows()).items.some((w) => w.id === wfResult.created_id)).toBe(false);
     expect((await reloaded.listAgents()).some((a) => a.id === agtResult.created_id)).toBe(false);
 
     // Unknown template throws 404
@@ -1573,7 +1580,7 @@ describe("Templates Multi-Segmento, Central de Notificações e Consumo/Plano (E
   });
 
   it("derives dynamic notifications per org, persists single and bulk read states across reload", async () => {
-    const initial = await api.listNotifications();
+    const initial = (await api.listNotifications()).items;
     expect(initial.length).toBeGreaterThanOrEqual(4);
     expect(initial.some((n) => n.kind === "reconciliation" && n.severity === "critical")).toBe(
       true,
@@ -1590,20 +1597,20 @@ describe("Templates Multi-Segmento, Central de Notificações e Consumo/Plano (E
     const marked = await api.markNotificationRead(firstId);
     expect(marked.read).toBe(true);
 
-    const afterOne = await api.listNotifications();
+    const afterOne = (await api.listNotifications()).items;
     expect(afterOne.find((n) => n.id === firstId)?.read).toBe(true);
     expect(afterOne.filter((n) => !n.read).length).toBe(initial.length - 1);
 
     // Survives F5 reload
     const reloaded = new MockVerticeApiClient(0);
-    expect((await reloaded.listNotifications()).find((n) => n.id === firstId)?.read).toBe(true);
+    expect((await reloaded.listNotifications()).items.find((n) => n.id === firstId)?.read).toBe(true);
 
     // Mark all as read
     const afterAll = await reloaded.markAllNotificationsRead();
     expect(afterAll.every((n) => n.read === true)).toBe(true);
 
     const reloadedAgain = new MockVerticeApiClient(0);
-    expect((await reloadedAgain.listNotifications()).every((n) => n.read === true)).toBe(true);
+    expect((await reloadedAgain.listNotifications()).items.every((n) => n.read === true)).toBe(true);
   });
 
   it("computes exact integer usage/cost breakdown (zero float) and simulates plan change with quota update across reload", async () => {
@@ -1728,11 +1735,11 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
       "Prevenção de Perdas",
       "Operações",
     ]);
-    const varejoMembers = await api.listMembers();
+    const varejoMembers = (await api.listMembers()).items;
     expect(varejoMembers).toHaveLength(1);
     expect(varejoMembers[0]?.platform_role).toBe("org_admin");
     expect(varejoMembers[0]?.email).toBe("carlos@horizonte.com.br");
-    expect(await api.listWorkflows()).toHaveLength(0);
+    expect((await api.listWorkflows()).items).toHaveLength(0);
 
     // Switch into Escritório Ápice Contábil -> verify Contábil departments
     await api.switchOrganization(contabilOrg.id);
@@ -1792,10 +1799,10 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
     const openTicket = ticketsBefore.find((t) => t.status === "open")!;
     expect(openTicket).toBeTruthy();
 
-    const assumed = await api.resolveSupportTicketDemo(openTicket.id, "in_progress");
+    const assumed = await api.resolveSupportTicket(openTicket.id, "in_progress");
     expect(assumed.status).toBe("in_progress");
 
-    const resolved = await api.resolveSupportTicketDemo(openTicket.id);
+    const resolved = await api.resolveSupportTicket(openTicket.id);
     expect(resolved.status).toBe("resolved");
 
     // Reload persistence (F5)
@@ -1809,5 +1816,426 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
     expect(details.audit_logs.length).toBeGreaterThanOrEqual(4);
     expect(details.connector_active_orgs["sap-s4hana"]).toBe(1);
     expect(details.connector_active_orgs["slack"]).toBe(2);
+  });
+
+  describe("Contrato v2, Paginação por Cursor, Cotas/Entitlements & Integrações Dinâmicas (Etapa 19 / PROMPT-LV-19)", () => {
+    it("separates IVerticeApiClient (zero demo/prototype methods) from IPrototypeTools", () => {
+      const productApi = getApiClient();
+      const protoTools = getPrototypeTools();
+
+      const productKeys = Object.keys(productApi);
+      const leakedDemoKeys = productKeys.filter((k) => /demo|prototype/i.test(k));
+      expect(leakedDemoKeys).toEqual([]);
+      expect(productKeys).not.toContain("switchDemoRole");
+      expect(productKeys).not.toContain("unlockCeoTestMode");
+      expect(productKeys).not.toContain("exportPrototypeSnapshot");
+      expect(productKeys).not.toContain("resetPrototypeStore");
+      expect(productKeys).not.toContain("requestPlanChangeDemo");
+
+      const protoKeys = Object.keys(protoTools).sort();
+      expect(protoKeys).toEqual(
+        [
+          "exportPrototypeSnapshot",
+          "requestPlanChangeDemo",
+          "resetPrototypeStore",
+          "switchDemoRole",
+          "unlockCeoTestMode",
+        ].sort(),
+      );
+    });
+
+    it("paginates listRuns, listWorkflows, listMembers, listNotifications and listConnectionUsage with cursor without duplicates", async () => {
+      const runsPage1 = await api.listRuns({ limit: 2 });
+      expect(runsPage1.items).toHaveLength(2);
+      expect(runsPage1.total).toBeGreaterThan(2);
+      expect(runsPage1.next_cursor).toBeTruthy();
+
+      const seenRunIds = new Set(runsPage1.items.map((r) => r.id));
+      let cursor = runsPage1.next_cursor;
+      while (cursor) {
+        const nextPage = await api.listRuns({ limit: 2, cursor });
+        for (const r of nextPage.items) {
+          expect(seenRunIds.has(r.id)).toBe(false);
+          seenRunIds.add(r.id);
+        }
+        cursor = nextPage.next_cursor;
+      }
+      expect(seenRunIds.size).toBe(runsPage1.total);
+
+      const wfPage1 = await api.listWorkflows({ limit: 2 });
+      expect(wfPage1.items.length).toBeLessThanOrEqual(2);
+      expect(wfPage1.total).toBeGreaterThanOrEqual(wfPage1.items.length);
+
+      const membersPage1 = await api.listMembers({ limit: 2 });
+      expect(membersPage1.items).toHaveLength(2);
+      expect(membersPage1.total).toBeGreaterThan(2);
+      expect(membersPage1.next_cursor).toBeTruthy();
+      const membersPage2 = await api.listMembers({ limit: 2, cursor: membersPage1.next_cursor! });
+      expect(membersPage2.items.every((m) => !membersPage1.items.some((p1) => p1.id === m.id))).toBe(true);
+
+      const notifPage1 = await api.listNotifications({ limit: 1 });
+      expect(notifPage1.items.length).toBeLessThanOrEqual(1);
+      expect(notifPage1.total).toBeGreaterThanOrEqual(notifPage1.items.length);
+
+      const conns = await api.listConnections();
+      const sapConn = conns.find((c) => c.connector_slug === "sap-s4hana")!;
+      const usagePage = await api.listConnectionUsage(sapConn.id, { limit: 1 });
+      expect(usagePage.total).toBeGreaterThanOrEqual(1);
+      expect(usagePage.items).toHaveLength(1);
+    });
+
+    it("migrates legacy _demo statuses and hydrates missing entitlements from localStorage", async () => {
+      // Ensure store is persisted to localStorage before injecting legacy values
+      await api.markAllNotificationsRead();
+      const raw = window.localStorage.getItem(MOCK_STORE_KEY);
+      expect(raw).toBeTruthy();
+      const parsed = JSON.parse(raw!) as Record<string, unknown>;
+
+      // Inject legacy _demo status strings and strip entitlements
+      const conns = parsed["connections"] as Array<Record<string, unknown>>;
+      conns[0]!["status"] = "configured_demo";
+      if (conns[1]) conns[1]["status"] = "needs_reauth_demo";
+      if (conns[2]) conns[2]["status"] = "disconnected";
+
+      const providers = parsed["ai_providers"] as Array<Record<string, unknown>>;
+      providers[0]!["status"] = "active_demo";
+      const keys = providers[0]!["keys"] as Array<Record<string, unknown>>;
+      if (keys[0]) keys[0]["status"] = "active_demo";
+
+      const orgs = parsed["organizations"] as Array<Record<string, unknown>>;
+      for (const org of orgs) {
+        delete org["entitlements"];
+      }
+
+      window.localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(parsed));
+
+      const migrated = new MockVerticeApiClient(0);
+      const migratedConns = await migrated.listConnections();
+      expect(migratedConns.every((c) => !c.status.endsWith("_demo") && (c.status as string) !== "disconnected")).toBe(
+        true,
+      );
+
+      const migratedProviders = await migrated.listAiProviders();
+      expect(migratedProviders.every((p) => !p.status.endsWith("_demo"))).toBe(true);
+      expect(migratedProviders[0]!.keys.every((k) => !k.status.endsWith("_demo"))).toBe(true);
+
+      const usage = await migrated.getOrganizationUsage();
+      expect(usage.entitlements).toBeDefined();
+      expect(usage.entitlements!.monthly_run_limit).toBeGreaterThan(0);
+      expect(usage.entitlements!.max_active_agents).toBeGreaterThan(0);
+      expect(usage.entitlements!.max_active_flows).toBeGreaterThan(0);
+    });
+
+    it("supports structured testConnection (pre-save & saved), 2-step OAuth and reauthorization", async () => {
+      // Pre-save testConnection returns structured 422 failure without throwing
+      const preSaveFail = await api.testConnection({
+        connector_slug: "custom-rest-api",
+        environment: "production",
+        config_values: { base_url: "", timeout_ms: "not-a-number" },
+      });
+      expect(preSaveFail.ok).toBe(false);
+      expect(preSaveFail.http_status).toBe(422);
+      expect(preSaveFail.summary).toContain("Timeout máximo (ms)");
+
+      // Saving invalid config rejects with structured 422 VerticeApiError + fieldErrors
+      try {
+        await api.createConnection({
+          connector_slug: "custom-rest-api",
+          account_label: "API Inválida",
+          environment: "production",
+          config_values: { base_url: "", auth_header_name: "X-API-Key", timeout_ms: "abc" },
+        });
+        expect.unreachable("Should have failed validation");
+      } catch (err) {
+        expect(err).toBeInstanceOf(VerticeApiError);
+        const apiErr = err as VerticeApiError;
+        expect(apiErr.status).toBe(422);
+        expect(apiErr.code).toBe("VALIDATION_FAILED");
+        expect(apiErr.fieldErrors?.some((fe) => fe.field === "timeout_ms")).toBe(true);
+      }
+
+      // Valid pre-save test
+      const preSaveOk = await api.testConnection({
+        connector_slug: "custom-rest-api",
+        environment: "production",
+        config_values: {
+          base_url: "https://erp.atlas.internal/v1",
+          auth_header_name: "Authorization (Bearer)",
+          timeout_ms: "5000",
+        },
+      });
+      expect(preSaveOk.ok).toBe(true);
+      expect(preSaveOk.http_status).toBe(200);
+      expect(preSaveOk.latency_ms).toBeGreaterThan(0);
+      expect(preSaveOk.summary.length).toBeGreaterThan(0);
+
+      // Saved SEFAZ connection reports certificate_expires_in_days
+      const sefazTest = await api.testConnection("conn_atlas_sefaz_01");
+      expect(sefazTest.ok).toBe(true);
+      expect(typeof sefazTest.certificate_expires_in_days).toBe("number");
+      expect(sefazTest.certificate_expires_in_days!).toBeLessThanOrEqual(30);
+
+      // 2-step OAuth: google-sheets starts as pending_authorization -> initiate -> reauthorize -> active
+      const createdOAuth = await api.createConnection({
+        connector_slug: "google-sheets",
+        account_label: "Google Planilhas Financeiro",
+        environment: "production",
+        config_values: { workspace_domain: "atlas.ind.br", default_spreadsheet_id: "1AbCdEfGhIjK" },
+      });
+      expect(createdOAuth.status).toBe("pending_authorization");
+
+      const init = await api.initiateConnectionOAuth(createdOAuth.id);
+      expect(init.authorization_url).toContain("oauth");
+      expect(init.state.length).toBeGreaterThan(6);
+
+      const authorized = await api.reauthorizeConnection(createdOAuth.id);
+      expect(authorized.status).toBe("active");
+    });
+
+    it("creates named operations in custom-rest-api with inferred output_schema and enforces secret_ref deletion guard", async () => {
+      const restConnector = await api.getConnector("custom-rest-api");
+      const timeoutField = restConnector.config_fields.find((f) => f.key === "timeout_ms");
+      expect(timeoutField?.type).toBe("number");
+
+      // Create variable & link via secret_ref to a custom-rest-api connection
+      const tokenVar = await api.upsertVariable({
+        key: "ERP_REST_BEARER_SECRET",
+        value: "tok_super_secret_1234",
+        is_secret: true,
+        environment: "production",
+        description: "Token bearer da API legada",
+      });
+
+      const restConn = await api.createConnection({
+        connector_slug: "custom-rest-api",
+        account_label: "API Tributária Atlas",
+        environment: "production",
+        config_values: {
+          base_url: "https://tributario.atlas.internal/api",
+          auth_header_name: "Authorization (Bearer)",
+          timeout_ms: "8000",
+          credential_secret_ref: tokenVar.key,
+        },
+      });
+
+      // Cross-reference guard: variable lists connection ID and cannot be deleted while referenced
+      const varsAfterLink = await api.listVariables();
+      const linkedVar = varsAfterLink.find((v) => v.id === tokenVar.id)!;
+      expect(linkedVar.used_in_connection_ids).toContain(restConn.id);
+
+      await expect(api.deleteVariable(tokenVar.id)).rejects.toMatchObject({
+        code: "INVALID_STATE",
+        status: 409,
+      });
+
+      // Register named REST operation
+      const createdOp = await api.upsertCustomHttpOperation(restConn.id, {
+        label: "Consultar Alíquota ICMS",
+        description: "Consulta tabela fiscal interna por UF e NCM",
+        method: "POST",
+        path: "/v1/icms/consulta",
+        risk_profile: {
+          reads_external: true,
+          writes_external: false,
+          destructive: false,
+          idempotent: true,
+          declared_by: "org_override",
+        },
+        input_fields: [
+          { key: "uf", label: "UF Destino", type: "string", required: true },
+          { key: "ncm", label: "Código NCM", type: "string", required: true },
+          { key: "valor_centavos", label: "Valor (centavos)", type: "integer", required: false },
+        ],
+        sample_output_json: JSON.stringify({
+          aliquota_percent: 18,
+          st_aplicavel: true,
+          codigo_regra: "REG-SP-2026",
+        }),
+      });
+
+      expect(createdOp.source).toBe("http_operation");
+      expect(createdOp.schema_hash).toBeTruthy();
+      expect(createdOp.input_schema.required).toEqual(["uf", "ncm"]);
+      expect(createdOp.output_schema?.properties).toHaveProperty("aliquota_percent");
+      expect(createdOp.output_schema?.properties).toHaveProperty("st_aplicavel");
+
+      const caps = await api.listConnectionCapabilities(restConn.id);
+      expect(caps.some((c) => c.key === createdOp.key && c.label === "Consultar Alíquota ICMS")).toBe(true);
+    });
+
+    it("blocks publishing a workflow that uses a draft connection with 422 DRAFT_CONNECTION_FORBIDDEN", async () => {
+      const draftConn = await api.createConnection({
+        connector_slug: "sap-s4hana",
+        account_label: "SAP Sandbox Rascunho",
+        environment: "draft",
+        config_values: {
+          base_url: "https://sap-dev.atlas.internal",
+          sap_client: "100",
+          service_user: "SVC_VERTICE_DEV",
+          service_password: "dev-secret-password",
+        },
+      });
+
+      const wf = await api.getWorkflow("wf_auto_01");
+      const targetNode = wf.graph.nodes.find((n) => n.connector_slug === "sap-s4hana")!;
+      const patchedWf = await api.patchWorkflowDraft(wf.id, {
+        expected_revision: wf.revision,
+        ops: [
+          {
+            op: "update_node",
+            node_id: targetNode.id,
+            changes: { connection_id: draftConn.id },
+          },
+        ],
+      });
+
+      // Transition to published is blocked with 422 DRAFT_CONNECTION_FORBIDDEN
+      try {
+        await api.transitionWorkflowStatus(wf.id, {
+          target_status: "published",
+          expected_revision: patchedWf.revision,
+        });
+        expect.unreachable("Should have rejected publishing workflow with draft connection");
+      } catch (err) {
+        expect(err).toBeInstanceOf(VerticeApiError);
+        const apiErr = err as VerticeApiError;
+        expect(apiErr.status).toBe(422);
+        expect(apiErr.code).toBe("VALIDATION_FAILED");
+        expect(apiErr.fieldErrors?.some((fe) => fe.code === "DRAFT_CONNECTION_FORBIDDEN")).toBe(true);
+      }
+
+      // And validateWorkflow flags DRAFT_CONNECTION_IN_PRODUCTION on an already published workflow
+      const allWfs = await api.listWorkflows({ limit: 50 });
+      const publishedSummary = allWfs.items.find((item) => item.status === "published");
+      expect(publishedSummary).toBeTruthy();
+      const publishedWf = await api.getWorkflow(publishedSummary!.id);
+      const modifiedGraph = {
+        ...publishedWf.graph,
+        nodes: publishedWf.graph.nodes.map((n, idx) =>
+          idx === 0 ? { ...n, connection_id: draftConn.id } : n,
+        ),
+      };
+      const validation = await api.validateWorkflow(publishedWf.id, modifiedGraph);
+      expect(validation.issues.some((i) => i.code === "DRAFT_CONNECTION_IN_PRODUCTION")).toBe(true);
+    });
+
+    it("manages operational entitlements and capacity revision requests without internal commercial pricing", async () => {
+      const req = await api.requestCapacityRevision({
+        requested_monthly_runs: 150000,
+        requested_max_agents: 25,
+        requested_max_flows: 80,
+        requested_modules: ["mcp_connectors", "on_prem_gateway"],
+        notes: "Expansão de operação fiscal no Q3",
+      });
+      expect(req.status).toBe("requested");
+      expect(req.requested_monthly_runs).toBe(150000);
+
+      const list = await api.listCapacityRevisionRequests();
+      expect(list.some((r) => r.id === req.id)).toBe(true);
+
+      // CEO updates operational entitlements (no commercial pricing fields)
+      await api.unlockCeoTestMode("vertice-ceo");
+      const updated = await api.updateOrganizationEntitlements("org_atlas_varejo", {
+        contract_label: "Enterprise Sob Medida",
+        external_contract_ref: "CPQ-2026-0891",
+        monthly_run_limit: 150000,
+        max_active_agents: 25,
+        max_active_flows: 80,
+        ai_billing_mode: "byok",
+        monthly_ai_budget_cents: 800000,
+        enabled_modules: [
+          "core_governance",
+          "enterprise_security_sso",
+          "freeze_windows_sod",
+          "on_prem_gateway",
+          "mcp_connectors",
+        ],
+      });
+
+      expect(updated.monthly_run_limit).toBe(150000);
+      expect(updated.external_contract_ref).toBe("CPQ-2026-0891");
+      expect(updated.enabled_modules).toContain("mcp_connectors");
+      // Strictly no commercial pricing fields on OrganizationEntitlements
+      expect("price_cents" in updated).toBe(false);
+      expect("setup_fee_cents" in updated).toBe(false);
+      expect("unit_agent_price_cents" in updated).toBe(false);
+
+      // Reload persistence & sync with OrganizationUsage
+      const reloaded = new MockVerticeApiClient(0);
+      const usage = await reloaded.getOrganizationUsage();
+      expect(usage.entitlements!.monthly_run_limit).toBe(150000);
+      expect(usage.runs_limit).toBe(150000);
+      expect(usage.agents_limit).toBe(25);
+      expect(usage.workflows_limit).toBe(80);
+      expect(usage.ai_budget_cents).toBe(800000);
+      expect(usage.capacity_revision_requests?.find((r) => r.id === req.id)?.status).toBe("applied");
+    });
+
+    it("cold-starts cleanly via getApiClient() with empty localStorage returning non-empty domain data (PROMPT-LV-19B)", async () => {
+      window.localStorage.clear();
+      const client = getApiClient();
+
+      const [session, connectors, connections, workflowsPage, agents, runsPage, overview] =
+        await Promise.all([
+          client.getSession(),
+          client.listConnectors(),
+          client.listConnections(),
+          client.listWorkflows({ limit: 50 }),
+          client.listAgents(),
+          client.listRuns({ limit: 50 }),
+          client.getOperationsOverview("7d"),
+        ]);
+
+      expect(session.authenticated).toBe(true);
+      expect(session.active_organization.id).toBe("org_atlas_varejo");
+      expect(connectors.length).toBeGreaterThanOrEqual(36);
+      expect(connections.length).toBeGreaterThan(0);
+      expect(workflowsPage.items.length).toBeGreaterThan(0);
+      expect(agents.length).toBeGreaterThan(0);
+      expect(runsPage.items.length).toBeGreaterThan(0);
+      expect(overview.active_automations.value).toBeGreaterThan(0);
+      expect(overview.queue.length).toBeGreaterThan(0);
+    });
+
+    it("defensively migrates a legacy LV-18 snapshot (connected_demo, no entitlements, no connection_capabilities, no capacity_revision_requests) without throwing (PROMPT-LV-19B)", async () => {
+      await api.markAllNotificationsRead();
+      const raw = window.localStorage.getItem(MOCK_STORE_KEY);
+      expect(raw).toBeTruthy();
+      const lv18Snapshot = JSON.parse(raw!) as Record<string, unknown>;
+
+      // Simula snapshot antigo da LV-18 sem campos da LV-19 e com status legado connected_demo
+      delete lv18Snapshot["connection_capabilities"];
+      delete lv18Snapshot["capacity_revision_requests"];
+      const conns = lv18Snapshot["connections"] as Array<Record<string, unknown>>;
+      if (conns[0]) conns[0]["status"] = "connected_demo";
+      if (conns[1]) conns[1]["status"] = "configured_demo";
+      if (conns[2]) conns[2]["status"] = "needs_reauth_demo";
+      if (conns[3]) conns[3]["status"] = "disconnected";
+      const orgs = lv18Snapshot["organizations"] as Array<Record<string, unknown>>;
+      for (const org of orgs) {
+        delete org["entitlements"];
+      }
+      window.localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(lv18Snapshot));
+
+      const client = getApiClient();
+      const [migratedConns, usage, connectors, overview] = await Promise.all([
+        client.listConnections(),
+        client.getOrganizationUsage(),
+        client.listConnectors(),
+        client.getOperationsOverview("7d"),
+      ]);
+
+      expect(migratedConns.length).toBeGreaterThan(0);
+      expect(migratedConns[0]?.status).toBe("active");
+      expect(
+        migratedConns.every(
+          (c) => !String(c.status).endsWith("_demo") && (c.status as string) !== "disconnected",
+        ),
+      ).toBe(true);
+      expect(usage.entitlements).toBeDefined();
+      expect(usage.entitlements!.monthly_run_limit).toBeGreaterThan(0);
+      expect(connectors.length).toBeGreaterThanOrEqual(36);
+      expect(overview.queue.length).toBeGreaterThan(0);
+    });
   });
 });

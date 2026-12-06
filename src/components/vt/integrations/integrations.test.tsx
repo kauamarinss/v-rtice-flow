@@ -140,14 +140,26 @@ describe("Central de Integrações (/integrations e /integrations/$slug — PROM
       await within(modal).findByText(/Informe um rótulo para diferenciar esta conta/i),
     ).toBeInTheDocument();
 
-    // Fill label and workspace domain and submit
+    // Fill label and workspace domain, test before save, and submit (Step 1 OAuth)
     fireEvent.change(within(modal).getByLabelText(/Rótulo da conta/i), {
       target: { value: "Google Sheets · Financeiro" },
     });
     fireEvent.change(within(modal).getByLabelText(/Domínio Google Workspace/i), {
       target: { value: "financeiro.atlasvarejo.com.br" },
     });
+
+    // Testar conexão antes de salvar exibe resultado estruturado
+    fireEvent.click(within(modal).getByTestId("connect-account-test-before-save"));
+    const testResultBox = await within(modal).findByTestId("connect-modal-test-result");
+    expect(testResultBox).toHaveTextContent(/HTTP 200/i);
+    expect(testResultBox).toHaveTextContent(/Teste aprovado/i);
+
     fireEvent.click(within(modal).getByTestId("connect-account-submit"));
+
+    // OAuth Step 2: complete simulated callback
+    const oauthPanel = await within(modal).findByTestId("oauth-step-2-panel");
+    expect(oauthPanel).toHaveTextContent(/pending_authorization/i);
+    fireEvent.click(within(oauthPanel).getByTestId("oauth-complete-callback-btn"));
 
     // New account appears alongside the existing account
     await waitFor(() => {
@@ -156,7 +168,7 @@ describe("Central de Integrações (/integrations e /integrations/$slug — PROM
       expect(screen.getByText("Google Sheets · Auditoria Fiscal")).toBeInTheDocument();
     });
 
-    // Find the newly created account card and run demo test
+    // Find the newly created account card and run test
     const finHeading = screen.getByText("Google Sheets · Financeiro");
     const finCard = finHeading.closest("[data-testid^='account-card-']") as HTMLElement;
     expect(finCard).toBeTruthy();
@@ -176,7 +188,7 @@ describe("Central de Integrações (/integrations e /integrations/$slug — PROM
     fireEvent.click(within(confirmModal).getByTestId(`confirm-disconnect-${finConnId}`));
 
     await waitFor(() => {
-      expect(within(finCard).getByText("Desconectada")).toBeInTheDocument();
+      expect(within(finCard).getByText("Desativada")).toBeInTheDocument();
     });
 
     // Inspect capabilities and usage tabs
@@ -198,7 +210,7 @@ describe("Central de Integrações (/integrations e /integrations/$slug — PROM
     const persistedCard = screen
       .getByText("Google Sheets · Financeiro")
       .closest("[data-testid^='account-card-']") as HTMLElement;
-    expect(within(persistedCard).getByText("Desconectada")).toBeInTheDocument();
+    expect(within(persistedCard).getByText("Desativada")).toBeInTheDocument();
   }, 15_000);
 
   it("disables connecting accounts and shows planned banner on planned connectors", async () => {

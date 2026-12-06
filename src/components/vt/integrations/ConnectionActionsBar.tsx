@@ -35,9 +35,20 @@ export function ConnectionActionsBar({
 }: ConnectionActionsBarProps) {
   const [confirmDisconnectOpen, setConfirmDisconnectOpen] = useState(false);
 
-  const isDisconnected = connection.status === "disconnected";
-  const canReconnect =
-    connection.status === "needs_reauth_demo" || connection.status === "disconnected";
+  const isDisconnected = connection.status === "disabled";
+  const canReauthorize =
+    connection.status === "needs_reauth" ||
+    connection.status === "expired" ||
+    connection.status === "pending_authorization" ||
+    connection.status === "error" ||
+    connection.status === "disabled";
+
+  const reauthLabel =
+    connection.status === "pending_authorization"
+      ? "Concluir autorização"
+      : connection.status === "disabled"
+        ? "Reativar"
+        : "Reautorizar";
 
   return (
     <>
@@ -50,12 +61,12 @@ export function ConnectionActionsBar({
           onClick={onTest}
           title={
             isDisconnected
-              ? "Reconecte a conta antes de testar"
-              : "Executar teste simulado local (sem chamada externa)"
+              ? "Reative a conta antes de testar"
+              : "Executar teste estruturado de conexão"
           }
         >
           <FlaskConical aria-hidden className="size-3.5" />
-          {compact ? "Testar (simulação)" : "Testar conexão"}
+          {compact ? "Testar" : "Testar conexão"}
         </VtButton>
 
         {onEdit && (
@@ -71,7 +82,7 @@ export function ConnectionActionsBar({
           </VtButton>
         )}
 
-        {canReconnect && (
+        {canReauthorize && (
           <VtButton
             size="sm"
             variant="secondary"
@@ -80,7 +91,7 @@ export function ConnectionActionsBar({
             onClick={onReconnect}
           >
             <RefreshCw aria-hidden className="size-3.5" />
-            Reconectar
+            {reauthLabel}
           </VtButton>
         )}
 

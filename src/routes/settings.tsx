@@ -36,7 +36,7 @@ import { useOptionalSession } from "@/components/vt/session";
 import { FreezeWindowsSection } from "@/components/vt/settings/FreezeWindowsSection";
 import { OrgSecuritySection } from "@/components/vt/settings/OrgSecuritySection";
 import { MOCK_STORE_KEY } from "@/lib/storage";
-import { getApiClient, isMockMode } from "@/services/apiClient";
+import { getPrototypeTools, isMockMode } from "@/services/apiClient";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/settings")({
@@ -230,13 +230,13 @@ export function SettingsPage() {
 
   const { data: snapshot, isLoading: isLoadingSnapshot } = useQuery({
     queryKey: ["prototype-snapshot", activeOrgId],
-    queryFn: () => getApiClient().exportPrototypeSnapshot(),
+    queryFn: () => getPrototypeTools().exportPrototypeSnapshot(),
     enabled: canManageSettings,
     placeholderData: (prev) => prev,
   });
 
   const exportMutation = useMutation({
-    mutationFn: () => getApiClient().exportPrototypeSnapshot(),
+    mutationFn: () => getPrototypeTools().exportPrototypeSnapshot(),
     onSuccess: (exported) => {
       const dateStamp = exported.exported_at.slice(0, 10);
       triggerJsonDownload(`vertice-prototype-snapshot-${dateStamp}.json`, exported);
@@ -248,7 +248,7 @@ export function SettingsPage() {
   });
 
   const resetMutation = useMutation({
-    mutationFn: () => getApiClient().resetPrototypeStore(),
+    mutationFn: () => getPrototypeTools().resetPrototypeStore(),
     onSuccess: async () => {
       setResetModalOpen(false);
       await qc.invalidateQueries();

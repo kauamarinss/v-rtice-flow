@@ -57,15 +57,19 @@ export const RUN_MODE: Record<RunMode, Spec> = {
 };
 
 export const CONNECTOR_AVAILABILITY: Record<ConnectorAvailability, Spec> = {
-  available_demo: { label: "Demonstrativo", icon: CheckCircle2, tone: "success" },
+  available: { label: "Disponível", icon: CheckCircle2, tone: "success" },
   beta_preview: { label: "Prévia Beta", icon: Sparkles, tone: "info" },
   planned: { label: "Planejado", icon: Clock, tone: "draft" },
 };
 
 export const CONNECTION_STATUS: Record<ConnectionStatus, Spec> = {
-  configured_demo: { label: "Conectada (demo)", icon: CheckCircle2, tone: "success" },
-  needs_reauth_demo: { label: "Requer reconexão", icon: AlertTriangle, tone: "warning" },
-  disconnected: { label: "Desconectada", icon: Unplug, tone: "draft" },
+  active: { label: "Ativa", icon: CheckCircle2, tone: "success" },
+  pending_authorization: { label: "Aguardando autorização", icon: Hourglass, tone: "info" },
+  needs_reauth: { label: "Requer reautorização", icon: AlertTriangle, tone: "warning" },
+  expired: { label: "Expirada", icon: TimerOff, tone: "danger" },
+  error: { label: "Erro", icon: XCircle, tone: "danger" },
+  rate_limited: { label: "Limite excedido", icon: AlertTriangle, tone: "warning" },
+  disabled: { label: "Desativada", icon: Unplug, tone: "draft" },
 };
 
 export const CONNECTION_ENVIRONMENT: Record<ConnectionEnvironment, Spec> = {
@@ -75,8 +79,8 @@ export const CONNECTION_ENVIRONMENT: Record<ConnectionEnvironment, Spec> = {
 };
 
 export const AI_PROVIDER_STATUS: Record<AiProviderStatus, Spec> = {
-  configured_demo: { label: "Configurado (demo)", icon: CheckCircle2, tone: "success" },
-  degraded_demo: { label: "Degradado (demo)", icon: AlertTriangle, tone: "warning" },
+  active: { label: "Ativo", icon: CheckCircle2, tone: "success" },
+  degraded: { label: "Degradado", icon: AlertTriangle, tone: "warning" },
   disabled: { label: "Desativado", icon: Ban, tone: "draft" },
   planned_local: { label: "Suporte planejado", icon: Clock, tone: "draft" },
 };

@@ -22,6 +22,7 @@ import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { CreateAgentModal } from "@/components/vt/agents/CreateAgentModal";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
@@ -114,7 +115,13 @@ export function AgentsPage() {
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [createModalOpen, setCreateModalOpen] = useState(false);
 
-  const { data: agents = [], isLoading } = useQuery({
+  const {
+    data: agents = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ["agents", activeOrgId],
     queryFn: () => getApiClient().listAgents(),
     placeholderData: (prev) => prev,
@@ -214,6 +221,17 @@ export function AgentsPage() {
           </div>
         }
       />
+
+      {isError && (
+        <QueryErrorState
+          title="Não foi possível carregar os agentes de IA"
+          error={error}
+          onRetry={() => {
+            void refetch();
+          }}
+          testId="agents-error-state"
+        />
+      )}
 
       {/* Filtros e alternador Grade | Lista */}
       <section aria-label="Filtros de agentes de IA" className="mb-6 space-y-3">

@@ -939,6 +939,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
         {rightTab === "inspector" ? (
           <NodeInspectorPanel
             workflowId={savedSnapshot.id}
+            workflowStatus={savedSnapshot.status}
             node={selectedNode}
             allNodes={draftGraph.nodes}
             edges={draftGraph.edges}
@@ -1527,10 +1528,34 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
           if (!open) setStageError(null);
         }}
         workflow={{ ...savedSnapshot, revision: baseRevision }}
+        draftGraph={draftGraph}
+        connections={connections}
         hasUnsavedChanges={hasUnsavedChanges}
         isSubmitting={transitionStageMutation.isPending}
         errorMessage={stageError}
         onSaveBeforeTransition={() => saveDraftMutation.mutate()}
+        onRemapConnections={(nodeToConn) => {
+          const connMap = new Map(connections.map((c) => [c.id, c]));
+          commitGraph((prev) => ({
+            ...prev,
+            nodes: prev.nodes.map((node) => {
+              const targetConnId = nodeToConn[node.id];
+              if (!targetConnId) return node;
+              const targetConn = connMap.get(targetConnId);
+              return {
+                ...node,
+                connection_id: targetConnId,
+                config: {
+                  ...node.config,
+                  connector: targetConn?.account_label ?? node.config["connector"] ?? "",
+                },
+              };
+            }),
+          }));
+          toast.success(
+            "Conexões mapeadas para Produção no rascunho. Salve o rascunho para confirmar a publicação.",
+          );
+        }}
         onConfirmTransition={(targetStatus, note) =>
           transitionStageMutation.mutate({ targetStatus, note })
         }

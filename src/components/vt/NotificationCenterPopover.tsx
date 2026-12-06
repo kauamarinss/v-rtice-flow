@@ -50,11 +50,12 @@ export function NotificationCenterPopover() {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<NotificationFilter>("all");
 
-  const { data: notifications = [] } = useQuery({
+  const { data: notificationsPage } = useQuery({
     queryKey: ["notifications", activeOrgId],
-    queryFn: () => getApiClient().listNotifications(),
+    queryFn: () => getApiClient().listNotifications({ limit: 50 }),
     placeholderData: (prev) => prev,
   });
+  const notifications = notificationsPage?.items ?? [];
 
   const markReadMutation = useMutation({
     mutationFn: (id: string) => getApiClient().markNotificationRead(id),
@@ -66,7 +67,11 @@ export function NotificationCenterPopover() {
   const markAllReadMutation = useMutation({
     mutationFn: () => getApiClient().markAllNotificationsRead(),
     onSuccess: (updated) => {
-      qc.setQueryData(["notifications", activeOrgId], updated);
+      qc.setQueryData(["notifications", activeOrgId], {
+        items: updated,
+        next_cursor: null,
+        total: updated.length,
+      });
       void qc.invalidateQueries({ queryKey: ["notifications", activeOrgId] });
     },
   });

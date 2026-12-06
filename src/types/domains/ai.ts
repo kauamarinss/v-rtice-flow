@@ -13,14 +13,14 @@ export type AiProviderKind =
   | "local_self_hosted";
 
 export type AiProviderStatus =
-  | "configured_demo"
-  | "degraded_demo"
+  | "active"
+  | "degraded"
   | "disabled"
   | "planned_local";
 
 export type AiApiKeyScope = "organization" | "agent_override" | "workflow_override";
 
-export type AiApiKeyStatus = "active_demo" | "revoked";
+export type AiApiKeyStatus = "active" | "revoked" | "expired";
 
 export type AiFallbackTrigger = "rate_limit_429" | "timeout" | "provider_5xx";
 

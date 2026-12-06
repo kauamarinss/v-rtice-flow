@@ -153,17 +153,19 @@ export function CommandPalette({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const itemRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
 
-  const { data: workflows = [], isLoading: isLoadingWorkflows } = useQuery({
+  const { data: workflowsPage, isLoading: isLoadingWorkflows } = useQuery({
     queryKey: ["workflows", activeOrgId],
-    queryFn: () => getApiClient().listWorkflows(),
+    queryFn: () => getApiClient().listWorkflows({ limit: 100 }),
     enabled: open,
   });
+  const workflows = workflowsPage?.items ?? [];
 
-  const { data: runs = [], isLoading: isLoadingRuns } = useQuery({
+  const { data: runsPage, isLoading: isLoadingRuns } = useQuery({
     queryKey: ["runs", "all", activeOrgId],
-    queryFn: () => getApiClient().listRuns({}),
+    queryFn: () => getApiClient().listRuns({ limit: 100 }),
     enabled: open,
   });
+  const runs = runsPage?.items ?? [];
 
   const { data: connectors = [] } = useQuery({
     queryKey: ["connectors"],
@@ -195,11 +197,12 @@ export function CommandPalette({
     enabled: open,
   });
 
-  const { data: members = [] } = useQuery({
+  const { data: membersPage } = useQuery({
     queryKey: ["members", activeOrgId],
-    queryFn: () => getApiClient().listMembers(),
+    queryFn: () => getApiClient().listMembers({ limit: 100 }),
     enabled: open,
   });
+  const members = membersPage?.items ?? [];
 
   const { data: departments = [] } = useQuery({
     queryKey: ["departments", activeOrgId],

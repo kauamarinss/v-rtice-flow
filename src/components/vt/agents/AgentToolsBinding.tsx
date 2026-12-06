@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
@@ -21,6 +22,7 @@ import {
 } from "@/lib/ai";
 import { getConnectorIcon } from "@/lib/integrations";
 import { cn } from "@/lib/utils";
+import { getApiClient } from "@/services/apiClient";
 import type {
   AgentEntity,
   AgentRoleKind,
@@ -61,7 +63,7 @@ export function AgentToolsBinding({
   );
 
   const activeConnections = useMemo(
-    () => connections.filter((c) => c.status !== "disconnected"),
+    () => connections.filter((c) => c.status !== "disabled"),
     [connections],
   );
 
@@ -91,9 +93,18 @@ export function AgentToolsBinding({
     [selectedConnection, connectorBySlug],
   );
 
+  const { data: connectionCapabilities } = useQuery({
+    queryKey: ["connection-capabilities", selectedConnId],
+    queryFn: () => getApiClient().listConnectionCapabilities(selectedConnId),
+    enabled: Boolean(selectedConnId),
+  });
+
   const availableCapabilities = useMemo(
-    () => selectedConnectorDef?.capabilities ?? [],
-    [selectedConnectorDef],
+    () =>
+      connectionCapabilities && connectionCapabilities.length > 0
+        ? connectionCapabilities
+        : (selectedConnectorDef?.capabilities ?? []),
+    [connectionCapabilities, selectedConnectorDef],
   );
 
   useEffect(() => {

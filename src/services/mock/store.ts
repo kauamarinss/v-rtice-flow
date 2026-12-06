@@ -1,11 +1,16 @@
 import type {
   AdminAuditLogEntry,
   AgentEntity,
+  AiApiKeyStatus,
   AiFallbackPolicy,
   AiProviderConfig,
+  AiProviderStatus,
   Approval,
+  CapacityRevisionRequest,
+  ConnectionStatus,
   ConnectionUsageLog,
   ConnectorAvailability,
+  ConnectorCapability,
   ConnectorConnection,
   CustomRoleEntity,
   DepartmentEntity,
@@ -17,13 +22,14 @@ import type {
   OrganizationSummary,
   QuarantineRecord,
   RunDetail,
-  SupportTicketDemo,
+  SupportTicket,
   TeamEntity,
   WorkflowDetail,
 } from "@/types/verticeApi";
 import { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY } from "@/lib/storage";
+import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { createSeedStore } from "./seed";
-import { DEFAULT_ORG_ID, type StoredSession } from "./tenants";
+import { buildDefaultEntitlementsForOrg, type StoredSession } from "./tenants";
 
 export { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY };
 
@@ -38,6 +44,8 @@ export interface MockStore {
   external_ops: ExternalOp[];
   connections: ConnectorConnection[];
   connection_usage_logs: ConnectionUsageLog[];
+  /** Capacidades dinâmicas por conexão (operações REST nomeadas, OpenAPI, MCP). */
+  connection_capabilities: Record<string, ConnectorCapability[]>;
   ai_providers: AiProviderConfig[];
   ai_fallback_policies: Record<string, AiFallbackPolicy>;
   environment_variables: EnvironmentVariable[];
@@ -48,12 +56,14 @@ export interface MockStore {
   members: OrganizationMember[];
   freeze_windows: FreezeWindowEntity[];
   org_security_settings: Record<string, OrgSecuritySettings>;
+  /** Solicitações de revisão de capacidade operacional encaminhadas ao comercial externo (LV-19). */
+  capacity_revision_requests: CapacityRevisionRequest[];
   /** IDs de notificações marcadas como lidas por organização (persistido em localStorage). */
   read_notification_ids_by_org: Record<string, string[]>;
   /** Sobrescritas globais de disponibilidade de conectores gerenciadas pelo Fundador & CEO · Vértice (LV-15). */
   connector_availability_overrides: Record<string, ConnectorAvailability>;
   /** Fila demonstrativa global de chamados cross-tenant (LV-15). */
-  support_tickets: SupportTicketDemo[];
+  support_tickets: SupportTicket[];
   /** Trilha de ações administrativas realizadas no Painel Executivo Vértice (LV-15). */
   admin_audit_logs: AdminAuditLogEntry[];
   /** Instante de referência dos dados demonstrativos (ISO). */
@@ -217,6 +227,139 @@ function migrateLegacyV211ToMultiTenant(legacy: LegacyV211Store): MockStore {
   };
 }
 
+function normalizeLegacyConnectionStatus(raw: string): ConnectionStatus {
+  if (raw === "configured_demo" || raw === "connected_demo") return "active";
+  if (raw === "needs_reauth_demo") return "needs_reauth";
+  if (raw === "disconnected") return "disabled";
+  if (
+    raw === "pending_authorization" ||
+    raw === "active" ||
+    raw === "needs_reauth" ||
+    raw === "expired" ||
+    raw === "error" ||
+    raw === "rate_limited" ||
+    raw === "disabled"
+  ) {
+    return raw;
+  }
+  return "active";
+}
+
+function normalizeLegacyAvailability(raw: string): ConnectorAvailability {
+  if (raw === "available_demo" || raw === "available") return "available";
+  if (raw === "beta_preview") return "beta_preview";
+  if (raw === "planned") return "planned";
+  return "available";
+}
+
+function normalizeLegacyAiProviderStatus(raw: string): AiProviderStatus {
+  if (raw === "configured_demo" || raw === "active_demo" || raw === "active") return "active";
+  if (raw === "degraded_demo" || raw === "degraded") return "degraded";
+  if (raw === "disabled") return "disabled";
+  if (raw === "planned_local") return "planned_local";
+  return "active";
+}
+
+function normalizeLegacyAiKeyStatus(raw: string): AiApiKeyStatus {
+  if (raw === "active_demo" || raw === "active") return "active";
+  if (raw === "revoked") return "revoked";
+  if (raw === "expired") return "expired";
+  return "active";
+}
+
+function safeStorageGet(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeStorageSet(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    /* modo privado / cota de storage indisponível: mantém operação em memória */
+  }
+}
+
+/**
+ * Normaliza enums legados (`*_demo`, `disconnected`) e hidrata campos novos (LV-19)
+ * sem quebrar sessões salvas em `localStorage`.
+ */
+function normalizeStoreLegacyValues(store: MockStore): { store: MockStore; changed: boolean } {
+  let changed = false;
+
+  if (!Array.isArray(store.connections)) {
+    store.connections = [];
+    changed = true;
+  }
+  for (const conn of store.connections) {
+    if (!conn || typeof conn !== "object") continue;
+    const nextStatus = normalizeLegacyConnectionStatus(String(conn.status ?? ""));
+    if (nextStatus !== conn.status) {
+      conn.status = nextStatus;
+      changed = true;
+    }
+  }
+
+  if (!store.connector_availability_overrides || typeof store.connector_availability_overrides !== "object") {
+    store.connector_availability_overrides = {};
+    changed = true;
+  }
+  for (const [slug, avail] of Object.entries(store.connector_availability_overrides)) {
+    const nextAvail = normalizeLegacyAvailability(String(avail ?? ""));
+    if (nextAvail !== avail) {
+      store.connector_availability_overrides[slug] = nextAvail;
+      changed = true;
+    }
+  }
+
+  if (!Array.isArray(store.ai_providers)) {
+    store.ai_providers = [];
+    changed = true;
+  }
+  for (const provider of store.ai_providers) {
+    if (!provider || typeof provider !== "object") continue;
+    const nextProviderStatus = normalizeLegacyAiProviderStatus(String(provider.status ?? ""));
+    if (nextProviderStatus !== provider.status) {
+      provider.status = nextProviderStatus;
+      changed = true;
+    }
+    if (!Array.isArray(provider.keys)) {
+      provider.keys = [];
+      changed = true;
+    }
+    for (const key of provider.keys) {
+      if (!key || typeof key !== "object") continue;
+      const nextKeyStatus = normalizeLegacyAiKeyStatus(String(key.status ?? ""));
+      if (nextKeyStatus !== key.status) {
+        key.status = nextKeyStatus;
+        changed = true;
+      }
+    }
+  }
+
+  if (!store.connection_capabilities || typeof store.connection_capabilities !== "object") {
+    store.connection_capabilities = {};
+    changed = true;
+  }
+  if (!Array.isArray(store.capacity_revision_requests)) {
+    store.capacity_revision_requests = [];
+    changed = true;
+  }
+
+  for (const org of store.organizations) {
+    if (!org || typeof org !== "object") continue;
+    if (!org.entitlements) {
+      org.entitlements = buildDefaultEntitlementsForOrg(org);
+      changed = true;
+    }
+  }
+
+  return { store, changed };
+}
+
 export class MockStoreRepository {
   private memory: MockStore | null = null;
 
@@ -226,7 +369,7 @@ export class MockStoreRepository {
       return this.memory;
     }
 
-    const raw = window.localStorage.getItem(MOCK_STORE_KEY);
+    const raw = safeStorageGet(MOCK_STORE_KEY);
     if (raw) {
       try {
         const parsed = JSON.parse(raw) as Partial<MockStore>;
@@ -234,6 +377,8 @@ export class MockStoreRepository {
           const needsHydration =
             !Array.isArray(parsed.connections) ||
             !Array.isArray(parsed.connection_usage_logs) ||
+            !parsed.connection_capabilities ||
+            typeof parsed.connection_capabilities !== "object" ||
             !Array.isArray(parsed.ai_providers) ||
             !parsed.ai_fallback_policies ||
             typeof parsed.ai_fallback_policies !== "object" ||
@@ -246,6 +391,7 @@ export class MockStoreRepository {
             !Array.isArray(parsed.freeze_windows) ||
             !parsed.org_security_settings ||
             typeof parsed.org_security_settings !== "object" ||
+            !Array.isArray(parsed.capacity_revision_requests) ||
             !parsed.read_notification_ids_by_org ||
             typeof parsed.read_notification_ids_by_org !== "object" ||
             !parsed.connector_availability_overrides ||
@@ -253,14 +399,19 @@ export class MockStoreRepository {
             !Array.isArray(parsed.support_tickets) ||
             !Array.isArray(parsed.admin_audit_logs);
 
+          let hydrated: MockStore;
           if (needsHydration) {
             const fresh = createSeedStore();
-            const hydrated: MockStore = {
+            hydrated = {
               ...parsed,
               connections: Array.isArray(parsed.connections) ? parsed.connections : fresh.connections,
               connection_usage_logs: Array.isArray(parsed.connection_usage_logs)
                 ? parsed.connection_usage_logs
                 : fresh.connection_usage_logs,
+              connection_capabilities:
+                parsed.connection_capabilities && typeof parsed.connection_capabilities === "object"
+                  ? parsed.connection_capabilities
+                  : fresh.connection_capabilities,
               ai_providers: Array.isArray(parsed.ai_providers)
                 ? parsed.ai_providers
                 : fresh.ai_providers,
@@ -283,6 +434,9 @@ export class MockStoreRepository {
                 parsed.org_security_settings && typeof parsed.org_security_settings === "object"
                   ? parsed.org_security_settings
                   : fresh.org_security_settings,
+              capacity_revision_requests: Array.isArray(parsed.capacity_revision_requests)
+                ? parsed.capacity_revision_requests
+                : fresh.capacity_revision_requests,
               read_notification_ids_by_org:
                 parsed.read_notification_ids_by_org &&
                 typeof parsed.read_notification_ids_by_org === "object"
@@ -300,23 +454,30 @@ export class MockStoreRepository {
                 ? parsed.admin_audit_logs
                 : fresh.admin_audit_logs,
             };
-            window.localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(hydrated));
-            return hydrated;
+          } else {
+            hydrated = parsed;
           }
-          return parsed;
+
+          const normalized = normalizeStoreLegacyValues(hydrated);
+          if (needsHydration || normalized.changed) {
+            safeStorageSet(MOCK_STORE_KEY, JSON.stringify(normalized.store));
+          }
+          this.memory = normalized.store;
+          return normalized.store;
         }
       } catch {
         /* fallback to migration or reseed below */
       }
     }
 
-    const legacyRaw = window.localStorage.getItem(LEGACY_MOCK_STORE_KEY);
+    const legacyRaw = safeStorageGet(LEGACY_MOCK_STORE_KEY);
     if (legacyRaw) {
       try {
         const parsedLegacy = JSON.parse(legacyRaw) as Partial<LegacyV211Store>;
         if (isLegacyV211Store(parsedLegacy)) {
           const migrated = migrateLegacyV211ToMultiTenant(parsedLegacy);
-          window.localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(migrated));
+          safeStorageSet(MOCK_STORE_KEY, JSON.stringify(migrated));
+          this.memory = migrated;
           return migrated;
         }
       } catch {
@@ -325,23 +486,28 @@ export class MockStoreRepository {
     }
 
     const seed = createSeedStore();
-    window.localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(seed));
+    safeStorageSet(MOCK_STORE_KEY, JSON.stringify(seed));
+    this.memory = seed;
     return seed;
   }
 
   save(store: MockStore): void {
+    this.memory = store;
     if (typeof window === "undefined" || !window.localStorage) {
-      this.memory = store;
       return;
     }
-    window.localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(store));
+    safeStorageSet(MOCK_STORE_KEY, JSON.stringify(store));
   }
 
   reset(): void {
     this.memory = null;
     if (typeof window !== "undefined") {
-      window.localStorage?.removeItem(MOCK_STORE_KEY);
-      window.localStorage?.removeItem(LEGACY_MOCK_STORE_KEY);
+      try {
+        window.localStorage?.removeItem(MOCK_STORE_KEY);
+        window.localStorage?.removeItem(LEGACY_MOCK_STORE_KEY);
+      } catch {
+        /* ignore storage removal failure */
+      }
     }
   }
 }

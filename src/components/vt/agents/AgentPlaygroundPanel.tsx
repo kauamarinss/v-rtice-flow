@@ -65,7 +65,7 @@ export function AgentPlaygroundPanel({
   }, [agent.id]);
 
   const runMutation = useMutation({
-    mutationFn: (prompt: string) => getApiClient().runAgentPlaygroundDemo(agent.id, prompt),
+    mutationFn: (prompt: string) => getApiClient().runAgentPlayground(agent.id, prompt),
     onSuccess: (reply) => {
       setMessages((prev) => [...prev, reply]);
     },

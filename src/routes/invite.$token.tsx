@@ -111,7 +111,7 @@ export function InviteAcceptPage({ token }: { token: string }) {
     setSubmitting(true);
     try {
       const api = getApiClient();
-      const nextSession = await api.acceptInviteDemo(token, {
+      const nextSession = await api.acceptInvite(token, {
         name: fullName.trim(),
         email: email.trim(),
       });

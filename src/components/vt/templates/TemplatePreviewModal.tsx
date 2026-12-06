@@ -58,10 +58,15 @@ export function evaluateTemplateDependencies(
   return requiredSlugs.map((slug) => {
     const def = catalogBySlug.get(slug);
     const matching = connections.filter(
-      (c) => c.connector_slug === slug && c.status !== "disconnected",
+      (c) => c.connector_slug === slug && c.status !== "disabled",
     );
-    const active = matching.find((c) => c.status === "configured_demo");
-    const reauth = matching.find((c) => c.status === "needs_reauth_demo");
+    const active = matching.find((c) => c.status === "active");
+    const reauth = matching.find(
+      (c) =>
+        c.status === "needs_reauth" ||
+        c.status === "expired" ||
+        c.status === "pending_authorization",
+    );
 
     if (active) {
       return {

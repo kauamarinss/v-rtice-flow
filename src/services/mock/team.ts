@@ -8,6 +8,8 @@ import {
   type MemberActivitySummary,
   type OrgSecuritySettings,
   type OrganizationMember,
+  type PageRequest,
+  type PaginatedResponse,
   type PermissionKey,
   type SaveOrgSecuritySettingsRequest,
   type TeamEntity,
@@ -17,6 +19,7 @@ import {
   type UpsertRoleRequest,
   type UpsertTeamRequest,
 } from "@/types/verticeApi";
+import { paginateItems } from "./pagination";
 import {
   ALL_PERMISSION_KEYS,
   DEFAULT_RBAC_CEILING_CENTS,
@@ -712,9 +715,18 @@ export function upsertRoleOp(store: MockStore, req: UpsertRoleRequest): CustomRo
 
 /* ── Colaboradores & Convites ─────────────────────────────────────────────── */
 
-export function listMembersOp(store: MockStore): OrganizationMember[] {
+export function listMembersOp(
+  store: MockStore,
+  page?: PageRequest,
+): PaginatedResponse<OrganizationMember> {
   const orgId = getActiveOrgId(store);
-  return clone(store.members.filter((m) => m.organization_id === orgId));
+  const all = clone(store.members.filter((m) => m.organization_id === orgId));
+  return paginateItems(all, page, {
+    searchMatcher: (m, q) =>
+      m.name.toLowerCase().includes(q) ||
+      m.email.toLowerCase().includes(q) ||
+      m.role_name.toLowerCase().includes(q),
+  });
 }
 
 export function inviteMemberOp(store: MockStore, req: InviteMemberRequest): OrganizationMember {

@@ -31,7 +31,7 @@ use the editor.
 
 ## Project rules
 - Este arquivo (`AGENTS.md`) é a **única fonte de instruções de engenharia** do repositório para o fluxo de desenvolvimento no **Antigravity**.
-- Data access goes **strictly** through `IVerticeApiClient` (`src/types/verticeApi.ts`); `getApiClient()` (`src/services/apiClient.ts`) lazy-loads `MockVerticeApiClient` via dynamic `import()` while mock mode is on — keeps the initial bundle lean and the UI swappable for the future FastAPI backend.
+- Data access goes **strictly** through `IVerticeApiClient` (`src/types/verticeApi.ts`) for production FastAPI contracts, and `IPrototypeTools` (`getPrototypeTools()` in `src/services/apiClient.ts`) exclusively for local prototype/demo utilities (`switchDemoRole`, `unlockCeoTestMode`, `exportPrototypeSnapshot`, `resetPrototypeStore`). `getApiClient()` lazy-loads `MockVerticeApiClient` via dynamic `import()` while mock mode is on — keeps the initial bundle lean and the UI swappable for the future FastAPI backend.
 - **PROIBIDO importar `src/services/mock/*` ou `src/services/mockVerticeApiClient` em `src/routes/*` ou `src/components/*`.** Constantes compartilhadas de domínio (IDs padrão, departamentos por segmento, chaves de storage, rótulos de papéis/planos) vivem exclusivamente em `src/lib/*`.
 - Design tokens live in `src/styles/tokens.css` inside `@layer base`, mapped to Tailwind in `src/styles.css` `@theme inline` — unlayered globals would override utilities.
 - Glass classes (`vt-glass-*`) only on nav/header/toolbar/popovers; data surfaces use `OpaqueSurface` — per the project's visual constitution.
@@ -102,23 +102,25 @@ Mantenha todas as **19 rotas oficiais** da plataforma organizadas por grupo de n
 | **Acesso Público** | `/reset-password` | **Redefinir senha** — etapas 1 (solicitação) e 2 (nova senha com validação de força) |
 | **Acesso Público** | `/invite/$token` | **Aceitar convite** — validação de token (`valid`, `invalid`, `expired`, `used`) e onboarding |
 
-## 3. Hierarquia Executiva (Fundador & CEO · Kauã Marins) e Modelo Comercial Unitário
+## 3. Hierarquia Executiva (Fundador & CEO · Kauã Marins) e Cotas Operacionais & Telemetria (Sem CPQ Interno)
 - **Hierarquia oficial da plataforma:**
   - O dono único da plataforma é **Kauã Marins** (`kaua.marins@vertice.ai`), **Fundador & CEO · Vértice** (badge curto: `CEO · Vértice`; valor interno retrocompatível `PlatformRole = "super_admin"`). Jamais exiba os rótulos legados `"Super Admin"` ou `"Console Super Admin"` na interface visível.
   - O acesso ao **Painel Executivo Vértice** (`/admin`, grupo da sidebar **Plataforma Vértice**) é restrito exclusivamente ao Fundador & CEO.
   - **Proibição de personificação e escalonamento para clientes:** usuários de empresas clientes (`org_admin` — Admin da Empresa, `manager` — Gestor, `operator` — Operador) **nunca** podem alternar livremente para contas de outros funcionários nem escalar para CEO em `/admin`.
-  - **Modo de avaliação multi-perfil (ambiente de teste):** apenas mediante autenticação com a senha demonstrativa do CEO Kauã Marins (`vertice-ceo`, restrita ao modo protótipo) libera-se o switcher de visualização de perfis/empresas para testar a plataforma e retornar ao Painel Executivo em 1 clique.
-- **Modelo comercial unitário / multi-tenant:**
-  - Estrutura comercial oficial baseada em **Agente ativo + Fluxo ativo + Créditos + Setup**, com **plataforma e usuários sem custo adicional** (todos os valores, tetos e créditos calculados em inteiros exatos / centavos inteiros, nunca `float`).
-  - Planos e cotas operacionais em `src/lib/billing.ts` (`starter`, `growth`, `enterprise`) mantêm compatibilidade estrutural enquanto o consumo de execuções, orçamento de IA, assentos e automações é expresso em inteiros exatos / centavos inteiros.
-  - Orçamento e gasto de IA de cada organização possuem **fonte única de verdade** sincronizada entre `/ai-providers`, `/billing` e `/admin`.
+  - **Modo de avaliação multi-perfil (ambiente de teste):** apenas mediante autenticação com a senha demonstrativa do CEO Kauã Marins (`vertice-ceo`, restrita ao modo protótipo via `IPrototypeTools`) libera-se o switcher de visualização de perfis/empresas para testar a plataforma e retornar ao Painel Executivo em 1 clique.
+- **Separação arquitetural — Cotas Operacionais (*Entitlements*) & Telemetria (*Metering*) sem CPQ interno:**
+  - **Regras de precificação comercial, cálculo de propostas, valores de projetos/agentes/fluxos/setup e faturamento ficam estritamente FORA da plataforma (em sistema comercial/CPQ externo).** Jamais embuta preço unitário em reais, valor/hora de consultoria, parcelas de setup ou calculadora de proposta nos contratos de domínio (`OrganizationEntitlements`, `CapacityRevisionRequest`, `IVerticeApiClient`).
+  - A **Vértice Flow** mantém exclusivamente **cotas operacionais habilitadas** (`OrganizationEntitlements`: limites de execuções mensais, máximo de agentes ativos, máximo de fluxos ativos, módulos habilitados e referência opcional de contrato externo `external_contract_ref`), **telemetria de uso** (*metering* em inteiros exatos) e **controle técnico de IA (BYOK / `monthly_ai_budget_cents` como trava técnica de proteção de gasto de API)**.
+  - Revisões de capacidade solicitadas pelos clientes passam por `CapacityRevisionRequest` (`requestCapacityRevision`) e a sincronização de limites habilitados pelo CEO ou webhook comercial futuro ocorre via `updateOrganizationEntitlements`.
+  - Planos legados em `src/lib/billing.ts` (`starter`, `growth`, `enterprise`) mantêm compatibilidade estrutural enquanto o consumo de execuções, orçamento técnico de IA, assentos e automações é expresso em inteiros exatos / centavos inteiros.
+  - Orçamento e gasto técnico de IA de cada organização possuem **fonte única de verdade** sincronizada entre `/ai-providers`, `/billing` e `/admin`.
   - Teto padrão de alçada financeira unificado em centavos inteiros (`DEFAULT_RBAC_CEILING_CENTS` e `ROLE_DEMO_META`): **Admin da Empresa / CEO** = Ilimitada (`null`), **Gestor** = R$ 250.000,00 (`25_000_000`), **Operador** = R$ 10.000,00 (`1_000_000`).
 
 ## 4. Regras de Contratos FastAPI, Precisão e Honestidade de Simulação (`UI-HONESTY-01`)
 - **Camada de serviço única:** toda leitura e mutação deve passar exclusivamente pela interface tipada `IVerticeApiClient` (`VITE_USE_MOCK_API=true` por padrão), com carregamento lazy do `MockVerticeApiClient` em `src/services/apiClient.ts` e persistência em `localStorage` sob `MOCK_STORE_KEY` (`vertice_mock_store_v2_2_0`, com migração segura da chave legada `vertice_mock_store_v2_1_1`).
 - **Aritmética exata e tipagem estrita:** **PROIBIDO `float`** para cálculos monetários, porcentagens financeiras ou quantidades fiscais (use centavos inteiros, `BigInt` ou strings decimais exatas). **Zero `any`** explícito ou implícito.
 - **Proteção de sessão e rascunhos:**
-  - Logout (`logoutDemo`) persiste `authenticated: false` e o guarda de autenticação redireciona rotas privadas para `/login?redirect=<rota>`.
+  - Logout (`logout`) persiste `authenticated: false` e o guarda de autenticação redireciona rotas privadas para `/login?redirect=<rota>`.
   - Editores com estado mutável (`/flows/$id`, `/agents/$id`) bloqueiam saída acidental com alterações não salvas (`useBlocker` + `beforeunload`) e desabilitam salvamento quando não há alterações (`!hasUnsavedChanges`).
 - **Enums canônicos obrigatórios:**
   - `WorkflowStatus`: `'draft_only' | 'shadow' | 'published' | 'archived'`

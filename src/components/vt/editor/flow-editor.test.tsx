@@ -209,7 +209,7 @@ describe("Editor Visual de Fluxos Híbridos (/flows/:id) e Sidebar expandida", (
 
     const reloadedApi = new MockVerticeApiClient(0);
     const runsAfterSim = await reloadedApi.listRuns({ mode: "simulation" });
-    expect(runsAfterSim.some((r) => r.workflow_id === "wf_auto_01")).toBe(true);
+    expect(runsAfterSim.items.some((r) => r.workflow_id === "wf_auto_01")).toBe(true);
 
     // 3. Change stage via modal (shadow -> published)
     fireEvent.click(screen.getByRole("button", { name: /Alterar estágio \/ Publicar/i }));

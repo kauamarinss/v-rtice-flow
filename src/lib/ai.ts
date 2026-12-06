@@ -40,8 +40,8 @@ export const AI_PROVIDER_KIND_SUBTITLES: Record<AiProviderKind, string> = {
 };
 
 export const AI_PROVIDER_STATUS_LABELS: Record<AiProviderStatus, string> = {
-  configured_demo: "Configurado (demo)",
-  degraded_demo: "Degradado (demo)",
+  active: "Ativo",
+  degraded: "Degradado",
   disabled: "Desativado",
   planned_local: "Suporte planejado",
 };

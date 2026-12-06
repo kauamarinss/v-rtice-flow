@@ -82,7 +82,7 @@ export function AddProviderModal({
         kind,
         display_name: displayName.trim(),
         base_url: baseUrl.trim() || null,
-        status: isPlanned ? "planned_local" : "configured_demo",
+        status: isPlanned ? "planned_local" : "active",
         monthly_budget_cents: parsedBudget,
         monthly_token_limit: parsedTokens,
       });

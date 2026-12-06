@@ -1,11 +1,16 @@
 import type { ConnectorDefinition } from "@/types/verticeApi";
+import { enrichCatalogCapability, type RawCatalogCapability } from "./schemaHelpers";
+
+type RawConnectorDefinition = Omit<ConnectorDefinition, "capabilities"> & {
+  capabilities: RawCatalogCapability[];
+};
 
 /**
  * Catálogo padronizado e extensível de conectores Vértice (36 conectores · 9 categorias).
  * Toda renderização de cards, formulários de conexão e capacidades no frontend é dirigida
  * exclusivamente por estes metadados (zero UI hardcoded por serviço).
  */
-export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
+const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
   /* ── 1. Google Workspace (4) ────────────────────────────────────────────── */
   {
     slug: "google-sheets",
@@ -13,7 +18,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Lê, valida e atualiza planilhas corporativas em tempo real para conciliações e relatórios operacionais.",
     category: "google_workspace",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "oauth2",
     icon_key: "spreadsheet",
     scopes: [
@@ -80,7 +85,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Monitora pastas compartilhadas de clientes e organiza XMLs, PDFs fiscais e comprovantes auditáveis.",
     category: "google_workspace",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "oauth2",
     icon_key: "drive",
     scopes: ["drive.readonly", "drive.file", "drive.metadata.readonly"],
@@ -125,7 +130,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Captura anexos fiscais recebidos por e-mail e envia notificações formais de glosa ou aprovação.",
     category: "google_workspace",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "oauth2",
     icon_key: "mail",
     scopes: ["gmail.readonly", "gmail.send", "gmail.labels"],
@@ -225,7 +230,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Envia alertas operacionais de aprovação, quarentena e reconciliação para canais dedicados.",
     category: "communication",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "oauth2",
     icon_key: "message_square",
     scopes: ["chat:write", "channels:read", "commands"],
@@ -359,7 +364,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Envia alertas críticos imediatos e recebe confirmações rápidas via Bot API.",
     category: "communication",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "api_key",
     icon_key: "send",
     scopes: ["bot.send_message", "bot.read_updates"],
@@ -410,7 +415,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Comunicação oficial via Cloud API para avisos de pedidos, cobrança e atendimento B2B.",
     category: "communication",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "api_key",
     icon_key: "message_circle",
     scopes: ["whatsapp_business_messaging", "whatsapp_business_management"],
@@ -470,7 +475,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Sincroniza negócios, propostas B2B, empresas e tarefas de retenção no pipeline comercial.",
     category: "crm",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "oauth2",
     icon_key: "briefcase",
     scopes: ["crm.objects.deals.read", "crm.objects.deals.write", "crm.objects.companies.read"],
@@ -573,7 +578,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Automatiza qualificação de leads, movimentação de funil e notas de acompanhamento comercial.",
     category: "crm",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "api_key",
     icon_key: "briefcase",
     scopes: ["deals:full", "organizations:read", "activities:write"],
@@ -710,7 +715,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Registra base de conhecimento, atas de governança e itens de acompanhamento em databases.",
     category: "productivity",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "oauth2",
     icon_key: "book_open",
     scopes: ["databases:read", "pages:write"],
@@ -761,7 +766,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Cria e move cartões operacionais para tratamento de exceções, quarentenas e cobranças.",
     category: "productivity",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "api_key",
     icon_key: "kanban",
     scopes: ["read", "write"],
@@ -897,7 +902,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Recebe tickets de fornecedores/clientes, enriquece com dados do ERP e registra respostas assistidas.",
     category: "support",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "api_key",
     icon_key: "headphones",
     scopes: ["tickets:read", "tickets:write"],
@@ -999,7 +1004,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Consulta pedidos MM (ME23N), contas a receber SD/FI e lança faturas MIRO com chave de idempotência.",
     category: "erp_business",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "basic",
     icon_key: "server",
     scopes: ["MM_PUR_PO_READ", "API_SUPPLIERINVOICE_PROCESS", "SD_ORDER_RELEASE"],
@@ -1139,7 +1144,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Sincroniza pedidos de venda, notas fiscais e saldos de estoque para varejo e e-commerce.",
     category: "erp_business",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "oauth2",
     icon_key: "boxes",
     scopes: ["pedidos:read", "pedidos:write", "nfe:read", "estoques:read"],
@@ -1183,7 +1188,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Conector padronizado para conferência física de docas, posição de estoque e ordens de separação.",
     category: "erp_business",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "api_key",
     icon_key: "boxes",
     scopes: ["wms.receipts.read", "wms.inventory.read", "wms.picking.write"],
@@ -1244,7 +1249,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Executa consultas parametrizadas somente-leitura ou gravações auditadas em bancos PostgreSQL.",
     category: "data",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "basic",
     icon_key: "database",
     scopes: ["sql.read_only", "sql.write_governed"],
@@ -1315,7 +1320,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Consulta bases transacionais MySQL de sistemas legados, portais e ERPs satélites.",
     category: "data",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "basic",
     icon_key: "database",
     scopes: ["sql.read_only", "sql.write_governed"],
@@ -1463,7 +1468,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Recebe pedidos pagos, devoluções e sincroniza inventário e faturamento da loja online.",
     category: "marketing_ecommerce",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "api_key",
     icon_key: "shopping_bag",
     scopes: ["read_orders", "write_orders", "read_inventory"],
@@ -1513,7 +1518,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Integra pedidos, cupons e posição de estoque de lojas WooCommerce ao ERP e financeiro.",
     category: "marketing_ecommerce",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "api_key",
     icon_key: "shopping_cart",
     scopes: ["orders:read", "orders:write", "products:read"],
@@ -1680,7 +1685,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Conecta qualquer serviço HTTP/JSON interno ou parceiro (SEFAZ, TMS, portais, ERPs próprios).",
     category: "generic_api",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "custom_http",
     icon_key: "globe",
     scopes: ["http.get", "http.post", "http.put"],
@@ -1703,13 +1708,29 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
         key: "credential_secret",
         label: "Token ou chave secreta",
         type: "secret",
-        required: true,
+        required: false,
         placeholder: "sk_live_...",
+      },
+      {
+        key: "credential_secret_ref",
+        label: "Segredo vinculado no cofre (/variables)",
+        type: "secret_ref",
+        required: false,
+        placeholder: "Selecione uma variável/segredo do cofre",
+        helper_text: "Opcional: referencia um segredo gerenciado em /variables sem duplicar a chave.",
+      },
+      {
+        key: "client_certificate_a1",
+        label: "Certificado Digital A1 / mTLS (opcional)",
+        type: "certificate",
+        required: false,
+        placeholder: "CN=ATLAS VAREJO:08441200000176 · A1",
+        helper_text: "Utilizado para SEFAZ DistDFe e APIs fiscais com autenticação mútua.",
       },
       {
         key: "timeout_ms",
         label: "Timeout máximo (ms)",
-        type: "text",
+        type: "number",
         required: false,
         placeholder: "15000",
       },
@@ -1745,7 +1766,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
     short_description:
       "Recebe eventos assinados (HMAC) para disparar automações e entrega callbacks para sistemas externos.",
     category: "generic_api",
-    availability: "available_demo",
+    availability: "available",
     auth_type: "webhook_secret",
     icon_key: "webhook",
     scopes: ["webhook.inbound", "webhook.outbound"],
@@ -1846,3 +1867,10 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = [
       "Prévia Beta: a descoberta automática de endpoints a partir de OpenAPI 3.x será processada pelo compilador do servidor.",
   },
 ];
+
+export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = RAW_CONNECTOR_CATALOG.map(
+  (connector) => ({
+    ...connector,
+    capabilities: connector.capabilities.map(enrichCatalogCapability),
+  }),
+);

@@ -58,13 +58,22 @@ export function TeamPage() {
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<OrganizationMember | null>(null);
   const [auditingMember, setAuditingMember] = useState<OrganizationMember | null>(null);
+  const [memberCursors, setMemberCursors] = useState<Array<string | undefined>>([undefined]);
+  const currentMemberCursor = memberCursors[memberCursors.length - 1];
 
-  const { data: members = [], isLoading: loadingMembers } = useQuery({
-    queryKey: ["members", activeOrgId],
-    queryFn: () => getApiClient().listMembers(),
+  const { data: membersPage, isLoading: loadingMembers } = useQuery({
+    queryKey: ["members", activeOrgId, currentMemberCursor],
+    queryFn: () =>
+      getApiClient().listMembers({
+        limit: 25,
+        ...(currentMemberCursor ? { cursor: currentMemberCursor } : {}),
+      }),
     enabled: canManageTeam,
     placeholderData: (prev) => prev,
   });
+  const members = membersPage?.items ?? [];
+  const totalMembers = membersPage?.total ?? members.length;
+  const nextMemberCursor = membersPage?.next_cursor ?? null;
 
   const { data: departments = [] } = useQuery({
     queryKey: ["departments", activeOrgId],
@@ -226,6 +235,15 @@ export function TeamPage() {
         ) : activeTab === "members" ? (
           <MembersTable
             members={members}
+            totalMembers={totalMembers}
+            hasPrevPage={memberCursors.length > 1}
+            hasNextPage={Boolean(nextMemberCursor)}
+            onPrevPage={() =>
+              setMemberCursors((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev))
+            }
+            onNextPage={() => {
+              if (nextMemberCursor) setMemberCursors((prev) => [...prev, nextMemberCursor]);
+            }}
             departments={departments}
             activePlatformRole={perms.platformRole}
             onEditMember={openEditModal}

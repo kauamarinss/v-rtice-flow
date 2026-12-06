@@ -9,7 +9,69 @@ export type PlatformRole = "super_admin" | "org_admin" | "manager" | "operator";
 
 export type OrganizationStatus = "active" | "trial" | "suspended";
 
+/** Compatibilidade estrutural legada; limites operacionais oficiais residem em `OrganizationEntitlements`. */
 export type OrganizationPlan = "starter" | "growth" | "enterprise";
+
+export type EnabledPlatformModule =
+  | "core_governance"
+  | "enterprise_security_sso"
+  | "freeze_windows_sod"
+  | "on_prem_gateway"
+  | "mcp_connectors";
+
+export type AiBillingMode = "byok" | "managed_quota";
+
+/**
+ * Cotas operacionais (Entitlements) habilitadas para uma organização.
+ * Desacoplado de preços comerciais/CPQ: contém exclusivamente limites técnicos,
+ * módulos liberados, referência opcional de contrato externo e teto técnico de IA (BYOK).
+ */
+export interface OrganizationEntitlements {
+  contract_label: string;
+  external_contract_ref?: string;
+  monthly_run_limit: number;
+  max_active_agents: number;
+  max_active_flows: number;
+  ai_billing_mode: AiBillingMode;
+  /** Teto técnico de proteção de gasto de API de IA em centavos inteiros exatos (zero float). */
+  monthly_ai_budget_cents: number;
+  enabled_modules: EnabledPlatformModule[];
+  updated_at: string;
+}
+
+export type CapacityRevisionRequestStatus = "requested" | "in_review" | "applied";
+
+export interface CapacityRevisionRequest {
+  id: string;
+  organization_id: string;
+  requested_monthly_runs?: number;
+  requested_max_agents?: number;
+  requested_max_flows?: number;
+  requested_modules?: EnabledPlatformModule[];
+  notes: string;
+  status: CapacityRevisionRequestStatus;
+  created_at: string;
+}
+
+export interface CreateCapacityRevisionRequest {
+  requested_monthly_runs?: number;
+  requested_max_agents?: number;
+  requested_max_flows?: number;
+  requested_modules?: EnabledPlatformModule[];
+  notes: string;
+}
+
+export interface UpdateOrganizationEntitlementsRequest {
+  contract_label?: string;
+  external_contract_ref?: string;
+  monthly_run_limit?: number;
+  max_active_agents?: number;
+  max_active_flows?: number;
+  ai_billing_mode?: AiBillingMode;
+  /** Teto técnico de proteção de gasto de API de IA em centavos inteiros exatos (zero float). */
+  monthly_ai_budget_cents?: number;
+  enabled_modules?: EnabledPlatformModule[];
+}
 
 export type OrganizationSegment =
   | "varejo"
@@ -27,8 +89,10 @@ export interface OrganizationSummary {
   status: OrganizationStatus;
   plan: OrganizationPlan;
   monthly_run_limit: number;
-  /** Orçamento mensal de IA em centavos inteiros exatos (zero float). */
+  /** Teto técnico mensal de IA em centavos inteiros exatos (zero float). */
   monthly_ai_budget_cents: number;
+  /** Cotas operacionais habilitadas (Entitlements v2, sem regras comerciais/CPQ). */
+  entitlements?: OrganizationEntitlements;
   /** ISO-8601 UTC string */
   created_at: string;
 }
@@ -299,7 +363,7 @@ export interface InvoiceDemoRecord {
   month_label: string;
   /** Valor demonstrativo da fatura em centavos inteiros exatos (zero float). */
   amount_cents: number;
-  status: "paid_demo" | "open_demo";
+  status: "paid" | "open";
 }
 
 export interface OrganizationUsageSummary {
@@ -311,12 +375,17 @@ export interface OrganizationUsageSummary {
   ai_tokens_used: number;
   /** Gasto estimado de IA no ciclo em centavos inteiros exatos (zero float). */
   ai_spend_cents: number;
-  /** Orçamento mensal de IA do plano em centavos inteiros exatos (zero float). */
+  /** Teto técnico mensal de IA em centavos inteiros exatos (zero float). */
   ai_budget_cents: number;
   active_members: number;
   members_limit: number;
   active_workflows: number;
   workflows_limit: number;
+  /** Quantidade de agentes ativos vs. limite habilitado em `entitlements`. */
+  active_agents?: number;
+  agents_limit?: number;
+  entitlements?: OrganizationEntitlements;
+  capacity_revision_requests?: CapacityRevisionRequest[];
   by_department: DepartmentUsageBreakdown[];
   by_user: MemberUsageBreakdown[];
   invoices_demo: InvoiceDemoRecord[];
@@ -360,7 +429,7 @@ export interface PlatformOverviewMetrics {
 export type SupportTicketSeverity = "high" | "medium" | "low";
 export type SupportTicketStatus = "open" | "in_progress" | "resolved";
 
-export interface SupportTicketDemo {
+export interface SupportTicket {
   id: string;
   organization_id: string;
   organization_name: string;
@@ -369,6 +438,9 @@ export interface SupportTicketDemo {
   status: SupportTicketStatus;
   created_at: string;
 }
+
+/** @deprecated Utilize `SupportTicket`. Mantido apenas para retrocompatibilidade de imports. */
+export type SupportTicketDemo = SupportTicket;
 
 export interface OrganizationAdminUsageRow {
   organization_id: string;
@@ -435,6 +507,7 @@ export interface MemberActivitySummary {
 export type AdminAuditActionKind =
   | "org_created"
   | "org_updated"
+  | "org_entitlements_updated"
   | "org_suspended"
   | "org_reactivated"
   | "connector_availability_updated"

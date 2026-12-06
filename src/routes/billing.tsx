@@ -599,7 +599,7 @@ export function BillingPage() {
                         {formatCentsBRL(inv.amount_cents)}
                       </td>
                       <td className="px-6 text-right">
-                        {inv.status === "paid_demo" ? (
+                        {inv.status === "paid" ? (
                           <span className="inline-flex items-center gap-1 rounded-pill bg-vt-success-bg px-2.5 py-0.5 text-xs font-semibold text-vt-success">
                             <CheckCircle2 aria-hidden className="size-3.5" />
                             Pago (demo)

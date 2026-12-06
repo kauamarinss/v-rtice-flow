@@ -30,7 +30,7 @@ import { BillingPage } from "@/routes/billing";
 import { FlowEditorPage } from "@/routes/flows.$id";
 import { FlowsPage } from "@/routes/flows.index";
 import { RunsPage } from "@/routes/runs.index";
-import { getApiClient } from "@/services/apiClient";
+import { getApiClient, getPrototypeTools } from "@/services/apiClient";
 import { VerticeApiError } from "@/types/verticeApi";
 
 function renderFoundationApp(initialPath = "/flows/wf_auto_01") {
@@ -178,7 +178,7 @@ describe("Etapa 16 — Fundação, CEO Kauã Marins, Proteção de Rascunho, Dad
         client.getOrganizationUsage(),
       ]);
       const activeBudgetSum = providers
-        .filter((p) => p.status === "configured_demo" || p.status === "degraded_demo")
+        .filter((p) => p.status === "active" || p.status === "degraded")
         .reduce((acc, p) => acc + p.monthly_budget_cents, 0);
       const totalSpendSum = providers.reduce((acc, p) => acc + p.estimated_spend_cents, 0);
 
@@ -251,9 +251,9 @@ describe("Etapa 16 — Fundação, CEO Kauã Marins, Proteção de Rascunho, Dad
 
     // listConnectionUsage never mentions AUTO-01 for Google Sheets and includes AUTO-03 + agents
     const sheetsUsage = await client.listConnectionUsage("conn_atlas_sheets_01");
-    expect(sheetsUsage.some((u) => u.workflow_code === "AUTO-01")).toBe(false);
-    expect(sheetsUsage.some((u) => u.workflow_code === "AUTO-03")).toBe(true);
-    expect(sheetsUsage.some((u) => u.source_kind === "agent")).toBe(true);
+    expect(sheetsUsage.items.some((u) => u.workflow_code === "AUTO-01")).toBe(false);
+    expect(sheetsUsage.items.some((u) => u.workflow_code === "AUTO-03")).toBe(true);
+    expect(sheetsUsage.items.some((u) => u.source_kind === "agent")).toBe(true);
 
     // Dynamically adding a Google Sheets node to wf_auto_01 updates derived usage immediately
     await client.patchWorkflowDraft("wf_auto_01", {
@@ -279,15 +279,16 @@ describe("Etapa 16 — Fundação, CEO Kauã Marins, Proteção de Rascunho, Dad
     const updatedSheets = updatedConnections.find((c) => c.id === "conn_atlas_sheets_01");
     expect(updatedSheets?.usage_workflow_ids).toContain("wf_auto_01");
     const updatedUsage = await client.listConnectionUsage("conn_atlas_sheets_01");
-    expect(updatedUsage.some((u) => u.workflow_code === "AUTO-01")).toBe(true);
+    expect(updatedUsage.items.some((u) => u.workflow_code === "AUTO-01")).toBe(true);
   });
 
-  it("validates CEO unlock passcode and invite token lifecycle via IVerticeApiClient", async () => {
+  it("validates CEO unlock passcode via IPrototypeTools and invite token lifecycle via IVerticeApiClient", async () => {
     const client = getApiClient();
+    const proto = getPrototypeTools();
 
-    await expect(client.unlockCeoTestMode("senha-errada")).rejects.toThrow(VerticeApiError);
+    await expect(proto.unlockCeoTestMode("senha-errada")).rejects.toThrow(VerticeApiError);
 
-    const ceoSession = await client.unlockCeoTestMode(CEO_DEMO_PASSCODE);
+    const ceoSession = await proto.unlockCeoTestMode(CEO_DEMO_PASSCODE);
     expect(ceoSession.authenticated).toBe(true);
     expect(ceoSession.ceo_session_unlocked).toBe(true);
     expect(ceoSession.user.name).toBe(CEO_DEMO_NAME);
@@ -304,7 +305,7 @@ describe("Etapa 16 — Fundação, CEO Kauã Marins, Proteção de Rascunho, Dad
     expect((await client.resolveInviteToken("token-usado")).status).toBe("used");
 
     // Accepting real member invite marks token as used on subsequent lookup
-    const acceptedSession = await client.acceptInviteDemo("atlas-camila-2026", {
+    const acceptedSession = await client.acceptInvite("atlas-camila-2026", {
       name: "Camila Nogueira",
       email: "camila.nogueira@atlasvarejo.com.br",
     });

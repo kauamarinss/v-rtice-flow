@@ -24,7 +24,7 @@ export interface GlobalConnectorsManagerProps {
 }
 
 const AVAILABILITY_OPTIONS: readonly ConnectorAvailability[] = [
-  "available_demo",
+  "available",
   "beta_preview",
   "planned",
 ];

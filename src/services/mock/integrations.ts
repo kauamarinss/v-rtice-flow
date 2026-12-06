@@ -1,19 +1,35 @@
 import {
   VerticeApiError,
+  type ConnectionTestResult,
   type ConnectionUsageLog,
   type ConnectorAvailability,
+  type ConnectorCapability,
   type ConnectorConnection,
   type ConnectorDefinition,
   type CreateConnectionRequest,
   type EnvironmentVariable,
+  type FieldValidationError,
+  type OAuthInitiationResult,
+  type PageRequest,
+  type PaginatedResponse,
+  type TestConnectionRequest,
   type UpdateConnectionRequest,
+  type UpsertCustomHttpOperationRequest,
   type UpsertVariableRequest,
   type VariableEnvironment,
+  type VerticeSchema,
+  type VerticeSchemaProperty,
 } from "@/types/verticeApi";
 import { ENV_VAR_KEY_REGEX } from "@/lib/ai";
-import { CONNECTOR_AVAILABILITY_LABELS } from "@/lib/integrations";
+import {
+  CONNECTOR_AVAILABILITY_LABELS,
+  getCredentialDaysRemaining,
+  inferOutputSchemaFromJsonSample,
+} from "@/lib/integrationsDomain";
 import { CEO_DEMO_NAME } from "@/lib/tenant";
 import { CONNECTOR_CATALOG } from "./connectorsCatalog";
+import { paginateItems } from "./pagination";
+import { computeSchemaHash } from "./schemaHelpers";
 import { clone, getActiveOrgId, type MockStore } from "./store";
 import { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID } from "./tenants";
 
@@ -88,7 +104,7 @@ export function buildSeedConnections(): {
       connector_slug: "sap-s4hana",
       account_label: "SAP S/4HANA · Matriz SP",
       environment: "production",
-      status: "configured_demo",
+      status: "active",
       auth_type: "basic",
       masked_credential_preview: "Mandante 400 · SVC_VERTICE_MM · Credencial ••••94A2",
       scopes: ["MM_PUR_PO_READ", "API_SUPPLIERINVOICE_PROCESS", "SD_ORDER_RELEASE"],
@@ -110,7 +126,7 @@ export function buildSeedConnections(): {
       connector_slug: "erp-wms-generico",
       account_label: "WMS · CD Jundiaí & Docas",
       environment: "production",
-      status: "configured_demo",
+      status: "active",
       auth_type: "api_key",
       masked_credential_preview: "Chave ••••7C19 · CD-01-JUNDIAI",
       scopes: ["wms.receipts.read", "wms.inventory.read", "wms.picking.write"],
@@ -131,7 +147,7 @@ export function buildSeedConnections(): {
       connector_slug: "custom-rest-api",
       account_label: "SEFAZ DistDFe · API REST Fiscal",
       environment: "shadow",
-      status: "configured_demo",
+      status: "active",
       auth_type: "custom_http",
       masked_credential_preview: "Chave ••••DF44 · https://fiscal-gw.atlasvarejo.interno/v1",
       scopes: ["http.get", "http.post"],
@@ -139,8 +155,10 @@ export function buildSeedConnections(): {
         base_url: "https://fiscal-gw.atlasvarejo.interno/v1",
         auth_header_name: "mTLS / Certificado (servidor)",
         credential_secret: "••••DF44",
+        client_certificate_a1: "CN=ATLAS VAREJO:08441200000176 · A1",
         timeout_ms: "15000",
       },
+      credential_expires_at: new Date(Date.now() + 18 * 86_400_000).toISOString(),
       last_tested_at: "2026-11-29T11:50:00Z",
       last_test_note:
         "Simulação local concluída com sucesso para API REST Personalizada — nenhuma chamada HTTP externa efetuada.",
@@ -153,7 +171,7 @@ export function buildSeedConnections(): {
       connector_slug: "slack",
       account_label: "Slack · Alertas Controladoria",
       environment: "production",
-      status: "needs_reauth_demo",
+      status: "needs_reauth",
       auth_type: "oauth2",
       masked_credential_preview: "OAuth 2.0 (simulado) · atlas-operacoes.slack.com · 3 escopos",
       scopes: ["chat:write", "channels:read", "commands"],
@@ -173,7 +191,7 @@ export function buildSeedConnections(): {
       connector_slug: "google-sheets",
       account_label: "Google Sheets · Auditoria Fiscal",
       environment: "shadow",
-      status: "configured_demo",
+      status: "active",
       auth_type: "oauth2",
       masked_credential_preview: "OAuth 2.0 (simulado) · atlasvarejo.com.br · 3 escopos",
       scopes: ["spreadsheets.readonly", "spreadsheets.write", "drive.metadata.readonly"],
@@ -195,7 +213,7 @@ export function buildSeedConnections(): {
       connector_slug: "gmail",
       account_label: "Gmail · Fiscal Prisma",
       environment: "production",
-      status: "configured_demo",
+      status: "active",
       auth_type: "oauth2",
       masked_credential_preview: "OAuth 2.0 (simulado) · fiscal@prismacontabil.com.br · 3 escopos",
       scopes: ["gmail.readonly", "gmail.send", "gmail.labels"],
@@ -215,7 +233,7 @@ export function buildSeedConnections(): {
       connector_slug: "google-drive",
       account_label: "Google Drive · Pastas de Clientes",
       environment: "production",
-      status: "configured_demo",
+      status: "active",
       auth_type: "oauth2",
       masked_credential_preview: "OAuth 2.0 (simulado) · 0AE_PrismaClientes2026 · 3 escopos",
       scopes: ["drive.readonly", "drive.file", "drive.metadata.readonly"],
@@ -234,7 +252,7 @@ export function buildSeedConnections(): {
       connector_slug: "postgresql",
       account_label: "PostgreSQL · Base Fiscal Prisma",
       environment: "shadow",
-      status: "configured_demo",
+      status: "active",
       auth_type: "basic",
       masked_credential_preview: "db-fiscal.prisma.interno · Credencial ••••31E8",
       scopes: ["sql.read_only", "sql.write_governed"],
@@ -259,7 +277,7 @@ export function buildSeedConnections(): {
       connector_slug: "hubspot",
       account_label: "HubSpot · Pipeline B2B",
       environment: "production",
-      status: "configured_demo",
+      status: "active",
       auth_type: "oauth2",
       masked_credential_preview: "OAuth 2.0 (simulado) · Portal 44192830 · 3 escopos",
       scopes: ["crm.objects.deals.read", "crm.objects.deals.write", "crm.objects.companies.read"],
@@ -279,7 +297,7 @@ export function buildSeedConnections(): {
       connector_slug: "whatsapp-business",
       account_label: "WhatsApp Business · Mesa Comercial",
       environment: "shadow",
-      status: "needs_reauth_demo",
+      status: "needs_reauth",
       auth_type: "api_key",
       masked_credential_preview: "Chave ••••88B1 · 109283746510293",
       scopes: ["whatsapp_business_messaging", "whatsapp_business_management"],
@@ -300,7 +318,7 @@ export function buildSeedConnections(): {
       connector_slug: "slack",
       account_label: "Slack · Alertas Comercial",
       environment: "production",
-      status: "configured_demo",
+      status: "active",
       auth_type: "oauth2",
       masked_credential_preview: "OAuth 2.0 (simulado) · vanguarda-b2b.slack.com · 2 escopos",
       scopes: ["chat:write", "channels:read"],
@@ -488,7 +506,7 @@ export function buildSeedConnections(): {
 }
 
 const VALID_CONNECTOR_AVAILABILITIES = new Set<ConnectorAvailability>([
-  "available_demo",
+  "available",
   "beta_preview",
   "planned",
 ]);
@@ -612,6 +630,75 @@ export function listConnectionsOp(
   return clone(filtered);
 }
 
+function validateConnectorConfigFields(
+  store: MockStore,
+  connector: ConnectorDefinition,
+  values: Record<string, string>,
+  isUpdate: boolean,
+  existingSummary: Record<string, string> = {},
+): FieldValidationError[] {
+  const activeOrgId = getActiveOrgId(store);
+  const errors: FieldValidationError[] = [];
+
+  for (const field of connector.config_fields) {
+    const raw = values[field.key];
+    const trimmed = (raw ?? "").trim();
+    const hasExistingSecret =
+      isUpdate && field.type === "secret" && Boolean(existingSummary[field.key]);
+
+    if (field.required && !trimmed && !hasExistingSecret) {
+      errors.push({
+        field: field.key,
+        message: `O campo obrigatório "${field.label}" deve ser preenchido.`,
+        code: "REQUIRED",
+      });
+      continue;
+    }
+
+    if (!trimmed) continue;
+
+    if (field.type === "url" && !/^https?:\/\/.+/i.test(trimmed)) {
+      errors.push({
+        field: field.key,
+        message: `Informe uma URL válida para "${field.label}" iniciando com http:// ou https://.`,
+        code: "INVALID_URL",
+      });
+    } else if (field.type === "number" && !/^-?\d+$/.test(trimmed)) {
+      errors.push({
+        field: field.key,
+        message: `O campo "${field.label}" deve ser um número inteiro válido.`,
+        code: "INVALID_NUMBER",
+      });
+    } else if (field.type === "json") {
+      try {
+        JSON.parse(trimmed);
+      } catch {
+        errors.push({
+          field: field.key,
+          message: `O campo "${field.label}" deve conter um JSON válido.`,
+          code: "INVALID_JSON",
+        });
+      }
+    } else if (field.type === "secret_ref") {
+      const normalizedKey = trimmed.replace(/^\{\{env\.|\}\}$/g, "");
+      const foundVar = store.environment_variables.find(
+        (v) =>
+          v.organization_id === activeOrgId &&
+          (v.id === trimmed || v.key === normalizedKey),
+      );
+      if (!foundVar) {
+        errors.push({
+          field: field.key,
+          message: `Variável/segredo "${trimmed}" não encontrado no cofre (/variables) da organização ativa.`,
+          code: "UNKNOWN_SECRET_REF",
+        });
+      }
+    }
+  }
+
+  return errors;
+}
+
 export function createConnectionOp(
   store: MockStore,
   req: CreateConnectionRequest,
@@ -625,27 +712,26 @@ export function createConnectionOp(
     );
   }
 
+  const fieldErrors: FieldValidationError[] = [];
   const label = req.account_label.trim();
   if (!label) {
-    throw new VerticeApiError(
-      "VALIDATION_FAILED",
-      422,
-      "Informe um rótulo de conta para identificar esta conexão (ex.: Matriz SP ou Financeiro).",
-    );
+    fieldErrors.push({
+      field: "account_label",
+      message: "Informe um rótulo de conta para identificar esta conexão (ex.: Matriz SP ou Financeiro).",
+      code: "REQUIRED",
+    });
   }
 
   const values = req.config_values ?? {};
-  for (const field of connector.config_fields) {
-    if (field.required) {
-      const val = (values[field.key] ?? "").trim();
-      if (!val) {
-        throw new VerticeApiError(
-          "VALIDATION_FAILED",
-          422,
-          `O campo obrigatório "${field.label}" deve ser preenchido.`,
-        );
-      }
-    }
+  fieldErrors.push(...validateConnectorConfigFields(store, connector, values, false));
+
+  if (fieldErrors.length > 0) {
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      fieldErrors[0]!.message,
+      fieldErrors,
+    );
   }
 
   const selectedScopes =
@@ -659,19 +745,27 @@ export function createConnectionOp(
 
   const activeOrgId = getActiveOrgId(store);
   const now = new Date().toISOString();
+  const initialStatus = connector.auth_type === "oauth2" ? "pending_authorization" : "active";
+
   const created: ConnectorConnection = {
     id: `conn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     organization_id: activeOrgId,
     connector_slug: connector.slug,
     account_label: label,
     environment: req.environment,
-    status: "configured_demo",
+    status: initialStatus,
     auth_type: connector.auth_type,
     masked_credential_preview,
     scopes: selectedScopes,
     config_summary,
+    ...(req.credential_expires_at !== undefined
+      ? { credential_expires_at: req.credential_expires_at }
+      : {}),
     last_tested_at: null,
-    last_test_note: null,
+    last_test_note:
+      initialStatus === "pending_authorization"
+        ? "Etapa 1 concluída: aguardando autorização OAuth 2.0 (simulação visual)."
+        : null,
     created_at: now,
     usage_workflow_ids: [],
   };
@@ -687,17 +781,35 @@ export function updateConnectionOp(
 ): ConnectorConnection {
   const existing = findOrgConnectionOrThrow(store, id);
   const connector = findConnectorOrThrow(existing.connector_slug, store);
+  const fieldErrors: FieldValidationError[] = [];
 
   if (req.account_label !== undefined) {
     const trimmed = req.account_label.trim();
     if (!trimmed) {
-      throw new VerticeApiError(
-        "VALIDATION_FAILED",
-        422,
-        "O rótulo da conta não pode ficar vazio.",
-      );
+      fieldErrors.push({
+        field: "account_label",
+        message: "O rótulo da conta não pode ficar vazio.",
+        code: "REQUIRED",
+      });
+    } else {
+      existing.account_label = trimmed;
     }
-    existing.account_label = trimmed;
+  }
+
+  if (req.config_values) {
+    fieldErrors.push(
+      ...validateConnectorConfigFields(
+        store,
+        connector,
+        req.config_values,
+        true,
+        existing.config_summary,
+      ),
+    );
+  }
+
+  if (fieldErrors.length > 0) {
+    throw new VerticeApiError("VALIDATION_FAILED", 422, fieldErrors[0]!.message, fieldErrors);
   }
 
   if (req.environment !== undefined) {
@@ -706,6 +818,10 @@ export function updateConnectionOp(
 
   if (req.scopes !== undefined && req.scopes.length > 0) {
     existing.scopes = [...req.scopes];
+  }
+
+  if (req.credential_expires_at !== undefined) {
+    existing.credential_expires_at = req.credential_expires_at;
   }
 
   if (req.config_values) {
@@ -722,38 +838,190 @@ export function updateConnectionOp(
   return clone(existing);
 }
 
-export function testConnectionDemoOp(store: MockStore, id: string): ConnectorConnection {
-  const existing = findOrgConnectionOrThrow(store, id);
-  const connector = findConnectorOrThrow(existing.connector_slug, store);
+export function testConnectionOp(
+  store: MockStore,
+  reqOrId: string | TestConnectionRequest,
+): ConnectionTestResult {
+  const now = new Date().toISOString();
 
-  if (existing.status === "disconnected") {
-    throw new VerticeApiError(
-      "INVALID_STATE",
-      422,
-      "Esta conta está desconectada. Reconecte-a antes de executar o teste simulado.",
-    );
+  if (typeof reqOrId === "string") {
+    const existing = findOrgConnectionOrThrow(store, reqOrId);
+    const connector = findConnectorOrThrow(existing.connector_slug, store);
+
+    if (existing.status === "disabled") {
+      throw new VerticeApiError(
+        "INVALID_STATE",
+        422,
+        "Esta conta está desativada. Reautorize-a antes de executar o teste.",
+      );
+    }
+
+    const certDays = getCredentialDaysRemaining(existing.credential_expires_at);
+    const missingScopes = connector.scopes.filter((s) => !existing.scopes.includes(s));
+
+    if (existing.status === "needs_reauth" || existing.status === "expired") {
+      const summary = `Simulação local: conta ${existing.account_label} requer reautorização (HTTP 401 simulado — nenhuma chamada externa enviada a ${connector.name}).`;
+      existing.last_tested_at = now;
+      existing.last_test_note = summary;
+      return {
+        ok: false,
+        latency_ms: 142,
+        http_status: 401,
+        missing_scopes: missingScopes,
+        certificate_expires_in_days: certDays,
+        summary,
+        tested_at: now,
+        connection_id: existing.id,
+      };
+    }
+
+    if (existing.status === "pending_authorization") {
+      const summary = `Autorização OAuth 2.0 pendente para ${existing.account_label}. Conclua a etapa 2 de consentimento antes de operar.`;
+      existing.last_tested_at = now;
+      existing.last_test_note = summary;
+      return {
+        ok: false,
+        latency_ms: 95,
+        http_status: 403,
+        missing_scopes: missingScopes,
+        certificate_expires_in_days: certDays,
+        summary,
+        tested_at: now,
+        connection_id: existing.id,
+      };
+    }
+
+    const certNotice =
+      certDays !== null && certDays <= 30
+        ? ` Atenção: certificado/credencial expira em ${certDays} dia(s).`
+        : "";
+    const summary = `Simulação local concluída com sucesso para ${connector.name} — validação real será executada pelo servidor FastAPI.${certNotice}`;
+    existing.last_tested_at = now;
+    existing.last_test_note = summary;
+    return {
+      ok: true,
+      latency_ms: 118,
+      http_status: 200,
+      missing_scopes: missingScopes,
+      certificate_expires_in_days: certDays,
+      summary,
+      tested_at: now,
+      connection_id: existing.id,
+    };
   }
 
-  const now = new Date().toISOString();
-  existing.last_tested_at = now;
-  existing.last_test_note =
-    existing.status === "needs_reauth_demo"
-      ? `Simulação local concluída: conta ${existing.account_label} sinalizada para reconexão (nenhuma chamada real foi enviada a ${connector.name}).`
-      : `Simulação local concluída com sucesso para ${connector.name} — validação real de credenciais será executada pelo servidor FastAPI (nenhuma chamada externa efetuada).`;
+  // Teste antes de salvar (TestConnectionRequest)
+  const connector = findConnectorOrThrow(reqOrId.connector_slug, store);
+  if (connector.availability === "planned") {
+    return {
+      ok: false,
+      latency_ms: 40,
+      http_status: 501,
+      missing_scopes: [],
+      certificate_expires_in_days: null,
+      summary: `Conector ${connector.name} está planejado para integração futura.`,
+      tested_at: now,
+    };
+  }
 
-  return clone(existing);
+  const values = reqOrId.config_values ?? {};
+  const errors = validateConnectorConfigFields(store, connector, values, false);
+  const selectedScopes = reqOrId.scopes ?? [];
+  const missingScopes =
+    connector.auth_type === "oauth2"
+      ? connector.scopes.filter((s) => !selectedScopes.includes(s))
+      : [];
+  const certDays = getCredentialDaysRemaining(reqOrId.credential_expires_at);
+
+  if (errors.length > 0) {
+    return {
+      ok: false,
+      latency_ms: 64,
+      http_status: 422,
+      missing_scopes: missingScopes,
+      certificate_expires_in_days: certDays,
+      summary: errors.map((e) => e.message).join(" "),
+      tested_at: now,
+    };
+  }
+
+  if (certDays !== null && certDays < 0) {
+    return {
+      ok: false,
+      latency_ms: 88,
+      http_status: 495,
+      missing_scopes: missingScopes,
+      certificate_expires_in_days: certDays,
+      summary: `Certificado/credencial vencido há ${Math.abs(certDays)} dia(s). Atualize antes de salvar.`,
+      tested_at: now,
+    };
+  }
+
+  const certNotice =
+    certDays !== null && certDays <= 30
+      ? ` Atenção: certificado expira em ${certDays} dia(s).`
+      : "";
+  return {
+    ok: true,
+    latency_ms: 124,
+    http_status: 200,
+    missing_scopes: missingScopes,
+    certificate_expires_in_days: certDays,
+    summary: `Pré-teste estrutural aprovado para ${connector.name} (Modo Protótipo — nenhuma chamada externa enviada).${certNotice}`,
+    tested_at: now,
+  };
 }
 
 export function disconnectConnectionOp(store: MockStore, id: string): ConnectorConnection {
   const existing = findOrgConnectionOrThrow(store, id);
-  existing.status = "disconnected";
+  existing.status = "disabled";
   existing.last_test_note =
-    "Conexão desconectada localmente no Modo Protótipo (nenhuma revogação externa executada).";
+    "Conexão desativada localmente no Modo Protótipo (nenhuma revogação externa executada).";
   return clone(existing);
 }
 
-export function reconnectConnectionDemoOp(store: MockStore, id: string): ConnectorConnection {
-  const existing = findOrgConnectionOrThrow(store, id);
+export function initiateConnectionOAuthOp(
+  store: MockStore,
+  connectionId: string,
+): OAuthInitiationResult {
+  const existing = findOrgConnectionOrThrow(store, connectionId);
+  const connector = findConnectorOrThrow(existing.connector_slug, store);
+  if (connector.availability === "planned") {
+    throw new VerticeApiError(
+      "INVALID_STATE",
+      422,
+      `O conector ${connector.name} está planejado para integração futura.`,
+    );
+  }
+  if (existing.status !== "active") {
+    existing.status = "pending_authorization";
+  }
+  const state = `oauth_${existing.id}_${Date.now().toString(36)}`;
+  const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+  const scopeParam = encodeURIComponent(existing.scopes.join(" "));
+  const authorizationUrl = `https://oauth.vertice.demo/authorize/${connector.slug}?state=${state}&scope=${scopeParam}`;
+
+  existing.last_test_note =
+    "Etapa 1 OAuth iniciada — aguardando confirmação do callback de consentimento (simulação visual).";
+
+  return {
+    connection_id: existing.id,
+    connector_slug: connector.slug,
+    authorization_url: authorizationUrl,
+    state,
+    status: existing.status,
+    expires_at: expiresAt,
+    simulated: true,
+    notice:
+      "Simulação visual de interface (UI-HONESTY-01): nenhum redirecionamento OAuth real ocorre no navegador; o fluxo real será conduzido pelo servidor FastAPI.",
+  };
+}
+
+export function reauthorizeConnectionOp(
+  store: MockStore,
+  connectionId: string,
+): ConnectorConnection {
+  const existing = findOrgConnectionOrThrow(store, connectionId);
   const connector = findConnectorOrThrow(existing.connector_slug, store);
   if (connector.availability === "planned") {
     throw new VerticeApiError(
@@ -764,16 +1032,175 @@ export function reconnectConnectionDemoOp(store: MockStore, id: string): Connect
   }
 
   const now = new Date().toISOString();
-  existing.status = "configured_demo";
+  existing.status = "active";
   existing.last_tested_at = now;
-  existing.last_test_note = `Reconexão registrada localmente para ${connector.name} — renovação OAuth/credencial real será executada pelo servidor (simulação visual).`;
+  existing.last_test_note = `Autorização concluída localmente para ${connector.name} — renovação OAuth/credencial real será executada pelo servidor (simulação visual).`;
   return clone(existing);
+}
+
+export function listConnectionCapabilitiesOp(
+  store: MockStore,
+  connectionId: string,
+): ConnectorCapability[] {
+  const existing = findOrgConnectionOrThrow(store, connectionId);
+  const connector = findConnectorOrThrow(existing.connector_slug, store);
+  const customCaps = store.connection_capabilities[existing.id] ?? [];
+
+  const merged = new Map<string, ConnectorCapability>();
+  for (const cap of connector.capabilities) {
+    merged.set(cap.key, cap);
+  }
+  for (const cap of customCaps) {
+    merged.set(cap.key, cap);
+  }
+  return clone([...merged.values()]);
+}
+
+export function refreshConnectionCapabilitiesOp(
+  store: MockStore,
+  connectionId: string,
+): ConnectorCapability[] {
+  const existing = findOrgConnectionOrThrow(store, connectionId);
+  existing.last_tested_at = new Date().toISOString();
+  existing.last_test_note =
+    "Catálogo de capacidades sincronizado localmente para esta conexão (Modo Protótipo).";
+  return listConnectionCapabilitiesOp(store, connectionId);
+}
+
+function slugifyOperationKey(raw: string): string {
+  const clean = raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 48);
+  return clean || `http_op_${Date.now().toString(36)}`;
+}
+
+export function upsertCustomHttpOperationOp(
+  store: MockStore,
+  connectionId: string,
+  op: UpsertCustomHttpOperationRequest,
+): ConnectorCapability {
+  const existing = findOrgConnectionOrThrow(store, connectionId);
+  if (existing.connector_slug !== "custom-rest-api" && existing.connector_slug !== "openapi-custom") {
+    throw new VerticeApiError(
+      "INVALID_STATE",
+      422,
+      "Operações HTTP nomeadas são suportadas apenas em conexões de API REST Personalizada ou OpenAPI.",
+    );
+  }
+
+  const fieldErrors: FieldValidationError[] = [];
+  const label = op.label.trim();
+  const path = op.path.trim();
+
+  if (label.length < 3) {
+    fieldErrors.push({
+      field: "label",
+      message: "Informe um nome legível para a operação (mínimo 3 caracteres).",
+      code: "MIN_LENGTH",
+    });
+  }
+  if (!path || !path.startsWith("/")) {
+    fieldErrors.push({
+      field: "path",
+      message: "O caminho (path) da operação deve começar com '/' (ex.: /v1/nfe/{chave}).",
+      code: "INVALID_PATH",
+    });
+  }
+
+  let inferredOutput: ReturnType<typeof inferOutputSchemaFromJsonSample> = null;
+  if (op.sample_output_json && op.sample_output_json.trim()) {
+    inferredOutput = inferOutputSchemaFromJsonSample(op.sample_output_json);
+    if (!inferredOutput) {
+      fieldErrors.push({
+        field: "sample_output_json",
+        message: "O JSON de exemplo de saída deve ser um objeto JSON válido (ex.: {\"status\":\"autorizada\"}).",
+        code: "INVALID_JSON",
+      });
+    }
+  }
+
+  if (fieldErrors.length > 0) {
+    throw new VerticeApiError("VALIDATION_FAILED", 422, fieldErrors[0]!.message, fieldErrors);
+  }
+
+  const properties: Record<string, VerticeSchemaProperty> = {};
+  const required: string[] = [];
+  for (const field of op.input_fields) {
+    const cleanKey = field.key.trim().replace(/[^a-zA-Z0-9_]/g, "_");
+    if (!cleanKey) continue;
+    properties[cleanKey] = {
+      type: field.type,
+      title: field.label.trim() || cleanKey,
+      ...(field.description?.trim() ? { description: field.description.trim() } : {}),
+      ...(field.default_value !== undefined && field.default_value !== ""
+        ? { default: field.default_value }
+        : {}),
+    };
+    if (field.required) required.push(cleanKey);
+  }
+
+  const inputSchema: VerticeSchema = {
+    type: "object",
+    properties,
+    ...(required.length > 0 ? { required } : {}),
+  };
+
+  const outputSchema: VerticeSchema = inferredOutput?.output_schema ?? {
+    type: "object",
+    properties: {
+      status_code: { type: "integer", title: "Código HTTP" },
+      body: { type: "object", title: "Resposta JSON" },
+    },
+    required: ["status_code", "body"],
+  };
+
+  const sampleOutputFields = inferredOutput?.sample_output_fields ?? [
+    { key: "status_code", label: "Código HTTP", type: "number", example: "200" },
+    { key: "body", label: "Resposta JSON", type: "object", example: "{}" },
+  ];
+
+  const capKey = op.key?.trim() ? slugifyOperationKey(op.key) : slugifyOperationKey(label);
+  const capability: ConnectorCapability = {
+    key: capKey,
+    kind: "action",
+    label,
+    description:
+      op.description?.trim() || `${op.method} ${path} · Operação REST nomeada (${existing.account_label})`,
+    source: "http_operation",
+    input_schema: inputSchema,
+    output_schema: outputSchema,
+    risk_profile: {
+      ...op.risk_profile,
+      declared_by: "org_override",
+    },
+    schema_hash: computeSchemaHash(capKey, inputSchema, outputSchema),
+    ...(op.monetary_amount_field?.trim()
+      ? { monetary_amount_field: op.monetary_amount_field.trim() }
+      : {}),
+    http_method: op.method,
+    http_path: path,
+    sample_output_fields: sampleOutputFields,
+  };
+
+  const currentList = store.connection_capabilities[existing.id] ?? [];
+  const nextList = [
+    ...currentList.filter((item) => item.key !== capKey),
+    capability,
+  ];
+  store.connection_capabilities[existing.id] = nextList;
+
+  return clone(capability);
 }
 
 export function listConnectionUsageOp(
   store: MockStore,
   connectionId: string,
-): ConnectionUsageLog[] {
+  page?: PageRequest,
+): PaginatedResponse<ConnectionUsageLog> {
   const existing = findOrgConnectionOrThrow(store, connectionId);
   const activeOrgId = getActiveOrgId(store);
 
@@ -839,7 +1266,12 @@ export function listConnectionUsageOp(
   }
 
   derivedLogs.sort((a, b) => Date.parse(b.last_used_at) - Date.parse(a.last_used_at));
-  return clone(derivedLogs);
+  return paginateItems(clone(derivedLogs), page, {
+    searchMatcher: (log, q) =>
+      log.workflow_code.toLowerCase().includes(q) ||
+      log.workflow_name.toLowerCase().includes(q) ||
+      log.capability_key.toLowerCase().includes(q),
+  });
 }
 
 /* ── Cofre de Variáveis e Segredos por Organização e Ambiente (LV-10) ─────── */
@@ -971,16 +1403,49 @@ export function buildSeedVariables(): EnvironmentVariable[] {
   ];
 }
 
+function findConnectionsReferencingVariable(
+  store: MockStore,
+  activeOrgId: string,
+  variable: EnvironmentVariable,
+): ConnectorConnection[] {
+  const token = `{{env.${variable.key}}}`;
+  return store.connections.filter((conn) => {
+    if (conn.organization_id !== activeOrgId) return false;
+    const def = CONNECTOR_CATALOG.find((c) => c.slug === conn.connector_slug);
+    const secretRefKeys = new Set(
+      (def?.config_fields ?? [])
+        .filter((f) => f.type === "secret_ref")
+        .map((f) => f.key),
+    );
+    for (const [fieldKey, val] of Object.entries(conn.config_summary)) {
+      if (!val) continue;
+      if (val === token || val.includes(token)) return true;
+      if (secretRefKeys.has(fieldKey) && (val === variable.id || val === variable.key)) {
+        return true;
+      }
+    }
+    return false;
+  });
+}
+
 export function listVariablesOp(
   store: MockStore,
   env?: VariableEnvironment,
 ): EnvironmentVariable[] {
   const activeOrgId = getActiveOrgId(store);
-  const filtered = store.environment_variables.filter(
-    (v) =>
-      v.organization_id === activeOrgId &&
-      (!env || env === "all" || v.environment === env),
-  );
+  const filtered = store.environment_variables
+    .filter(
+      (v) =>
+        v.organization_id === activeOrgId &&
+        (!env || env === "all" || v.environment === env),
+    )
+    .map((v) => {
+      const linkedConns = findConnectionsReferencingVariable(store, activeOrgId, v);
+      return {
+        ...v,
+        used_in_connection_ids: linkedConns.map((c) => c.id),
+      };
+    });
   filtered.sort((a, b) => a.key.localeCompare(b.key, "pt-BR"));
   return clone(filtered);
 }
@@ -1092,6 +1557,23 @@ export function deleteVariableOp(store: MockStore, id: string): void {
       "NOT_FOUND",
       404,
       `Variável "${id}" não encontrada na organização ativa.`,
+    );
+  }
+  const target = store.environment_variables[idx]!;
+  const referencingConnections = findConnectionsReferencingVariable(store, activeOrgId, target);
+  if (referencingConnections.length > 0) {
+    const labels = referencingConnections.map((c) => `"${c.account_label}"`).join(", ");
+    throw new VerticeApiError(
+      "INVALID_STATE",
+      409,
+      `Não é possível excluir "${target.key}" porque ela está vinculada via secret_ref à(s) conexão(ões): ${labels}. Atualize a conexão antes de excluir.`,
+      [
+        {
+          field: "id",
+          message: `Variável em uso por ${referencingConnections.length} conexão(ões).`,
+          code: "VARIABLE_REFERENCED_BY_CONNECTION",
+        },
+      ],
     );
   }
   store.environment_variables.splice(idx, 1);

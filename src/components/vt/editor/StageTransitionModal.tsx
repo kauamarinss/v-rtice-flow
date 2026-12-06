@@ -1,12 +1,14 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Archive,
+  ArrowRight,
   Eye,
   FlaskConical,
   Lock,
   PencilLine,
+  Plug,
   Rocket,
   ShieldAlert,
   Snowflake,
@@ -19,16 +21,24 @@ import { usePermissions } from "@/components/vt/permissions";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { isMockMode } from "@/services/apiClient";
-import type { WorkflowDetail, WorkflowStatus } from "@/types/verticeApi";
+import type {
+  ConnectorConnection,
+  WorkflowDetail,
+  WorkflowGraph,
+  WorkflowStatus,
+} from "@/types/verticeApi";
 
 export interface StageTransitionModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   workflow: WorkflowDetail;
+  draftGraph?: WorkflowGraph;
+  connections?: readonly ConnectorConnection[];
   hasUnsavedChanges: boolean;
   isSubmitting: boolean;
   errorMessage: string | null;
   onSaveBeforeTransition: () => void;
+  onRemapConnections?: (nodeToConnectionMap: Record<string, string>) => void;
   onConfirmTransition: (targetStatus: WorkflowStatus, note: string) => void;
 }
 
@@ -94,21 +104,66 @@ export function StageTransitionModal({
   open,
   onOpenChange,
   workflow,
+  draftGraph,
+  connections = [],
   hasUnsavedChanges,
   isSubmitting,
   errorMessage,
   onSaveBeforeTransition,
+  onRemapConnections,
   onConfirmTransition,
 }: StageTransitionModalProps) {
   const perms = usePermissions();
   const [target, setTarget] = useState<WorkflowStatus>(() => defaultTargetStatus(workflow.status));
   const [note, setNote] = useState("");
+  const [remappings, setRemappings] = useState<Record<string, string>>({});
+
+  const activeGraph = draftGraph ?? workflow.graph;
+  const connById = useMemo(
+    () => new Map(connections.map((c) => [c.id, c])),
+    [connections],
+  );
+
+  const draftConnectionViolations = useMemo(() => {
+    const violations: Array<{
+      nodeId: string;
+      nodeLabel: string;
+      draftConn: ConnectorConnection;
+      prodCandidates: ConnectorConnection[];
+    }> = [];
+    for (const node of activeGraph.nodes) {
+      if (!node.connection_id) continue;
+      const conn = connById.get(node.connection_id);
+      if (conn && conn.environment === "draft") {
+        const prodCandidates = connections.filter(
+          (c) =>
+            c.connector_slug === conn.connector_slug &&
+            c.environment === "production" &&
+            c.status !== "disabled",
+        );
+        violations.push({
+          nodeId: node.id,
+          nodeLabel: node.label,
+          draftConn: conn,
+          prodCandidates,
+        });
+      }
+    }
+    return violations;
+  }, [activeGraph.nodes, connById, connections]);
 
   useEffect(() => {
     if (!open) return;
     setTarget(defaultTargetStatus(workflow.status));
     setNote("");
-  }, [open, workflow.status]);
+    const defaults: Record<string, string> = {};
+    for (const v of draftConnectionViolations) {
+      if (v.prodCandidates[0]) {
+        defaults[v.nodeId] = v.prodCandidates[0].id;
+      }
+    }
+    setRemappings(defaults);
+  }, [open, workflow.status, draftConnectionViolations]);
 
   const isPublishTarget = target === "published";
   const publishPermissionBlocked = isPublishTarget && !perms.can("workflows.publish");
@@ -123,6 +178,7 @@ export function StageTransitionModal({
   const activeFreezeBlock = isPublishTarget
     ? perms.getPublishFreezeBlock(workflow.department)
     : null;
+  const draftConnBlocked = isPublishTarget && draftConnectionViolations.length > 0;
 
   const canConfirm =
     !hasUnsavedChanges &&
@@ -130,7 +186,13 @@ export function StageTransitionModal({
     isTransitionAllowed(workflow.status, target) &&
     !publishPermissionBlocked &&
     !sodBlocked &&
-    !activeFreezeBlock;
+    !activeFreezeBlock &&
+    !draftConnBlocked;
+
+  const canApplyRemap =
+    Boolean(onRemapConnections) &&
+    draftConnectionViolations.length > 0 &&
+    draftConnectionViolations.every((v) => Boolean(remappings[v.nodeId]));
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -251,6 +313,83 @@ export function StageTransitionModal({
                     </span>
                     . Motivo: {activeFreezeBlock.reason}
                   </p>
+                </div>
+              </div>
+            )}
+
+            {draftConnBlocked && (
+              <div
+                role="alert"
+                data-testid="stage-draft-connection-block"
+                className="space-y-3 rounded-inner-card border border-vt-danger/45 bg-vt-danger-bg/75 px-4 py-3.5 text-xs text-vt-danger"
+              >
+                <div className="flex items-start gap-2.5">
+                  <Plug aria-hidden className="mt-0.5 size-4 shrink-0" />
+                  <div className="space-y-0.5">
+                    <p className="font-semibold">
+                      Conexão em Rascunho (draft) detectada — publicação bloqueada
+                    </p>
+                    <p className="leading-relaxed text-vt-graphite">
+                      Fluxos publicados não podem utilizar conexões de ambiente{" "}
+                      <code className="font-mono font-semibold">draft</code>. Mapeie abaixo para
+                      uma conta de <strong>Produção</strong> antes de publicar.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2 rounded-[10px] border border-vt-border-subtle bg-vt-surface p-3 text-vt-graphite">
+                  {draftConnectionViolations.map((v) => (
+                    <div
+                      key={v.nodeId}
+                      className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold">{v.nodeLabel}</p>
+                        <p className="text-[11px] text-vt-muted-text">
+                          Atual: <span className="font-mono text-vt-danger">{v.draftConn.account_label} (draft)</span>
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <ArrowRight aria-hidden className="size-3.5 text-vt-muted-text" />
+                        {v.prodCandidates.length > 0 ? (
+                          <select
+                            aria-label={`Substituir conexão da etapa ${v.nodeLabel}`}
+                            data-testid={`stage-remap-select-${v.nodeId}`}
+                            value={remappings[v.nodeId] ?? ""}
+                            onChange={(ev) =>
+                              setRemappings((prev) => ({
+                                ...prev,
+                                [v.nodeId]: ev.target.value,
+                              }))
+                            }
+                            className="h-8 rounded-[8px] border border-vt-border-control bg-vt-surface px-2 text-xs text-vt-graphite"
+                          >
+                            {v.prodCandidates.map((cand) => (
+                              <option key={cand.id} value={cand.id}>
+                                {cand.account_label} (Produção)
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className="text-[11px] font-medium text-vt-danger">
+                            Sem conta de Produção disponível em /integrations
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  {canApplyRemap && (
+                    <div className="flex justify-end pt-1">
+                      <VtButton
+                        size="sm"
+                        variant="secondary"
+                        data-testid="stage-apply-remap-btn"
+                        onClick={() => onRemapConnections?.(remappings)}
+                      >
+                        Aplicar mapeamento de produção
+                      </VtButton>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
