@@ -363,10 +363,11 @@ describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personifi
       expect(screen.queryByTestId("run-row-run_1040")).not.toBeInTheDocument();
     });
 
-    // Clear and filter by period "Hoje"
+    // Clear and filter by period "Hoje" via standardized VtDateRangePicker
     fireEvent.click(screen.getByRole("button", { name: /Limpar filtros/i }));
     const periodGroup = screen.getByTestId("runs-period-filter");
-    fireEvent.click(within(periodGroup).getByRole("tab", { name: "Hoje" }));
+    fireEvent.click(within(periodGroup).getByTestId("date-range-picker-trigger"));
+    fireEvent.click(await screen.findByTestId("date-preset-today"));
 
     await waitFor(() => {
       expect(screen.getByTestId("run-row-run_1042")).toBeInTheDocument();

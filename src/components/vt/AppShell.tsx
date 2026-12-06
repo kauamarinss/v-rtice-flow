@@ -244,8 +244,8 @@ function ShellInner({ children }: { children: ReactNode }) {
               : isFlowEditor
                 ? "flex min-h-0 flex-1 w-full max-w-none flex-col overflow-hidden px-4 pb-3 pt-3 sm:px-6"
                 : isWorkspaceRoute
-                  ? "w-full max-w-none px-4 pb-12 pt-4 sm:px-6 sm:pt-5"
-                  : "mx-auto w-full max-w-[1600px] px-4 pb-12 pt-4 sm:px-6 sm:pt-5",
+                  ? "w-full max-w-none px-4 pb-12 pt-4 sm:px-6"
+                  : "mx-auto w-full max-w-[1600px] px-4 pb-12 pt-4 sm:px-6",
           )}
         >
           {!isDevModeActive && supportSession?.active && (
@@ -738,7 +738,7 @@ function FloatingHeader({
             onClick={onOpenPalette}
             data-testid="command-palette-trigger"
             aria-label="Buscar… (⌘K ou Ctrl+K)"
-            className="flex h-9 w-9 items-center justify-center gap-2 rounded-control border border-vt-border bg-vt-surface/70 px-2 text-sm text-vt-muted-text transition-colors hover:bg-vt-surface sm:w-[190px] sm:justify-start sm:px-3 lg:w-[230px]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-control border border-vt-border bg-vt-surface/80 px-2 text-sm text-vt-muted-text shadow-vt-xs transition-colors hover:bg-vt-surface sm:w-[190px] sm:justify-start sm:px-3 lg:w-[230px]"
           >
             <Search aria-hidden className="size-4 shrink-0" />
             <span className="hidden flex-1 truncate text-left sm:inline">Buscar…</span>

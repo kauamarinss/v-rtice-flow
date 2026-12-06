@@ -131,16 +131,16 @@ function QuotaProgressCard({
     <OpaqueSurface
       data-testid={testId}
       data-threshold-tone={tone}
-      className="col-span-12 flex flex-col justify-between gap-3 md:col-span-6 xl:col-span-3"
+      className="col-span-12 flex flex-col px-4 py-3.5 sm:px-5 sm:py-4 md:col-span-6 xl:col-span-3"
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="flex items-center gap-2 text-sm font-medium text-vt-muted-text">
-          <Icon aria-hidden className="size-4 text-vt-graphite" />
+        <span className="flex items-center gap-2 text-xs font-semibold leading-snug text-vt-muted-text">
+          <Icon aria-hidden className="size-4 shrink-0 text-vt-graphite" />
           {title}
         </span>
         <span
           className={cn(
-            "vt-num inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-xs font-semibold",
+            "vt-num inline-flex shrink-0 items-center gap-1 rounded-pill px-2 py-0.5 text-xs font-semibold",
             TONE_BADGE_CLASS[tone],
           )}
         >
@@ -149,13 +149,11 @@ function QuotaProgressCard({
         </span>
       </div>
 
-      <div>
-        <p className="vt-num text-[26px] font-bold leading-tight text-vt-graphite">{usedLabel}</p>
-        <p className="vt-num mt-0.5 text-xs text-vt-muted-text">de {limitLabel}</p>
-        {subLabel && <p className="vt-num mt-1 text-xs text-vt-muted-text">{subLabel}</p>}
-      </div>
+      <p className="vt-num mt-2 text-[26px] font-bold leading-none text-vt-graphite">{usedLabel}</p>
+      <p className="vt-num mt-1 text-xs text-vt-muted-text">de {limitLabel}</p>
+      {subLabel && <p className="vt-num mt-0.5 text-xs text-vt-muted-text">{subLabel}</p>}
 
-      <div className="space-y-1.5">
+      <div className="mt-auto space-y-1.5 pt-3">
         <div
           role="progressbar"
           aria-label={title}
@@ -234,7 +232,7 @@ export function BillingPage() {
   }
 
   return (
-    <div data-testid="billing-page" className="space-y-6">
+    <div data-testid="billing-page" className="space-y-5">
       <MobileDesktopHintBanner message="Os painéis de cotas, consumo por departamento e módulos contratados são otimizados para tela ≥ 1024 px." />
       <PageHeader
         title="Uso e cotas"

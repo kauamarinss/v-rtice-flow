@@ -321,7 +321,6 @@ export function RunDetailPage({ runId }: { runId: string }) {
     <div className="space-y-5">
       <PageHeader
         showTitle
-        className="mb-0"
         eyebrow={
           <>
             <Link

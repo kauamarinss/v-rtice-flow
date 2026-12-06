@@ -111,7 +111,7 @@ export function NotificationCenterPopover() {
               ? `Central de notificações (${unreadCount} não lidas)`
               : "Central de notificações"
           }
-          className="relative flex size-9 shrink-0 items-center justify-center rounded-control border border-vt-border bg-vt-surface/75 text-vt-graphite transition-colors hover:bg-vt-surface active:scale-[0.985]"
+          className="relative flex size-9 shrink-0 items-center justify-center rounded-control border border-vt-border bg-vt-surface/80 text-vt-graphite shadow-vt-xs transition-colors hover:bg-vt-surface active:scale-[0.985]"
         >
           <Bell aria-hidden className="size-4" />
           {unreadCount > 0 && (

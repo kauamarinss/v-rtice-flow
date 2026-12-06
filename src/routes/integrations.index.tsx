@@ -413,7 +413,7 @@ export function IntegrationsPage() {
       {/* 4 Cards KPI 100% opacos (.vt-num) */}
       <section
         aria-label="Indicadores de integrações"
-        className="mb-6 grid grid-cols-1 gap-[18px] sm:grid-cols-2 xl:grid-cols-4"
+        className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
         <KpiCard
           testId="kpi-catalog-total"
@@ -426,7 +426,7 @@ export function IntegrationsPage() {
           testId="kpi-active-connections"
           label="Conexões ativas na empresa"
           value={kpis.activeConnections}
-          caption="Contas configuradas (demo)"
+          caption="Contas configuradas"
           icon={Link2}
           tone="success"
         />
@@ -454,7 +454,7 @@ export function IntegrationsPage() {
       {/* Barra compacta de filtros: Busca, Categoria, Abas e Grade/Lista */}
       <section aria-label="Filtros da central de integrações" className="mb-5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-[220px] flex-1 sm:max-w-xs lg:max-w-sm">
+          <div className="relative min-w-[220px] flex-1 basis-[240px] sm:max-w-xs lg:max-w-sm">
             <Search
               aria-hidden
               className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
@@ -491,6 +491,7 @@ export function IntegrationsPage() {
                 aria-label="Filtrar por categoria"
                 data-testid="integrations-category-filter"
                 className={cn(
+                  "h-10 shrink-0",
                   categoryFilter !== "all" && "border-vt-orange-deep bg-vt-orange-mist/40",
                 )}
               >
@@ -536,12 +537,13 @@ export function IntegrationsPage() {
             </div>
           </GlassPopover>
 
-          <div className="max-w-full overflow-x-auto">
+          <div className="max-w-full shrink-0 overflow-x-auto">
             <SegmentedControl
               ariaLabel="Visualizar integrações"
               value={mainTab}
               onChange={setMainTab}
               mobileWrap
+              className="shrink-0 [&_span]:whitespace-nowrap"
               options={[
                 { value: "catalog", label: "Catálogo", badge: kpis.totalCatalog },
                 { value: "connections", label: "Minhas conexões", badge: connections.length },
@@ -550,7 +552,7 @@ export function IntegrationsPage() {
             />
           </div>
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             {hasActiveFilters && (
               <VtButton
                 variant="ghost"
@@ -568,6 +570,7 @@ export function IntegrationsPage() {
                 ariaLabel="Alternar visualização do catálogo"
                 value={viewMode}
                 onChange={setViewMode}
+                className="shrink-0 [&_span]:whitespace-nowrap"
                 options={[
                   { value: "grid", label: "Grade", icon: LayoutGrid },
                   { value: "list", label: "Lista", icon: List },
@@ -866,12 +869,16 @@ function KpiCard({
   tone?: "neutral" | "success" | "warning";
 }) {
   return (
-    <OpaqueSurface variant="card" data-testid={testId} className="flex flex-col justify-between gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-vt-muted-text">{label}</span>
+    <OpaqueSurface
+      variant="card"
+      data-testid={testId}
+      className="flex flex-col px-4 py-3.5 sm:px-5 sm:py-4"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-xs font-semibold leading-snug text-vt-muted-text">{label}</span>
         <span
           className={cn(
-            "flex size-8 items-center justify-center rounded-[10px]",
+            "flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]",
             tone === "success"
               ? "bg-vt-success-bg text-vt-success"
               : tone === "warning"
@@ -882,12 +889,10 @@ function KpiCard({
           <Icon aria-hidden className="size-4" />
         </span>
       </div>
-      <div>
-        <p className="vt-num font-brand text-[28px] font-bold leading-none tracking-metric text-vt-graphite">
-          {value}
-        </p>
-        <p className="mt-1.5 text-xs text-vt-muted-text">{caption}</p>
-      </div>
+      <p className="vt-num mt-2 font-brand text-[28px] font-bold leading-none tracking-metric text-vt-graphite">
+        {value}
+      </p>
+      <p className="mt-1 text-xs text-vt-muted-text">{caption}</p>
     </OpaqueSurface>
   );
 }

@@ -159,7 +159,7 @@ export function TemplatesPage() {
       />
 
       {/* Barra de filtros opaca */}
-      <OpaqueSurface className="mb-6 space-y-4">
+      <OpaqueSurface className="mb-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SegmentedControl<KindFilter>
             ariaLabel="Filtrar templates por tipo"
@@ -288,7 +288,7 @@ export function TemplatesPage() {
                 key={tpl.id}
                 interactive
                 data-testid={`template-card-${tpl.id}`}
-                className="flex flex-col justify-between gap-4"
+                className="flex h-full flex-col justify-between gap-4"
               >
                 <div className="space-y-3">
                   {/* Topo: tipo + segmento + setup */}

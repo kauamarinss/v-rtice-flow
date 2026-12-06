@@ -88,7 +88,7 @@ export function SettingsPage() {
   const [activeSection, setActiveSection] = useState<SettingsSectionId>("profile");
 
   return (
-    <div data-testid="settings-page" className="space-y-6">
+    <div data-testid="settings-page" className="space-y-5">
       <PageHeader
         title="Configurações"
         description={

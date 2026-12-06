@@ -1,3 +1,4 @@
+import { toIsoLocalDate, type VtDateRangeValue } from "@/components/vt/VtDateRangePicker";
 import { computeCompletionRateTenths } from "@/lib/format";
 import type {
   Approval,
@@ -57,6 +58,16 @@ export function matchesRunPeriodFilter(
   const startedMs = Date.parse(run.started_at);
   if (Number.isNaN(startedMs)) return true;
   return referenceMs - startedMs <= PERIOD_WINDOW_MS[period];
+}
+
+export function matchesRunDateRange(run: RunSummary, range: VtDateRangeValue): boolean {
+  if (range.preset === "all") return true;
+  const startedMs = Date.parse(run.started_at);
+  if (Number.isNaN(startedMs)) return true;
+  const runDateIso = toIsoLocalDate(new Date(startedMs));
+  if (range.startDate && runDateIso < range.startDate) return false;
+  if (range.endDate && runDateIso > range.endDate) return false;
+  return true;
 }
 
 export function matchesRunStatusFilter(run: RunSummary, filter: RunStatusFilter): boolean {

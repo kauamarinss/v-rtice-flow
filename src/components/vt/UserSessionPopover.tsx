@@ -106,21 +106,21 @@ export function UserSessionPopover({
               data-testid="user-session-trigger"
               aria-label={`Perfil ativo — ${displayName} (${activeRoleLabel})`}
               title={`${displayName} · ${shortRoleLabel}`}
-              className="flex h-9 items-center gap-2 rounded-control border border-vt-border-subtle bg-vt-surface/85 px-1.5 text-left shadow-vt-xs transition-colors hover:border-vt-border hover:bg-vt-surface active:scale-[0.985] lg:px-2"
+              className="flex h-9 shrink-0 items-center gap-2 rounded-control border border-vt-border bg-vt-surface/80 px-1.5 text-left shadow-vt-xs transition-colors hover:bg-vt-surface active:scale-[0.985] lg:px-2"
             >
               <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-vt-orange-mist font-brand text-[11px] font-bold text-vt-orange-deep">
                 {initials}
               </span>
-              <span className="hidden min-w-0 max-w-[144px] flex-col lg:flex">
+              <span className="hidden min-w-0 max-w-[144px] flex-col justify-center gap-0.5 lg:flex">
                 <span
                   data-testid="user-session-name"
-                  className="truncate text-xs font-semibold leading-tight text-vt-graphite"
+                  className="truncate text-xs font-semibold leading-none text-vt-graphite"
                 >
                   {displayName}
                 </span>
                 <span
                   data-testid="user-session-role"
-                  className="truncate text-[10px] font-medium leading-tight text-vt-muted-text"
+                  className="truncate text-[10px] font-medium leading-none text-vt-muted-text"
                 >
                   {shortRoleLabel}
                 </span>

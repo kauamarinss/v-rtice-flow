@@ -180,7 +180,7 @@ export function AiProvidersPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <MobileDesktopHintBanner message="A Central BYOK de Provedores de IA e a cadeia de fallback são otimizadas para tela ≥ 1024 px." />
       <PageHeader
         title="Provedores de IA"
@@ -284,7 +284,7 @@ export function AiProvidersPage() {
       >
         <SummaryKpiCard
           testId="kpi-active-ai-providers"
-          label="Provedores ativos (demo)"
+          label="Provedores ativos"
           value={String(summary.activeProviders)}
           caption={`de ${providers.length} provedores catalogados`}
           icon={Cpu}
@@ -395,7 +395,7 @@ function SummaryKpiCard({
       variant="card"
       data-testid={testId}
       className={cn(
-        "flex flex-col justify-between gap-3",
+        "flex flex-col px-4 py-3.5 sm:px-5 sm:py-4",
         tone === "danger"
           ? "border-vt-danger/35"
           : tone === "warning"
@@ -403,11 +403,11 @@ function SummaryKpiCard({
             : undefined,
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-vt-muted-text">{label}</span>
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-xs font-semibold leading-snug text-vt-muted-text">{label}</span>
         <span
           className={cn(
-            "flex size-8 items-center justify-center rounded-[10px]",
+            "flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]",
             tone === "danger"
               ? "bg-vt-danger-bg text-vt-danger"
               : tone === "warning"
@@ -418,21 +418,19 @@ function SummaryKpiCard({
           <Icon aria-hidden className="size-4" />
         </span>
       </div>
-      <div>
-        <p
-          className={cn(
-            "vt-num font-brand text-[26px] font-bold leading-none tracking-metric",
-            tone === "danger"
-              ? "text-vt-danger"
-              : tone === "warning"
-                ? "text-vt-warning"
-                : "text-vt-graphite",
-          )}
-        >
-          {value}
-        </p>
-        <p className="mt-1.5 text-xs text-vt-muted-text">{caption}</p>
-      </div>
+      <p
+        className={cn(
+          "vt-num mt-2 font-brand text-[26px] font-bold leading-none tracking-metric",
+          tone === "danger"
+            ? "text-vt-danger"
+            : tone === "warning"
+              ? "text-vt-warning"
+              : "text-vt-graphite",
+        )}
+      >
+        {value}
+      </p>
+      <p className="mt-1 text-xs text-vt-muted-text">{caption}</p>
     </OpaqueSurface>
   );
 }

@@ -14,7 +14,7 @@ import {
   Scale,
   ShieldAlert,
 } from "lucide-react";
-import { getApiClient, isMockMode } from "@/services/apiClient";
+import { getApiClient } from "@/services/apiClient";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
@@ -93,7 +93,7 @@ function MetricCard({
           <Sparkline data={spark} />
         </div>
       </div>
-      {foot && <div className="border-t border-vt-border-subtle pt-2 text-[11px]">{foot}</div>}
+      {foot && <div className="mt-auto border-t border-vt-border-subtle pt-2 text-[11px]">{foot}</div>}
     </OpaqueSurface>
   );
 }
@@ -167,7 +167,7 @@ export function OperationsPage() {
   const header = (
     <PageHeader
       title="Central de operações"
-      description={`${formatDateRangeComparisonLabel(dateRange)} · dados demonstrativos${isMockMode ? " · Modo Protótipo (Mocks Locais)" : ""}`}
+      description={`${formatDateRangeComparisonLabel(dateRange)} · dados demonstrativos`}
       actions={
         <VtDateRangePicker
           ariaLabel="Período da Central de operações"

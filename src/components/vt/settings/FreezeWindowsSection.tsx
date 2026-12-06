@@ -216,7 +216,7 @@ export function FreezeWindowsSection({ activeOrgId }: FreezeWindowsSectionProps)
               type="datetime-local"
               value={startsAt}
               onChange={(e) => setStartsAt(e.target.value)}
-              className="vt-num mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+              className="vt-num mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite shadow-vt-xs transition-colors duration-150 hover:border-vt-graphite/60 focus-visible:border-vt-focus"
             />
           </div>
 
@@ -229,7 +229,7 @@ export function FreezeWindowsSection({ activeOrgId }: FreezeWindowsSectionProps)
               type="datetime-local"
               value={endsAt}
               onChange={(e) => setEndsAt(e.target.value)}
-              className="vt-num mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+              className="vt-num mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite shadow-vt-xs transition-colors duration-150 hover:border-vt-graphite/60 focus-visible:border-vt-focus"
             />
           </div>
         </div>

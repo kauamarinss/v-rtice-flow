@@ -287,7 +287,7 @@ export function FlowsPage() {
       <section aria-label="Filtros e visualização de automações" className="mb-5">
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Busca: 40px altura (h-10), 12px raio (rounded-control), borda #858780 (border-vt-border-control) */}
-          <div className="relative min-w-[220px] flex-1 sm:max-w-xs lg:max-w-sm">
+          <div className="relative min-w-[220px] flex-1 basis-[240px] sm:max-w-xs lg:max-w-sm">
             <Search
               aria-hidden
               className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
@@ -324,6 +324,7 @@ export function FlowsPage() {
                 variant="secondary"
                 aria-label="Filtrar por departamento"
                 className={cn(
+                  "h-10 shrink-0",
                   departmentFilter !== "all" && "border-vt-orange-deep bg-vt-orange-mist/40",
                 )}
               >
@@ -369,12 +370,13 @@ export function FlowsPage() {
             </div>
           </GlassPopover>
 
-          <div className="max-w-full overflow-x-auto">
+          <div className="max-w-full shrink-0 overflow-x-auto">
             <SegmentedControl
               ariaLabel="Filtrar por status"
               value={statusFilter}
               onChange={setStatusFilter}
               mobileWrap
+              className="shrink-0 [&_span]:whitespace-nowrap"
               options={[
                 { value: "all", label: "Todos", badge: statusCounts.all },
                 { value: "published", label: "Publicados", badge: statusCounts.published },
@@ -384,7 +386,7 @@ export function FlowsPage() {
             />
           </div>
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             {hasActiveFilters && (
               <VtButton variant="ghost" size="sm" onClick={clearFilters}>
                 <RotateCcw aria-hidden className="size-3.5" />
@@ -395,6 +397,7 @@ export function FlowsPage() {
               ariaLabel="Alternar visualização"
               value={viewMode}
               onChange={setViewMode}
+              className="shrink-0 [&_span]:whitespace-nowrap"
               options={[
                 { value: "grid", label: "Grade", icon: LayoutGrid },
                 { value: "list", label: "Lista", icon: List },
@@ -599,11 +602,11 @@ function WorkflowCard({
       variant="card"
       interactive
       data-testid={`workflow-card-${wf.id}`}
-      className="flex flex-col justify-between gap-4"
+      className="flex h-full flex-col justify-between gap-4"
     >
       <div className="space-y-3">
         {/* Topo: departamento + código mono + StatusBadge */}
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-pill bg-vt-surface-hover px-2.5 py-0.5 text-xs font-medium text-vt-graphite">
               <Building2 aria-hidden className="size-3 text-vt-muted-text" />

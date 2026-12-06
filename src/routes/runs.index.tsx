@@ -35,6 +35,11 @@ import { StatusBadge } from "@/components/vt/StatusBadge";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { CursorPaginationBar } from "@/components/vt/PaginationBar";
 import { VtDataTable, type VtDataTableColumn } from "@/components/vt/VtDataTable";
+import {
+  VtDateRangePicker,
+  createPresetDateRange,
+  type VtDateRangeValue,
+} from "@/components/vt/VtDateRangePicker";
 import { usePermissions } from "@/components/vt/permissions";
 import { useOptionalSession } from "@/components/vt/session";
 import { formatDateTime, formatDecimalBRL, formatDurationMs, formatTenths } from "@/lib/format";
@@ -42,11 +47,10 @@ import { cn } from "@/lib/utils";
 import {
   RUN_MODE_FILTER_LABELS,
   computeRunsMetrics,
-  matchesRunPeriodFilter,
+  matchesRunDateRange,
   matchesRunSearch,
   matchesRunStatusFilter,
   type RunModeFilter,
-  type RunPeriodFilter,
   type RunStatusFilter,
 } from "@/components/vt/runs/runUtils";
 import type { RunMode, RunSummary } from "@/types/verticeApi";
@@ -82,7 +86,9 @@ export function RunsPage() {
   const [statusFilter, setStatusFilter] = useState<RunStatusFilter>("all");
   const [modeFilter, setModeFilter] = useState<RunModeFilter>("all");
   const [workflowFilter, setWorkflowFilter] = useState<string>("all");
-  const [periodFilter, setPeriodFilter] = useState<RunPeriodFilter>("all");
+  const [dateRange, setDateRange] = useState<VtDateRangeValue>(() =>
+    createPresetDateRange("all"),
+  );
   const [modePopoverOpen, setModePopoverOpen] = useState(false);
   const [cursorHistory, setCursorHistory] = useState<Array<string | undefined>>([undefined]);
   const currentCursor = cursorHistory[cursorHistory.length - 1];
@@ -101,13 +107,13 @@ export function RunsPage() {
   const totalRuns = runsPage?.total ?? runs.length;
   const nextCursor = runsPage?.next_cursor ?? null;
 
-  const referenceMs = useMemo(() => {
+  const referenceDate = useMemo(() => {
     let latest = 0;
     for (const r of runs) {
       const t = Date.parse(r.started_at);
       if (!Number.isNaN(t) && t > latest) latest = t;
     }
-    return latest > 0 ? latest : Date.now();
+    return new Date(latest > 0 ? latest : Date.now());
   }, [runs]);
 
   const workflowOptions = useMemo(() => {
@@ -131,7 +137,7 @@ export function RunsPage() {
       (r) =>
         (modeFilter === "all" || r.mode === modeFilter) &&
         (workflowFilter === "all" || r.workflow_id === workflowFilter) &&
-        matchesRunPeriodFilter(r, periodFilter, referenceMs) &&
+        matchesRunDateRange(r, dateRange) &&
         matchesRunSearch(r, searchQuery),
     );
     return {
@@ -141,14 +147,14 @@ export function RunsPage() {
       succeeded: base.filter((r) => matchesRunStatusFilter(r, "succeeded")).length,
       failed_other: base.filter((r) => matchesRunStatusFilter(r, "failed_other")).length,
     };
-  }, [runs, modeFilter, workflowFilter, periodFilter, referenceMs, searchQuery]);
+  }, [runs, modeFilter, workflowFilter, dateRange, searchQuery]);
 
   const modeCounts = useMemo(() => {
     const base = runs.filter(
       (r) =>
         matchesRunStatusFilter(r, statusFilter) &&
         (workflowFilter === "all" || r.workflow_id === workflowFilter) &&
-        matchesRunPeriodFilter(r, periodFilter, referenceMs) &&
+        matchesRunDateRange(r, dateRange) &&
         matchesRunSearch(r, searchQuery),
     );
     return {
@@ -157,7 +163,7 @@ export function RunsPage() {
       shadow: base.filter((r) => r.mode === "shadow").length,
       simulation: base.filter((r) => r.mode === "simulation").length,
     };
-  }, [runs, statusFilter, workflowFilter, periodFilter, referenceMs, searchQuery]);
+  }, [runs, statusFilter, workflowFilter, dateRange, searchQuery]);
 
   const filteredRuns = useMemo(
     () =>
@@ -165,11 +171,11 @@ export function RunsPage() {
         (r) =>
           (modeFilter === "all" || r.mode === modeFilter) &&
           (workflowFilter === "all" || r.workflow_id === workflowFilter) &&
-          matchesRunPeriodFilter(r, periodFilter, referenceMs) &&
+          matchesRunDateRange(r, dateRange) &&
           matchesRunStatusFilter(r, statusFilter) &&
           matchesRunSearch(r, searchQuery),
       ),
-    [runs, modeFilter, workflowFilter, periodFilter, referenceMs, statusFilter, searchQuery],
+    [runs, modeFilter, workflowFilter, dateRange, statusFilter, searchQuery],
   );
 
   const hasActiveFilters =
@@ -177,14 +183,14 @@ export function RunsPage() {
     statusFilter !== "all" ||
     modeFilter !== "all" ||
     workflowFilter !== "all" ||
-    periodFilter !== "all";
+    dateRange.preset !== "all";
 
   const clearFilters = () => {
     setSearchQuery("");
     setStatusFilter("all");
     setModeFilter("all");
     setWorkflowFilter("all");
-    setPeriodFilter("all");
+    setDateRange(createPresetDateRange("all"));
   };
 
   const inspectRun = (runId: string) => {
@@ -203,7 +209,6 @@ export function RunsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        className="mb-0"
         title="Execuções"
         description="Histórico operacional, simulações do editor e trilha auditável de governança."
       />
@@ -213,95 +218,87 @@ export function RunsPage() {
         aria-label="Resumo operacional das execuções"
         className="grid grid-cols-2 gap-3 sm:gap-3.5 xl:grid-cols-4"
       >
-        <OpaqueSurface data-testid="runs-kpi-total" className="flex flex-col justify-between gap-2 p-4">
-          <div className="flex items-center justify-between gap-2">
+        <OpaqueSurface data-testid="runs-kpi-total" className="flex flex-col px-4 py-3.5 sm:px-5 sm:py-4">
+          <div className="flex items-start justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
               Total de execuções
             </p>
-            <Activity aria-hidden className="size-4 text-vt-muted-text" />
+            <Activity aria-hidden className="size-4 shrink-0 text-vt-muted-text" />
           </div>
-          <div>
-            <p className="vt-num text-[30px] font-semibold leading-none text-vt-graphite">
-              {nf.format(metrics.total)}
-            </p>
-            <p className="vt-num mt-1.5 text-xs text-vt-muted-text">
-              {metrics.byMode.production} prod · {metrics.byMode.shadow} sombra ·{" "}
-              {metrics.byMode.simulation} simulação
-            </p>
-          </div>
+          <p className="vt-num mt-2 text-[28px] font-semibold leading-none text-vt-graphite">
+            {nf.format(metrics.total)}
+          </p>
+          <p className="vt-num mt-1 text-xs text-vt-muted-text">
+            {metrics.byMode.production} prod · {metrics.byMode.shadow} sombra ·{" "}
+            {metrics.byMode.simulation} simulação
+          </p>
         </OpaqueSurface>
 
-        <OpaqueSurface data-testid="runs-kpi-active" className="flex flex-col justify-between gap-2 p-4">
-          <div className="flex items-center justify-between gap-2">
+        <OpaqueSurface data-testid="runs-kpi-active" className="flex flex-col px-4 py-3.5 sm:px-5 sm:py-4">
+          <div className="flex items-start justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
               Execuções pendentes
             </p>
-            <Hourglass aria-hidden className="size-4 text-vt-warning" />
+            <Hourglass aria-hidden className="size-4 shrink-0 text-vt-warning" />
           </div>
-          <div>
-            <p className="vt-num text-[30px] font-semibold leading-none text-vt-graphite">
-              {nf.format(metrics.pendingAttention)}
-            </p>
-            <p className="vt-num mt-1.5 text-xs text-vt-muted-text">
-              {metrics.waitingApproval} aprovação · {metrics.reconciliation} reconciliação
-              {metrics.runningOrQueued > 0 ? ` · ${metrics.runningOrQueued} em curso` : ""}
-            </p>
-          </div>
+          <p className="vt-num mt-2 text-[28px] font-semibold leading-none text-vt-graphite">
+            {nf.format(metrics.pendingAttention)}
+          </p>
+          <p className="vt-num mt-1 text-xs text-vt-muted-text">
+            {metrics.waitingApproval} aprovação · {metrics.reconciliation} reconciliação
+            {metrics.runningOrQueued > 0 ? ` · ${metrics.runningOrQueued} em curso` : ""}
+          </p>
         </OpaqueSurface>
 
         <OpaqueSurface
           data-testid="runs-kpi-reconciliation"
           className={cn(
-            "flex flex-col justify-between gap-2 p-4",
+            "flex flex-col px-4 py-3.5 sm:px-5 sm:py-4",
             metrics.reconciliation > 0 && "border-vt-reconciliation/25",
           )}
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-start justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
               Requer reconciliação
             </p>
             <Scale
               aria-hidden
               className={cn(
-                "size-4",
+                "size-4 shrink-0",
                 metrics.reconciliation > 0 ? "text-vt-reconciliation" : "text-vt-muted-text",
               )}
             />
           </div>
-          <div>
-            <p
-              className={cn(
-                "vt-num text-[30px] font-semibold leading-none",
-                metrics.reconciliation > 0 ? "text-vt-reconciliation" : "text-vt-graphite",
-              )}
-            >
-              {nf.format(metrics.reconciliation)}
-            </p>
-            <p className="mt-1.5 text-xs text-vt-muted-text">
-              {metrics.reconciliation > 0
-                ? "Somente produção · Política Zero Retry Cego"
-                : "Nenhum efeito externo incerto aberto"}
-            </p>
-          </div>
+          <p
+            className={cn(
+              "vt-num mt-2 text-[28px] font-semibold leading-none",
+              metrics.reconciliation > 0 ? "text-vt-reconciliation" : "text-vt-graphite",
+            )}
+          >
+            {nf.format(metrics.reconciliation)}
+          </p>
+          <p className="mt-1 text-xs text-vt-muted-text">
+            {metrics.reconciliation > 0
+              ? "Somente produção · Política Zero Retry Cego"
+              : "Nenhum efeito externo incerto aberto"}
+          </p>
         </OpaqueSurface>
 
-        <OpaqueSurface data-testid="runs-kpi-completion" className="flex flex-col justify-between gap-2 p-4">
-          <div className="flex items-center justify-between gap-2">
+        <OpaqueSurface data-testid="runs-kpi-completion" className="flex flex-col px-4 py-3.5 sm:px-5 sm:py-4">
+          <div className="flex items-start justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
               Taxa de conclusão
             </p>
-            <CheckCircle2 aria-hidden className="size-4 text-vt-success" />
+            <CheckCircle2 aria-hidden className="size-4 shrink-0 text-vt-success" />
           </div>
-          <div>
-            <p className="vt-num text-[30px] font-semibold leading-none text-vt-graphite">
-              {metrics.completionRateTenths !== null
-                ? `${formatTenths(metrics.completionRateTenths)}%`
-                : "—"}
-            </p>
-            <p className="vt-num mt-1.5 text-xs text-vt-muted-text">
-              {nf.format(metrics.succeeded)} de {nf.format(metrics.total)} execuções concluídas
-            </p>
-          </div>
+          <p className="vt-num mt-2 text-[28px] font-semibold leading-none text-vt-graphite">
+            {metrics.completionRateTenths !== null
+              ? `${formatTenths(metrics.completionRateTenths)}%`
+              : "—"}
+          </p>
+          <p className="vt-num mt-1 text-xs text-vt-muted-text">
+            {nf.format(metrics.succeeded)} de {nf.format(metrics.total)} execuções concluídas
+          </p>
         </OpaqueSurface>
       </section>
 
@@ -345,6 +342,7 @@ export function RunsPage() {
                 variant="secondary"
                 aria-label="Filtrar por modo de execução"
                 className={cn(
+                  "h-10 shrink-0",
                   modeFilter !== "all" && "border-vt-orange-deep bg-vt-orange-mist/40",
                 )}
               >
@@ -388,7 +386,7 @@ export function RunsPage() {
           </GlassPopover>
 
           {/* Filtro por automação */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex h-10 items-center gap-1.5">
             <Workflow aria-hidden className="size-4 shrink-0 text-vt-muted-text" />
             <VtSelect
               aria-label="Filtrar por automação"
@@ -406,19 +404,14 @@ export function RunsPage() {
             </VtSelect>
           </div>
 
-          {/* Filtro por período (Hoje / 7 dias / 30 dias / Tudo) */}
-          <div data-testid="runs-period-filter" className="max-w-full lg:ml-auto">
-            <SegmentedControl<RunPeriodFilter>
+          {/* Filtro por período padronizado com VtDateRangePicker */}
+          <div data-testid="runs-period-filter" className="max-w-full shrink-0 lg:ml-auto">
+            <VtDateRangePicker
               ariaLabel="Filtrar execuções por período"
-              value={periodFilter}
-              onChange={setPeriodFilter}
-              mobileWrap
-              options={[
-                { value: "today", label: "Hoje" },
-                { value: "7d", label: "7 dias" },
-                { value: "30d", label: "30 dias" },
-                { value: "all", label: "Tudo" },
-              ]}
+              value={dateRange}
+              onChange={setDateRange}
+              allowAllPeriod
+              referenceDate={referenceDate}
             />
           </div>
         </div>
@@ -430,6 +423,7 @@ export function RunsPage() {
               value={statusFilter}
               onChange={setStatusFilter}
               mobileWrap
+              className="shrink-0 [&_span]:whitespace-nowrap"
               options={[
                 { value: "all", label: "Todas", badge: statusCounts.all },
                 { value: "waiting_action", label: "Aguardando ação", badge: statusCounts.waiting_action },

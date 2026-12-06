@@ -274,7 +274,7 @@ export function SegmentedControl<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "relative z-10 inline-flex min-h-[34px] h-full min-w-0 items-center justify-center gap-1 px-2 py-1 text-center text-[12px] leading-tight sm:text-[13px] rounded-segment-thumb transition-colors duration-150",
+              "relative z-10 inline-flex min-h-[32px] h-full min-w-0 items-center justify-center gap-1 px-2.5 py-1 text-center text-[12px] leading-tight sm:text-[13px] rounded-segment-thumb transition-colors duration-150",
               active ? "font-semibold text-vt-graphite" : "font-medium text-vt-muted-text hover:text-vt-graphite",
             )}
           >

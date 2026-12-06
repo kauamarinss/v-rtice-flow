@@ -226,7 +226,7 @@ export function AgentsPage() {
       {/* Filtros compactos e alternador Grade | Lista */}
       <section aria-label="Filtros de agentes de IA" className="mb-5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-[220px] flex-1 sm:max-w-xs lg:max-w-sm">
+          <div className="relative min-w-[220px] flex-1 basis-[240px] sm:max-w-xs lg:max-w-sm">
             <Search
               aria-hidden
               className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
@@ -251,12 +251,13 @@ export function AgentsPage() {
             )}
           </div>
 
-          <div className="max-w-full overflow-x-auto">
+          <div className="max-w-full shrink-0 overflow-x-auto">
             <SegmentedControl
               ariaLabel="Filtrar agentes por tipo ou status"
               value={filter}
               onChange={setFilter}
               mobileWrap
+              className="shrink-0 [&_span]:whitespace-nowrap"
               options={[
                 { value: "all", label: "Todos", badge: filterCounts.all },
                 { value: "specialist", label: "Especialistas", badge: filterCounts.specialist },
@@ -267,7 +268,7 @@ export function AgentsPage() {
             />
           </div>
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             {hasActiveFilters && (
               <VtButton variant="ghost" size="sm" onClick={clearFilters}>
                 <RotateCcw aria-hidden className="size-3.5" />
@@ -278,6 +279,7 @@ export function AgentsPage() {
               ariaLabel="Alternar visualização de agentes"
               value={viewMode}
               onChange={setViewMode}
+              className="shrink-0 [&_span]:whitespace-nowrap"
               options={[
                 { value: "grid", label: "Grade", icon: LayoutGrid },
                 { value: "list", label: "Lista", icon: List },
@@ -406,11 +408,11 @@ function AgentCard({
       variant="card"
       interactive
       data-testid={`agent-card-${agent.id}`}
-      className="flex flex-col justify-between gap-4"
+      className="flex h-full flex-col justify-between gap-4"
     >
       <div className="space-y-3">
         {/* Topo: badge semântico IA (#6941A5 / #F3EEFB) + código mono + StatusBadge */}
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <AgentRoleBadge roleKind={agent.role_kind} />
             <span className="font-mono text-xs font-medium text-vt-muted-text">{agent.code}</span>

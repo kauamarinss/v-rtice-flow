@@ -38,25 +38,27 @@ export function ConnectorCard({
       variant="card"
       interactive
       data-testid={`connector-card-${connector.slug}`}
-      className="flex flex-col justify-between gap-4"
+      className="flex h-full flex-col gap-4"
     >
       <div className="space-y-3">
-        {/* Topo: logotipo oficial do conector + categoria + selo de disponibilidade */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <ProviderLogo
-              brandKey={connector.slug}
-              name={connector.name}
-              size="lg"
-              fallbackIcon={Icon}
-            />
-            <div className="min-w-0">
-              <span className="inline-flex items-center rounded-pill bg-vt-surface-hover px-2 py-0.5 text-[11px] font-medium text-vt-muted-text">
-                {CONNECTOR_CATEGORY_LABELS[connector.category]}
-              </span>
-            </div>
-          </div>
-          <StatusBadge kind="connector_availability" value={connector.availability} />
+        {/* Topo limpo: logotipo oficial à esquerda + pílula de categoria centralizada no mesmo eixo */}
+        <div
+          data-testid={`connector-card-header-${connector.slug}`}
+          className="flex items-center justify-between gap-3"
+        >
+          <ProviderLogo
+            brandKey={connector.slug}
+            name={connector.name}
+            size="lg"
+            fallbackIcon={Icon}
+          />
+          <span
+            data-testid={`connector-card-category-${connector.slug}`}
+            title={CONNECTOR_CATEGORY_LABELS[connector.category]}
+            className="inline-flex max-w-[65%] items-center truncate rounded-pill bg-vt-surface-hover px-2.5 py-1 text-[11px] font-medium text-vt-muted-text"
+          >
+            {CONNECTOR_CATEGORY_LABELS[connector.category]}
+          </span>
         </div>
 
         {/* Nome e descrição */}
@@ -74,7 +76,10 @@ export function ConnectorCard({
             {connector.short_description}
           </p>
         </div>
+      </div>
 
+      {/* Bloco inferior ancorado na base para altura idêntica na grade */}
+      <div className="mt-auto space-y-3">
         {/* Bloco interno concêntrico (14px): contas conectadas + gatilhos/ações */}
         <div className="space-y-2 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3">
           <div className="flex items-center justify-between gap-2 text-xs">
@@ -112,19 +117,23 @@ export function ConnectorCard({
             </span>
           </div>
         </div>
-      </div>
 
-      {/* Rodapé com ação Configurar (slug técnico mantido apenas no detalhe) */}
-      <div className="flex items-center justify-end gap-2 border-t border-vt-border-subtle pt-3">
-        <VtButton
-          size="sm"
-          variant="secondary"
-          data-testid={`connector-configure-${connector.slug}`}
-          onClick={onConfigure}
+        {/* Rodapé balanceado: selo de disponibilidade à esquerda + ação Configurar à direita */}
+        <div
+          data-testid={`connector-card-footer-${connector.slug}`}
+          className="flex items-center justify-between gap-3 border-t border-vt-border-subtle pt-3"
         >
-          Configurar
-          <ArrowUpRight aria-hidden className="size-3.5" />
-        </VtButton>
+          <StatusBadge kind="connector_availability" value={connector.availability} />
+          <VtButton
+            size="sm"
+            variant="secondary"
+            data-testid={`connector-configure-${connector.slug}`}
+            onClick={onConfigure}
+          >
+            Configurar
+            <ArrowUpRight aria-hidden className="size-3.5" />
+          </VtButton>
+        </div>
       </div>
     </OpaqueSurface>
   );

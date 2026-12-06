@@ -5,18 +5,18 @@ import { VtButton } from "@/components/vt/surfaces";
 import { cn } from "@/lib/utils";
 import type { OverviewPeriod } from "@/types/verticeApi";
 
-export type DateRangePreset = "today" | "7d" | "30d" | "this_month" | "custom";
+export type DateRangePreset = "today" | "7d" | "30d" | "this_month" | "all" | "custom";
 
 export interface VtDateRangeValue {
   preset: DateRangePreset;
-  /** Data inicial no formato ISO local YYYY-MM-DD */
+  /** Data inicial no formato ISO local YYYY-MM-DD (vazio quando `preset === "all"`). */
   startDate: string;
-  /** Data final no formato ISO local YYYY-MM-DD */
+  /** Data final no formato ISO local YYYY-MM-DD (vazio quando `preset === "all"`). */
   endDate: string;
 }
 
 const PRESET_OPTIONS: ReadonlyArray<{
-  id: Exclude<DateRangePreset, "custom">;
+  id: Exclude<DateRangePreset, "custom" | "all">;
   label: string;
 }> = [
   { id: "today", label: "Hoje" },
@@ -25,11 +25,13 @@ const PRESET_OPTIONS: ReadonlyArray<{
   { id: "this_month", label: "Este mês" },
 ];
 
+const ALL_PERIOD_OPTION = { id: "all", label: "Todo o período" } as const;
+
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-function toIsoLocalDate(d: Date): string {
+export function toIsoLocalDate(d: Date): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
@@ -64,6 +66,14 @@ export function createPresetDateRange(
   preset: Exclude<DateRangePreset, "custom">,
   referenceDate: Date = new Date(),
 ): VtDateRangeValue {
+  if (preset === "all") {
+    return {
+      preset: "all",
+      startDate: "",
+      endDate: "",
+    };
+  }
+
   const end = new Date(
     referenceDate.getFullYear(),
     referenceDate.getMonth(),
@@ -93,7 +103,7 @@ export function createPresetDateRange(
 export function mapDateRangeToOverviewPeriod(range: VtDateRangeValue): OverviewPeriod {
   if (range.preset === "today") return "today";
   if (range.preset === "7d") return "7d";
-  if (range.preset === "30d") return "30d";
+  if (range.preset === "30d" || range.preset === "all") return "30d";
   const days = countInclusiveDays(range.startDate, range.endDate);
   if (days <= 1) return "today";
   if (days <= 10) return "7d";
@@ -101,6 +111,9 @@ export function mapDateRangeToOverviewPeriod(range: VtDateRangeValue): OverviewP
 }
 
 export function formatDateRangeTriggerLabel(range: VtDateRangeValue): string {
+  if (range.preset === "all") {
+    return "Todo o período";
+  }
   if (range.preset === "today") {
     return `Hoje · ${formatIsoDatePtBr(range.endDate, true)}`;
   }
@@ -117,6 +130,9 @@ export function formatDateRangeTriggerLabel(range: VtDateRangeValue): string {
 }
 
 export function formatDateRangeComparisonLabel(range: VtDateRangeValue): string {
+  if (range.preset === "all") {
+    return "Todo o período disponível";
+  }
   if (range.preset === "today") {
     return "Comparado às 24 horas anteriores";
   }
@@ -139,6 +155,11 @@ export interface VtDateRangePickerProps {
   ariaLabel?: string;
   className?: string;
   referenceDate?: Date;
+  /** Exibe o atalho rápido "Todo o período" (desativado por padrão em `/inbox`). */
+  allowAllPeriod?: boolean;
+  /** Altura visual padronizada do gatilho (`md` = `h-10`, `sm` = `h-9`). */
+  size?: "sm" | "md";
+  align?: "start" | "center" | "end";
 }
 
 export function VtDateRangePicker({
@@ -147,6 +168,9 @@ export function VtDateRangePicker({
   ariaLabel = "Selecionar período",
   className,
   referenceDate,
+  allowAllPeriod = false,
+  size = "md",
+  align = "end",
 }: VtDateRangePickerProps) {
   const [open, setOpen] = useState(false);
   const [draftStart, setDraftStart] = useState(value.startDate);
@@ -155,10 +179,16 @@ export function VtDateRangePicker({
 
   useEffect(() => {
     if (!open) return;
-    setDraftStart(value.startDate);
-    setDraftEnd(value.endDate);
+    if (value.startDate && value.endDate) {
+      setDraftStart(value.startDate);
+      setDraftEnd(value.endDate);
+    } else {
+      const fallback = createPresetDateRange("30d", referenceDate);
+      setDraftStart(fallback.startDate);
+      setDraftEnd(fallback.endDate);
+    }
     setValidationError(null);
-  }, [open, value.startDate, value.endDate]);
+  }, [open, value.startDate, value.endDate, referenceDate]);
 
   const handleSelectPreset = (preset: Exclude<DateRangePreset, "custom">) => {
     const next = createPresetDateRange(preset, referenceDate);
@@ -190,6 +220,9 @@ export function VtDateRangePicker({
   };
 
   const triggerLabel = formatDateRangeTriggerLabel(value);
+  const presetOptions = allowAllPeriod
+    ? [...PRESET_OPTIONS, ALL_PERIOD_OPTION]
+    : PRESET_OPTIONS;
 
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
@@ -199,7 +232,8 @@ export function VtDateRangePicker({
           data-testid="date-range-picker-trigger"
           aria-label={`${ariaLabel}: ${triggerLabel}`}
           className={cn(
-            "inline-flex h-10 items-center gap-2 rounded-control border border-vt-border-control bg-vt-surface px-3 text-xs font-medium text-vt-graphite shadow-vt-xs transition-colors hover:bg-vt-surface-hover active:scale-[0.985] sm:text-[13px]",
+            "inline-flex shrink-0 items-center gap-2 rounded-control border border-vt-border-control bg-vt-surface px-3 text-xs font-medium text-vt-graphite shadow-vt-xs transition-colors hover:bg-vt-surface-hover active:scale-[0.985] sm:text-[13px]",
+            size === "sm" ? "h-9" : "h-10",
             className,
           )}
         >
@@ -212,7 +246,7 @@ export function VtDateRangePicker({
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
           side="bottom"
-          align="end"
+          align={align}
           sideOffset={8}
           collisionPadding={12}
           aria-label="Seletor de intervalo de datas"
@@ -226,7 +260,7 @@ export function VtDateRangePicker({
                 Atalhos rápidos
               </p>
               <div className="grid grid-cols-2 gap-1.5">
-                {PRESET_OPTIONS.map((opt) => {
+                {presetOptions.map((opt) => {
                   const active = value.preset === opt.id;
                   return (
                     <button
@@ -237,6 +271,7 @@ export function VtDateRangePicker({
                       onClick={() => handleSelectPreset(opt.id)}
                       className={cn(
                         "flex items-center justify-between gap-1.5 rounded-[10px] border px-2.5 py-2 text-left text-xs font-semibold transition-colors",
+                        opt.id === "all" && "col-span-2",
                         active
                           ? "border-vt-orange-deep bg-vt-orange-mist text-vt-orange-deep"
                           : "border-vt-border-subtle bg-vt-surface-subtle text-vt-graphite hover:bg-vt-surface-hover",

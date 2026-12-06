@@ -128,10 +128,9 @@ export function TeamPage() {
   }
 
   return (
-    <div className="space-y-6" data-testid="team-page">
+    <div className="space-y-5" data-testid="team-page">
       <MobileDesktopHintBanner message="A matriz RBAC, alçadas financeiras e gestão de equipe oferecem melhor leitura em tela ≥ 1024 px." />
       <PageHeader
-        className="mb-0"
         title="Equipe e permissões"
         description="Colaboradores, departamentos dinâmicos, equipes, matriz RBAC, SoD e alçadas financeiras."
         actions={
@@ -149,7 +148,7 @@ export function TeamPage() {
       {/* 4 KPI cards 100% opacos (.vt-num) */}
       <section
         aria-label="Indicadores de equipe e governança"
-        className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 xl:grid-cols-4"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
         <TeamKpiCard
           testId="team-kpi-active-members"
@@ -286,19 +285,20 @@ function TeamKpiCard({
   detail: string;
 }) {
   return (
-    <OpaqueSurface data-testid={testId} className="flex flex-col justify-between gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-vt-muted-text">{label}</span>
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-vt-surface-subtle text-vt-graphite">
+    <OpaqueSurface
+      data-testid={testId}
+      className="flex flex-col px-4 py-3.5 sm:px-5 sm:py-4"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-xs font-semibold leading-snug text-vt-muted-text">{label}</span>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-vt-surface-subtle text-vt-graphite">
           <Icon aria-hidden className="size-4" />
         </span>
       </div>
-      <div>
-        <p className="vt-num text-[28px] font-semibold leading-none tracking-metric text-vt-graphite">
-          {value}
-        </p>
-        <p className="mt-1.5 text-xs text-vt-muted-text">{detail}</p>
-      </div>
+      <p className="vt-num mt-2 text-[28px] font-semibold leading-none tracking-metric text-vt-graphite">
+        {value}
+      </p>
+      <p className="mt-1 text-xs text-vt-muted-text">{detail}</p>
     </OpaqueSurface>
   );
 }

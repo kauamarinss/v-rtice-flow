@@ -179,7 +179,7 @@ export function SuperAdminPage() {
     (overview?.open_reconciliations_global ?? 0) + (overview?.open_support_tickets ?? 0);
 
   return (
-    <div data-testid="super-admin-page" className="space-y-6">
+    <div data-testid="super-admin-page" className="space-y-5">
       <MobileDesktopHintBanner message="O Painel Executivo multi-tenant possui tabelas densas recomendadas para visualização em desktop (≥ 1024 px)." />
       <PageHeader
         title="Painel Executivo Vértice"
@@ -212,16 +212,16 @@ export function SuperAdminPage() {
       <div className="grid grid-cols-12 gap-4">
         <OpaqueSurface
           data-testid="admin-kpi-orgs"
-          className="col-span-12 flex flex-col justify-between gap-2 md:col-span-6 xl:col-span-3"
+          className="col-span-12 flex flex-col px-4 py-3.5 sm:px-5 sm:py-4 md:col-span-6 xl:col-span-3"
         >
-          <span className="flex items-center gap-2 text-sm font-medium text-vt-muted-text">
-            <Building2 aria-hidden className="size-4 text-vt-graphite" />
+          <span className="flex items-start gap-2 text-xs font-semibold leading-snug text-vt-muted-text">
+            <Building2 aria-hidden className="size-4 shrink-0 text-vt-graphite" />
             Empresas cadastradas
           </span>
-          <p className="vt-num text-[28px] font-bold leading-tight text-vt-graphite">
+          <p className="vt-num mt-2 text-[28px] font-bold leading-none text-vt-graphite">
             {loadingOverview || !overview ? "—" : nf.format(overview.total_organizations)}
           </p>
-          <p className="vt-num text-xs text-vt-muted-text">
+          <p className="vt-num mt-1 text-xs text-vt-muted-text">
             {overview
               ? `${overview.active_organizations} ativas · ${overview.trial_organizations} trial · ${overview.suspended_organizations} suspensas`
               : "Carregando organizações…"}
@@ -230,50 +230,50 @@ export function SuperAdminPage() {
 
         <OpaqueSurface
           data-testid="admin-kpi-runs"
-          className="col-span-12 flex flex-col justify-between gap-2 md:col-span-6 xl:col-span-3"
+          className="col-span-12 flex flex-col px-4 py-3.5 sm:px-5 sm:py-4 md:col-span-6 xl:col-span-3"
         >
-          <span className="flex items-center gap-2 text-sm font-medium text-vt-muted-text">
-            <Activity aria-hidden className="size-4 text-vt-graphite" />
+          <span className="flex items-start gap-2 text-xs font-semibold leading-snug text-vt-muted-text">
+            <Activity aria-hidden className="size-4 shrink-0 text-vt-graphite" />
             Execuções agregadas (30d)
           </span>
-          <p className="vt-num text-[28px] font-bold leading-tight text-vt-graphite">
+          <p className="vt-num mt-2 text-[28px] font-bold leading-none text-vt-graphite">
             {loadingOverview || !overview ? "—" : nf.format(overview.total_runs_30d)}
           </p>
-          <p className="text-xs text-vt-muted-text">
+          <p className="mt-1 text-xs text-vt-muted-text">
             Volume consolidado entre todos os tenants
           </p>
         </OpaqueSurface>
 
         <OpaqueSurface
           data-testid="admin-kpi-ai-spend"
-          className="col-span-12 flex flex-col justify-between gap-2 md:col-span-6 xl:col-span-3"
+          className="col-span-12 flex flex-col px-4 py-3.5 sm:px-5 sm:py-4 md:col-span-6 xl:col-span-3"
         >
-          <span className="flex items-center gap-2 text-sm font-medium text-vt-muted-text">
-            <Bot aria-hidden className="size-4 text-vt-graphite" />
+          <span className="flex items-start gap-2 text-xs font-semibold leading-snug text-vt-muted-text">
+            <Bot aria-hidden className="size-4 shrink-0 text-vt-graphite" />
             Consumo IA global estimado
           </span>
-          <p className="vt-num text-[28px] font-bold leading-tight text-vt-graphite">
+          <p className="vt-num mt-2 text-[28px] font-bold leading-none text-vt-graphite">
             {loadingOverview || !overview
               ? "—"
               : formatCentsBRL(overview.total_ai_spend_cents)}
           </p>
-          <p className="text-xs text-vt-muted-text">
+          <p className="mt-1 text-xs text-vt-muted-text">
             Soma exata em centavos inteiros (ciclo 30d)
           </p>
         </OpaqueSurface>
 
         <OpaqueSurface
           data-testid="admin-kpi-incidents"
-          className="col-span-12 flex flex-col justify-between gap-2 md:col-span-6 xl:col-span-3"
+          className="col-span-12 flex flex-col px-4 py-3.5 sm:px-5 sm:py-4 md:col-span-6 xl:col-span-3"
         >
-          <span className="flex items-center gap-2 text-sm font-medium text-vt-muted-text">
-            <Scale aria-hidden className="size-4 text-vt-reconciliation" />
+          <span className="flex items-start gap-2 text-xs font-semibold leading-snug text-vt-muted-text">
+            <Scale aria-hidden className="size-4 shrink-0 text-vt-reconciliation" />
             Reconciliações & incidentes
           </span>
-          <p className="vt-num text-[28px] font-bold leading-tight text-vt-graphite">
+          <p className="vt-num mt-2 text-[28px] font-bold leading-none text-vt-graphite">
             {loadingOverview || !overview ? "—" : nf.format(openIncidentsTotal)}
           </p>
-          <p className="vt-num text-xs text-vt-muted-text">
+          <p className="vt-num mt-1 text-xs text-vt-muted-text">
             {overview
               ? `${overview.open_reconciliations_global} reconciliação(ões) · ${overview.open_support_tickets} chamado(s) aberto(s)`
               : "Carregando incidentes…"}

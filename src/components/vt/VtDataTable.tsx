@@ -50,6 +50,17 @@ function getAlignClass(align: "left" | "right" | "center" = "left"): string {
   return "text-left";
 }
 
+function resolveOpaqueHeaderBgClass(theadClassName?: string): string {
+  if (!theadClassName) return "bg-vt-surface";
+  let matched: string | null = null;
+  for (const token of theadClassName.trim().split(/\s+/)) {
+    if (/^bg-[a-zA-Z0-9_-]+$/.test(token)) {
+      matched = token;
+    }
+  }
+  return matched ?? "bg-vt-surface";
+}
+
 /**
  * Tabela operacional 100% opaca (#FFFFFF) do Kit Móvel Vértice:
  * - Em `< 768 px`: renderiza automaticamente em cartões verticais limpos (zero rolagem horizontal).
@@ -142,6 +153,8 @@ export function VtDataTable<T>({
     );
   }
 
+  const stickyHeaderBgClass = resolveOpaqueHeaderBgClass(theadClassName);
+
   return (
     <div
       data-testid={testId ? `${testId}-table` : "vt-datatable-table"}
@@ -151,7 +164,7 @@ export function VtDataTable<T>({
         aria-label={ariaLabel}
         className={cn("w-full text-sm", tableMinWidthClass, tableClassName)}
       >
-        <thead className={cn("text-left text-xs text-vt-muted-text", theadClassName)}>
+        <thead className={cn("bg-vt-surface text-left text-xs text-vt-muted-text", theadClassName)}>
           <tr className="h-10 border-b border-vt-border-subtle">
             {columns.map((col) => (
               <th
@@ -161,7 +174,10 @@ export function VtDataTable<T>({
                   getAlignClass(col.align),
                   getPriorityVisibilityClass(col.priority),
                   col.stickyAction &&
-                    "sticky right-0 z-10 bg-vt-surface-subtle shadow-[-6px_0_12px_-10px_rgba(34,35,33,0.18)] xl:static xl:shadow-none",
+                    cn(
+                      "sticky right-0 z-10 shadow-[-6px_0_12px_-10px_rgba(34,35,33,0.18)] lg:static lg:shadow-none",
+                      stickyHeaderBgClass,
+                    ),
                   col.headerClassName,
                 )}
               >
@@ -182,7 +198,7 @@ export function VtDataTable<T>({
                 data-testid={rowTestId}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 className={cn(
-                  "bg-vt-surface transition-colors hover:bg-vt-surface-subtle/65",
+                  "group bg-vt-surface transition-colors hover:bg-vt-surface-subtle",
                   onRowClick && "cursor-pointer",
                   rowClass,
                 )}
@@ -194,7 +210,7 @@ export function VtDataTable<T>({
                       getAlignClass(col.align),
                       getPriorityVisibilityClass(col.priority),
                       col.stickyAction &&
-                        "sticky right-0 z-10 bg-vt-surface shadow-[-6px_0_12px_-10px_rgba(34,35,33,0.16)] xl:static xl:shadow-none",
+                        "sticky right-0 z-10 bg-vt-surface transition-colors group-hover:bg-vt-surface-subtle shadow-[-6px_0_12px_-10px_rgba(34,35,33,0.16)] lg:static lg:bg-transparent lg:shadow-none lg:group-hover:bg-transparent",
                       col.cellClassName,
                     )}
                   >
