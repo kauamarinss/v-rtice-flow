@@ -7,22 +7,22 @@ import {
   ArrowUpRight,
   Bot,
   Building2,
-  Check,
   CheckCircle2,
   Clock,
-  CreditCard,
-  FlaskConical,
-  Receipt,
-  Sparkles,
+  Cpu,
+  FileCheck2,
+  ShieldCheck,
   Users,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
-import { PlanComparisonModal } from "@/components/vt/billing/PlanComparisonModal";
+import { CapacityRevisionModal } from "@/components/vt/billing/CapacityRevisionModal";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
+import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
 import { useOptionalSession } from "@/components/vt/session";
+import { VtCardsSkeleton, VtTableSkeleton } from "@/components/vt/Skeletons";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import {
   computeUsagePercentInt,
@@ -31,33 +31,35 @@ import {
   type BudgetThresholdTone,
 } from "@/lib/ai";
 import {
-  PLAN_TIER_ORDER,
-  PLAN_TIER_SPECS,
-  computeSimulatedRoiBreakdown,
-} from "@/lib/billing";
-import {
   formatCentsBRL,
-  formatTenths,
+  formatDateTime,
   largestRemainderPercentages,
 } from "@/lib/format";
-import { ORGANIZATION_PLAN_LABELS } from "@/lib/tenant";
+import {
+  AI_BILLING_MODE_LABELS,
+  ENABLED_MODULE_LABELS,
+} from "@/lib/tenant";
 import { cn } from "@/lib/utils";
-import { getApiClient, isMockMode } from "@/services/apiClient";
-import type { OrganizationPlan } from "@/types/verticeApi";
+import { getApiClient } from "@/services/apiClient";
+import type {
+  CapacityRevisionRequestStatus,
+  OrganizationEntitlements,
+} from "@/types/verticeApi";
 
 export const Route = createFileRoute("/billing")({
   head: () => ({
     meta: [
-      { title: "Consumo e plano — Vértice" },
+      { title: "Uso e cotas — Vértice" },
       {
         name: "description",
         content:
-          "Acompanhamento de consumo de execuções, orçamento de IA por departamento e colaborador, ROI simulado e planos corporativos.",
+          "Telemetria de consumo operacional, cotas contratadas, controle técnico de IA (BYOK) e solicitações de ampliação de capacidade.",
       },
-      { property: "og:title", content: "Consumo e plano — Vértice" },
+      { property: "og:title", content: "Uso e cotas — Vértice" },
       {
         property: "og:description",
-        content: "Cotas operacionais, custos estimados de IA em centavos inteiros e comparação de planos.",
+        content:
+          "Acompanhamento de execuções, agentes ativos, fluxos ativos, consumo técnico de IA e módulos habilitados.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -78,6 +80,27 @@ const TONE_BADGE_CLASS: Record<BudgetThresholdTone, string> = {
   ok: "bg-vt-surface-hover text-vt-graphite",
   warning: "bg-vt-warning-bg text-vt-warning",
   danger: "bg-vt-danger-bg text-vt-danger",
+};
+
+const REVISION_STATUS_META: Record<
+  CapacityRevisionRequestStatus,
+  { label: string; badgeClass: string; icon: LucideIcon }
+> = {
+  requested: {
+    label: "Solicitado",
+    badgeClass: "bg-vt-info-bg text-vt-info",
+    icon: Clock,
+  },
+  in_review: {
+    label: "Em análise",
+    badgeClass: "bg-vt-warning-bg text-vt-warning",
+    icon: Clock,
+  },
+  applied: {
+    label: "Aplicado",
+    badgeClass: "bg-vt-success-bg text-vt-success",
+    icon: CheckCircle2,
+  },
 };
 
 function QuotaProgressCard({
@@ -116,7 +139,7 @@ function QuotaProgressCard({
         </span>
         <span
           className={cn(
-            "vt-num inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-[11px] font-semibold",
+            "vt-num inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-xs font-semibold",
             TONE_BADGE_CLASS[tone],
           )}
         >
@@ -128,7 +151,7 @@ function QuotaProgressCard({
       <div>
         <p className="vt-num text-[26px] font-bold leading-tight text-vt-graphite">{usedLabel}</p>
         <p className="vt-num mt-0.5 text-xs text-vt-muted-text">de {limitLabel}</p>
-        {subLabel && <p className="vt-num mt-1 text-[11px] text-vt-muted-text">{subLabel}</p>}
+        {subLabel && <p className="vt-num mt-1 text-xs text-vt-muted-text">{subLabel}</p>}
       </div>
 
       <div className="space-y-1.5">
@@ -149,15 +172,15 @@ function QuotaProgressCard({
           />
         </div>
         {tone === "danger" ? (
-          <p className="text-[11px] font-semibold text-vt-danger">
-            Cota atingida ou excedida — avalie ampliar o plano.
+          <p className="text-xs font-semibold text-vt-danger">
+            Limite atingido — solicite ampliação de capacidade.
           </p>
         ) : tone === "warning" ? (
-          <p className="text-[11px] font-semibold text-vt-warning">
+          <p className="text-xs font-semibold text-vt-warning">
             Consumo acima de 80% da cota do ciclo atual.
           </p>
         ) : (
-          <p className="text-[11px] text-vt-muted-text">Dentro da faixa saudável do plano.</p>
+          <p className="text-xs text-vt-muted-text">Dentro da faixa saudável contratada.</p>
         )}
       </div>
     </OpaqueSurface>
@@ -169,8 +192,7 @@ export function BillingPage() {
   const perms = usePermissions();
   const canViewBilling = perms.can("billing.view");
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
-  const [planModalOpen, setPlanModalOpen] = useState(false);
-  const [planModalTarget, setPlanModalTarget] = useState<OrganizationPlan | null>(null);
+  const [revisionModalOpen, setRevisionModalOpen] = useState(false);
 
   const { data: usage, isLoading } = useQuery({
     queryKey: ["billing-usage", activeOrgId],
@@ -179,32 +201,32 @@ export function BillingPage() {
     placeholderData: (prev) => prev,
   });
 
-  const openPlanModal = (target: OrganizationPlan | null = null) => {
-    setPlanModalTarget(target);
-    setPlanModalOpen(true);
-  };
-
   const deptPercentages = useMemo(() => {
     if (!usage) return [];
     return largestRemainderPercentages(usage.by_department.map((d) => d.runs));
   }, [usage]);
 
-  const roi = useMemo(() => {
+  const effectiveEntitlements: OrganizationEntitlements | null = useMemo(() => {
     if (!usage) return null;
-    const totalApprovalsDecided = usage.by_user.reduce((acc, u) => acc + u.approvals_decided, 0);
-    return computeSimulatedRoiBreakdown(
-      usage.runs_used,
-      totalApprovalsDecided,
-      usage.ai_spend_cents,
-    );
+    if (usage.entitlements) return usage.entitlements;
+    return {
+      contract_label: "Operação Personalizada",
+      monthly_run_limit: usage.runs_limit,
+      max_active_agents: usage.agents_limit ?? 10,
+      max_active_flows: usage.workflows_limit,
+      ai_billing_mode: "byok",
+      monthly_ai_budget_cents: usage.ai_budget_cents,
+      enabled_modules: ["core_governance"],
+      updated_at: new Date().toISOString(),
+    };
   }, [usage]);
 
-  const activePlanLabel = usage ? ORGANIZATION_PLAN_LABELS[usage.plan] : "—";
+  const capacityRequests = usage?.capacity_revision_requests ?? [];
 
   if (!canViewBilling) {
     return (
       <AccessDeniedView
-        areaLabel="Consumo e plano"
+        areaLabel="Uso e cotas"
         requiredPermissions={["billing.view"]}
       />
     );
@@ -213,50 +235,96 @@ export function BillingPage() {
   return (
     <div data-testid="billing-page" className="space-y-6">
       <PageHeader
-        title="Consumo e plano"
+        title="Uso e cotas"
         description={
           usage
-            ? `Ciclo demonstrativo ${usage.billing_cycle_label} · limites, custos de IA e assinatura da organização.`
-            : "Acompanhamento de consumo de execuções, custos estimados de IA e limites do plano."
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {usage && (
-              <span
-                data-testid="billing-active-plan-badge"
-                className="inline-flex items-center gap-1.5 rounded-pill bg-vt-orange-mist px-3 py-1 text-xs font-bold text-vt-orange-deep"
-              >
-                <Sparkles aria-hidden className="size-3.5" />
-                Plano {activePlanLabel}
-              </span>
-            )}
-            {isMockMode && (
-              <span
-                data-testid="billing-prototype-badge"
-                className="inline-flex items-center gap-1.5 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-3 py-1 text-xs font-semibold text-vt-warning"
-              >
-                <FlaskConical aria-hidden className="size-3.5" />
-                Modo Protótipo (Mocks Locais)
-              </span>
-            )}
-            <VtButton
-              variant="primary"
-              data-testid="open-plan-modal-cta"
-              onClick={() => openPlanModal(null)}
-              disabled={!usage}
-            >
-              <CreditCard aria-hidden className="size-4" />
-              Simular troca de plano
-            </VtButton>
-          </div>
+            ? `Ciclo ${usage.billing_cycle_label} · Telemetria de consumo operacional, módulos habilitados e controle técnico de IA.`
+            : "Acompanhamento de consumo operacional, cotas contratadas e controle técnico de IA."
         }
       />
 
-      {isLoading || !usage || !roi ? (
-        <p className="text-sm text-vt-muted-text">Carregando consumo e assinatura…</p>
+      {isLoading || !usage || !effectiveEntitlements ? (
+        <div className="space-y-6">
+          <VtCardsSkeleton count={4} columnsClassName="grid-cols-1 md:grid-cols-2 xl:grid-cols-4" />
+          <VtTableSkeleton rows={4} columns={4} />
+        </div>
       ) : (
         <>
-          {/* 4 Cards Opacos com Barras de Progresso */}
+          {/* Bloco 1 — Resumo do Contrato Ativo (Somente Leitura) + Único CTA Primário */}
+          <OpaqueSurface
+            data-testid="billing-contract-summary"
+            className="space-y-4"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    data-testid="billing-contract-label"
+                    className="inline-flex items-center gap-1.5 rounded-pill bg-vt-orange-mist px-3 py-1 text-xs font-bold text-vt-orange-deep"
+                  >
+                    <ShieldCheck aria-hidden className="size-3.5" />
+                    {effectiveEntitlements.contract_label}
+                  </span>
+                  {effectiveEntitlements.external_contract_ref && (
+                    <span
+                      data-testid="billing-contract-ref"
+                      className="rounded-pill border border-vt-border-subtle bg-vt-surface-subtle px-2.5 py-1 font-mono text-xs font-medium text-vt-muted-text"
+                    >
+                      Ref. {effectiveEntitlements.external_contract_ref}
+                    </span>
+                  )}
+                  <span
+                    data-testid="billing-unlimited-users-badge"
+                    className="inline-flex items-center gap-1.5 rounded-pill bg-vt-success-bg px-3 py-1 text-xs font-semibold text-vt-success"
+                  >
+                    <Users aria-hidden className="size-3.5" />
+                    Usuários ilimitados · Sem licença por assento
+                  </span>
+                </div>
+
+                <p className="text-sm text-vt-muted-text">
+                  As condições comerciais são gerenciadas externamente pelo seu executivo de contas.
+                  Aqui você acompanha os limites técnicos habilitados para{" "}
+                  <strong className="font-semibold text-vt-graphite">
+                    {session?.activeOrganization?.name ?? "sua organização"}
+                  </strong>{" "}
+                  ({nf.format(usage.active_members)} colaboradores ativos no momento).
+                </p>
+              </div>
+
+              <VtButton
+                variant="primary"
+                data-testid="open-capacity-revision-cta"
+                onClick={() => setRevisionModalOpen(true)}
+              >
+                Solicitar ampliação de capacidade
+                <ArrowUpRight aria-hidden className="size-4" />
+              </VtButton>
+            </div>
+
+            <div className="border-t border-vt-border-subtle pt-4">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
+                Módulos habilitados no ambiente ({effectiveEntitlements.enabled_modules.length})
+              </p>
+              <div
+                data-testid="billing-enabled-modules"
+                className="flex flex-wrap items-center gap-2"
+              >
+                {effectiveEntitlements.enabled_modules.map((mod) => (
+                  <span
+                    key={mod}
+                    data-testid={`billing-module-badge-${mod}`}
+                    className="inline-flex items-center gap-1.5 rounded-pill border border-vt-border-subtle bg-vt-surface-subtle px-3 py-1 text-xs font-medium text-vt-graphite"
+                  >
+                    <CheckCircle2 aria-hidden className="size-3.5 text-vt-success" />
+                    {ENABLED_MODULE_LABELS[mod]}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </OpaqueSurface>
+
+          {/* Bloco 2 — Medidores de Capacidade no Ciclo (4 KPIs .vt-num) */}
           <div className="grid grid-cols-12 gap-4">
             <QuotaProgressCard
               testId="billing-card-runs"
@@ -269,43 +337,43 @@ export function BillingPage() {
               limit={usage.runs_limit}
             />
             <QuotaProgressCard
-              testId="billing-card-ai-budget"
-              title="Orçamento de IA estimado"
+              testId="billing-card-agents"
+              title="Agentes de IA ativos"
               icon={Bot}
-              usedLabel={formatCentsBRL(usage.ai_spend_cents)}
-              limitLabel={formatCentsBRL(usage.ai_budget_cents)}
-              subLabel={`${formatTokensCompact(usage.ai_tokens_used)} tokens estimados`}
-              used={usage.ai_spend_cents}
-              limit={usage.ai_budget_cents}
-            />
-            <QuotaProgressCard
-              testId="billing-card-members"
-              title="Colaboradores ativos"
-              icon={Users}
-              usedLabel={nf.format(usage.active_members)}
-              limitLabel={`${nf.format(usage.members_limit)} assentos`}
-              subLabel="Usuários com acesso ativo"
-              used={usage.active_members}
-              limit={usage.members_limit}
+              usedLabel={nf.format(usage.active_agents ?? 0)}
+              limitLabel={`${nf.format(usage.agents_limit ?? effectiveEntitlements.max_active_agents)} agentes`}
+              subLabel="Especialistas e coordenadores"
+              used={usage.active_agents ?? 0}
+              limit={usage.agents_limit ?? effectiveEntitlements.max_active_agents}
             />
             <QuotaProgressCard
               testId="billing-card-workflows"
-              title="Automações ativas"
+              title="Fluxos ativos"
               icon={Workflow}
               usedLabel={nf.format(usage.active_workflows)}
-              limitLabel={`${nf.format(usage.workflows_limit)} automações`}
-              subLabel="Em Modo sombra ou Publicadas"
+              limitLabel={`${nf.format(usage.workflows_limit)} fluxos`}
+              subLabel="Em Modo sombra ou Publicados"
               used={usage.active_workflows}
               limit={usage.workflows_limit}
             />
+            <QuotaProgressCard
+              testId="billing-card-ai-budget"
+              title="Orçamento técnico de IA"
+              icon={Cpu}
+              usedLabel={formatCentsBRL(usage.ai_spend_cents)}
+              limitLabel={formatCentsBRL(usage.ai_budget_cents)}
+              subLabel={`${formatTokensCompact(usage.ai_tokens_used)} tokens · ${AI_BILLING_MODE_LABELS[effectiveEntitlements.ai_billing_mode]}`}
+              used={usage.ai_spend_cents}
+              limit={usage.ai_budget_cents}
+            />
           </div>
 
-          {/* Consumo por Departamento + ROI Simulado */}
+          {/* Bloco 3 — Consumo por Departamento e por Colaborador */}
           <div className="grid grid-cols-12 gap-4">
             {/* Consumo por departamento */}
             <OpaqueSurface
               data-testid="billing-by-department"
-              className="col-span-12 space-y-4 xl:col-span-7"
+              className="col-span-12 space-y-4 xl:col-span-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -315,7 +383,7 @@ export function BillingPage() {
                   </h2>
                 </div>
                 <span className="vt-num text-xs text-vt-muted-text">
-                  Total IA: {formatCentsBRL(usage.ai_spend_cents)}
+                  IA técnica: {formatCentsBRL(usage.ai_spend_cents)}
                 </span>
               </div>
 
@@ -352,277 +420,165 @@ export function BillingPage() {
               </div>
             </OpaqueSurface>
 
-            {/* Resumo explicativo de ROI simulado (UI-HONESTY-01) */}
+            {/* Consumo e decisões por colaborador */}
             <OpaqueSurface
-              data-testid="billing-simulated-roi"
-              className="col-span-12 flex flex-col justify-between gap-4 xl:col-span-5"
+              variant="table"
+              data-testid="billing-by-user"
+              className="col-span-12 xl:col-span-7"
             >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Clock aria-hidden className="size-4 text-vt-orange-deep" />
-                    <h2 className="font-brand text-base font-bold text-vt-graphite">
-                      ROI operacional simulado
-                    </h2>
-                  </div>
-                  <span className="rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2 py-0.5 text-[10px] font-semibold text-vt-warning">
-                    Simulação
-                  </span>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-vt-border-subtle px-6 py-4">
+                <div>
+                  <h2 className="font-brand text-base font-bold text-vt-graphite">
+                    Consumo e decisões por colaborador
+                  </h2>
+                  <p className="mt-0.5 text-xs text-vt-muted-text">
+                    Execuções disparadas, decisões humanas registradas e consumo técnico de IA
+                    (BYOK) atribuído no ciclo.
+                  </p>
                 </div>
-
-                <p className="text-xs leading-relaxed text-vt-muted-text">
-                  Decomposição transparente que separa o{" "}
-                  <strong className="font-semibold text-vt-graphite">baseline manual</strong> do{" "}
-                  <strong className="font-semibold text-vt-graphite">
-                    tempo humano residual de governança
-                  </strong>{" "}
-                  (supervisão, aprovações e auditorias).
-                </p>
-
-                <dl className="space-y-2.5 pt-1 text-xs">
-                  <div className="flex items-center justify-between rounded-control border border-vt-border-subtle bg-vt-surface-subtle px-3 py-2">
-                    <dt className="text-vt-muted-text">Baseline manual (12 min/execução)</dt>
-                    <dd className="vt-num font-semibold text-vt-graphite">
-                      {formatTenths(roi.manualBaselineHoursTenths)} h
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between rounded-control border border-vt-border-subtle bg-vt-surface-subtle px-3 py-2">
-                    <dt className="text-vt-muted-text">
-                      Tempo humano residual (supervisão + aprovações)
-                    </dt>
-                    <dd className="vt-num font-semibold text-vt-warning">
-                      −{formatTenths(roi.residualHumanHoursTenths)} h
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between rounded-control border border-vt-border-subtle bg-vt-orange-mist/40 px-3 py-2.5">
-                    <dt className="font-semibold text-vt-graphite">
-                      Horas líquidas estimadas liberadas
-                    </dt>
-                    <dd className="vt-num text-sm font-bold text-vt-orange-deep">
-                      {formatTenths(roi.netHoursTenths)} h
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between px-1 pt-1">
-                    <dt className="text-vt-muted-text">
-                      Valor simulado ({formatCentsBRL(roi.assumedHourlyRateCents)}/h) menos IA
-                    </dt>
-                    <dd className="vt-num font-bold text-vt-success">
-                      {formatCentsBRL(roi.simulatedNetBalanceCents)}
-                    </dd>
-                  </div>
-                </dl>
+                <span className="vt-num rounded-pill bg-vt-surface-hover px-2.5 py-0.5 text-xs font-semibold text-vt-graphite">
+                  {usage.by_user.length} colaboradores
+                </span>
               </div>
 
-              <p className="rounded-control border border-dashed border-vt-border bg-vt-surface-subtle px-3 py-2 text-[11px] leading-relaxed text-vt-muted-text">
-                Premissas demonstrativas locais ({formatCentsBRL(roi.assumedHourlyRateCents)}/h
-                técnica, 12 min/execução e reserva de governança). Não constitui economia contábil
-                homologada pelo servidor.
-              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] text-sm">
+                  <thead className="text-left text-xs text-vt-muted-text">
+                    <tr className="h-10 border-b border-vt-border-subtle">
+                      <th className="px-6 font-medium">Colaborador</th>
+                      <th className="text-right font-medium">Execuções disparadas</th>
+                      <th className="text-right font-medium">Decisões humanas</th>
+                      <th className="px-6 text-right font-medium">Consumo técnico IA</th>
+                    </tr>
+                  </thead>
+                  <tbody className="vt-num">
+                    {usage.by_user.map((row) => (
+                      <tr
+                        key={row.member_name}
+                        className="h-12 border-t border-vt-border-subtle bg-vt-surface hover:bg-vt-surface-subtle/60"
+                      >
+                        <td className="px-6 font-semibold text-vt-graphite">{row.member_name}</td>
+                        <td className="text-right text-vt-graphite">
+                          {nf.format(row.runs_triggered)}
+                        </td>
+                        <td className="text-right text-vt-graphite">
+                          {nf.format(row.approvals_decided)}
+                        </td>
+                        <td className="px-6 text-right font-semibold text-vt-graphite">
+                          {formatCentsBRL(row.ai_spend_cents)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </OpaqueSurface>
           </div>
 
-          {/* Consumo e decisões por colaborador */}
-          <OpaqueSurface variant="table" data-testid="billing-by-user">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-vt-border-subtle px-6 py-4">
-              <div>
-                <h2 className="font-brand text-base font-bold text-vt-graphite">
-                  Consumo e decisões por colaborador
-                </h2>
-                <p className="mt-0.5 text-xs text-vt-muted-text">
-                  Distribuição demonstrativa de execuções disparadas, aprovações decididas e custo
-                  de IA atribuído em centavos inteiros.
-                </p>
-              </div>
-              <span className="vt-num rounded-pill bg-vt-surface-hover px-2.5 py-0.5 text-xs font-semibold text-vt-graphite">
-                {usage.by_user.length} colaboradores
-              </span>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
-                <thead className="text-left text-xs text-vt-muted-text">
-                  <tr className="h-10 border-b border-vt-border-subtle">
-                    <th className="px-6 font-medium">Colaborador</th>
-                    <th className="text-right font-medium">Execuções acionadas</th>
-                    <th className="text-right font-medium">Aprovações decididas</th>
-                    <th className="px-6 text-right font-medium">Custo IA estimado</th>
-                  </tr>
-                </thead>
-                <tbody className="vt-num">
-                  {usage.by_user.map((row) => (
-                    <tr
-                      key={row.member_name}
-                      className="h-12 border-t border-vt-border-subtle bg-vt-surface hover:bg-vt-surface-subtle/60"
-                    >
-                      <td className="px-6 font-semibold text-vt-graphite">{row.member_name}</td>
-                      <td className="text-right text-vt-graphite">
-                        {nf.format(row.runs_triggered)}
-                      </td>
-                      <td className="text-right text-vt-graphite">
-                        {nf.format(row.approvals_decided)}
-                      </td>
-                      <td className="px-6 text-right font-semibold text-vt-graphite">
-                        {formatCentsBRL(row.ai_spend_cents)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </OpaqueSurface>
-
-          {/* Planos e assinatura */}
-          <section data-testid="billing-plans-section" className="space-y-4">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <h2 className="font-brand text-lg font-bold text-vt-graphite">
-                  Planos e assinatura
-                </h2>
-                <p className="text-xs text-vt-muted-text">
-                  Compare Starter, Growth e Enterprise e simule a troca de plano sem cobrança real.
-                </p>
-              </div>
-              <span className="text-xs text-vt-muted-text">
-                Valores referenciais · Simulação visual de interface
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-              {PLAN_TIER_ORDER.map((planKey) => {
-                const spec = PLAN_TIER_SPECS[planKey];
-                const isActive = usage.plan === planKey;
-                return (
-                  <OpaqueSurface
-                    key={planKey}
-                    data-testid={`plan-card-${planKey}`}
-                    className={cn(
-                      "flex flex-col justify-between gap-4",
-                      isActive && "border-vt-orange-deep ring-1 ring-vt-orange-deep/20",
-                    )}
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-brand text-lg font-bold text-vt-graphite">
-                          {spec.name}
-                        </h3>
-                        {isActive ? (
-                          <span className="inline-flex items-center gap-1 rounded-pill bg-vt-success-bg px-2.5 py-0.5 text-xs font-semibold text-vt-success">
-                            <CheckCircle2 aria-hidden className="size-3.5" />
-                            Plano ativo
-                          </span>
-                        ) : spec.recommended ? (
-                          <span className="rounded-pill bg-vt-orange-mist px-2.5 py-0.5 text-xs font-semibold text-vt-orange-deep">
-                            Popular
-                          </span>
-                        ) : null}
-                      </div>
-
-                      <p className="text-xs leading-relaxed text-vt-muted-text">{spec.tagline}</p>
-
-                      <p className="vt-num text-2xl font-bold text-vt-graphite">
-                        {formatCentsBRL(spec.monthlyPriceCents)}
-                        <span className="text-xs font-normal text-vt-muted-text"> /mês</span>
-                      </p>
-
-                      <ul className="space-y-2 border-t border-vt-border-subtle pt-3 text-xs text-vt-graphite">
-                        {spec.features.map((feat) => (
-                          <li key={feat} className="flex items-start gap-2">
-                            <Check
-                              aria-hidden
-                              className="mt-0.5 size-3.5 shrink-0 text-vt-orange-deep"
-                            />
-                            <span>{feat}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <VtButton
-                      variant="secondary"
-                      size="sm"
-                      data-testid={`select-plan-btn-${planKey}`}
-                      disabled={isActive}
-                      onClick={() => openPlanModal(planKey)}
-                      className="w-full"
-                    >
-                      {isActive ? (
-                        "Plano atual da organização"
-                      ) : (
-                        <>
-                          Simular troca para {spec.name}
-                          <ArrowUpRight aria-hidden className="size-3.5" />
-                        </>
-                      )}
-                    </VtButton>
-                  </OpaqueSurface>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Histórico demonstrativo de faturas */}
-          <OpaqueSurface variant="table" data-testid="billing-invoices-table">
+          {/* Bloco 4 — Histórico de Solicitações de Capacidade */}
+          <OpaqueSurface variant="table" data-testid="billing-capacity-requests">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-vt-border-subtle px-6 py-4">
               <div className="flex items-center gap-2">
-                <Receipt aria-hidden className="size-4 text-vt-muted-text" />
+                <FileCheck2 aria-hidden className="size-4 text-vt-muted-text" />
                 <div>
                   <h2 className="font-brand text-base font-bold text-vt-graphite">
-                    Histórico demonstrativo de faturas
+                    Histórico de solicitações de capacidade
                   </h2>
                   <p className="text-xs text-vt-muted-text">
-                    Registros ilustrativos para visualização do portal financeiro — nenhuma cobrança
-                    real é emitida no Modo Protótipo.
+                    Acompanhe pedidos de ampliação de execuções, agentes, fluxos ou módulos
+                    encaminhados ao atendimento comercial.
                   </p>
                 </div>
               </div>
+              <span className="vt-num rounded-pill bg-vt-surface-hover px-2.5 py-0.5 text-xs font-semibold text-vt-graphite">
+                {capacityRequests.length}{" "}
+                {capacityRequests.length === 1 ? "solicitação" : "solicitações"}
+              </span>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-sm">
-                <thead className="text-left text-xs text-vt-muted-text">
-                  <tr className="h-10 border-b border-vt-border-subtle">
-                    <th className="px-6 font-medium">Referência</th>
-                    <th className="font-medium">Competência</th>
-                    <th className="text-right font-medium">Valor demonstrativo</th>
-                    <th className="px-6 text-right font-medium">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="vt-num">
-                  {usage.invoices_demo.map((inv) => (
-                    <tr
-                      key={inv.id}
-                      className="h-12 border-t border-vt-border-subtle bg-vt-surface hover:bg-vt-surface-subtle/60"
+            {capacityRequests.length === 0 ? (
+              <EmptyState
+                icon={FileCheck2}
+                title="Nenhuma solicitação de ampliação registrada"
+                description="Quando sua operação precisar de mais execuções, agentes, fluxos ou módulos avançados, envie um pedido pelo botão acima."
+                action={
+                  <VtButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setRevisionModalOpen(true)}
+                  >
+                    Solicitar ampliação de capacidade
+                  </VtButton>
+                }
+              />
+            ) : (
+              <div className="divide-y divide-vt-border-subtle bg-vt-surface">
+                {capacityRequests.map((req) => {
+                  const statusMeta = REVISION_STATUS_META[req.status];
+                  const StatusIcon = statusMeta.icon;
+                  return (
+                    <div
+                      key={req.id}
+                      data-testid={`capacity-request-row-${req.id}`}
+                      className="flex flex-wrap items-start justify-between gap-4 px-6 py-4 hover:bg-vt-surface-subtle/50"
                     >
-                      <td className="px-6 font-mono text-xs text-vt-muted-text">{inv.id}</td>
-                      <td className="font-medium text-vt-graphite">{inv.month_label}</td>
-                      <td className="text-right font-semibold text-vt-graphite">
-                        {formatCentsBRL(inv.amount_cents)}
-                      </td>
-                      <td className="px-6 text-right">
-                        {inv.status === "paid" ? (
-                          <span className="inline-flex items-center gap-1 rounded-pill bg-vt-success-bg px-2.5 py-0.5 text-xs font-semibold text-vt-success">
-                            <CheckCircle2 aria-hidden className="size-3.5" />
-                            Pago (demo)
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-semibold text-vt-muted-text">
+                            {req.id}
                           </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-pill bg-vt-info-bg px-2.5 py-0.5 text-xs font-semibold text-vt-info">
-                            <Clock aria-hidden className="size-3.5" />
-                            Em aberto (demo)
+                          <span className="vt-num text-xs text-vt-muted-text">
+                            {formatDateTime(req.created_at)}
                           </span>
+                        </div>
+                        <p className="text-sm font-medium text-vt-graphite">{req.notes}</p>
+                        <div className="vt-num flex flex-wrap items-center gap-2 text-xs text-vt-muted-text">
+                          {req.requested_monthly_runs !== undefined && (
+                            <span className="rounded-md bg-vt-surface-subtle px-2 py-0.5 font-medium text-vt-graphite">
+                              Execuções: {nf.format(req.requested_monthly_runs)}/mês
+                            </span>
+                          )}
+                          {req.requested_max_agents !== undefined && (
+                            <span className="rounded-md bg-vt-surface-subtle px-2 py-0.5 font-medium text-vt-graphite">
+                              Agentes: {nf.format(req.requested_max_agents)}
+                            </span>
+                          )}
+                          {req.requested_max_flows !== undefined && (
+                            <span className="rounded-md bg-vt-surface-subtle px-2 py-0.5 font-medium text-vt-graphite">
+                              Fluxos: {nf.format(req.requested_max_flows)}
+                            </span>
+                          )}
+                          {req.requested_modules?.map((mod) => (
+                            <span
+                              key={mod}
+                              className="rounded-md bg-vt-orange-mist/60 px-2 py-0.5 font-medium text-vt-orange-deep"
+                            >
+                              + {ENABLED_MODULE_LABELS[mod]}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <span
+                        className={cn(
+                          "inline-flex shrink-0 items-center gap-1 rounded-pill px-2.5 py-0.5 text-xs font-semibold",
+                          statusMeta.badgeClass,
                         )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      >
+                        <StatusIcon aria-hidden className="size-3.5" />
+                        {statusMeta.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </OpaqueSurface>
 
-          <PlanComparisonModal
-            open={planModalOpen}
-            onOpenChange={setPlanModalOpen}
-            currentPlan={usage.plan}
-            initialTargetPlan={planModalTarget}
+          <CapacityRevisionModal
+            open={revisionModalOpen}
+            onOpenChange={setRevisionModalOpen}
+            entitlements={effectiveEntitlements}
           />
         </>
       )}

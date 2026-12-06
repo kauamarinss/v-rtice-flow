@@ -30,7 +30,7 @@ import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
-import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
+import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { VtResponsiveSplit } from "@/components/vt/VtResizableSplit";
 import { UnsavedChangesDialog } from "@/components/vt/UnsavedChangesDialog";
 import { Switch } from "@/components/ui/switch";
@@ -548,19 +548,20 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
             <label htmlFor="agent-stage-select" className="sr-only">
               Estágio do agente
             </label>
-            <select
+            <VtSelect
               id="agent-stage-select"
               data-testid="agent-stage-select"
               value={draftStatus}
               onChange={(ev) => setDraftStatus(ev.target.value as AgentStatus)}
-              className="h-10 rounded-control border border-vt-border-control bg-vt-surface px-3 text-xs font-semibold text-vt-graphite"
+              containerClassName="w-auto min-w-[144px]"
+              className="text-xs font-semibold"
             >
               {(["draft", "shadow", "active", "archived"] as const).map((st) => (
                 <option key={st} value={st}>
                   {AGENT_STATUS_LABELS[st]}
                 </option>
               ))}
-            </select>
+            </VtSelect>
 
             <VtButton
               variant="secondary"
@@ -743,18 +744,18 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
                   >
                     Escopo de compartilhamento interno
                   </label>
-                  <select
+                  <VtSelect
                     id="agent-share-scope"
                     value={draftSharedWith}
                     onChange={(ev) => setDraftSharedWith(ev.target.value as AgentShareScope)}
-                    className="mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+                    containerClassName="mt-1.5"
                   >
                     {AGENT_SHARE_SCOPE_ORDER.map((scope) => (
                       <option key={scope} value={scope}>
                         {AGENT_SHARE_SCOPE_LABELS[scope]}
                       </option>
                     ))}
-                  </select>
+                  </VtSelect>
                 </div>
               </div>
 
@@ -893,12 +894,12 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
                         size="md"
                       />
                     )}
-                    <select
+                    <VtSelect
                       id="agent-provider-select"
                       data-testid="agent-provider-select"
                       value={draftProviderId ?? "org_default"}
                       onChange={(ev) => handleSelectProvider(ev.target.value)}
-                      className="h-10 min-w-0 flex-1 rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+                      containerClassName="min-w-0 flex-1"
                     >
                       <option value="org_default">
                         Herdar padrão da organização
@@ -909,7 +910,7 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
                           {prov.display_name} ({prov.default_model_id})
                         </option>
                       ))}
-                    </select>
+                    </VtSelect>
                   </div>
                 </div>
 
@@ -921,19 +922,19 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
                     Modelo específico
                   </label>
                   {selectedProviderObj ? (
-                    <select
+                    <VtSelect
                       id="agent-model-select"
                       data-testid="agent-model-select"
                       value={draftModelId ?? selectedProviderObj.default_model_id}
                       onChange={(ev) => setDraftModelId(ev.target.value)}
-                      className="mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+                      containerClassName="mt-1.5"
                     >
                       {selectedProviderObj.available_models.map((m) => (
                         <option key={m.id} value={m.id}>
                           {m.label} · {formatTokensCompact(m.context_window_tokens)} ctx
                         </option>
                       ))}
-                    </select>
+                    </VtSelect>
                   ) : (
                     <div className="mt-1.5 flex h-10 items-center rounded-control border border-vt-border-subtle bg-vt-surface-subtle px-3 text-xs text-vt-muted-text">
                       Herdado:{" "}

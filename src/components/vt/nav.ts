@@ -98,7 +98,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       },
       {
         to: "/billing",
-        label: "Consumo e plano",
+        label: "Uso e cotas",
         icon: CreditCard,
         requiredPermissions: ["billing.view"],
       },

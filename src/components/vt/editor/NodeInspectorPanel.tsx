@@ -18,7 +18,7 @@ import {
   Trash2,
   Unlink,
 } from "lucide-react";
-import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
+import { SegmentedControl, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { formatCentsBRL } from "@/lib/format";
 import { CONNECTION_ENVIRONMENT_LABELS, CONNECTION_STATUS_LABELS } from "@/lib/integrations";
@@ -507,7 +507,7 @@ export function NodeInspectorPanel({
             <label htmlFor="inspector-node-kind" className="block text-xs font-semibold text-vt-graphite">
               Classificação da etapa
             </label>
-            <select
+            <VtSelect
               id="inspector-node-kind"
               value={node.kind}
               onChange={(e) =>
@@ -516,14 +516,14 @@ export function NodeInspectorPanel({
                   kind: e.target.value as NodeKind,
                 }))
               }
-              className="mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+              containerClassName="mt-1.5"
             >
               {NODE_KIND_ORDER.map((k) => (
                 <option key={k} value={k}>
                   {NODE_KIND_META[k].label}
                 </option>
               ))}
-            </select>
+            </VtSelect>
           </div>
 
           {/* ── Campos Contextuais: GATILHO ── */}
@@ -659,7 +659,8 @@ export function NodeInspectorPanel({
                     <label htmlFor="inspector-wait-unit" className="block text-[11px] font-semibold text-vt-graphite">
                       Unidade
                     </label>
-                    <select
+                    <VtSelect
+                      size="sm"
                       id="inspector-wait-unit"
                       value={String(node.config["wait_unit"] ?? "minutos")}
                       onChange={(e) =>
@@ -668,12 +669,12 @@ export function NodeInspectorPanel({
                           config: { ...prev.config, wait_unit: e.target.value },
                         }))
                       }
-                      className="mt-1 h-9 w-full rounded-[10px] border border-vt-border-control bg-vt-surface px-2.5 text-xs text-vt-graphite"
+                      containerClassName="mt-1"
                     >
                       <option value="minutos">Minutos</option>
                       <option value="horas">Horas</option>
                       <option value="dias">Dias úteis</option>
-                    </select>
+                    </VtSelect>
                   </div>
                 </div>
               ) : node.subtype === "logic_loop" ? (
@@ -899,7 +900,8 @@ export function NodeInspectorPanel({
               {node.subtype === "action_http" ? (
                 <div className="space-y-2">
                   <div className="grid grid-cols-[92px_minmax(0,1fr)] gap-1.5">
-                    <select
+                    <VtSelect
+                      size="sm"
                       aria-label="Método HTTP"
                       value={String(node.config["http_method"] ?? "POST")}
                       onChange={(e) =>
@@ -908,14 +910,14 @@ export function NodeInspectorPanel({
                           config: { ...prev.config, http_method: e.target.value },
                         }))
                       }
-                      className="h-9 rounded-[10px] border border-vt-border-control bg-vt-surface px-2 font-mono text-xs font-semibold text-vt-graphite"
+                      className="font-mono font-semibold"
                     >
                       {["GET", "POST", "PUT", "PATCH", "DELETE"].map((m) => (
                         <option key={m} value={m}>
                           {m}
                         </option>
                       ))}
-                    </select>
+                    </VtSelect>
                     <input
                       type="url"
                       aria-label="URL da requisição HTTP"
@@ -947,7 +949,8 @@ export function NodeInspectorPanel({
                       )}
                       <span>Conexão ativa da empresa</span>
                     </label>
-                    <select
+                    <VtSelect
+                      size="sm"
                       id="inspector-connection-select"
                       value={node.connection_id ?? ""}
                       onChange={(e) => {
@@ -973,7 +976,7 @@ export function NodeInspectorPanel({
                           },
                         }));
                       }}
-                      className="mt-1 h-9 w-full rounded-[10px] border border-vt-border-control bg-vt-surface px-2.5 text-xs text-vt-graphite"
+                      containerClassName="mt-1"
                     >
                       <option value="">Selecionar conexão em /integrations…</option>
                       {connections.map((conn) => (
@@ -981,7 +984,7 @@ export function NodeInspectorPanel({
                           {conn.account_label} ({CONNECTION_ENVIRONMENT_LABELS[conn.environment]} · {CONNECTION_STATUS_LABELS[conn.status]})
                         </option>
                       ))}
-                    </select>
+                    </VtSelect>
                   </div>
 
                   {availableCapabilities.length > 0 && (
@@ -992,7 +995,8 @@ export function NodeInspectorPanel({
                       >
                         Ação / Gatilho do conector
                       </label>
-                      <select
+                      <VtSelect
+                        size="sm"
                         id="inspector-capability-select"
                         value={node.capability_key ?? ""}
                         onChange={(e) => {
@@ -1006,7 +1010,7 @@ export function NodeInspectorPanel({
                               : {}),
                           }));
                         }}
-                        className="mt-1 h-9 w-full rounded-[10px] border border-vt-border-control bg-vt-surface px-2.5 text-xs text-vt-graphite"
+                        containerClassName="mt-1"
                       >
                         <option value="">Selecionar capacidade…</option>
                         {availableCapabilities.map((cap) => (
@@ -1014,7 +1018,7 @@ export function NodeInspectorPanel({
                             {cap.label} ({cap.key})
                           </option>
                         ))}
-                      </select>
+                      </VtSelect>
                     </div>
                   )}
 
@@ -1156,7 +1160,8 @@ export function NodeInspectorPanel({
                     )}
                     <span>Agente cadastrado na empresa</span>
                   </label>
-                  <select
+                  <VtSelect
+                    size="sm"
                     id="inspector-agent-select"
                     value={node.agent_id ?? ""}
                     onChange={(e) => {
@@ -1175,7 +1180,7 @@ export function NodeInspectorPanel({
                         },
                       }));
                     }}
-                    className="mt-1 h-9 w-full rounded-[10px] border border-vt-border-control bg-vt-surface px-2.5 text-xs text-vt-graphite"
+                    containerClassName="mt-1"
                   >
                     <option value="">Selecionar agente do Estúdio…</option>
                     {agents.map((a) => (
@@ -1183,7 +1188,7 @@ export function NodeInspectorPanel({
                         {a.code} · {a.name} ({a.role_kind === "coordinator" ? "Coordenador" : "Especialista"})
                       </option>
                     ))}
-                  </select>
+                  </VtSelect>
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -1201,7 +1206,8 @@ export function NodeInspectorPanel({
                       )}
                       <span>Provedor de IA (/ai-providers)</span>
                     </label>
-                    <select
+                    <VtSelect
+                      size="sm"
                       id="inspector-ai-provider"
                       value={node.provider_id ?? ""}
                       onChange={(e) => {
@@ -1214,7 +1220,7 @@ export function NodeInspectorPanel({
                           model_id: found?.default_model_id ?? null,
                         }));
                       }}
-                      className="mt-1 h-9 w-full rounded-[10px] border border-vt-border-control bg-vt-surface px-2.5 text-xs text-vt-graphite"
+                      containerClassName="mt-1"
                     >
                       <option value="">Herdar padrão da organização</option>
                       {aiProviders.map((p) => (
@@ -1222,7 +1228,7 @@ export function NodeInspectorPanel({
                           {p.display_name} ({p.status === "active" ? "ativo" : p.status})
                         </option>
                       ))}
-                    </select>
+                    </VtSelect>
                   </div>
 
                   {selectedProvider && (
@@ -1230,7 +1236,8 @@ export function NodeInspectorPanel({
                       <label htmlFor="inspector-ai-model" className="block text-[11px] font-semibold text-vt-graphite">
                         Modelo
                       </label>
-                      <select
+                      <VtSelect
+                        size="sm"
                         id="inspector-ai-model"
                         value={node.model_id ?? selectedProvider.default_model_id}
                         onChange={(e) =>
@@ -1239,14 +1246,14 @@ export function NodeInspectorPanel({
                             model_id: e.target.value,
                           }))
                         }
-                        className="mt-1 h-9 w-full rounded-[10px] border border-vt-border-control bg-vt-surface px-2.5 text-xs text-vt-graphite"
+                        containerClassName="mt-1"
                       >
                         {selectedProvider.available_models.map((m) => (
                           <option key={m.id} value={m.id}>
                             {m.label}
                           </option>
                         ))}
-                      </select>
+                      </VtSelect>
                     </div>
                   )}
                 </div>
@@ -1321,18 +1328,18 @@ export function NodeInspectorPanel({
             <label htmlFor="inspector-node-failure" className="block text-xs font-semibold text-vt-graphite">
               Tratamento de falha / quarentena
             </label>
-            <select
+            <VtSelect
               id="inspector-node-failure"
               value={failureMode}
               onChange={(e) => handleFailureModeChange(e.target.value as FailureMode)}
-              className="mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+              containerClassName="mt-1.5"
             >
               {FAILURE_MODE_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
               ))}
-            </select>
+            </VtSelect>
             {failureMode === "quarantine" && (
               <p className="mt-1.5 flex items-start gap-1.5 rounded-[10px] border border-dashed border-vt-reconciliation/40 bg-vt-reconciliation-bg px-2.5 py-2 text-[11px] leading-relaxed text-vt-reconciliation">
                 <ShieldAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
@@ -1443,11 +1450,12 @@ export function NodeInspectorPanel({
               {connectableNodes.length > 0 && (
                 <div className="flex flex-col gap-2 pt-1">
                   <div className="flex gap-1.5">
-                    <select
+                    <VtSelect
+                      size="sm"
                       aria-label="Conectar com etapa de destino"
                       value={targetToConnect}
                       onChange={(e) => setTargetToConnect(e.target.value)}
-                      className="h-9 min-w-0 flex-1 rounded-[10px] border border-vt-border-control bg-vt-surface px-2.5 text-xs text-vt-graphite"
+                      containerClassName="min-w-0 flex-1"
                     >
                       <option value="">Conectar à etapa…</option>
                       {connectableNodes.map((other) => (
@@ -1455,7 +1463,7 @@ export function NodeInspectorPanel({
                           {other.label}
                         </option>
                       ))}
-                    </select>
+                    </VtSelect>
                     <VtButton
                       size="sm"
                       variant="secondary"

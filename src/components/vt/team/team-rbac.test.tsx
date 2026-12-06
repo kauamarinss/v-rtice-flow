@@ -107,9 +107,10 @@ describe("Etapa 13 — Equipe (/team), Departamentos Dinâmicos, RBAC, Alçadas 
     await waitFor(() => {
       expect(screen.getByTestId("team-kpi-roles")).toHaveTextContent("4");
     });
-    expect(screen.getByTestId("team-prototype-badge")).toHaveTextContent(
+    expect(screen.getByTestId("shell-prototype-badge")).toHaveTextContent(
       "Modo Protótipo (Mocks Locais)",
     );
+    expect(screen.queryByTestId("team-prototype-badge")).not.toBeInTheDocument();
 
     // Open InviteMemberModal via single primary CTA
     fireEvent.click(screen.getByTestId("invite-member-cta"));
@@ -263,13 +264,13 @@ describe("Etapa 13 — Equipe (/team), Departamentos Dinâmicos, RBAC, Alçadas 
     expect(screen.getByRole("button", { name: /Consultar estado remoto/i })).toBeDisabled();
   }, 15_000);
 
-  it("persists Org Security Settings (MFA/SSO) and Freeze Windows in /settings with UI-HONESTY-01", async () => {
+  it("persists Org Security Settings (MFA/SSO) and Freeze Windows in /settings across section navigation", async () => {
     const first = renderTeamApp("/settings");
 
+    // Navigate to Segurança da Organização
+    fireEvent.click(await screen.findByTestId("settings-nav-security"));
     const securitySection = await screen.findByTestId("settings-section-org-security");
-    const freezeSection = await screen.findByTestId("settings-section-freeze-windows");
     expect(securitySection.className).toContain("vt-surface-opaque");
-    expect(freezeSection.className).toContain("vt-surface-opaque");
 
     // Configure MFA required_all + Okta SSO
     fireEvent.click(within(securitySection).getByTestId("mfa-policy-required_all"));
@@ -277,12 +278,16 @@ describe("Etapa 13 — Equipe (/team), Departamentos Dinâmicos, RBAC, Alçadas 
     fireEvent.change(within(securitySection).getByLabelText("Provedor SSO"), {
       target: { value: "okta" },
     });
-    fireEvent.change(within(securitySection).getByLabelText("Domínio verificado (demo)"), {
+    fireEvent.change(within(securitySection).getByLabelText(/Domínio verificado/i), {
       target: { value: "atlasvarejo.com.br" },
     });
     fireEvent.click(within(securitySection).getByTestId("save-org-security-btn"));
 
-    // Create a Freeze Window
+    // Navigate to Janelas de Congelamento and create a Freeze Window
+    fireEvent.click(screen.getByTestId("settings-nav-freeze"));
+    const freezeSection = await screen.findByTestId("settings-section-freeze-windows");
+    expect(freezeSection.className).toContain("vt-surface-opaque");
+
     const freezeForm = within(freezeSection).getByTestId("freeze-window-form");
     fireEvent.change(within(freezeForm).getByLabelText("Título da janela"), {
       target: { value: "Congelamento Balanço Anual" },
@@ -294,7 +299,9 @@ describe("Etapa 13 — Equipe (/team), Departamentos Dinâmicos, RBAC, Alçadas 
     // Reload (F5) -> both security policy and Freeze Window persist
     first.unmount();
     renderTeamApp("/settings");
+    fireEvent.click(await screen.findByTestId("settings-nav-freeze"));
     expect(await screen.findByText("Congelamento Balanço Anual")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("settings-nav-security"));
     await waitFor(() => {
       expect(screen.getByTestId("mfa-policy-required_all")).toHaveAttribute("aria-checked", "true");
     });

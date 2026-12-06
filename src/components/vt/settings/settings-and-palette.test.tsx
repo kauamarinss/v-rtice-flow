@@ -10,6 +10,7 @@ import {
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/vt/AppShell";
+import { DevToolsPage } from "@/routes/dev";
 import { SettingsPage } from "@/routes/settings";
 import { MOCK_STORE_KEY, MockVerticeApiClient } from "@/services/mockVerticeApiClient";
 
@@ -61,6 +62,11 @@ function renderAppWithShell(initialPath = "/settings") {
     path: "/settings",
     component: SettingsPage,
   });
+  const devRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/dev",
+    component: DevToolsPage,
+  });
 
   const routeTree = rootRoute.addChildren([
     inboxRoute,
@@ -69,6 +75,7 @@ function renderAppWithShell(initialPath = "/settings") {
     runsRoute,
     runDetailRoute,
     settingsRoute,
+    devRoute,
   ]);
   const router = createRouter({
     routeTree,
@@ -203,37 +210,36 @@ describe("Etapa 7 — CommandPalette (⌘K / Ctrl+K) e Configurações (/setting
     ).toBeInTheDocument();
   });
 
-  it("synchronizes 'Reduzir transparência' toggle between /settings and Sidebar and persists across reload", async () => {
+  it("organizes /settings by client sections, persists 'Reduzir transparência' across reload and keeps prototype badge only in AppShell", async () => {
     const first = renderAppWithShell("/settings");
 
-    expect(await screen.findByTestId("settings-prototype-badge")).toHaveTextContent(
+    // Single prototype badge in AppShell header (none duplicated in /settings)
+    expect(await screen.findByTestId("shell-prototype-badge")).toHaveTextContent(
       "Modo Protótipo (Mocks Locais)",
     );
+    expect(screen.queryByTestId("settings-prototype-badge")).not.toBeInTheDocument();
+    // Toggle moved out of sidebar footer into /settings -> Preferências & Notificações
+    expect(screen.queryByTestId("sidebar-reduce-transparency-switch")).not.toBeInTheDocument();
 
-    // Verify all 4 sections use OpaqueSurface (never Liquid Glass)
-    for (const testId of [
-      "settings-section-appearance",
-      "settings-section-governance",
-      "settings-section-data",
-      "settings-section-readiness",
-    ]) {
-      const section = screen.getByTestId(testId);
-      expect(section.className).toContain("vt-surface-opaque");
-      expect(section.className).not.toContain("vt-glass");
-    }
+    // Default section is Meu Perfil on OpaqueSurface (never Liquid Glass)
+    const profileSection = await screen.findByTestId("settings-section-profile");
+    expect(profileSection.querySelector(".vt-surface-opaque")).not.toBeNull();
+    expect(profileSection.querySelector(".vt-glass-nav, .vt-glass-popover")).toBeNull();
+
+    // Switch to Preferências & Notificações
+    fireEvent.click(screen.getByTestId("settings-nav-preferences"));
+    const prefSection = await screen.findByTestId("settings-section-preferences");
+    expect(prefSection.querySelector(".vt-surface-opaque")).not.toBeNull();
+    expect(prefSection.querySelector(".vt-glass-nav, .vt-glass-popover")).toBeNull();
 
     const settingsSwitch = screen.getByTestId("settings-reduce-transparency-switch");
-    const sidebarSwitch = screen.getByTestId("sidebar-reduce-transparency-switch");
-
     expect(settingsSwitch).toHaveAttribute("data-state", "unchecked");
-    expect(sidebarSwitch).toHaveAttribute("data-state", "unchecked");
     expect(document.documentElement.classList.contains("vt-reduce-transparency")).toBe(false);
 
-    // Toggle on in /settings -> syncs with Sidebar and HTML class
+    // Toggle on in /settings -> applies class and updates status
     fireEvent.click(settingsSwitch);
     await waitFor(() => {
       expect(settingsSwitch).toHaveAttribute("data-state", "checked");
-      expect(sidebarSwitch).toHaveAttribute("data-state", "checked");
       expect(document.documentElement.classList.contains("vt-reduce-transparency")).toBe(true);
     });
     expect(screen.getByTestId("settings-transparency-status")).toHaveTextContent(
@@ -243,21 +249,23 @@ describe("Etapa 7 — CommandPalette (⌘K / Ctrl+K) e Configurações (/setting
     // Simulate reload (F5)
     first.unmount();
     renderAppWithShell("/settings");
+    fireEvent.click(await screen.findByTestId("settings-nav-preferences"));
 
     await waitFor(() => {
       expect(screen.getByTestId("settings-reduce-transparency-switch")).toHaveAttribute(
         "data-state",
         "checked",
       );
-      expect(screen.getByTestId("sidebar-reduce-transparency-switch")).toHaveAttribute(
-        "data-state",
-        "checked",
-      );
       expect(document.documentElement.classList.contains("vt-reduce-transparency")).toBe(true);
     });
 
-    // Toggle off from Sidebar -> syncs back to /settings
-    fireEvent.click(screen.getByTestId("sidebar-reduce-transparency-switch"));
+    // Toggle off via CommandPalette quick action -> syncs back to /settings
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const palette = await screen.findByTestId("command-palette-dialog");
+    const searchInput = within(palette).getByRole("combobox");
+    fireEvent.change(searchInput, { target: { value: "transparencia" } });
+    fireEvent.keyDown(searchInput, { key: "Enter" });
+
     await waitFor(() => {
       expect(screen.getByTestId("settings-reduce-transparency-switch")).toHaveAttribute(
         "data-state",
@@ -267,7 +275,7 @@ describe("Etapa 7 — CommandPalette (⌘K / Ctrl+K) e Configurações (/setting
     });
   });
 
-  it("exports prototype JSON snapshot with mock_prototype: true and resets store via opaque confirmation modal", async () => {
+  it("blocks non-CEO profiles on /dev and lets CEO Kauã Marins export JSON snapshot and reset store via opaque modal", async () => {
     const createObjectURLSpy = vi
       .spyOn(URL, "createObjectURL")
       .mockReturnValue("blob:vertice-snapshot");
@@ -277,7 +285,7 @@ describe("Etapa 7 — CommandPalette (⌘K / Ctrl+K) e Configurações (/setting
       .mockImplementation(() => {});
 
     try {
-      // Mutate store before rendering /settings: create workflow + reconcile run_1040
+      // Mutate store before rendering /dev: create workflow + reconcile run_1040
       const api = new MockVerticeApiClient(0);
       await api.createWorkflow({
         origin: "blank_assistant",
@@ -290,19 +298,37 @@ describe("Etapa 7 — CommandPalette (⌘K / Ctrl+K) e Configurações (/setting
         note: "Confirmado no extrato SAP para teste de reset.",
       });
 
-      renderAppWithShell("/settings");
+      // Enable reduce transparency before mounting so we confirm reset preserves visual preference
+      window.localStorage.setItem("vertice_reduce_transparency", "1");
 
-      // Wait for mutated live counters & Sidebar badges
-      await waitFor(() => {
-        expect(screen.getByTestId("settings-count-workflows")).toHaveTextContent("5");
-        expect(screen.getByTestId("settings-count-reconciliations")).toHaveTextContent("0");
-        expect(screen.getByTestId("sidebar-badge-runs")).toHaveTextContent("2");
+      // Default session is org_admin -> /dev MUST be blocked
+      renderAppWithShell("/dev");
+      expect(await screen.findByTestId("dev-access-restricted")).toHaveTextContent(
+        /Acesso restrito ao Fundador & CEO · Vértice/i,
+      );
+      expect(screen.queryByTestId("export-prototype-snapshot-btn")).not.toBeInTheDocument();
+
+      // Unlock CEO mode via sidebar popover (Kauã Marins · vertice-ceo)
+      fireEvent.click(screen.getByTestId("user-session-trigger"));
+      fireEvent.click(await screen.findByTestId("open-ceo-access-modal-btn"));
+      const ceoModal = await screen.findByTestId("ceo-access-modal");
+      fireEvent.change(within(ceoModal).getByTestId("ceo-passcode-input"), {
+        target: { value: "vertice-ceo" },
       });
+      fireEvent.click(within(ceoModal).getByTestId("ceo-passcode-submit-btn"));
 
-      // Enable reduce transparency to confirm reset preserves visual preference
-      fireEvent.click(screen.getByTestId("settings-reduce-transparency-switch"));
+      // /dev unlocks with all 3 opaque sections and mutated live counters
+      expect(await screen.findByTestId("dev-tools-page")).toBeInTheDocument();
+      for (const testId of ["dev-section-data", "dev-section-governance", "dev-section-readiness"]) {
+        const section = screen.getByTestId(testId);
+        expect(section.className).toContain("vt-surface-opaque");
+        expect(section.className).not.toContain("vt-glass");
+      }
+
       await waitFor(() => {
-        expect(document.documentElement.classList.contains("vt-reduce-transparency")).toBe(true);
+        expect(screen.getByTestId("dev-count-workflows")).toHaveTextContent("5");
+        expect(screen.getByTestId("dev-count-reconciliations")).toHaveTextContent("0");
+        expect(screen.getByTestId("sidebar-badge-runs")).toHaveTextContent("2");
       });
 
       // 1. Export snapshot JSON
@@ -334,7 +360,7 @@ describe("Etapa 7 — CommandPalette (⌘K / Ctrl+K) e Configurações (/setting
       await waitFor(() => {
         expect(screen.queryByTestId("reset-prototype-modal")).not.toBeInTheDocument();
       });
-      expect(screen.getByTestId("settings-count-workflows")).toHaveTextContent("5");
+      expect(screen.getByTestId("dev-count-workflows")).toHaveTextContent("5");
 
       // 3. Reopen and confirm reset -> restores official seed and updates Sidebar badges immediately
       fireEvent.click(screen.getByTestId("open-reset-prototype-modal-btn"));
@@ -343,8 +369,8 @@ describe("Etapa 7 — CommandPalette (⌘K / Ctrl+K) e Configurações (/setting
 
       await waitFor(() => {
         expect(screen.queryByTestId("reset-prototype-modal")).not.toBeInTheDocument();
-        expect(screen.getByTestId("settings-count-workflows")).toHaveTextContent("4");
-        expect(screen.getByTestId("settings-count-reconciliations")).toHaveTextContent("1");
+        expect(screen.getByTestId("dev-count-workflows")).toHaveTextContent("4");
+        expect(screen.getByTestId("dev-count-reconciliations")).toHaveTextContent("1");
         expect(screen.getByTestId("sidebar-badge-runs")).toHaveTextContent("3");
       });
 

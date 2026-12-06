@@ -238,7 +238,7 @@ export function StageTransitionModal({
                   Modo Protótipo (Mocks Locais) — Simulação visual de interface
                 </p>
                 <p className="mt-0.5 leading-relaxed">
-                  Esta transição é gravada localmente no navegador (<code className="font-mono">localStorage</code>) e não ativa agendamentos nem integrações externas reais. Homologação oficial ocorre no servidor.
+                  Esta transição é gravada no ambiente demonstrativo e não ativa agendamentos nem integrações externas reais. A homologação oficial ocorre no servidor.
                 </p>
               </div>
             )}
@@ -289,7 +289,7 @@ export function StageTransitionModal({
                   <p className="leading-relaxed text-vt-graphite">
                     Você é o autor da última alteração deste rascunho ({workflow.last_edited_by_email}).
                     Com SoD habilitado, outro aprovador autorizado deve revisar e publicar em produção.
-                    {isMockMode && " (Demonstração visual · UI-HONESTY-01.)"}
+                    {isMockMode && " (Demonstração visual.)"}
                   </p>
                 </div>
               </div>

@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { CheckCircle2, ClipboardList, Hand, LifeBuoy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/vt/StatusBadge";
-import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
+import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { formatDateTime } from "@/lib/format";
 import { getApiClient } from "@/services/apiClient";
 import type {
@@ -73,22 +73,23 @@ export function SupportTicketsView({ tickets, auditLogs }: SupportTicketsViewPro
                 Fila de chamados das empresas clientes
               </h2>
               <p className="text-xs text-vt-muted-text">
-                Simulação visual de atendimento cross-tenant (Modo Protótipo / Mocks Locais).
+                Atendimento operacional consolidado entre as empresas clientes.
               </p>
             </div>
           </div>
 
-          <select
+          <VtSelect
+            size="sm"
             aria-label="Filtrar chamados por status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as SupportTicketStatus | "all")}
-            className="h-9 rounded-control border border-vt-border-control bg-vt-surface px-3 text-xs font-medium text-vt-graphite"
+            containerClassName="w-auto min-w-[152px]"
           >
             <option value="all">Todos ({tickets.length})</option>
             <option value="open">Abertos</option>
             <option value="in_progress">Em andamento</option>
             <option value="resolved">Resolvidos</option>
-          </select>
+          </VtSelect>
         </div>
 
         <div className="divide-y divide-vt-border-subtle">
@@ -117,7 +118,7 @@ export function SupportTicketsView({ tickets, auditLogs }: SupportTicketsViewPro
                       <StatusBadge kind="ticket_status" value={ticket.status} />
                     </div>
                     <p className="text-sm font-medium text-vt-graphite">{ticket.subject}</p>
-                    <p className="vt-num text-[11px] text-vt-muted-text">
+                    <p className="vt-num text-xs text-vt-muted-text">
                       Aberto em {formatDateTime(ticket.created_at)}
                     </p>
                   </div>
@@ -126,7 +127,7 @@ export function SupportTicketsView({ tickets, auditLogs }: SupportTicketsViewPro
                     {ticket.status === "open" && (
                       <VtButton
                         size="sm"
-                        variant="secondary"
+                        variant="ghost"
                         data-testid={`admin-ticket-assume-${ticket.id}`}
                         disabled={isBusy}
                         onClick={() =>
@@ -150,7 +151,7 @@ export function SupportTicketsView({ tickets, auditLogs }: SupportTicketsViewPro
                     {ticket.status !== "resolved" ? (
                       <VtButton
                         size="sm"
-                        variant="primary"
+                        variant="secondary"
                         data-testid={`admin-ticket-resolve-${ticket.id}`}
                         disabled={isBusy}
                         onClick={() =>

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import {
   GlassPopover,
   OpaqueSurface,
@@ -239,7 +240,7 @@ export function FlowsPage() {
     <>
       <PageHeader
         title="Automações"
-        description={`Biblioteca de fluxos híbridos com etapas determinísticas e agentes de IA${isMockMode ? " · Modo Protótipo (Mocks Locais)" : ""}`}
+        description="Biblioteca de fluxos híbridos com etapas determinísticas e agentes de IA."
         actions={
           <VtButton
             variant="primary"
@@ -407,9 +408,7 @@ export function FlowsPage() {
       </section>
 
       {isLoading ? (
-        <OpaqueSurface>
-          <p className="text-sm text-vt-muted-text">Carregando biblioteca de automações…</p>
-        </OpaqueSurface>
+        <VtCardsSkeleton count={4} />
       ) : filteredWorkflows.length === 0 ? (
         <OpaqueSurface>
           <EmptyState

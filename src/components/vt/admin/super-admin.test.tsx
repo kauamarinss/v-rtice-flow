@@ -163,9 +163,11 @@ describe("Etapa 15/16 — Painel Executivo Vértice Multi-Tenant (/admin)", () =
     expect(await screen.findByTestId("sidebar-nav-admin")).toBeInTheDocument();
     expect(screen.getByTestId("user-session-name")).toHaveTextContent("Kauã Marins");
     expect(screen.getByTestId("user-session-role")).toHaveTextContent("CEO · Vértice");
-    expect(screen.getByTestId("admin-prototype-badge")).toHaveTextContent(
+    expect(screen.getByTestId("shell-prototype-badge")).toHaveTextContent(
       "Modo Protótipo (Mocks Locais)",
     );
+    expect(screen.queryByTestId("admin-prototype-badge")).not.toBeInTheDocument();
+    expect(screen.getByTestId("admin-dev-tools-link")).toBeInTheDocument();
     expect(screen.getByTestId("admin-kpi-orgs")).toHaveTextContent("3");
 
     // CommandPalette now indexes /admin for CEO
@@ -257,12 +259,20 @@ describe("Etapa 15/16 — Painel Executivo Vértice Multi-Tenant (/admin)", () =
     await unlockCeoViaSidebar();
     expect(await screen.findByTestId("super-admin-page")).toBeInTheDocument();
 
-    // 1. Edit Vanguarda limits via EditOrgLimitsModal
+    // 1. Edit Vanguarda entitlements & enabled modules via EditOrgLimitsModal (no commercial pricing)
     fireEvent.click(await screen.findByTestId("admin-edit-org-org_vanguarda_comercial"));
     const editModal = await screen.findByTestId("edit-org-limits-modal");
+    expect(within(editModal).queryByTestId("edit-org-plan-select")).not.toBeInTheDocument();
     fireEvent.change(within(editModal).getByTestId("edit-org-run-limit-input"), {
       target: { value: "9000" },
     });
+    fireEvent.change(within(editModal).getByTestId("edit-org-max-agents-input"), {
+      target: { value: "12" },
+    });
+    fireEvent.change(within(editModal).getByTestId("edit-org-max-flows-input"), {
+      target: { value: "25" },
+    });
+    fireEvent.click(within(editModal).getByTestId("edit-org-module-on_prem_gateway"));
     fireEvent.click(within(editModal).getByTestId("edit-org-save-btn"));
 
     await waitFor(() => {
@@ -303,16 +313,18 @@ describe("Etapa 15/16 — Painel Executivo Vértice Multi-Tenant (/admin)", () =
       /Telemetria simulada no cliente/i,
     );
 
-    // 5. Support & Audit tab -> resolve ticket tkt_901 and check audit trail
+    // 5. Support & Audit tab -> resolve ticket tkt_901 (button must be secondary, not primary orange) and check audit trail
     fireEvent.click(screen.getByRole("tab", { name: /Suporte & Auditoria/i }));
-    fireEvent.click(await screen.findByTestId("admin-ticket-resolve-tkt_901"));
+    const resolveBtn = await screen.findByTestId("admin-ticket-resolve-tkt_901");
+    expect(resolveBtn.className).not.toContain("bg-vt-orange-deep");
+    fireEvent.click(resolveBtn);
     await waitFor(() => {
       expect(screen.getByTestId("admin-ticket-row-tkt_901")).toHaveTextContent("Resolvido");
     });
     expect(screen.getByTestId("admin-audit-trail")).toHaveTextContent("tkt_901");
 
     // 6. Access suspended Vanguarda -> support justification modal -> suspended-org-banner appears
-    fireEvent.click(screen.getByRole("tab", { name: /Empresas & Planos/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /Empresas & Cotas/i }));
     fireEvent.click(await screen.findByTestId("admin-access-org-org_vanguarda_comercial"));
     const supportModal = await screen.findByTestId("ceo-support-mode-modal");
     fireEvent.change(within(supportModal).getByTestId("ceo-support-reason-input"), {

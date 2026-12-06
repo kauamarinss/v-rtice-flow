@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
-import { VtButton } from "@/components/vt/surfaces";
+import { VtButton, VtSelect } from "@/components/vt/surfaces";
 import { formatCentsBRL, formatCentsForInput, parseBrlInputToCents } from "@/lib/format";
 import {
   DEFAULT_ROLE_PERMISSIONS,
@@ -182,9 +182,9 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
                 Segregação de Funções (SoD — Segregation of Duties)
               </h3>
               {isMockMode && (
-                <span className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2 py-0.5 text-[10px] font-semibold text-vt-warning">
+                <span className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2 py-0.5 text-[11px] font-semibold text-vt-warning">
                   <FlaskConical aria-hidden className="size-2.5" />
-                  Simulação visual (UI-HONESTY-01)
+                  Simulação visual
                 </span>
               )}
             </div>
@@ -323,20 +323,17 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
               <label htmlFor="rbac-base-role" className="block text-xs font-semibold text-vt-graphite">
                 Papel base
               </label>
-              <select
+              <VtSelect
                 id="rbac-base-role"
                 disabled={isSystemRole}
                 value={baseRole}
                 onChange={(e) => setBaseRole(e.target.value as PlatformRole)}
-                className={cn(
-                  "mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite",
-                  isSystemRole && "bg-vt-disabled-bg text-vt-disabled-text",
-                )}
+                containerClassName="mt-1.5"
               >
                 <option value="org_admin">{PLATFORM_ROLE_LABELS.org_admin}</option>
                 <option value="manager">{PLATFORM_ROLE_LABELS.manager}</option>
                 <option value="operator">{PLATFORM_ROLE_LABELS.operator}</option>
-              </select>
+              </VtSelect>
             </div>
 
             <div>

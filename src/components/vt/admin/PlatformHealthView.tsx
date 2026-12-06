@@ -72,11 +72,10 @@ export function PlatformHealthView({
         <FlaskConical aria-hidden className="mt-0.5 size-4 shrink-0 text-vt-warning" />
         <p className="leading-relaxed">
           <strong className="font-semibold">
-            Telemetria simulada no cliente (UI-HONESTY-01):
+            Telemetria simulada no cliente:
           </strong>{" "}
-          os indicadores de workers, filas e taxas de erro abaixo são derivados dos mocks locais no
-          navegador (<span className="font-medium">Modo Protótipo</span>) e não representam
-          monitoramento real de infraestrutura FastAPI/Kubernetes.
+          os indicadores de workers, filas e taxas de erro abaixo são derivados dos dados
+          demonstrativos locais e não representam monitoramento real de infraestrutura.
         </p>
       </div>
 

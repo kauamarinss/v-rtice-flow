@@ -256,7 +256,7 @@ export function ReconciliationModal({
                       <p className="text-[11px] text-vt-muted-text">
                         Solicite a ação a um Gestor ou Admin da Empresa, ou ajuste a matriz RBAC em
                         Equipe e permissões.
-                        {isMockMode && " · Simulação visual de interface (UI-HONESTY-01)."}
+                        {isMockMode && " · Simulação visual de interface."}
                       </p>
                     </div>
                   </div>

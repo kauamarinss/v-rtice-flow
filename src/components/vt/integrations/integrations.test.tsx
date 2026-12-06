@@ -71,11 +71,11 @@ describe("Central de Integrações (/integrations e /integrations/$slug — PROM
   it("renders KPIs, searches and filters by category via GlassPopover, switches tabs/views and shows clean EmptyState", async () => {
     renderIntegrationsRoute("/integrations");
 
-    // Wait for catalog & KPIs
-    expect(await screen.findByTestId("connector-card-sap-s4hana")).toBeInTheDocument();
-    expect(screen.getByTestId("integrations-prototype-badge")).toHaveTextContent(
-      "Modo Protótipo (Mocks Locais)",
-    );
+    // Wait for catalog & KPIs (no duplicate header badge, no mono slug on primary cards)
+    const sapCard = await screen.findByTestId("connector-card-sap-s4hana");
+    expect(sapCard).toBeInTheDocument();
+    expect(sapCard).not.toHaveTextContent("sap-s4hana");
+    expect(screen.queryByTestId("integrations-prototype-badge")).not.toBeInTheDocument();
     expect(screen.getByTestId("kpi-catalog-total")).toHaveTextContent("36");
     expect(screen.getByTestId("kpi-active-connections")).toHaveTextContent("4");
     expect(screen.getByTestId("kpi-needs-reauth")).toHaveTextContent("1");

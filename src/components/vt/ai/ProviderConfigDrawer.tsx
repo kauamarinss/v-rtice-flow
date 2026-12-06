@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { EmptyState } from "@/components/vt/EmptyState";
-import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
+import { SegmentedControl, VtButton, VtSelect } from "@/components/vt/surfaces";
 import {
   AI_KEY_SCOPE_LABELS,
   AI_PROVIDER_KIND_LABELS,
@@ -393,18 +393,17 @@ export function ProviderConfigDrawer({
                         >
                           Escopo de uso
                         </label>
-                        <select
+                        <VtSelect
                           id="ai-key-scope"
                           value={keyScope}
                           onChange={(e) => setKeyScope(e.target.value as AiApiKeyScope)}
-                          className="h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
                         >
                           <option value="organization">{AI_KEY_SCOPE_LABELS.organization}</option>
                           <option value="agent_override">{AI_KEY_SCOPE_LABELS.agent_override}</option>
                           <option value="workflow_override">
                             {AI_KEY_SCOPE_LABELS.workflow_override}
                           </option>
-                        </select>
+                        </VtSelect>
                       </div>
 
                       <div className="space-y-1">
@@ -885,16 +884,15 @@ export function ProviderConfigDrawer({
                       >
                         Status operacional (simulado)
                       </label>
-                      <select
+                      <VtSelect
                         id="provider-status-select"
                         value={statusInput}
                         onChange={(e) => setStatusInput(e.target.value as AiProviderStatus)}
-                        className="h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
                       >
                         <option value="active">Ativo</option>
                         <option value="degraded">Degradado</option>
                         <option value="disabled">Desativado</option>
-                      </select>
+                      </VtSelect>
                     </div>
                   )}
                 </div>

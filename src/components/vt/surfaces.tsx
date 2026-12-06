@@ -1,6 +1,6 @@
 import * as React from "react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
-import type { LucideIcon } from "lucide-react";
+import { ChevronDown, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* OpaqueSurface — #FFFFFF 100% opaco para tabelas, formulários, KPIs, gráficos. */
@@ -239,3 +239,45 @@ export function SegmentedControl<T extends string>({
     </div>
   );
 }
+
+/* VtSelect — controle de seleção padronizado com tokens --vt-* e seta Lucide. */
+export interface VtSelectProps
+  extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "size"> {
+  size?: "sm" | "md";
+  containerClassName?: string;
+}
+
+const selectSize: Record<NonNullable<VtSelectProps["size"]>, string> = {
+  sm: "h-9 pl-3 pr-8 text-xs rounded-[10px]",
+  md: "h-10 pl-3 pr-9 text-sm rounded-control",
+};
+
+export const VtSelect = React.forwardRef<HTMLSelectElement, VtSelectProps>(
+  ({ size = "md", className, containerClassName, children, disabled, ...props }, ref) => (
+    <div className={cn("relative inline-flex w-full items-center", containerClassName)}>
+      <select
+        ref={ref}
+        disabled={disabled}
+        className={cn(
+          "w-full appearance-none border border-vt-border-control bg-vt-surface font-medium text-vt-graphite shadow-vt-xs transition-colors duration-150 ease-vt-fluid",
+          "hover:border-vt-graphite/60 focus-visible:border-vt-focus",
+          "disabled:cursor-not-allowed disabled:border-vt-border disabled:bg-vt-disabled-bg disabled:text-vt-disabled-text disabled:shadow-none",
+          selectSize[size],
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </select>
+      <ChevronDown
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute right-2.5 shrink-0 text-vt-muted-text",
+          size === "sm" ? "size-3.5" : "size-4",
+          disabled && "text-vt-disabled-text",
+        )}
+      />
+    </div>
+  ),
+);
+VtSelect.displayName = "VtSelect";

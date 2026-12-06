@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
-  FlaskConical,
   KeyRound,
   Save,
   ShieldCheck,
@@ -10,7 +9,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
-import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
+import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { MFA_POLICY_LABELS, SSO_PROVIDER_LABELS } from "@/lib/team";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
@@ -116,27 +115,20 @@ export function OrgSecuritySection({ activeOrgId }: OrgSecuritySectionProps) {
           </span>
           <div>
             <h2 className="font-brand text-lg font-semibold tracking-h3 text-vt-graphite">
-              Segurança da organização (MFA, SSO & SoD)
+              Segurança da organização (MFA, SSO &amp; SoD)
             </h2>
             <p className="mt-0.5 text-sm text-vt-muted-text">
               Políticas organizacionais de autenticação multifator, provedor SSO empresarial, expiração de sessão e Segregação de Funções.
             </p>
           </div>
         </div>
-        {isMockMode && (
-          <span className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-1 text-[11px] font-semibold text-vt-warning">
-            <FlaskConical aria-hidden className="size-3" />
-            Simulação visual (UI-HONESTY-01)
-          </span>
-        )}
       </div>
 
       {isMockMode && (
         <div className="rounded-inner-card border border-dashed border-vt-warning/60 bg-vt-warning-bg/50 px-4 py-3 text-xs leading-relaxed text-vt-graphite">
-          <strong className="text-vt-warning">Honestidade de simulação:</strong> nenhum fluxo real
-          SAML/OIDC nem geração de segredo TOTP/MFA é executado neste protótipo. As preferências abaixo
-          são persistidas em <code className="font-mono text-[11px]">localStorage</code> para
-          validação do contrato de governança organizacional.
+          <strong className="text-vt-warning">Ambiente demonstrativo:</strong> nenhum fluxo real
+          SAML/OIDC ou geração de segredo TOTP é executado neste modo. As políticas abaixo ficam
+          salvas apenas para validação visual da governança organizacional.
         </div>
       )}
 
@@ -211,18 +203,18 @@ export function OrgSecuritySection({ activeOrgId }: OrgSecuritySectionProps) {
               <label htmlFor="sso-provider-select" className="block text-xs font-semibold text-vt-graphite">
                 Provedor SSO
               </label>
-              <select
+              <VtSelect
                 id="sso-provider-select"
                 value={ssoProvider}
                 onChange={(e) => setSsoProvider(e.target.value as SsoProvider)}
-                className="mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+                containerClassName="mt-1.5"
               >
                 {SSO_OPTIONS.map((prov) => (
                   <option key={prov} value={prov}>
                     {SSO_PROVIDER_LABELS[prov]}
                   </option>
                 ))}
-              </select>
+              </VtSelect>
             </div>
 
             <div>

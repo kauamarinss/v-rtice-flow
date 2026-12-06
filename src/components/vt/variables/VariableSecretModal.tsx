@@ -4,10 +4,20 @@ import { useEffect, useState } from "react";
 import { Braces, FlaskConical, Lock, ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
-import { VtButton } from "@/components/vt/surfaces";
+import { VtButton, VtSelect } from "@/components/vt/surfaces";
 import { ENV_VAR_KEY_REGEX, VARIABLE_ENVIRONMENT_LABELS } from "@/lib/ai";
 import { getApiClient } from "@/services/apiClient";
 import type { EnvironmentVariable, VariableEnvironment } from "@/types/verticeApi";
+
+export function normalizeVariableKeyInput(raw: string): string {
+  return raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/[\s-]+/g, "_")
+    .replace(/[^A-Z0-9_]/g, "")
+    .replace(/_+/g, "_");
+}
 
 export interface VariableSecretModalProps {
   open: boolean;
@@ -149,7 +159,6 @@ export function VariableSecretModal({
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
-            {/* Aviso obrigatório UI-HONESTY-01 */}
             <div
               data-testid="variable-modal-honesty-notice"
               className="rounded-inner-card border border-dashed border-vt-warning/60 bg-vt-warning-bg/50 px-3.5 py-2.5 text-xs text-vt-graphite"
@@ -157,9 +166,8 @@ export function VariableSecretModal({
               <div className="flex items-start gap-2">
                 <FlaskConical aria-hidden className="mt-0.5 size-3.5 shrink-0 text-vt-warning" />
                 <p>
-                  Segredos neste modo ficam simulados em{" "}
-                  <code className="font-mono text-[11px]">localStorage</code>; em produção serão
-                  criptografados no cofre KMS do backend.
+                  Os valores marcados como segredo ficam mascarados na interface; em produção, são
+                  protegidos pelo cofre KMS do backend.
                 </p>
               </div>
             </div>
@@ -176,17 +184,16 @@ export function VariableSecretModal({
                 type="text"
                 value={keyName}
                 onChange={(e) => {
-                  setKeyName(e.target.value);
+                  const normalized = normalizeVariableKeyInput(e.target.value);
+                  setKeyName(normalized);
                   if (keyError) setKeyError(null);
                 }}
                 aria-invalid={keyError ? "true" : undefined}
-                placeholder="EX.: TAXA_TOLERANCIA_PRECO_BP"
+                placeholder="Ex.: CHAVE_ERP_PRODUCAO"
                 className="h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 font-mono text-sm text-vt-graphite placeholder:text-vt-muted-text"
               />
-              <p className="text-[11px] text-vt-muted-text">
-                Padrão obrigatório:{" "}
-                <code className="font-mono">^[A-Z][A-Z0-9_]*$</code> (somente maiúsculas, números e{" "}
-                <code className="font-mono">_</code>).
+              <p className="text-xs text-vt-muted-text">
+                Ex.: <code className="font-mono font-semibold text-vt-graphite">CHAVE_ERP_PRODUCAO</code> — formatado automaticamente em maiúsculas.
               </p>
               {keyError && (
                 <p role="alert" data-testid="variable-key-error" className="text-xs font-medium text-vt-danger">
@@ -203,17 +210,16 @@ export function VariableSecretModal({
                 >
                   Escopo de ambiente
                 </label>
-                <select
+                <VtSelect
                   id="var-env-select"
                   value={environment}
                   onChange={(e) => setEnvironment(e.target.value as VariableEnvironment)}
-                  className="h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
                 >
                   <option value="all">{VARIABLE_ENVIRONMENT_LABELS.all}</option>
                   <option value="production">{VARIABLE_ENVIRONMENT_LABELS.production}</option>
                   <option value="shadow">{VARIABLE_ENVIRONMENT_LABELS.shadow}</option>
                   <option value="draft">{VARIABLE_ENVIRONMENT_LABELS.draft}</option>
-                </select>
+                </VtSelect>
               </div>
 
               <div className="flex items-end">

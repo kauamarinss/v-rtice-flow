@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   Clock,
   FileKey2,
-  FlaskConical,
   Info,
   KeyRound,
   Link2,
@@ -22,9 +21,11 @@ import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfa
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
+import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
+import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import { ConnectAccountModal } from "@/components/vt/integrations/ConnectAccountModal";
 import { ConnectionActionsBar } from "@/components/vt/integrations/ConnectionActionsBar";
 import { CustomRestOperationsSection } from "@/components/vt/integrations/CustomRestOperationsSection";
@@ -193,11 +194,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
   }
 
   if (loadingConnector) {
-    return (
-      <OpaqueSurface>
-        <p className="text-sm text-vt-muted-text">Carregando detalhes do conector…</p>
-      </OpaqueSurface>
-    );
+    return <VtCardsSkeleton count={2} columnsClassName="grid-cols-1" />;
   }
 
   if (connectorError || !connector) {
@@ -240,57 +237,44 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
 
   return (
     <div className="space-y-6">
-      {/* Cabeçalho 100% opaco do conector */}
-      <OpaqueSurface variant="card" data-testid="integration-detail-header" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            to="/integrations"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-vt-muted-text transition-colors hover:text-vt-graphite"
-          >
-            <ArrowLeft aria-hidden className="size-3.5" />
-            Voltar para Integrações
-          </Link>
-
-          {isMockMode && (
-            <span className="inline-flex items-center gap-1.5 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-0.5 text-xs font-semibold text-vt-warning">
-              <FlaskConical aria-hidden className="size-3.5" />
-              Modo Protótipo (Mocks Locais)
+      <div data-testid="integration-detail-header" className="space-y-4">
+        <PageHeader
+          className="mb-0"
+          eyebrow={
+            <>
+              <Link
+                to="/integrations"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-vt-muted-text transition-colors hover:text-vt-graphite"
+              >
+                <ArrowLeft aria-hidden className="size-3.5" />
+                Voltar para Integrações
+              </Link>
+              <span className="rounded-pill bg-vt-surface-hover px-2.5 py-0.5 text-xs font-medium text-vt-muted-text">
+                {CONNECTOR_CATEGORY_LABELS[connector.category]}
+              </span>
+              <StatusBadge kind="connector_availability" value={connector.availability} />
+              <span className="inline-flex items-center gap-1 rounded-pill border border-vt-border-subtle bg-vt-surface px-2.5 py-0.5 text-xs font-medium text-vt-muted-text">
+                <KeyRound aria-hidden className="size-3" />
+                {CONNECTOR_AUTH_TYPE_LABELS[connector.auth_type]}
+              </span>
+              <code className="rounded-md bg-vt-surface-subtle px-2 py-0.5 font-mono text-xs text-vt-muted-text">
+                {connector.slug}
+              </code>
+            </>
+          }
+          title={
+            <span className="inline-flex items-center gap-3">
+              <ProviderLogo
+                brandKey={connector.slug}
+                name={connector.name}
+                size="lg"
+                fallbackIcon={Icon}
+              />
+              <span>{connector.name}</span>
             </span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <ProviderLogo
-              brandKey={connector.slug}
-              name={connector.name}
-              size="lg"
-              fallbackIcon={Icon}
-            />
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-pill bg-vt-surface-hover px-2.5 py-0.5 text-xs font-medium text-vt-muted-text">
-                  {CONNECTOR_CATEGORY_LABELS[connector.category]}
-                </span>
-                <StatusBadge
-                  kind="connector_availability"
-                  value={connector.availability}
-                />
-                <span className="inline-flex items-center gap-1 rounded-pill border border-vt-border-subtle bg-vt-surface px-2.5 py-0.5 text-xs font-medium text-vt-muted-text">
-                  <KeyRound aria-hidden className="size-3" />
-                  {CONNECTOR_AUTH_TYPE_LABELS[connector.auth_type]}
-                </span>
-              </div>
-              <h1 className="font-brand text-[26px] font-bold leading-tight tracking-h1 text-vt-graphite">
-                {connector.name}
-              </h1>
-              <p className="max-w-2xl text-sm text-vt-muted-text">
-                {connector.short_description}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
+          }
+          description={connector.short_description}
+          actions={
             <VtButton
               variant="primary"
               data-testid="connect-new-account-btn"
@@ -305,36 +289,38 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
               <Plus aria-hidden className="size-4" />
               Conectar nova conta
             </VtButton>
-          </div>
-        </div>
+          }
+        />
 
-        {/* Banner explícito para conectores planejados */}
-        {isPlanned && (
-          <div
-            role="status"
-            data-testid="planned-connector-banner"
-            className="flex items-start gap-3 rounded-inner-card border border-vt-border bg-vt-disabled-bg px-4 py-3 text-xs leading-relaxed text-vt-graphite"
-          >
-            <Clock aria-hidden className="mt-0.5 size-4 shrink-0 text-vt-muted-text" />
-            <div>
-              <p className="font-semibold text-vt-graphite">
-                Conector planejado para integração futura
-              </p>
-              <p className="mt-0.5 text-vt-muted-text">
-                As especificações de gatilhos e ações já constam no catálogo para planejamento, mas
-                a criação de contas permanece desabilitada até a homologação deste conector no
-                servidor.
-              </p>
+        {/* Notas e status do conector em superfície opaca */}
+        <OpaqueSurface variant="card" className="space-y-3 py-4">
+          {/* Banner explícito para conectores planejados */}
+          {isPlanned && (
+            <div
+              role="status"
+              data-testid="planned-connector-banner"
+              className="flex items-start gap-3 rounded-inner-card border border-vt-border bg-vt-disabled-bg px-4 py-3 text-xs leading-relaxed text-vt-graphite"
+            >
+              <Clock aria-hidden className="mt-0.5 size-4 shrink-0 text-vt-muted-text" />
+              <div>
+                <p className="font-semibold text-vt-graphite">
+                  Conector planejado para integração futura
+                </p>
+                <p className="mt-0.5 text-vt-muted-text">
+                  As especificações de gatilhos e ações já constam no catálogo para planejamento, mas
+                  a criação de contas permanece desabilitada até a homologação deste conector no
+                  servidor.
+                </p>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Nota técnica / UI-HONESTY-01 */}
-        <div className="flex items-start gap-2.5 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle px-4 py-3 text-xs leading-relaxed text-vt-muted-text">
-          <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-vt-muted-text" />
-          <p>{connector.docs_notes}</p>
-        </div>
-      </OpaqueSurface>
+          <div className="flex items-start gap-2.5 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle px-4 py-3 text-xs leading-relaxed text-vt-muted-text">
+            <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-vt-muted-text" />
+            <p>{connector.docs_notes}</p>
+          </div>
+        </OpaqueSurface>
+      </div>
 
       {/* Navegação interna por abas */}
       <div className="max-w-full overflow-x-auto">
@@ -369,9 +355,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
       {activeTab === "connections" && (
         <section aria-label="Conexões da empresa" className="space-y-4">
           {loadingConnections ? (
-            <OpaqueSurface>
-              <p className="text-sm text-vt-muted-text">Carregando contas conectadas…</p>
-            </OpaqueSurface>
+            <VtCardsSkeleton count={2} columnsClassName="grid-cols-1" />
           ) : connections.length === 0 ? (
             <OpaqueSurface>
               <EmptyState

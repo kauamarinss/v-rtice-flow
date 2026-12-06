@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
-import { VtButton } from "@/components/vt/surfaces";
+import { VtButton, VtSelect } from "@/components/vt/surfaces";
 import { formatCentsBRL, formatCentsForInput, parseBrlInputToCents } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
@@ -281,9 +281,9 @@ export function InviteMemberModal({
                     Nenhum e-mail real é enviado (Simulação visual de interface)
                   </p>
                   <p className="mt-0.5 text-vt-graphite">
-                    O convite fica persistido em <code className="font-mono text-[11px]">localStorage</code>{" "}
-                    com um link <code className="font-mono text-[11px]">/invite/&lt;token&gt;</code> pronto
-                    para cópia e teste.
+                    O convite fica registrado no ambiente demonstrativo com um link{" "}
+                    <code className="font-mono text-xs">/invite/&lt;token&gt;</code> pronto para
+                    cópia e teste.
                   </p>
                 </div>
               )}
@@ -327,20 +327,20 @@ export function InviteMemberModal({
                   <label htmlFor="member-role" className="block text-xs font-semibold text-vt-graphite">
                     Cargo / Função RBAC
                   </label>
-                  <select
+                  <VtSelect
                     id="member-role"
                     value={effectiveRoleId}
                     onChange={(e) => handleRoleChange(e.target.value)}
-                    className="mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+                    containerClassName="mt-1.5"
                   >
                     {roles.map((r) => (
                       <option key={r.id} value={r.id}>
                         {r.name} ({r.permissions.length} permissões)
                       </option>
                     ))}
-                  </select>
+                  </VtSelect>
                   {selectedRole && (
-                    <p className="mt-1 text-[11px] text-vt-muted-text">
+                    <p className="mt-1 text-xs text-vt-muted-text">
                       Teto padrão do cargo:{" "}
                       <span className="vt-num font-semibold text-vt-graphite">
                         {selectedRole.default_approval_ceiling_cents === null
@@ -450,11 +450,11 @@ export function InviteMemberModal({
                 >
                   Substituto de férias / Escalonamento de SLA
                 </label>
-                <select
+                <VtSelect
                   id="member-delegate"
                   value={delegateMemberId}
                   onChange={(e) => setDelegateMemberId(e.target.value)}
-                  className="mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+                  containerClassName="mt-1.5"
                 >
                   <option value="">Sem substituto definido</option>
                   {eligibleDelegates.map((m) => (
@@ -462,8 +462,8 @@ export function InviteMemberModal({
                       {m.name} ({m.role_name})
                     </option>
                   ))}
-                </select>
-                <p className="mt-1 text-[11px] text-vt-muted-text">
+                </VtSelect>
+                <p className="mt-1 text-xs text-vt-muted-text">
                   Recebe aprovações delegadas durante férias ou vencimento de SLA operacional.
                 </p>
               </div>

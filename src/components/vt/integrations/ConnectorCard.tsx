@@ -114,9 +114,8 @@ export function ConnectorCard({
         </div>
       </div>
 
-      {/* Rodapé com ação Configurar */}
-      <div className="flex items-center justify-between gap-2 border-t border-vt-border-subtle pt-3">
-        <span className="font-mono text-[11px] text-vt-muted-text">{connector.slug}</span>
+      {/* Rodapé com ação Configurar (slug técnico mantido apenas no detalhe) */}
+      <div className="flex items-center justify-end gap-2 border-t border-vt-border-subtle pt-3">
         <VtButton
           size="sm"
           variant="secondary"

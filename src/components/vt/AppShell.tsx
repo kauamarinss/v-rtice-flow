@@ -1,8 +1,9 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
+  ChevronRight,
   Command as CommandIcon,
   FlaskConical,
   Loader2,
@@ -17,13 +18,19 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useViewportLayout, type ShellBreakpoint } from "@/hooks/use-mobile";
 import { getApiClient, isMockMode } from "@/services/apiClient";
-import { Switch } from "@/components/ui/switch";
 import { CreateWorkflowModal } from "@/components/vt/flows/CreateWorkflowModal";
 import { countPendingAttentionRuns } from "@/components/vt/runs/runUtils";
 import { VtButton } from "@/components/vt/surfaces";
+import type {
+  AgentEntity,
+  ConnectorDefinition,
+  PaginatedResponse,
+  WorkflowDetail,
+  WorkflowSummary,
+} from "@/types/verticeApi";
 import { AuthGuard } from "./AuthGuard";
 import { CommandPalette } from "./CommandPalette";
-import { NAV_ITEMS, getVisibleNavSections } from "./nav";
+import { NAV_ITEMS, NAV_SECTIONS, getVisibleNavSections } from "./nav";
 import { NotificationCenterPopover } from "./NotificationCenterPopover";
 import { OrgSwitcherPopover } from "./OrgSwitcherPopover";
 import { usePermissions } from "./permissions";
@@ -340,7 +347,6 @@ function FloatingSidebar({
   onToggleCollapse,
   onOverlayHoverChange,
 }: FloatingSidebarProps) {
-  const { reduceTransparency, setReduceTransparency } = usePreferences();
   const { activeOrgId, user } = useSession();
   const perms = usePermissions();
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -502,17 +508,6 @@ function FloatingSidebar({
         {/* Card compacto do Usuário / Perfil ativo (GlassPopover) */}
         <UserSessionPopover collapsed={c} />
 
-        {!c && (
-          <label className="flex items-center justify-between gap-2 px-2 pt-1 text-[13px] text-vt-muted-text">
-            Reduzir transparência
-            <Switch
-              data-testid="sidebar-reduce-transparency-switch"
-              checked={reduceTransparency}
-              onCheckedChange={setReduceTransparency}
-              aria-label="Reduzir transparência"
-            />
-          </label>
-        )}
         {!isMobileDrawer && (
           <button
             type="button"
@@ -533,6 +528,19 @@ function FloatingSidebar({
   );
 }
 
+interface BreadcrumbSegment {
+  label: string;
+  to?: string;
+}
+
+function formatSlugLabel(slug: string): string {
+  return slug
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
 function FloatingHeader({
   isMobileShell,
   onOpenMobileDrawer,
@@ -544,8 +552,70 @@ function FloatingHeader({
   onOpenPalette: () => void;
   sticky?: boolean;
 }) {
-  const path = useRouterState({ select: (s) => s.location.pathname });
-  const current = NAV_ITEMS.find((n) => path === n.to || path.startsWith(`${n.to}/`));
+  const qc = useQueryClient();
+  const { activeOrgId } = useSession();
+  const rawPath = useRouterState({ select: (s) => s.location.pathname });
+  const path = normalizePathname(rawPath);
+
+  const breadcrumbs: BreadcrumbSegment[] = (() => {
+    if (path === "/dev") {
+      return [
+        { label: "Painel Executivo Vértice", to: "/admin" },
+        { label: "Ferramentas de protótipo" },
+      ];
+    }
+
+    const flowMatch = path.match(/^\/flows\/([^/]+)$/);
+    if (flowMatch && flowMatch[1]) {
+      const wfId = decodeURIComponent(flowMatch[1]);
+      const cachedDetail = qc.getQueryData<WorkflowDetail>(["workflow", wfId]);
+      const cachedList = qc.getQueryData<PaginatedResponse<WorkflowSummary>>([
+        "workflows",
+        activeOrgId,
+      ]);
+      const fromList = cachedList?.items.find((w) => w.id === wfId);
+      const label = cachedDetail?.code ?? fromList?.code ?? wfId;
+      return [{ label: "Automações", to: "/flows" }, { label }];
+    }
+
+    const runMatch = path.match(/^\/runs\/([^/]+)$/);
+    if (runMatch && runMatch[1]) {
+      return [
+        { label: "Execuções", to: "/runs" },
+        { label: decodeURIComponent(runMatch[1]) },
+      ];
+    }
+
+    const agentMatch = path.match(/^\/agents\/([^/]+)$/);
+    if (agentMatch && agentMatch[1]) {
+      const agtId = decodeURIComponent(agentMatch[1]);
+      const cachedDetail = qc.getQueryData<AgentEntity>(["agent", activeOrgId, agtId]);
+      const cachedList = qc.getQueryData<AgentEntity[]>(["agents", activeOrgId]);
+      const fromList = cachedList?.find((a) => a.id === agtId);
+      const label = cachedDetail?.code ?? fromList?.code ?? agtId;
+      return [{ label: "Agentes de IA", to: "/agents" }, { label }];
+    }
+
+    const integrationMatch = path.match(/^\/integrations\/([^/]+)$/);
+    if (integrationMatch && integrationMatch[1]) {
+      const slug = decodeURIComponent(integrationMatch[1]);
+      const cachedDef = qc.getQueryData<ConnectorDefinition>(["connector", slug]);
+      const cachedList = qc.getQueryData<ConnectorDefinition[]>(["connectors"]);
+      const fromList = cachedList?.find((c) => c.slug === slug);
+      const label = cachedDef?.name ?? fromList?.name ?? formatSlugLabel(slug);
+      return [{ label: "Integrações", to: "/integrations" }, { label }];
+    }
+
+    const matchedSection = NAV_SECTIONS.find((section) =>
+      section.items.some((item) => path === item.to || path.startsWith(`${item.to}/`)),
+    );
+    const current = NAV_ITEMS.find((n) => path === n.to || path.startsWith(`${n.to}/`));
+    if (matchedSection && current) {
+      return [{ label: matchedSection.label }, { label: current.label }];
+    }
+    return [{ label: current?.label ?? "Vértice" }];
+  })();
+
   return (
     <div className={cn("z-30 shrink-0 px-4 pt-3.5 sm:px-6", sticky && "sticky top-0")}>
       <header className="vt-glass-nav flex h-[60px] items-center gap-2.5 rounded-[20px] px-3 sm:gap-3 sm:px-4">
@@ -560,11 +630,44 @@ function FloatingHeader({
             <Menu aria-hidden className="size-4" />
           </button>
         )}
-        <p className="min-w-0 truncate font-brand text-[15px] font-semibold tracking-h3 text-vt-graphite">
-          {current?.label ?? "Vértice"}
-        </p>
+        <nav
+          aria-label="Navegação estrutural"
+          data-testid="header-breadcrumb"
+          className="flex min-w-0 items-center gap-1.5 text-sm"
+        >
+          {breadcrumbs.map((seg, idx) => {
+            const isLast = idx === breadcrumbs.length - 1;
+            return (
+              <span key={`${seg.label}-${idx}`} className="flex min-w-0 items-center gap-1.5">
+                {idx > 0 && (
+                  <ChevronRight aria-hidden className="size-3.5 shrink-0 text-vt-muted-text" />
+                )}
+                {seg.to && !isLast ? (
+                  <Link
+                    to={seg.to}
+                    className="truncate font-medium text-vt-muted-text transition-colors hover:text-vt-graphite"
+                  >
+                    {seg.label}
+                  </Link>
+                ) : isLast ? (
+                  <span
+                    aria-current="page"
+                    className="truncate font-brand text-[15px] font-semibold tracking-h3 text-vt-graphite"
+                  >
+                    {seg.label}
+                  </span>
+                ) : (
+                  <span className="hidden truncate text-xs font-medium text-vt-muted-text sm:inline">
+                    {seg.label}
+                  </span>
+                )}
+              </span>
+            );
+          })}
+        </nav>
         {isMockMode && (
           <span
+            data-testid="shell-prototype-badge"
             className="hidden items-center gap-1.5 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-0.5 text-xs font-semibold text-vt-warning md:inline-flex"
             title="Dados e validações são simulações locais no navegador; nada é homologado pelo servidor."
           >

@@ -130,8 +130,8 @@ const NAV_SUBTITLES: Record<(typeof NAV_ITEMS)[number]["to"], string> = {
   "/ai-providers": "Central BYOK de provedores, modelos e política de fallback",
   "/variables": "Cofre de variáveis compartilhadas e segredos por ambiente",
   "/team": "Colaboradores, departamentos dinâmicos, equipes, RBAC e SoD",
-  "/billing": "Consumo de execuções, orçamento de IA, ROI simulado e planos",
-  "/settings": "Aparência, segurança, Freeze Windows e prontidão",
+  "/billing": "Telemetria de uso, cotas contratadas, IA técnica e revisão de capacidade",
+  "/settings": "Meu perfil, notificações, segurança da organização e janelas de congelamento",
   "/admin": "Painel Executivo Vértice — empresas clientes, cotas, conectores e suporte",
 };
 

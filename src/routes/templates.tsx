@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Clock,
   Cog,
-  FlaskConical,
   LayoutTemplate,
   Search,
   Sparkles,
@@ -20,6 +19,7 @@ import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
+import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import {
   TemplatePreviewModal,
@@ -32,7 +32,7 @@ import {
   TEMPLATE_SEGMENT_ORDER,
 } from "@/lib/templates";
 import { cn } from "@/lib/utils";
-import { getApiClient, isMockMode } from "@/services/apiClient";
+import { getApiClient } from "@/services/apiClient";
 import type {
   InstalledTemplateResult,
   TemplateItem,
@@ -156,17 +156,6 @@ export function TemplatesPage() {
       <PageHeader
         title="Biblioteca de templates"
         description="Workflows híbridos e agentes de IA prontos para Varejo, Contábil, Comercial, Financeiro e Operações com checagem de conectores."
-        actions={
-          isMockMode ? (
-            <span
-              data-testid="templates-prototype-badge"
-              className="inline-flex items-center gap-1.5 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-3 py-1 text-xs font-semibold text-vt-warning"
-            >
-              <FlaskConical aria-hidden className="size-3.5" />
-              Modo Protótipo (Mocks Locais)
-            </span>
-          ) : undefined
-        }
       />
 
       {/* Barra de filtros opaca */}
@@ -266,7 +255,7 @@ export function TemplatesPage() {
 
       {/* Grade de templates */}
       {isLoading ? (
-        <p className="text-sm text-vt-muted-text">Carregando biblioteca de templates…</p>
+        <VtCardsSkeleton count={6} />
       ) : filteredTemplates.length === 0 ? (
         <OpaqueSurface>
           <EmptyState

@@ -13,7 +13,6 @@ import {
   ExternalLink,
   FileCode2,
   Flag,
-  FlaskConical,
   GitBranch,
   KeyRound,
   Scale,
@@ -25,7 +24,9 @@ import {
 import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
+import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
+import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { VtResponsiveSplit } from "@/components/vt/VtResizableSplit";
 import { StatusBadge } from "@/components/vt/StatusBadge";
@@ -293,7 +294,7 @@ export function RunDetailPage({ runId }: { runId: string }) {
   }
 
   if (isLoading) {
-    return <p className="text-sm text-vt-muted-text">Carregando detalhe da execução…</p>;
+    return <VtCardsSkeleton count={2} columnsClassName="grid-cols-1" />;
   }
 
   if (error || !run) {
@@ -318,72 +319,62 @@ export function RunDetailPage({ runId }: { runId: string }) {
 
   return (
     <div className="space-y-5">
-      {/* 1. Cabeçalho 100% Opaco */}
-      <OpaqueSurface data-testid="run-detail-header" className="p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 flex-1 space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                to="/runs"
-                className="inline-flex h-9 items-center gap-1.5 rounded-control border border-vt-border bg-vt-surface-subtle px-3 text-xs font-semibold text-vt-graphite transition-colors hover:bg-vt-surface-hover"
-              >
-                <ArrowLeft aria-hidden className="size-3.5" />
-                Execuções
-              </Link>
-              <span
-                data-testid="run-detail-id"
-                className="rounded-pill border border-vt-border-subtle bg-vt-surface-subtle px-2.5 py-0.5 font-mono text-xs font-semibold text-vt-graphite"
-              >
-                {run.id}
-              </span>
-              <StatusBadge kind="run" value={run.status} />
-              <StatusBadge kind="mode" value={run.mode} />
-              {isMockMode && (
-                <span className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-warning">
-                  <FlaskConical aria-hidden className="size-3" />
-                  Modo Protótipo (Mocks Locais)
-                </span>
-              )}
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-brand text-[24px] font-bold leading-snug tracking-h2 text-vt-graphite">
-                  <Link
-                    to="/flows/$id"
-                    params={{ id: run.workflow_id }}
-                    data-testid="run-workflow-link"
-                    className="inline-flex items-center gap-1.5 transition-colors hover:text-vt-orange-deep"
-                  >
-                    <span>{run.workflow_name}</span>
-                    <ExternalLink aria-hidden className="size-4 shrink-0 text-vt-muted-text" />
-                  </Link>
-                </h1>
-              </div>
-              <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-vt-muted-text">
-                <span className="font-mono font-semibold text-vt-graphite">{run.workflow_code}</span>
-                {run.workflow_version && (
-                  <>
-                    <span>·</span>
-                    <span className="vt-num font-mono">Versão {run.workflow_version}</span>
-                  </>
-                )}
+      <PageHeader
+        className="mb-0"
+        eyebrow={
+          <>
+            <Link
+              to="/runs"
+              className="inline-flex h-8 items-center gap-1.5 rounded-control border border-vt-border bg-vt-surface px-2.5 text-xs font-semibold text-vt-graphite transition-colors hover:bg-vt-surface-hover"
+            >
+              <ArrowLeft aria-hidden className="size-3.5" />
+              Execuções
+            </Link>
+            <span
+              data-testid="run-detail-id"
+              className="rounded-pill border border-vt-border-subtle bg-vt-surface px-2.5 py-0.5 font-mono text-xs font-semibold text-vt-graphite"
+            >
+              {run.id}
+            </span>
+            <StatusBadge kind="run" value={run.status} />
+            <StatusBadge kind="mode" value={run.mode} />
+          </>
+        }
+        title={
+          <Link
+            to="/flows/$id"
+            params={{ id: run.workflow_id }}
+            data-testid="run-workflow-link"
+            className="inline-flex items-center gap-2 transition-colors hover:text-vt-orange-deep"
+          >
+            <span>{run.workflow_name}</span>
+            <ExternalLink aria-hidden className="size-5 shrink-0 text-vt-muted-text" />
+          </Link>
+        }
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-mono font-semibold text-vt-graphite">{run.workflow_code}</span>
+            {run.workflow_version && (
+              <>
                 <span>·</span>
-                <span>{run.reference}</span>
-              </p>
-            </div>
-          </div>
+                <span className="vt-num font-mono">Versão {run.workflow_version}</span>
+              </>
+            )}
+            <span>·</span>
+            <span>{run.reference}</span>
+          </span>
+        }
+        actions={
+          <VtButton variant="secondary" size="sm" onClick={handleExportJson}>
+            <Download aria-hidden className="size-4" />
+            Exportar log (JSON)
+          </VtButton>
+        }
+      />
 
-          <div className="flex flex-wrap items-center gap-2">
-            <VtButton variant="secondary" size="sm" onClick={handleExportJson}>
-              <Download aria-hidden className="size-4" />
-              Exportar log (JSON)
-            </VtButton>
-          </div>
-        </div>
-
-        {/* Metadados cronológicos e custo/tempo simulado (UI-HONESTY-01, zero float) */}
-        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {/* 1. Metadados cronológicos e custo/tempo em superfície 100% opaca */}
+      <OpaqueSurface data-testid="run-detail-header" className="p-5 sm:p-6">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3.5">
             <p className="text-[11px] font-medium text-vt-muted-text">Início e término</p>
             <p className="vt-num mt-1 text-xs font-semibold text-vt-graphite">

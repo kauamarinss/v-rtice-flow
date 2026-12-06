@@ -6,7 +6,6 @@ import {
   Clock,
   Coins,
   Cpu,
-  FlaskConical,
   Gauge,
   GitBranch,
   KeyRound,
@@ -19,6 +18,7 @@ import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
+import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { useOptionalSession } from "@/components/vt/session";
@@ -34,7 +34,7 @@ import {
 } from "@/lib/ai";
 import { formatCentsBRL, formatDurationMs } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { getApiClient, isMockMode } from "@/services/apiClient";
+import { getApiClient } from "@/services/apiClient";
 import type { AiProviderConfig } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/ai-providers")({
@@ -188,25 +188,14 @@ export function AiProvidersPage() {
             : "Governança BYOK de modelos de IA, múltiplas chaves mascaradas, fallback e limites financeiros por organização."
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2.5">
-            {isMockMode && (
-              <span
-                data-testid="ai-providers-prototype-badge"
-                className="inline-flex items-center gap-1.5 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-1 text-xs font-semibold text-vt-warning"
-              >
-                <FlaskConical aria-hidden className="size-3.5" />
-                Modo Protótipo (Mocks Locais)
-              </span>
-            )}
-            <VtButton
-              variant="primary"
-              data-testid="open-configure-provider-btn"
-              onClick={() => setAddModalOpen(true)}
-            >
-              <Plus aria-hidden className="size-4" />
-              Configurar provedor
-            </VtButton>
-          </div>
+          <VtButton
+            variant="primary"
+            data-testid="open-configure-provider-btn"
+            onClick={() => setAddModalOpen(true)}
+          >
+            <Plus aria-hidden className="size-4" />
+            Configurar provedor
+          </VtButton>
         }
       />
 
@@ -236,7 +225,7 @@ export function AiProvidersPage() {
                   Modelo Padrão da Organização
                 </span>
                 <span className="text-xs text-vt-muted-text">
-                  Métricas e roteamento simulados localmente (UI-HONESTY-01)
+                  Métricas e roteamento simulados localmente
                 </span>
               </div>
               <p
@@ -342,9 +331,7 @@ export function AiProvidersPage() {
         </div>
 
         {loadingProviders ? (
-          <OpaqueSurface>
-            <p className="text-sm text-vt-muted-text">Carregando provedores de IA…</p>
-          </OpaqueSurface>
+          <VtCardsSkeleton count={6} />
         ) : (
           <div
             data-testid="ai-providers-grid"

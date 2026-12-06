@@ -7,7 +7,6 @@ import {
   Check,
   ChevronDown,
   Clock,
-  FlaskConical,
   Layers,
   LayoutGrid,
   Link2,
@@ -18,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { getApiClient, isMockMode } from "@/services/apiClient";
+import { getApiClient } from "@/services/apiClient";
 import {
   GlassPopover,
   OpaqueSurface,
@@ -33,6 +32,7 @@ import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
+import { VtCardsSkeleton, VtTableSkeleton } from "@/components/vt/Skeletons";
 import { ConnectorCard } from "@/components/vt/integrations/ConnectorCard";
 import { ConnectionActionsBar } from "@/components/vt/integrations/ConnectionActionsBar";
 import { ConnectAccountModal } from "@/components/vt/integrations/ConnectAccountModal";
@@ -322,28 +322,17 @@ export function IntegrationsPage() {
             : "Conecte ferramentas corporativas e reutilize contas autenticadas em fluxos e agentes."
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2.5">
-            {isMockMode && (
-              <span
-                data-testid="integrations-prototype-badge"
-                className="inline-flex items-center gap-1.5 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-1 text-xs font-semibold text-vt-warning"
-              >
-                <FlaskConical aria-hidden className="size-3.5" />
-                Modo Protótipo (Mocks Locais)
-              </span>
-            )}
-            <VtButton
-              variant="primary"
-              data-testid="open-custom-connector-btn"
-              disabled={!activeCustomConnector}
-              onClick={() => {
-                setSelectedCustomSlug("custom-rest-api");
-                setCustomModalOpen(true);
-              }}
-            >
-              + Conector personalizado
-            </VtButton>
-          </div>
+          <VtButton
+            variant="primary"
+            data-testid="open-custom-connector-btn"
+            disabled={!activeCustomConnector}
+            onClick={() => {
+              setSelectedCustomSlug("custom-rest-api");
+              setCustomModalOpen(true);
+            }}
+          >
+            + Conector personalizado
+          </VtButton>
         }
       />
 
@@ -530,9 +519,11 @@ export function IntegrationsPage() {
 
       {/* Conteúdo principal */}
       {loadingConnectors || loadingConnections ? (
-        <OpaqueSurface>
-          <p className="text-sm text-vt-muted-text">Carregando central de integrações…</p>
-        </OpaqueSurface>
+        mainTab === "connections" || viewMode === "list" ? (
+          <VtTableSkeleton rows={6} columns={5} />
+        ) : (
+          <VtCardsSkeleton count={6} />
+        )
       ) : mainTab === "connections" ? (
         filteredConnections.length === 0 ? (
           <OpaqueSurface>

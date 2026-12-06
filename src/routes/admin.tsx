@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -12,6 +12,7 @@ import {
   Plug,
   Plus,
   Scale,
+  Wrench,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AdminOrganizationsTable } from "@/components/vt/admin/AdminOrganizationsTable";
@@ -121,21 +122,24 @@ export function SuperAdminPage() {
       : "Admin da Empresa";
 
     return (
-      <div data-testid="admin-access-restricted" className="mx-auto max-w-[680px] py-8">
+      <div data-testid="admin-access-restricted" className="mx-auto max-w-[680px] py-4">
+        <PageHeader
+          title="Painel Executivo Vértice"
+          description="Área exclusiva da diretoria da plataforma."
+        />
         <OpaqueSurface className="space-y-5 p-6 sm:p-8">
           <div className="flex items-start gap-4">
             <span className="flex size-12 shrink-0 items-center justify-center rounded-card bg-vt-danger-bg text-vt-danger">
               <Lock aria-hidden className="size-6" />
             </span>
             <div className="space-y-1.5">
-              <h1 className="font-brand text-2xl font-bold tracking-h2 text-vt-graphite">
+              <h2 className="font-brand text-xl font-bold tracking-h2 text-vt-graphite">
                 Acesso restrito ao Fundador &amp; CEO · Vértice
-              </h1>
+              </h2>
               <p className="text-sm leading-relaxed text-vt-muted-text">
-                O Painel Executivo Vértice (<span className="font-mono text-xs text-vt-graphite">/admin</span>)
-                é exclusivo da diretoria da plataforma (Kauã Marins) para gerenciar empresas
-                clientes, cotas globais, catálogo de conectores e monitoramento cross-tenant. Seu
-                perfil ativo no momento é{" "}
+                O Painel Executivo Vértice é exclusivo da diretoria da plataforma (Kauã Marins) para
+                gerenciar empresas clientes, cotas operacionais, catálogo de conectores e
+                monitoramento multi-tenant. Seu perfil ativo no momento é{" "}
                 <strong className="font-semibold text-vt-graphite">{currentRoleLabel}</strong>.
               </p>
             </div>
@@ -148,9 +152,9 @@ export function SuperAdminPage() {
             >
               <FlaskConical aria-hidden className="mt-0.5 size-4 shrink-0 text-vt-warning" />
               <p className="leading-relaxed">
-                <strong className="font-semibold">Modo Protótipo (Mocks Locais):</strong> perfis de
-                empresas clientes não podem escalar privilégio nesta tela. Em produção, a
-                autorização executiva é validada exclusivamente pelo backend FastAPI.
+                <strong className="font-semibold">Modo Protótipo:</strong> perfis de empresas
+                clientes não podem escalar privilégio nesta tela. Em produção, a autorização
+                executiva é validada exclusivamente pelo servidor.
               </p>
             </div>
           )}
@@ -177,17 +181,18 @@ export function SuperAdminPage() {
     <div data-testid="super-admin-page" className="space-y-6">
       <PageHeader
         title="Painel Executivo Vértice"
-        description="Gestão executiva multi-tenant de empresas clientes, limites comerciais, catálogo de conectores e suporte operacional — Kauã Marins (Fundador & CEO · Vértice)."
+        description="Gestão executiva multi-tenant de empresas clientes, cotas operacionais, módulos habilitados, catálogo de conectores e suporte — Kauã Marins (Fundador & CEO · Vértice)."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {isMockMode && (
-              <span
-                data-testid="admin-prototype-badge"
-                className="inline-flex items-center gap-1.5 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-3 py-1 text-xs font-semibold text-vt-warning"
+              <Link
+                to="/dev"
+                data-testid="admin-dev-tools-link"
+                className="inline-flex min-h-10 items-center gap-2 rounded-control border border-vt-border-subtle bg-vt-surface px-3.5 text-sm font-semibold text-vt-muted-text shadow-vt-xs transition-colors hover:bg-vt-surface-hover hover:text-vt-graphite"
               >
-                <FlaskConical aria-hidden className="size-3.5" />
-                Modo Protótipo (Mocks Locais)
-              </span>
+                <Wrench aria-hidden className="size-4" />
+                Ferramentas de protótipo
+              </Link>
             )}
             <VtButton
               variant="primary"
@@ -283,7 +288,7 @@ export function SuperAdminPage() {
         options={[
           {
             value: "organizations",
-            label: "Empresas & Planos",
+            label: "Empresas & Cotas",
             icon: Building2,
             badge: organizations.length,
           },

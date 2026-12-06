@@ -65,9 +65,7 @@ describe("Central de Provedores de IA (/ai-providers) e Cofre de Variáveis (/va
     expect(screen.getByTestId("ai-provider-card-openrouter")).toBeInTheDocument();
     expect(screen.getByTestId("ai-provider-card-local_self_hosted")).toBeInTheDocument();
 
-    expect(screen.getByTestId("ai-providers-prototype-badge")).toHaveTextContent(
-      "Modo Protótipo (Mocks Locais)",
-    );
+    expect(screen.queryByTestId("ai-providers-prototype-badge")).not.toBeInTheDocument();
     expect(screen.getByTestId("local-provider-planned-banner")).toHaveTextContent(
       /Suporte planejado/i,
     );
@@ -184,7 +182,7 @@ describe("Central de Provedores de IA (/ai-providers) e Cofre de Variáveis (/va
       "••••••••",
     );
 
-    // Open modal -> test invalid key regex -> then create MINHA_VAR + a secret
+    // Open modal -> test auto-normalization to UPPER_SNAKE_CASE and leading-digit validation
     fireEvent.click(screen.getByTestId("open-new-variable-btn"));
     const modal = await screen.findByTestId("variable-secret-modal");
     expect(modal.className).toContain("vt-surface-opaque");
@@ -192,16 +190,27 @@ describe("Central de Provedores de IA (/ai-providers) e Cofre de Variáveis (/va
       /cofre KMS do backend/i,
     );
 
-    fireEvent.change(within(modal).getByLabelText(/Nome da chave/i), {
-      target: { value: "chave-invalida" },
+    const keyInput = within(modal).getByLabelText(/Nome da chave/i) as HTMLInputElement;
+    // Spaces, lowercase and accents auto-normalize to UPPER_SNAKE_CASE
+    fireEvent.change(keyInput, {
+      target: { value: "chave erp produção" },
+    });
+    expect(keyInput.value).toBe("CHAVE_ERP_PRODUCAO");
+
+    // Leading digit is still rejected with clear user-facing error (no regex jargon)
+    fireEvent.change(keyInput, {
+      target: { value: "123_INVALIDA" },
     });
     fireEvent.click(within(modal).getByTestId("submit-variable-btn"));
-    expect(await within(modal).findByTestId("variable-key-error")).toBeInTheDocument();
+    expect(await within(modal).findByTestId("variable-key-error")).toHaveTextContent(
+      /letras maiúsculas/i,
+    );
 
     // Fix key and create MINHA_VAR in shadow environment
-    fireEvent.change(within(modal).getByLabelText(/Nome da chave/i), {
-      target: { value: "MINHA_VAR" },
+    fireEvent.change(keyInput, {
+      target: { value: "minha var" },
     });
+    expect(keyInput.value).toBe("MINHA_VAR");
     fireEvent.change(within(modal).getByLabelText(/Escopo de ambiente/i), {
       target: { value: "shadow" },
     });

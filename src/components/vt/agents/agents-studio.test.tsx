@@ -84,13 +84,11 @@ describe("Estúdio de Agentes de IA (/agents e /agents/$id) — PROMPT-LV-11", (
   it("creates a coordinator agent via natural language, binds a tool and sub-agent, runs Playground with UI-HONESTY-01, and persists across reload", async () => {
     const first = renderAgentsApp("/agents");
 
-    // 1. Directory loads seeded Atlas agents on opaque cards + prototype badge
+    // 1. Directory loads seeded Atlas agents on opaque cards without duplicated header badge
     expect(await screen.findByTestId("agent-card-agt_atlas_01")).toBeInTheDocument();
     expect(screen.getByTestId("agent-card-agt_atlas_02")).toBeInTheDocument();
     expect(screen.getByTestId("agent-card-agt_atlas_03")).toBeInTheDocument();
-    expect(screen.getByTestId("agents-prototype-badge")).toHaveTextContent(
-      "Modo Protótipo (Mocks Locais)",
-    );
+    expect(screen.queryByTestId("agents-prototype-badge")).not.toBeInTheDocument();
 
     // 2. Open CreateAgentModal and create via natural language
     fireEvent.click(screen.getByTestId("new-agent-btn"));

@@ -201,42 +201,67 @@ describe("Etapa 14 — Hub de Templates (/templates), Central de Notificações 
     });
   }, 15_000);
 
-  it("renders /billing consumption cards, department/user tables, simulated ROI and updates limits on simulated plan change", async () => {
-    renderStage14App("/billing");
+  it("renders redesigned /billing ('Uso e cotas') without commercial plan cards or invoices, and submits CapacityRevisionModal", async () => {
+    const first = renderStage14App("/billing");
 
     expect(await screen.findByTestId("billing-page")).toBeInTheDocument();
-    expect(await screen.findByTestId("billing-active-plan-badge")).toHaveTextContent(
-      "Plano Enterprise",
-    );
-    expect(screen.getByTestId("billing-prototype-badge")).toHaveTextContent(
+    // Single prototype badge lives in AppShell header, not duplicated inside /billing
+    expect(screen.getByTestId("shell-prototype-badge")).toHaveTextContent(
       "Modo Protótipo (Mocks Locais)",
     );
+    expect(screen.queryByTestId("billing-prototype-badge")).not.toBeInTheDocument();
+
+    // Block 1: Read-only contract summary & unlimited users badge (no commercial pricing cards/invoices)
+    expect(await screen.findByTestId("billing-contract-summary")).toBeInTheDocument();
+    expect(screen.getByTestId("billing-contract-label")).toBeInTheDocument();
+    expect(screen.getByTestId("billing-unlimited-users-badge")).toHaveTextContent(
+      /Usuários ilimitados/i,
+    );
+    expect(screen.queryByTestId("select-plan-btn-starter")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("billing-invoices-table")).not.toBeInTheDocument();
+
+    // Block 2: 4 operational capacity cards
     expect(screen.getByTestId("billing-card-runs")).toHaveAttribute("data-threshold-tone", "warning");
+    expect(screen.getByTestId("billing-card-agents")).toBeInTheDocument();
+    expect(screen.getByTestId("billing-card-workflows")).toBeInTheDocument();
+    expect(screen.getByTestId("billing-card-ai-budget")).toBeInTheDocument();
+
+    // Block 3: Consumption by department and collaborator
     expect(screen.getByTestId("billing-by-department")).toHaveTextContent("Financeiro/Fiscal");
     expect(screen.getByTestId("billing-by-user")).toHaveTextContent("Ricardo Almeida");
-    expect(screen.getByTestId("billing-simulated-roi")).toHaveTextContent(
-      "Tempo humano residual",
+
+    // Block 4: Open CapacityRevisionModal and request expansion
+    fireEvent.click(screen.getByTestId("open-capacity-revision-cta"));
+    const modal = await screen.findByTestId("capacity-revision-modal");
+    expect(modal.className).toContain("vt-surface-opaque");
+
+    fireEvent.change(within(modal).getByTestId("capacity-runs-input"), {
+      target: { value: "50000" },
+    });
+    fireEvent.change(within(modal).getByTestId("capacity-agents-input"), {
+      target: { value: "15" },
+    });
+    fireEvent.change(within(modal).getByTestId("capacity-flows-input"), {
+      target: { value: "30" },
+    });
+    fireEvent.change(within(modal).getByTestId("capacity-notes-input"), {
+      target: { value: "Expansão da auditoria fiscal para 12 novas filiais no Q1." },
+    });
+    fireEvent.click(within(modal).getByTestId("capacity-revision-submit-btn"));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("capacity-revision-modal")).not.toBeInTheDocument();
+    });
+    const requestsSection = await screen.findByTestId("billing-capacity-requests");
+    expect(requestsSection).toHaveTextContent("Expansão da auditoria fiscal para 12 novas filiais no Q1.");
+    expect(requestsSection).toHaveTextContent("Solicitado");
+
+    // Simulate reload (F5) -> capacity revision request persists
+    first.unmount();
+    renderStage14App("/billing");
+    const persistedRequests = await screen.findByTestId("billing-capacity-requests");
+    expect(persistedRequests).toHaveTextContent(
+      "Expansão da auditoria fiscal para 12 novas filiais no Q1.",
     );
-    expect(screen.getByTestId("billing-invoices-table")).toHaveTextContent("Pago (demo)");
-
-    // Open PlanComparisonModal and simulate switching to Starter (3.000 runs -> danger >= 100%)
-    fireEvent.click(screen.getByTestId("select-plan-btn-starter"));
-    const modal = await screen.findByTestId("plan-comparison-modal");
-    expect(within(modal).getByText(/Sem cobrança real/i)).toBeInTheDocument();
-
-    fireEvent.click(within(modal).getByTestId("confirm-plan-change-btn"));
-
-    await waitFor(() => {
-      expect(screen.queryByTestId("plan-comparison-modal")).not.toBeInTheDocument();
-    });
-    await waitFor(() => {
-      expect(screen.getByTestId("billing-active-plan-badge")).toHaveTextContent("Plano Starter");
-    });
-    await waitFor(() => {
-      expect(screen.getByTestId("billing-card-runs")).toHaveAttribute(
-        "data-threshold-tone",
-        "danger",
-      );
-    });
   }, 15_000);
 });

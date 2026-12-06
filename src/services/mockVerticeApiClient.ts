@@ -1010,7 +1010,21 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
 
   async resetPrototypeStore(): Promise<void> {
     await this.tick();
+    const prev = this.repo.load();
+    const keepCeoSession =
+      prev.session.ceo_session_unlocked === true &&
+      prev.session.user.platform_role === "super_admin";
     this.resetStore();
-    this.repo.load();
+    const fresh = this.repo.load();
+    if (keepCeoSession) {
+      fresh.session.authenticated = true;
+      fresh.session.ceo_session_unlocked = true;
+      fresh.session.user.name = prev.session.user.name;
+      fresh.session.user.email = prev.session.user.email;
+      fresh.session.user.platform_role = "super_admin";
+      fresh.session.user.approval_ceiling_cents = null;
+      fresh.session.user.organization_ids = fresh.organizations.map((o) => o.id);
+      this.repo.save(fresh);
+    }
   }
 }

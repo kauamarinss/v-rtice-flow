@@ -191,7 +191,6 @@ describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personifi
       "/team",
       "/ai-providers",
       "/variables",
-      "/settings",
     ] as const) {
       await act(async () => {
         await router.navigate({ to: restrictedPath });
@@ -199,6 +198,21 @@ describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personifi
       const denied = await screen.findByTestId("access-denied-view");
       expect(denied).toHaveTextContent("Permissão insuficiente para esta área");
     }
+
+    // /settings allows personal sections (Meu Perfil / Preferências) for operator,
+    // while restricting organization security and freeze windows to settings.manage
+    await act(async () => {
+      await router.navigate({ to: "/settings" });
+    });
+    expect(await screen.findByTestId("settings-section-profile")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("settings-nav-security"));
+    expect(await screen.findByTestId("access-denied-view")).toHaveTextContent(
+      "Permissão insuficiente para esta área",
+    );
+    fireEvent.click(screen.getByTestId("settings-nav-freeze"));
+    expect(await screen.findByTestId("access-denied-view")).toHaveTextContent(
+      "Permissão insuficiente para esta área",
+    );
 
     // /flows is accessible in read-only mode (workflows.view without workflows.edit)
     await act(async () => {

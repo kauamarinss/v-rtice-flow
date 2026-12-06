@@ -11,7 +11,7 @@ import {
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
-import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
+import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
 import {
   AI_FALLBACK_TRIGGER_DESCRIPTIONS,
   AI_FALLBACK_TRIGGER_LABELS,
@@ -191,7 +191,7 @@ export function FallbackPolicyCard({ providers, policy }: FallbackPolicyCardProp
                   <span className="block text-xs font-semibold text-vt-graphite">
                     {AI_FALLBACK_TRIGGER_LABELS[trigger]}
                   </span>
-                  <span className="mt-0.5 block text-[11px] leading-relaxed text-vt-muted-text">
+                  <span className="mt-0.5 block text-xs leading-relaxed text-vt-muted-text">
                     {AI_FALLBACK_TRIGGER_DESCRIPTIONS[trigger]}
                   </span>
                 </span>
@@ -215,7 +215,7 @@ export function FallbackPolicyCard({ providers, policy }: FallbackPolicyCardProp
             onClick={addStep}
           >
             <Plus aria-hidden className="size-3.5" />
-            Adicionar etapa
+            Adicionar provedor
           </VtButton>
         </div>
 
@@ -251,31 +251,32 @@ export function FallbackPolicyCard({ providers, policy }: FallbackPolicyCardProp
                 )}
 
                 <div className="grid min-w-[240px] flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
-                  <select
+                  <VtSelect
+                    size="sm"
                     aria-label={`Provedor da etapa ${idx + 1}`}
                     value={entry.provider_id}
                     onChange={(e) => updateStepProvider(idx, e.target.value)}
-                    className="h-9 rounded-control border border-vt-border-control bg-vt-surface px-2.5 text-xs font-medium text-vt-graphite"
                   >
                     {eligibleProviders.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.display_name}
                       </option>
                     ))}
-                  </select>
+                  </VtSelect>
 
-                  <select
+                  <VtSelect
+                    size="sm"
                     aria-label={`Modelo da etapa ${idx + 1}`}
                     value={entry.model_id}
                     onChange={(e) => updateStepModel(idx, e.target.value)}
-                    className="h-9 rounded-control border border-vt-border-control bg-vt-surface px-2.5 font-mono text-xs text-vt-graphite"
+                    className="font-mono"
                   >
                     {models.map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.label} ({m.id})
                       </option>
                     ))}
-                  </select>
+                  </VtSelect>
                 </div>
 
                 <div className="flex items-center gap-1">

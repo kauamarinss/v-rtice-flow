@@ -20,13 +20,16 @@ import {
   Workflow,
   X,
 } from "lucide-react";
-import { getApiClient, isMockMode } from "@/services/apiClient";
+import { getApiClient } from "@/services/apiClient";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
+import { PageHeader } from "@/components/vt/PageHeader";
+import { VtTableSkeleton } from "@/components/vt/Skeletons";
 import {
   GlassPopover,
   OpaqueSurface,
   SegmentedControl,
   VtButton,
+  VtSelect,
 } from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { EmptyState } from "@/components/vt/EmptyState";
@@ -198,26 +201,11 @@ export function RunsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Cabeçalho com selo explícito UI-HONESTY-01 */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[32px] font-bold leading-tight tracking-h1 text-vt-graphite">
-            Execuções
-          </h1>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-vt-muted-text">
-            <span>Histórico operacional, simulações do editor e trilha auditável de governança.</span>
-            {isMockMode && (
-              <span
-                data-testid="runs-prototype-badge"
-                className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-warning"
-              >
-                <FlaskConical aria-hidden className="size-3" />
-                Modo Protótipo (Mocks Locais)
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        className="mb-0"
+        title="Execuções"
+        description="Histórico operacional, simulações do editor e trilha auditável de governança."
+      />
 
       {/* Resumo compacto em 4 cards 100% opacos (#FFFFFF, .vt-num, zero float) */}
       <section
@@ -401,12 +389,12 @@ export function RunsPage() {
           {/* Filtro por automação */}
           <div className="flex items-center gap-2">
             <Workflow aria-hidden className="size-4 shrink-0 text-vt-muted-text" />
-            <select
+            <VtSelect
               aria-label="Filtrar por automação"
               data-testid="runs-workflow-filter"
               value={workflowFilter}
               onChange={(ev) => setWorkflowFilter(ev.target.value)}
-              className="h-10 max-w-[260px] rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+              containerClassName="w-auto max-w-[260px]"
             >
               <option value="all">Todas as automações</option>
               {workflowOptions.map((wf) => (
@@ -414,7 +402,7 @@ export function RunsPage() {
                   {wf.code} — {wf.name}
                 </option>
               ))}
-            </select>
+            </VtSelect>
           </div>
 
           {/* Filtro por período (Hoje / 7 dias / 30 dias / Tudo) */}
@@ -459,7 +447,7 @@ export function RunsPage() {
       {/* Tabela corporativa 100% opaca (#FFFFFF, zero vidro fosco atrás da tabela) */}
       <OpaqueSurface variant="table" data-testid="runs-table-surface">
         {isLoading ? (
-          <p className="p-6 text-sm text-vt-muted-text">Carregando histórico de execuções…</p>
+          <VtTableSkeleton embedded rows={6} columns={6} />
         ) : filteredRuns.length === 0 ? (
           <EmptyState
             icon={Activity}
@@ -636,10 +624,10 @@ function RunRow({ run, onInspect }: { run: RunSummary; onInspect: () => void }) 
       </td>
 
       <td className="vt-num px-2 py-3.5 align-top">
-        <p className="whitespace-nowrap text-[11.5px] font-medium text-vt-graphite">
+        <p className="whitespace-nowrap text-xs font-medium text-vt-graphite">
           {formatDateTime(run.started_at)}
         </p>
-        <p className="mt-0.5 truncate text-[11px] text-vt-muted-text">
+        <p className="mt-0.5 truncate text-xs text-vt-muted-text">
           {formatDurationMs(run.duration_ms, run.finished_at ? "—" : "Em curso")}
         </p>
       </td>
@@ -652,7 +640,7 @@ function RunRow({ run, onInspect }: { run: RunSummary; onInspect: () => void }) 
           <p
             title={run.pending_summary}
             className={cn(
-              "mt-0.5 flex min-w-0 items-center justify-end gap-1 text-[11px] font-semibold",
+              "mt-0.5 flex min-w-0 items-center justify-end gap-1 text-xs font-semibold",
               run.has_uncertain_external_op
                 ? "text-vt-reconciliation"
                 : run.has_pending_approval
@@ -670,7 +658,7 @@ function RunRow({ run, onInspect }: { run: RunSummary; onInspect: () => void }) 
             <span className="truncate">{run.pending_summary}</span>
           </p>
         ) : (
-          <p className="mt-0.5 truncate text-[11px] text-vt-muted-text" title="Sem pendências abertas">
+          <p className="mt-0.5 truncate text-xs text-vt-muted-text" title="Sem pendências abertas">
             Sem pendências abertas
           </p>
         )}

@@ -15,18 +15,15 @@ import {
 import { toast } from "sonner";
 import { SESSION_QUERY_KEY } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
-import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
+import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { computeUsagePercentInt, getBudgetThresholdTone } from "@/lib/ai";
 import { formatCentsBRL } from "@/lib/format";
-import {
-  ORGANIZATION_PLAN_LABELS,
-  ORGANIZATION_SEGMENT_LABELS,
-} from "@/lib/tenant";
+import { ORGANIZATION_SEGMENT_LABELS } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
 import type {
   OrganizationAdminUsageRow,
-  OrganizationPlan,
+  OrganizationSegment,
   OrganizationStatus,
   OrganizationSummary,
 } from "@/types/verticeApi";
@@ -57,7 +54,7 @@ export function AdminOrganizationsTable({
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<OrganizationStatus | "all">("all");
-  const [planFilter, setPlanFilter] = useState<OrganizationPlan | "all">("all");
+  const [segmentFilter, setSegmentFilter] = useState<OrganizationSegment | "all">("all");
   const [confirmToggleOrg, setConfirmToggleOrg] = useState<OrganizationSummary | null>(null);
   const [supportTargetOrg, setSupportTargetOrg] = useState<OrganizationSummary | null>(null);
   const [supportReason, setSupportReason] = useState("");
@@ -73,17 +70,19 @@ export function AdminOrganizationsTable({
     const q = search.trim().toLowerCase();
     return organizations.filter((org) => {
       if (statusFilter !== "all" && org.status !== statusFilter) return false;
-      if (planFilter !== "all" && org.plan !== planFilter) return false;
+      if (segmentFilter !== "all" && org.segment !== segmentFilter) return false;
       if (!q) return true;
       const seg = ORGANIZATION_SEGMENT_LABELS[org.segment].toLowerCase();
+      const contractLabel = org.entitlements?.contract_label?.toLowerCase() ?? "";
       return (
         org.name.toLowerCase().includes(q) ||
         org.slug.toLowerCase().includes(q) ||
         org.cnpj.toLowerCase().includes(q) ||
-        seg.includes(q)
+        seg.includes(q) ||
+        contractLabel.includes(q)
       );
     });
-  }, [organizations, search, statusFilter, planFilter]);
+  }, [organizations, search, statusFilter, segmentFilter]);
 
   const toggleStatusMutation = useMutation({
     mutationFn: ({ orgId, nextStatus }: { orgId: string; nextStatus: OrganizationStatus }) =>
@@ -153,31 +152,33 @@ export function AdminOrganizationsTable({
           />
         </div>
 
-        <select
+        <VtSelect
           aria-label="Filtrar por status"
           data-testid="admin-orgs-status-filter"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as OrganizationStatus | "all")}
-          className="h-10 rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+          containerClassName="w-auto min-w-[168px]"
         >
           <option value="all">Todos os status</option>
           <option value="active">Ativa</option>
-          <option value="trial">Trial</option>
+          <option value="trial">Avaliação</option>
           <option value="suspended">Suspensa</option>
-        </select>
+        </VtSelect>
 
-        <select
-          aria-label="Filtrar por plano"
-          data-testid="admin-orgs-plan-filter"
-          value={planFilter}
-          onChange={(e) => setPlanFilter(e.target.value as OrganizationPlan | "all")}
-          className="h-10 rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+        <VtSelect
+          aria-label="Filtrar por segmento"
+          data-testid="admin-orgs-segment-filter"
+          value={segmentFilter}
+          onChange={(e) => setSegmentFilter(e.target.value as OrganizationSegment | "all")}
+          containerClassName="w-auto min-w-[180px]"
         >
-          <option value="all">Todos os planos</option>
-          <option value="starter">Starter</option>
-          <option value="growth">Growth</option>
-          <option value="enterprise">Enterprise</option>
-        </select>
+          <option value="all">Todos os segmentos</option>
+          {(Object.keys(ORGANIZATION_SEGMENT_LABELS) as OrganizationSegment[]).map((seg) => (
+            <option key={seg} value={seg}>
+              {ORGANIZATION_SEGMENT_LABELS[seg]}
+            </option>
+          ))}
+        </VtSelect>
 
         <span className="vt-num rounded-pill bg-vt-surface-hover px-2.5 py-1 text-xs font-semibold text-vt-graphite">
           {filteredOrgs.length} de {organizations.length} empresas
@@ -193,9 +194,9 @@ export function AdminOrganizationsTable({
                 <th className="px-5 font-medium">Empresa</th>
                 <th className="px-3 font-medium">Segmento</th>
                 <th className="px-3 font-medium">CNPJ</th>
-                <th className="px-3 font-medium">Plano</th>
+                <th className="px-3 font-medium">Perfil &amp; Módulos</th>
                 <th className="px-3 font-medium">Execuções (30d)</th>
-                <th className="px-3 font-medium">Orçamento IA</th>
+                <th className="px-3 font-medium">Teto IA (BYOK)</th>
                 <th className="px-3 font-medium">Status</th>
                 <th className="px-5 text-right font-medium">Ações</th>
               </tr>
@@ -247,9 +248,15 @@ export function AdminOrganizationsTable({
                         {org.cnpj}
                       </td>
                       <td className="px-3 py-3.5">
-                        <span className="rounded-pill border border-vt-border-subtle bg-vt-surface-subtle px-2.5 py-0.5 text-xs font-semibold text-vt-graphite">
-                          {ORGANIZATION_PLAN_LABELS[org.plan]}
-                        </span>
+                        <p className="text-xs font-semibold text-vt-graphite">
+                          {org.entitlements?.contract_label ??
+                            `Personalizado · ${ORGANIZATION_SEGMENT_LABELS[org.segment]}`}
+                        </p>
+                        <p className="vt-num mt-0.5 text-xs text-vt-muted-text">
+                          {org.entitlements?.enabled_modules.length ?? 1} módulo(s) ·{" "}
+                          {org.entitlements?.max_active_agents ?? 10} agentes ·{" "}
+                          {org.entitlements?.max_active_flows ?? 20} fluxos
+                        </p>
                       </td>
                       <td className="vt-num px-3 py-3.5">
                         <div className="w-[148px] space-y-1">

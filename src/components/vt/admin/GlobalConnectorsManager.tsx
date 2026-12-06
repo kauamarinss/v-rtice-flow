@@ -4,7 +4,7 @@ import { Building2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { StatusBadge } from "@/components/vt/StatusBadge";
-import { OpaqueSurface } from "@/components/vt/surfaces";
+import { OpaqueSurface, VtSelect } from "@/components/vt/surfaces";
 import {
   CONNECTOR_AUTH_TYPE_LABELS,
   CONNECTOR_AVAILABILITY_LABELS,
@@ -112,11 +112,11 @@ export function GlobalConnectorsManager({
           />
         </div>
 
-        <select
+        <VtSelect
           aria-label="Filtrar por categoria"
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value as ConnectorCategory | "all")}
-          className="h-10 rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+          containerClassName="w-auto min-w-[196px]"
         >
           <option value="all">Todas as categorias</option>
           {categories.map((cat) => (
@@ -124,13 +124,13 @@ export function GlobalConnectorsManager({
               {CONNECTOR_CATEGORY_LABELS[cat]}
             </option>
           ))}
-        </select>
+        </VtSelect>
 
-        <select
+        <VtSelect
           aria-label="Filtrar por disponibilidade"
           value={availabilityFilter}
           onChange={(e) => setAvailabilityFilter(e.target.value as ConnectorAvailability | "all")}
-          className="h-10 rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+          containerClassName="w-auto min-w-[208px]"
         >
           <option value="all">Todas as disponibilidades</option>
           {AVAILABILITY_OPTIONS.map((av) => (
@@ -138,7 +138,7 @@ export function GlobalConnectorsManager({
               {CONNECTOR_AVAILABILITY_LABELS[av]}
             </option>
           ))}
-        </select>
+        </VtSelect>
 
         <span className="vt-num rounded-pill bg-vt-surface-hover px-2.5 py-1 text-xs font-semibold text-vt-graphite">
           {filteredConnectors.length} de {connectors.length} conectores
@@ -210,7 +210,8 @@ export function GlobalConnectorsManager({
                       />
                     </td>
                     <td className="px-5 py-3 text-right">
-                      <select
+                      <VtSelect
+                        size="sm"
                         aria-label={`Disponibilidade global de ${connector.name}`}
                         data-testid={`admin-connector-select-${connector.slug}`}
                         disabled={isUpdating}
@@ -221,14 +222,14 @@ export function GlobalConnectorsManager({
                             availability: e.target.value as ConnectorAvailability,
                           })
                         }
-                        className="h-9 rounded-control border border-vt-border-control bg-vt-surface px-2.5 text-xs font-medium text-vt-graphite disabled:opacity-60"
+                        containerClassName="ml-auto w-[160px]"
                       >
                         {AVAILABILITY_OPTIONS.map((av) => (
                           <option key={av} value={av}>
                             {CONNECTOR_AVAILABILITY_LABELS[av]}
                           </option>
                         ))}
-                      </select>
+                      </VtSelect>
                     </td>
                   </tr>
                 );

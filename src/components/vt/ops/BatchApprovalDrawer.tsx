@@ -418,7 +418,7 @@ export function BatchApprovalDrawer({
                           {approvalRestriction.kind === "ceiling"
                             ? "Reduza os itens/quantidades para ficar dentro da sua alçada ou encaminhe imediatamente para a alçada superior (Gestor / Admin da Empresa)."
                             : "Altere para um perfil com a permissão approvals.decide ou ajuste a matriz RBAC em Equipe e permissões."}
-                          {isMockMode && " · Simulação visual de interface (UI-HONESTY-01)."}
+                          {isMockMode && " · Simulação visual de interface."}
                         </p>
                         {approval.escalated_at && (
                           <p

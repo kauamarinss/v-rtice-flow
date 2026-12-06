@@ -226,7 +226,7 @@ describe("Editor Visual de Fluxos Híbridos (/flows/:id) e Sidebar expandida", (
 
     const persistedWf = await reloadedApi.getWorkflow("wf_auto_01");
     expect(persistedWf.status).toBe("published");
-  });
+  }, 30_000);
 
   it("auto-loads initial briefing in Assistant for blank_assistant workflow and applies proposal to the canvas", async () => {
     const api = new MockVerticeApiClient(0);

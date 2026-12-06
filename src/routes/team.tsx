@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   Building2,
-  FlaskConical,
   MailCheck,
   ShieldCheck,
   UserPlus,
@@ -11,7 +10,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
+import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
+import { VtTableSkeleton } from "@/components/vt/Skeletons";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { useOptionalSession } from "@/components/vt/session";
 import { DepartmentsTeamsManager } from "@/components/vt/team/DepartmentsTeamsManager";
@@ -19,7 +20,7 @@ import { InviteMemberModal } from "@/components/vt/team/InviteMemberModal";
 import { MemberActivityDrawer } from "@/components/vt/team/MemberActivityDrawer";
 import { MembersTable } from "@/components/vt/team/MembersTable";
 import { RbacMatrixEditor } from "@/components/vt/team/RbacMatrixEditor";
-import { getApiClient, isMockMode } from "@/services/apiClient";
+import { getApiClient } from "@/services/apiClient";
 import type { OrganizationMember } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/team")({
@@ -127,27 +128,11 @@ export function TeamPage() {
 
   return (
     <div className="space-y-6" data-testid="team-page">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[32px] font-bold leading-tight tracking-h1 text-vt-graphite">
-            Equipe e permissões
-          </h1>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-vt-muted-text">
-            <span>
-              Colaboradores, departamentos dinâmicos, equipes, matriz RBAC, SoD e alçadas financeiras.
-            </span>
-            {isMockMode && (
-              <span
-                data-testid="team-prototype-badge"
-                className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-warning"
-              >
-                <FlaskConical aria-hidden className="size-3" />
-                Modo Protótipo (Mocks Locais)
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
+      <PageHeader
+        className="mb-0"
+        title="Equipe e permissões"
+        description="Colaboradores, departamentos dinâmicos, equipes, matriz RBAC, SoD e alçadas financeiras."
+        actions={
           <VtButton
             variant="primary"
             data-testid="invite-member-cta"
@@ -156,8 +141,8 @@ export function TeamPage() {
             <UserPlus aria-hidden className="size-4" />
             + Convidar colaborador
           </VtButton>
-        </div>
-      </div>
+        }
+      />
 
       {/* 4 KPI cards 100% opacos (.vt-num) */}
       <section
@@ -231,7 +216,7 @@ export function TeamPage() {
         </div>
 
         {loadingMembers && members.length === 0 ? (
-          <p className="text-sm text-vt-muted-text">Carregando estrutura organizacional…</p>
+          <VtTableSkeleton embedded rows={4} columns={5} />
         ) : activeTab === "members" ? (
           <MembersTable
             members={members}

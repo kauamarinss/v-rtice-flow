@@ -1,18 +1,24 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, FlaskConical, Loader2, ShieldCheck, X } from "lucide-react";
+import { Check, Loader2, ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { SESSION_QUERY_KEY } from "@/components/vt/session";
-import { VtButton } from "@/components/vt/surfaces";
-import { PLAN_TIER_ORDER, PLAN_TIER_SPECS } from "@/lib/billing";
-import { formatCentsBRL, formatCentsForInput, parseBrlInputToCents } from "@/lib/format";
+import { VtButton, VtSelect } from "@/components/vt/surfaces";
+import { formatCentsForInput, parseBrlInputToCents } from "@/lib/format";
+import {
+  AI_BILLING_MODE_LABELS,
+  ENABLED_MODULE_LABELS,
+  ENABLED_MODULE_ORDER,
+  ORGANIZATION_SEGMENT_LABELS,
+} from "@/lib/tenant";
+import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import type {
-  OrganizationPlan,
+  AiBillingMode,
+  EnabledPlatformModule,
   OrganizationStatus,
   OrganizationSummary,
-  UpdateOrganizationAdminRequest,
 } from "@/types/verticeApi";
 
 export interface EditOrgLimitsModalProps {
@@ -23,9 +29,11 @@ export interface EditOrgLimitsModalProps {
 
 const STATUS_OPTIONS: readonly { value: OrganizationStatus; label: string }[] = [
   { value: "active", label: "Ativa" },
-  { value: "trial", label: "Trial" },
+  { value: "trial", label: "Avaliação" },
   { value: "suspended", label: "Suspensa" },
 ];
+
+const AI_MODE_OPTIONS: readonly AiBillingMode[] = ["byok", "managed_quota"];
 
 export function EditOrgLimitsModal({
   organization,
@@ -33,30 +41,79 @@ export function EditOrgLimitsModal({
   onOpenChange,
 }: EditOrgLimitsModalProps) {
   const qc = useQueryClient();
-  const [plan, setPlan] = useState<OrganizationPlan>("growth");
   const [status, setStatus] = useState<OrganizationStatus>("active");
+  const [contractLabel, setContractLabel] = useState("");
+  const [externalContractRef, setExternalContractRef] = useState("");
   const [monthlyRunLimit, setMonthlyRunLimit] = useState("10000");
+  const [maxActiveAgents, setMaxActiveAgents] = useState("10");
+  const [maxActiveFlows, setMaxActiveFlows] = useState("20");
+  const [aiBillingMode, setAiBillingMode] = useState<AiBillingMode>("byok");
   const [aiBudgetInput, setAiBudgetInput] = useState("6.000,00");
+  const [enabledModules, setEnabledModules] = useState<EnabledPlatformModule[]>([
+    "core_governance",
+  ]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || !organization) return;
-    setPlan(organization.plan);
+    const ent = organization.entitlements;
     setStatus(organization.status);
-    setMonthlyRunLimit(String(organization.monthly_run_limit));
-    setAiBudgetInput(formatCentsForInput(organization.monthly_ai_budget_cents));
+    setContractLabel(
+      ent?.contract_label ??
+        `Personalizado · ${ORGANIZATION_SEGMENT_LABELS[organization.segment]}`,
+    );
+    setExternalContractRef(ent?.external_contract_ref ?? "");
+    setMonthlyRunLimit(String(ent?.monthly_run_limit ?? organization.monthly_run_limit));
+    setMaxActiveAgents(String(ent?.max_active_agents ?? 10));
+    setMaxActiveFlows(String(ent?.max_active_flows ?? 20));
+    setAiBillingMode(ent?.ai_billing_mode ?? "byok");
+    setAiBudgetInput(
+      formatCentsForInput(ent?.monthly_ai_budget_cents ?? organization.monthly_ai_budget_cents),
+    );
+    setEnabledModules(
+      ent?.enabled_modules && ent.enabled_modules.length > 0
+        ? [...ent.enabled_modules]
+        : ["core_governance"],
+    );
     setErrorMessage(null);
   }, [open, organization]);
 
+  const toggleModule = (mod: EnabledPlatformModule) => {
+    setEnabledModules((prev) =>
+      prev.includes(mod) ? prev.filter((item) => item !== mod) : [...prev, mod],
+    );
+  };
+
   const updateMutation = useMutation({
-    mutationFn: ({
-      orgId,
-      req,
-    }: {
+    mutationFn: async (payload: {
       orgId: string;
-      req: UpdateOrganizationAdminRequest;
-    }) => getApiClient().updateOrganizationAdmin(orgId, req),
-    onSuccess: async (updated) => {
+      statusChanged: boolean;
+      status: OrganizationStatus;
+      contract_label: string;
+      external_contract_ref: string;
+      monthly_run_limit: number;
+      max_active_agents: number;
+      max_active_flows: number;
+      ai_billing_mode: AiBillingMode;
+      monthly_ai_budget_cents: number;
+      enabled_modules: EnabledPlatformModule[];
+    }) => {
+      const api = getApiClient();
+      if (payload.statusChanged) {
+        await api.updateOrganizationAdmin(payload.orgId, { status: payload.status });
+      }
+      return api.updateOrganizationEntitlements(payload.orgId, {
+        contract_label: payload.contract_label,
+        external_contract_ref: payload.external_contract_ref,
+        monthly_run_limit: payload.monthly_run_limit,
+        max_active_agents: payload.max_active_agents,
+        max_active_flows: payload.max_active_flows,
+        ai_billing_mode: payload.ai_billing_mode,
+        monthly_ai_budget_cents: payload.monthly_ai_budget_cents,
+        enabled_modules: payload.enabled_modules,
+      });
+    },
+    onSuccess: async () => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: SESSION_QUERY_KEY }),
         qc.invalidateQueries({ queryKey: ["admin-overview"] }),
@@ -65,21 +122,15 @@ export function EditOrgLimitsModal({
         qc.invalidateQueries({ queryKey: ["billing-usage"] }),
         qc.invalidateQueries({ queryKey: ["notifications"] }),
       ]);
-      toast.success(`Limites e plano de "${updated.name}" atualizados.`);
+      toast.success(`Cotas e módulos de "${organization?.name ?? "organização"}" atualizados.`);
       onOpenChange(false);
     },
     onError: (err: Error) => {
-      setErrorMessage(err.message || "Não foi possível atualizar a organização.");
+      setErrorMessage(err.message || "Não foi possível atualizar as cotas da organização.");
     },
   });
 
   if (!organization) return null;
-
-  const applyPlanDefaults = (nextPlan: OrganizationPlan) => {
-    const spec = PLAN_TIER_SPECS[nextPlan];
-    setMonthlyRunLimit(String(spec.monthlyRunLimit));
-    setAiBudgetInput(formatCentsForInput(spec.monthlyAiBudgetCents));
-  };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -91,20 +142,38 @@ export function EditOrgLimitsModal({
       return;
     }
 
+    const parsedAgents = Number.parseInt(maxActiveAgents.replace(/\D/g, ""), 10);
+    if (!Number.isInteger(parsedAgents) || parsedAgents <= 0) {
+      setErrorMessage("Informe um limite de agentes ativos inteiro maior que zero.");
+      return;
+    }
+
+    const parsedFlows = Number.parseInt(maxActiveFlows.replace(/\D/g, ""), 10);
+    if (!Number.isInteger(parsedFlows) || parsedFlows <= 0) {
+      setErrorMessage("Informe um limite de fluxos ativos inteiro maior que zero.");
+      return;
+    }
+
     const parsedBudgetCents = parseBrlInputToCents(aiBudgetInput);
     if (parsedBudgetCents === null) {
-      setErrorMessage("Informe um orçamento mensal de IA válido em reais (ex.: 15.000,00).");
+      setErrorMessage("Informe um teto mensal de alerta de IA válido em reais (ex.: 15.000,00).");
       return;
     }
 
     updateMutation.mutate({
       orgId: organization.id,
-      req: {
-        plan,
-        status,
-        monthly_run_limit: parsedRuns,
-        monthly_ai_budget_cents: parsedBudgetCents,
-      },
+      statusChanged: status !== organization.status,
+      status,
+      contract_label:
+        contractLabel.trim() ||
+        `Personalizado · ${ORGANIZATION_SEGMENT_LABELS[organization.segment]}`,
+      external_contract_ref: externalContractRef.trim(),
+      monthly_run_limit: parsedRuns,
+      max_active_agents: parsedAgents,
+      max_active_flows: parsedFlows,
+      ai_billing_mode: aiBillingMode,
+      monthly_ai_budget_cents: parsedBudgetCents,
+      enabled_modules: enabledModules.length > 0 ? enabledModules : ["core_governance"],
     });
   };
 
@@ -115,33 +184,26 @@ export function EditOrgLimitsModal({
         <Dialog.Content
           data-testid="edit-org-limits-modal"
           aria-describedby="edit-org-limits-desc"
-          className="vt-modal-panel fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100vh-32px)] w-[min(560px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-modal border border-vt-border bg-vt-surface text-vt-graphite shadow-vt-overlay outline-none"
+          className="vt-modal-panel fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100vh-32px)] w-[min(640px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-modal border border-vt-border bg-vt-surface text-vt-graphite shadow-vt-overlay outline-none"
         >
           <div className="flex items-start justify-between gap-4 border-b border-vt-border-subtle bg-vt-surface px-6 py-5">
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[11px] font-semibold text-vt-muted-text">
-                  {organization.slug}
-                </span>
-                {isMockMode && (
-                  <span className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2 py-0.5 text-[11px] font-semibold text-vt-warning">
-                    <FlaskConical aria-hidden className="size-3" />
-                    Simulação local
-                  </span>
-                )}
-              </div>
+              <span className="font-mono text-xs font-semibold text-vt-muted-text">
+                {organization.slug}
+              </span>
               <Dialog.Title className="mt-1 font-brand text-[20px] font-bold leading-snug tracking-h2 text-vt-graphite">
-                Editar plano e limites — {organization.name}
+                Editar cotas e módulos — {organization.name}
               </Dialog.Title>
               <Dialog.Description
                 id="edit-org-limits-desc"
                 className="mt-0.5 text-sm text-vt-muted-text"
               >
-                Ajuste status contratual, plano e cotas mensais de execuções e orçamento de IA.
+                Ajuste status da organização, limites operacionais, controle técnico de IA e
+                módulos habilitados no ambiente.
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
-              <VtButton size="icon" variant="ghost" aria-label="Fechar modal de edição de limites">
+              <VtButton size="icon" variant="ghost" aria-label="Fechar modal de edição de cotas">
                 <X className="size-5" />
               </VtButton>
             </Dialog.Close>
@@ -166,71 +228,47 @@ export function EditOrgLimitsModal({
                   >
                     Status da organização
                   </label>
-                  <select
+                  <VtSelect
                     id="edit-org-status"
                     data-testid="edit-org-status-select"
                     value={status}
                     onChange={(e) => setStatus(e.target.value as OrganizationStatus)}
-                    className="h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
                   >
                     {STATUS_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
                       </option>
                     ))}
-                  </select>
+                  </VtSelect>
                 </div>
 
                 <div className="space-y-1.5">
                   <label
-                    htmlFor="edit-org-plan"
+                    htmlFor="edit-org-contract-label"
                     className="block text-xs font-semibold text-vt-graphite"
                   >
-                    Plano
+                    Rótulo do contrato
                   </label>
-                  <select
-                    id="edit-org-plan"
-                    data-testid="edit-org-plan-select"
-                    value={plan}
-                    onChange={(e) => setPlan(e.target.value as OrganizationPlan)}
+                  <input
+                    id="edit-org-contract-label"
+                    data-testid="edit-org-contract-label-input"
+                    type="text"
+                    required
+                    value={contractLabel}
+                    onChange={(e) => setContractLabel(e.target.value)}
+                    placeholder="Ex.: Personalizado · Varejo"
                     className="h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
-                  >
-                    {PLAN_TIER_ORDER.map((p) => (
-                      <option key={p} value={p}>
-                        {PLAN_TIER_SPECS[p].name} ({formatCentsBRL(PLAN_TIER_SPECS[p].monthlyPriceCents)}/mês)
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
               </div>
 
-              <div className="flex items-center justify-between rounded-control border border-vt-border-subtle bg-vt-surface-subtle px-3.5 py-2.5 text-xs">
-                <span className="text-vt-muted-text">
-                  Padrão do plano {PLAN_TIER_SPECS[plan].name}:{" "}
-                  <strong className="vt-num font-semibold text-vt-graphite">
-                    {PLAN_TIER_SPECS[plan].monthlyRunLimit.toLocaleString("pt-BR")} execuções
-                  </strong>{" "}
-                  ·{" "}
-                  <strong className="vt-num font-semibold text-vt-graphite">
-                    {formatCentsBRL(PLAN_TIER_SPECS[plan].monthlyAiBudgetCents)}
-                  </strong>
-                </span>
-                <VtButton
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => applyPlanDefaults(plan)}
-                >
-                  Aplicar padrão
-                </VtButton>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="space-y-1.5">
                   <label
                     htmlFor="edit-org-run-limit"
                     className="block text-xs font-semibold text-vt-graphite"
                   >
-                    Limite mensal de execuções
+                    Execuções mensais
                   </label>
                   <input
                     id="edit-org-run-limit"
@@ -247,10 +285,73 @@ export function EditOrgLimitsModal({
 
                 <div className="space-y-1.5">
                   <label
+                    htmlFor="edit-org-max-agents"
+                    className="block text-xs font-semibold text-vt-graphite"
+                  >
+                    Agentes ativos
+                  </label>
+                  <input
+                    id="edit-org-max-agents"
+                    data-testid="edit-org-max-agents-input"
+                    type="number"
+                    min={1}
+                    step={1}
+                    required
+                    value={maxActiveAgents}
+                    onChange={(e) => setMaxActiveAgents(e.target.value)}
+                    className="vt-num h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="edit-org-max-flows"
+                    className="block text-xs font-semibold text-vt-graphite"
+                  >
+                    Fluxos ativos
+                  </label>
+                  <input
+                    id="edit-org-max-flows"
+                    data-testid="edit-org-max-flows-input"
+                    type="number"
+                    min={1}
+                    step={1}
+                    required
+                    value={maxActiveFlows}
+                    onChange={(e) => setMaxActiveFlows(e.target.value)}
+                    className="vt-num h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="edit-org-ai-mode"
+                    className="block text-xs font-semibold text-vt-graphite"
+                  >
+                    Modo de IA
+                  </label>
+                  <VtSelect
+                    id="edit-org-ai-mode"
+                    data-testid="edit-org-ai-mode-select"
+                    value={aiBillingMode}
+                    onChange={(e) => setAiBillingMode(e.target.value as AiBillingMode)}
+                  >
+                    {AI_MODE_OPTIONS.map((mode) => (
+                      <option key={mode} value={mode}>
+                        {AI_BILLING_MODE_LABELS[mode]}
+                      </option>
+                    ))}
+                  </VtSelect>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
                     htmlFor="edit-org-ai-budget"
                     className="block text-xs font-semibold text-vt-graphite"
                   >
-                    Orçamento mensal de IA (R$)
+                    Teto de alerta IA (R$)
                   </label>
                   <input
                     id="edit-org-ai-budget"
@@ -262,18 +363,70 @@ export function EditOrgLimitsModal({
                     className="vt-num h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
                   />
                 </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="edit-org-ext-ref"
+                    className="block text-xs font-semibold text-vt-graphite"
+                  >
+                    Ref. contrato externo
+                  </label>
+                  <input
+                    id="edit-org-ext-ref"
+                    data-testid="edit-org-ext-ref-input"
+                    type="text"
+                    value={externalContractRef}
+                    onChange={(e) => setExternalContractRef(e.target.value)}
+                    placeholder="Opcional"
+                    className="h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 font-mono text-xs text-vt-graphite placeholder:font-sans placeholder:text-vt-muted-text"
+                  />
+                </div>
               </div>
 
-              <div
-                role="note"
-                className="flex items-start gap-2.5 rounded-inner-card border border-dashed border-vt-warning bg-vt-warning-bg/70 px-4 py-3 text-xs text-vt-graphite"
-              >
-                <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-vt-warning" />
-                <p className="leading-relaxed">
-                  Alterações são persistidas localmente no Modo Protótipo e refletem imediatamente
-                  em Consumo e plano (`/billing`) e no banner de status da organização.
-                </p>
+              {/* Módulos habilitados */}
+              <div className="space-y-2 border-t border-vt-border-subtle pt-3">
+                <p className="text-xs font-semibold text-vt-graphite">Módulos habilitados</p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {ENABLED_MODULE_ORDER.map((mod) => {
+                    const checked = enabledModules.includes(mod);
+                    return (
+                      <label
+                        key={mod}
+                        className={cn(
+                          "flex cursor-pointer items-start gap-2.5 rounded-inner-card border p-2.5 text-xs transition-colors",
+                          checked
+                            ? "border-vt-orange-deep/40 bg-vt-orange-mist/35"
+                            : "border-vt-border-subtle bg-vt-surface hover:bg-vt-surface-subtle",
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          data-testid={`edit-org-module-${mod}`}
+                          onChange={() => toggleModule(mod)}
+                          className="mt-0.5 size-4 shrink-0 rounded border-vt-border-control accent-vt-orange-deep"
+                        />
+                        <span className="font-medium text-vt-graphite">
+                          {ENABLED_MODULE_LABELS[mod]}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
+
+              {isMockMode && (
+                <div
+                  role="note"
+                  className="flex items-start gap-2.5 rounded-inner-card border border-dashed border-vt-warning bg-vt-warning-bg/70 px-4 py-3 text-xs text-vt-graphite"
+                >
+                  <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-vt-warning" />
+                  <p className="leading-relaxed">
+                    Alterações de cotas e módulos refletem imediatamente em Uso e cotas da
+                    organização e no banner operacional de status.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-2 border-t border-vt-border-subtle bg-vt-surface px-6 py-4">
@@ -295,7 +448,7 @@ export function EditOrgLimitsModal({
                 ) : (
                   <Check aria-hidden className="size-4" />
                 )}
-                Salvar alterações
+                Salvar cotas e módulos
               </VtButton>
             </div>
           </form>

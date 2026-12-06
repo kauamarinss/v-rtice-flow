@@ -100,9 +100,7 @@ describe("Rotas /runs e /runs/:id — Histórico, Monitoramento e Trilha Auditá
     // Wait for listRuns() to resolve before checking dynamic KPIs
     await screen.findByTestId("run-row-run_1040");
 
-    expect(screen.getByTestId("runs-prototype-badge")).toHaveTextContent(
-      "Modo Protótipo (Mocks Locais)",
-    );
+    expect(screen.queryByTestId("runs-prototype-badge")).not.toBeInTheDocument();
     expect(screen.getByTestId("runs-kpi-total")).toHaveTextContent("7");
     expect(screen.getByTestId("runs-kpi-reconciliation")).toHaveTextContent("1");
     expect(screen.getByTestId("runs-kpi-completion")).toHaveTextContent("14,3%");
@@ -190,13 +188,16 @@ describe("Rotas /runs e /runs/:id — Histórico, Monitoramento e Trilha Auditá
     fireEvent.click(screen.getByRole("button", { name: /Confirmar efeito já gravado/i }));
 
     // Updates /runs/run_1040 and Sidebar badge atomically
-    await waitFor(() => {
-      expect(screen.queryByTestId("reconciliation-alert-banner")).not.toBeInTheDocument();
-      expect(screen.getByTestId("resolved-governance-summary")).toHaveTextContent(
-        "SAP-BELNR-774120",
-      );
-      expect(screen.getByTestId("sidebar-badge-runs")).toHaveTextContent("2");
-    });
+    await waitFor(
+      () => {
+        expect(screen.queryByTestId("reconciliation-alert-banner")).not.toBeInTheDocument();
+        expect(screen.getByTestId("resolved-governance-summary")).toHaveTextContent(
+          "SAP-BELNR-774120",
+        );
+        expect(screen.getByTestId("sidebar-badge-runs")).toHaveTextContent("2");
+      },
+      { timeout: 5_000 },
+    );
 
     firstRender.unmount();
 

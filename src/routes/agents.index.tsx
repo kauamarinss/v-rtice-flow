@@ -27,6 +27,7 @@ import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useOptionalSession } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
+import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import {
   AGENT_ROLE_KIND_LABELS,
@@ -201,24 +202,13 @@ export function AgentsPage() {
         title="Agentes de IA"
         description="Crie agentes especialistas e coordenadores multi-agente com provedores BYOK, ferramentas governadas e Playground simulado."
         actions={
-          <div className="flex flex-wrap items-center gap-2.5">
-            {isMockMode && (
-              <span
-                data-testid="agents-prototype-badge"
-                className="inline-flex items-center gap-1.5 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-1 text-xs font-semibold text-vt-warning"
-              >
-                <FlaskConical aria-hidden className="size-3.5" />
-                Modo Protótipo (Mocks Locais)
-              </span>
-            )}
-            <VtButton
-              variant="primary"
-              data-testid="new-agent-btn"
-              onClick={() => setCreateModalOpen(true)}
-            >
-              + Novo agente
-            </VtButton>
-          </div>
+          <VtButton
+            variant="primary"
+            data-testid="new-agent-btn"
+            onClick={() => setCreateModalOpen(true)}
+          >
+            + Novo agente
+          </VtButton>
         }
       />
 
@@ -300,9 +290,7 @@ export function AgentsPage() {
       </section>
 
       {isLoading ? (
-        <OpaqueSurface>
-          <p className="text-sm text-vt-muted-text">Carregando biblioteca de agentes de IA…</p>
-        </OpaqueSurface>
+        <VtCardsSkeleton count={6} />
       ) : filteredAgents.length === 0 ? (
         <OpaqueSurface>
           <EmptyState

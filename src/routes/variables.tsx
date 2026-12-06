@@ -7,7 +7,6 @@ import {
   Braces,
   Check,
   Copy,
-  FlaskConical,
   KeyRound,
   Lock,
   Pencil,
@@ -24,12 +23,13 @@ import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
+import { VtTableSkeleton } from "@/components/vt/Skeletons";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { useOptionalSession } from "@/components/vt/session";
 import { VariableSecretModal } from "@/components/vt/variables/VariableSecretModal";
 import { formatDateTime } from "@/lib/format";
-import { getApiClient, isMockMode } from "@/services/apiClient";
+import { getApiClient } from "@/services/apiClient";
 import type { EnvironmentVariable, VariableEnvironment } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/variables")({
@@ -176,32 +176,21 @@ export function VariablesPage() {
             : "Cofre de variáveis compartilhadas e segredos por ambiente para consumo seguro em agentes e automações."
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2.5">
-            {isMockMode && (
-              <span
-                data-testid="variables-prototype-badge"
-                className="inline-flex items-center gap-1.5 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-1 text-xs font-semibold text-vt-warning"
-              >
-                <FlaskConical aria-hidden className="size-3.5" />
-                Modo Protótipo (Mocks Locais)
-              </span>
-            )}
-            <VtButton
-              variant="primary"
-              data-testid="open-new-variable-btn"
-              onClick={() => {
-                setEditingVar(null);
-                setModalOpen(true);
-              }}
-            >
-              <Plus aria-hidden className="size-4" />
-              Nova variável
-            </VtButton>
-          </div>
+          <VtButton
+            variant="primary"
+            data-testid="open-new-variable-btn"
+            onClick={() => {
+              setEditingVar(null);
+              setModalOpen(true);
+            }}
+          >
+            <Plus aria-hidden className="size-4" />
+            Nova variável
+          </VtButton>
         }
       />
 
-      {/* Aviso UI-HONESTY-01 sobre cofre KMS no backend */}
+      {/* Aviso sobre proteção de segredos */}
       <OpaqueSurface
         variant="card"
         data-testid="variables-honesty-banner"
@@ -211,14 +200,12 @@ export function VariablesPage() {
           <div className="flex items-start gap-2.5 text-xs text-vt-graphite">
             <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-vt-warning" />
             <p className="leading-relaxed">
-              <strong>Proteção de segredos (UI-HONESTY-01):</strong> itens marcados como{" "}
+              <strong>Proteção de segredos:</strong> itens marcados como{" "}
               <strong>Segredo</strong> são exibidos apenas como{" "}
-              <code className="rounded bg-vt-surface-subtle px-1.5 py-0.5 font-mono text-[11px]">
+              <code className="rounded bg-vt-surface-subtle px-1.5 py-0.5 font-mono text-xs">
                 ••••••••
               </code>
-              . Neste modo protótipo, os registros ficam simulados em{" "}
-              <code className="font-mono text-[11px]">localStorage</code>; em produção serão
-              criptografados no cofre KMS do backend.
+              . No ambiente de produção, os segredos são criptografados no cofre KMS do servidor.
             </p>
           </div>
           <span className="vt-num rounded-pill bg-vt-surface-subtle px-2.5 py-1 text-xs font-semibold text-vt-muted-text">
@@ -297,9 +284,7 @@ export function VariablesPage() {
 
       {/* Tabela 100% opaca */}
       {isLoading ? (
-        <OpaqueSurface>
-          <p className="text-sm text-vt-muted-text">Carregando cofre de variáveis…</p>
-        </OpaqueSurface>
+        <VtTableSkeleton rows={5} columns={6} />
       ) : filteredVariables.length === 0 ? (
         <OpaqueSurface>
           <EmptyState

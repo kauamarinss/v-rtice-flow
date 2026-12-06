@@ -237,7 +237,7 @@ export function OperationsPage() {
                   data-testid="inbox-billing-link"
                   className="font-semibold text-vt-orange-deep hover:underline"
                 >
-                  Ver consumo e plano →
+                  Ver uso e cotas →
                 </Link>
               )}
             </div>

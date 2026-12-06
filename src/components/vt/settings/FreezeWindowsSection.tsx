@@ -3,14 +3,13 @@ import { useState, type FormEvent } from "react";
 import {
   AlertTriangle,
   CalendarClock,
-  FlaskConical,
   Plus,
   Snowflake,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
-import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
+import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { formatDateTime } from "@/lib/format";
 import { FREEZE_SCOPE_LABELS, isFreezeWindowCurrentlyActive } from "@/lib/team";
 import { cn } from "@/lib/utils";
@@ -156,19 +155,13 @@ export function FreezeWindowsSection({ activeOrgId }: FreezeWindowsSectionProps)
           </span>
           <div>
             <h2 className="font-brand text-lg font-semibold tracking-h3 text-vt-graphite">
-              Janelas de Congelamento (Freeze Windows)
+              Janelas de Congelamento
             </h2>
             <p className="mt-0.5 text-sm text-vt-muted-text">
               Agende períodos de bloqueio de publicações em produção durante fechamentos contábeis, inventários ou datas críticas.
             </p>
           </div>
         </div>
-        {isMockMode && (
-          <span className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2.5 py-1 text-[11px] font-semibold text-vt-warning">
-            <FlaskConical aria-hidden className="size-3" />
-            Persistido localmente (UI-HONESTY-01)
-          </span>
-        )}
       </div>
 
       {/* Formulário de cadastro */}
@@ -200,18 +193,18 @@ export function FreezeWindowsSection({ activeOrgId }: FreezeWindowsSectionProps)
             <label htmlFor="freeze-scope" className="block text-xs font-semibold text-vt-graphite">
               Escopo do bloqueio
             </label>
-            <select
+            <VtSelect
               id="freeze-scope"
               value={scope}
               onChange={(e) => setScope(e.target.value as FreezeWindowScope)}
-              className="mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
+              containerClassName="mt-1.5"
             >
               {SCOPE_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
                   {FREEZE_SCOPE_LABELS[opt]}
                 </option>
               ))}
-            </select>
+            </VtSelect>
           </div>
 
           <div>

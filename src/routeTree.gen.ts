@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AiProvidersRouteImport } from './routes/ai-providers'
 import { Route as BillingRouteImport } from './routes/billing'
+import { Route as DevRouteImport } from './routes/dev'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -48,6 +49,11 @@ const AiProvidersRoute = AiProvidersRouteImport.update({
 const BillingRoute = BillingRouteImport.update({
   id: '/billing',
   path: '/billing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevRoute = DevRouteImport.update({
+  id: '/dev',
+  path: '/dev',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InboxRoute = InboxRouteImport.update({
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/ai-providers': typeof AiProvidersRoute
   '/billing': typeof BillingRoute
+  '/dev': typeof DevRoute
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -158,6 +165,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/ai-providers': typeof AiProvidersRoute
   '/billing': typeof BillingRoute
+  '/dev': typeof DevRoute
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -181,6 +189,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/ai-providers': typeof AiProvidersRoute
   '/billing': typeof BillingRoute
+  '/dev': typeof DevRoute
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -205,6 +214,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/ai-providers'
     | '/billing'
+    | '/dev'
     | '/inbox'
     | '/login'
     | '/reset-password'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/ai-providers'
     | '/billing'
+    | '/dev'
     | '/inbox'
     | '/login'
     | '/reset-password'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/ai-providers'
     | '/billing'
+    | '/dev'
     | '/inbox'
     | '/login'
     | '/reset-password'
@@ -272,6 +284,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AiProvidersRoute: typeof AiProvidersRoute
   BillingRoute: typeof BillingRoute
+  DevRoute: typeof DevRoute
   InboxRoute: typeof InboxRoute
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -318,6 +331,13 @@ declare module '@tanstack/react-router' {
       path: '/billing'
       fullPath: '/billing'
       preLoaderRoute: typeof BillingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev': {
+      id: '/dev'
+      path: '/dev'
+      fullPath: '/dev'
+      preLoaderRoute: typeof DevRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inbox': {
@@ -440,6 +460,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AiProvidersRoute: AiProvidersRoute,
   BillingRoute: BillingRoute,
+  DevRoute: DevRoute,
   InboxRoute: InboxRoute,
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,

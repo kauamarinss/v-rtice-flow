@@ -862,7 +862,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
                 <p className="mt-1 text-[11px] leading-relaxed text-vt-muted-text">
                   Percurso destacado em verde no canvas ({simulatedRun.steps.length} etapas
                   percorridas ·{" "}
-                  {isMockMode ? "Simulação visual de interface em localStorage" : "Modo simulação"}).
+                  {isMockMode ? "Simulação visual de interface" : "Modo simulação"}).
                 </p>
               </div>
             </div>
