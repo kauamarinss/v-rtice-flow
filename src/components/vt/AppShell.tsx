@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useViewportLayout, type ShellBreakpoint } from "@/hooks/use-mobile";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { CreateWorkflowModal } from "@/components/vt/flows/CreateWorkflowModal";
 import { countPendingAttentionRuns } from "@/components/vt/runs/runUtils";
 import { VtButton } from "@/components/vt/surfaces";
@@ -376,13 +377,15 @@ function FloatingSidebar({
   const visibleSections = getVisibleNavSections(user?.platform_role, perms.permissions);
 
   const { data: overview } = useQuery({
-    queryKey: ["overview", "7d", activeOrgId],
+    queryKey: queryKeys.inbox.overview(activeOrgId, { period: "7d" }),
     queryFn: () => getApiClient().getOperationsOverview("7d"),
+    staleTime: STALE_TIMES.OPERATIONAL,
     placeholderData: (prev) => prev,
   });
   const { data: runsPage } = useQuery({
-    queryKey: ["runs", "all", activeOrgId],
+    queryKey: queryKeys.runs.list(activeOrgId, { limit: 100 }),
     queryFn: () => getApiClient().listRuns({ limit: 100 }),
+    staleTime: STALE_TIMES.OPERATIONAL,
     placeholderData: (prev) => prev,
   });
   const runs = runsPage?.items ?? [];
@@ -591,23 +594,24 @@ function FloatingHeader({
   const integrationSlug = integrationMatch?.[1] ? decodeURIComponent(integrationMatch[1]) : null;
 
   const { data: workflowDetail } = useQuery({
-    queryKey: ["workflow", flowDetailId],
+    queryKey: queryKeys.workflows.detail(activeOrgId, flowDetailId),
     queryFn: () => getApiClient().getWorkflow(flowDetailId!),
     enabled: Boolean(flowDetailId),
     retry: false,
   });
 
   const { data: agentDetail } = useQuery({
-    queryKey: ["agent", activeOrgId, agentDetailId],
+    queryKey: queryKeys.agents.detail(activeOrgId, agentDetailId),
     queryFn: () => getApiClient().getAgent(agentDetailId!),
     enabled: Boolean(agentDetailId),
     retry: false,
   });
 
   const { data: connectorDetail } = useQuery({
-    queryKey: ["connector", integrationSlug],
+    queryKey: queryKeys.integrations.connector(integrationSlug),
     queryFn: () => getApiClient().getConnector(integrationSlug!),
     enabled: Boolean(integrationSlug),
+    staleTime: STALE_TIMES.CATALOG,
     retry: false,
   });
 
@@ -622,11 +626,9 @@ function FloatingHeader({
     }
 
     if (flowDetailId) {
-      const cachedList = qc.getQueryData<PaginatedResponse<WorkflowSummary>>([
-        "workflows",
-        activeOrgId,
-        undefined,
-      ]);
+      const cachedList = qc.getQueryData<PaginatedResponse<WorkflowSummary>>(
+        queryKeys.workflows.list(activeOrgId, { limit: 24 }),
+      );
       const fromList = cachedList?.items.find((w) => w.id === flowDetailId);
       const label =
         workflowDetail?.code ?? fromList?.code ?? formatFriendlyCodeFallback(flowDetailId);
@@ -639,7 +641,7 @@ function FloatingHeader({
     }
 
     if (agentDetailId) {
-      const cachedList = qc.getQueryData<AgentEntity[]>(["agents", activeOrgId]);
+      const cachedList = qc.getQueryData<AgentEntity[]>(queryKeys.agents.list(activeOrgId));
       const fromList = cachedList?.find((a) => a.id === agentDetailId);
       const label =
         agentDetail?.code ?? fromList?.code ?? formatFriendlyCodeFallback(agentDetailId);
@@ -647,7 +649,7 @@ function FloatingHeader({
     }
 
     if (integrationSlug) {
-      const cachedList = qc.getQueryData<ConnectorDefinition[]>(["connectors"]);
+      const cachedList = qc.getQueryData<ConnectorDefinition[]>(queryKeys.integrations.catalog());
       const fromList = cachedList?.find((c) => c.slug === integrationSlug);
       const label = connectorDetail?.name ?? fromList?.name ?? formatSlugLabel(integrationSlug);
       return [{ label: "Integrações", to: "/integrations" }, { label }];

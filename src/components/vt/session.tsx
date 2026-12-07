@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, type ReactNode } from 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { getApiClient, getPrototypeTools } from "@/services/apiClient";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import type {
   OrganizationSummary,
   PlatformRole,
@@ -10,7 +11,7 @@ import type {
   SupportSessionState,
 } from "@/types/verticeApi";
 
-export const SESSION_QUERY_KEY = ["session"] as const;
+export const SESSION_QUERY_KEY = queryKeys.session.all();
 
 export interface SessionContextValue {
   session: SessionState | null;
@@ -49,6 +50,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const sessionQuery = useQuery({
     queryKey: SESSION_QUERY_KEY,
     queryFn: () => getApiClient().getSession(),
+    staleTime: STALE_TIMES.SESSION,
   });
 
   const invalidateOrgScopedQueries = useCallback(async () => {

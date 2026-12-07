@@ -9,10 +9,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/vt/EmptyState";
+import { useOptionalSession } from "@/components/vt/session";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { formatDateTime } from "@/lib/format";
 import { MCP_SUSPENSION_SCOPE_LABELS } from "@/lib/integrations";
+import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
   ConnectorConnection,
   McpToolChangeKind,
@@ -25,6 +28,8 @@ export interface McpChangesDiffViewProps {
 
 export function McpChangesDiffView({ connection }: McpChangesDiffViewProps) {
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
 
   const pendingChanges: McpToolSchemaChange[] = Object.values(
     connection.mcp_metadata?.tool_policies ?? {},
@@ -36,10 +41,7 @@ export function McpChangesDiffView({ connection }: McpChangesDiffViewProps) {
     mutationFn: (drift: McpToolChangeKind) =>
       getApiClient().checkMcpServerChanges(connection.id, drift),
     onSuccess: async (_updated, drift) => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["connections"] }),
-        qc.invalidateQueries({ queryKey: ["connection-capabilities"] }),
-      ]);
+      await qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
       toast.warning(
         drift === "description_changed"
           ? "Alteração de descrição detectada: ferramenta suspensa para Agentes de IA (proteção contra tool poisoning)."
@@ -52,10 +54,7 @@ export function McpChangesDiffView({ connection }: McpChangesDiffViewProps) {
   const approveChangeMutation = useMutation({
     mutationFn: (toolKey: string) => getApiClient().approveMcpToolChange(connection.id, toolKey),
     onSuccess: async (_updated, toolKey) => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["connections"] }),
-        qc.invalidateQueries({ queryKey: ["connection-capabilities"] }),
-      ]);
+      await qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
       toast.success(`Alteração em "${toolKey}" aprovada e ferramenta reativada.`);
     },
     onError: (err: Error) => toast.error(err.message || "Não foi possível aprovar alteração."),

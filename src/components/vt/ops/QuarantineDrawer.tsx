@@ -18,10 +18,13 @@ import { toast } from "sonner";
 import { DrawerResizeHandle, GlassPopover, VtButton } from "@/components/vt/surfaces";
 import { VtDataTable, type VtDataTableColumn } from "@/components/vt/VtDataTable";
 import { usePermissions } from "@/components/vt/permissions";
+import { useOptionalSession } from "@/components/vt/session";
 import { useIsCompactFooter } from "@/hooks/use-mobile";
 import { useResizableDrawer } from "@/hooks/useResizableDrawer";
 import { buildQuarantineCsv, formatCentsBRL, formatDateTime, formatDecimalBRL } from "@/lib/format";
+import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import type { QuarantineRecord, QuarantineRow } from "@/types/verticeApi";
 
 const nf = new Intl.NumberFormat("pt-BR");
@@ -40,6 +43,8 @@ export function QuarantineDrawer({
   onResolved,
 }: QuarantineDrawerProps) {
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
   const perms = usePermissions();
   const isCompactFooter = useIsCompactFooter();
   const resizable = useResizableDrawer({ defaultWidth: 920, minWidth: 480, maxWidth: 1280 });
@@ -52,8 +57,9 @@ export function QuarantineDrawer({
     isLoading,
     error,
   } = useQuery({
-    queryKey: ["quarantine", quarantineId],
+    queryKey: queryKeys.runs.quarantine(activeOrgId, quarantineId),
     queryFn: () => getApiClient().getQuarantine(quarantineId ?? ""),
+    staleTime: STALE_TIMES.OPERATIONAL,
     enabled: open && Boolean(quarantineId),
   });
 
@@ -81,7 +87,9 @@ export function QuarantineDrawer({
           ? `Linhas da Quarentena liberadas para reprocessamento${isMockMode ? " (simulação local)" : ""}`
           : `Linhas em Quarentena descartadas${isMockMode ? " (simulação local)" : ""}`,
       );
-      void qc.invalidateQueries();
+      void qc.invalidateQueries({ queryKey: queryKeys.inbox.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.runs.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.settings.notifications(activeOrgId) });
       onResolved?.(updated);
       onOpenChange(false);
     },

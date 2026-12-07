@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { GlassPopover, OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
@@ -134,8 +135,9 @@ export function IntegrationsPage() {
     error: connectorsError,
     refetch: refetchConnectors,
   } = useQuery({
-    queryKey: ["connectors"],
+    queryKey: queryKeys.integrations.catalog(),
     queryFn: () => getApiClient().listConnectors(),
+    staleTime: STALE_TIMES.CATALOG,
   });
 
   const {
@@ -145,7 +147,7 @@ export function IntegrationsPage() {
     error: connectionsError,
     refetch: refetchConnections,
   } = useQuery({
-    queryKey: ["connections", activeOrgId],
+    queryKey: queryKeys.integrations.connections(activeOrgId),
     queryFn: () => getApiClient().listConnections(),
     placeholderData: (prev) => prev,
   });
@@ -153,7 +155,7 @@ export function IntegrationsPage() {
   const testMutation = useMutation({
     mutationFn: (id: string) => getApiClient().testConnection(id),
     onSuccess: (res) => {
-      void qc.invalidateQueries({ queryKey: ["connections"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
       if (res.ok) {
         toast.success(`Conexão verificada (HTTP ${res.http_status} · ${res.latency_ms} ms).`);
       } else {
@@ -166,7 +168,7 @@ export function IntegrationsPage() {
   const reconnectMutation = useMutation({
     mutationFn: (id: string) => getApiClient().reauthorizeConnection(id),
     onSuccess: (updated) => {
-      void qc.invalidateQueries({ queryKey: ["connections"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
       toast.success(`Autorização renovada para "${updated.account_label}".`);
     },
     onError: (err: Error) => toast.error(err.message || "Não foi possível reautorizar."),
@@ -175,7 +177,7 @@ export function IntegrationsPage() {
   const disconnectMutation = useMutation({
     mutationFn: (id: string) => getApiClient().disconnectConnection(id),
     onSuccess: (updated) => {
-      void qc.invalidateQueries({ queryKey: ["connections"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
       toast.success(`Conta "${updated.account_label}" desativada.`);
     },
     onError: (err: Error) => toast.error(err.message || "Não foi possível desativar."),

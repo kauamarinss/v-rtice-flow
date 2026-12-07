@@ -21,6 +21,7 @@ import { formatCentsBRL } from "@/lib/format";
 import { ORGANIZATION_SEGMENT_LABELS } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
   OrganizationAdminUsageRow,
   OrganizationSegment,
@@ -90,9 +91,7 @@ export function AdminOrganizationsTable({
     onSuccess: async (updated) => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: SESSION_QUERY_KEY }),
-        qc.invalidateQueries({ queryKey: ["admin-overview"] }),
-        qc.invalidateQueries({ queryKey: ["admin-details"] }),
-        qc.invalidateQueries({ queryKey: ["admin-organizations"] }),
+        qc.invalidateQueries({ queryKey: queryKeys.platform.all() }),
       ]);
       toast.success(
         updated.status === "suspended"

@@ -2,10 +2,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { AlertTriangle, Building2, PencilLine, Plus, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
+import { useOptionalSession } from "@/components/vt/session";
 import { VtButton } from "@/components/vt/surfaces";
 import { DEPARTMENT_COLOR_OPTIONS, getDepartmentColorSpec, slugifyDepartment } from "@/lib/team";
+import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
   DepartmentColorHint,
   DepartmentEntity,
@@ -27,6 +30,8 @@ export function DepartmentsTeamsManager({
   members,
 }: DepartmentsTeamsManagerProps) {
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
 
   // Estado do formulário de Departamento
   const [editingDeptId, setEditingDeptId] = useState<string | null>(null);
@@ -48,8 +53,8 @@ export function DepartmentsTeamsManager({
   const upsertDeptMutation = useMutation({
     mutationFn: (req: UpsertDepartmentRequest) => getApiClient().upsertDepartment(req),
     onSuccess: (saved) => {
-      void qc.invalidateQueries({ queryKey: ["departments"] });
-      void qc.invalidateQueries({ queryKey: ["workflows"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.team.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.workflows.all(activeOrgId) });
       toast.success(
         `Departamento "${saved.name}" ${editingDeptId ? "atualizado" : "criado"} — já disponível em Automações${isMockMode ? " (simulação local)" : ""}.`,
       );
@@ -63,9 +68,7 @@ export function DepartmentsTeamsManager({
   const deleteDeptMutation = useMutation({
     mutationFn: (id: string) => getApiClient().deleteDepartment(id),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["departments"] });
-      void qc.invalidateQueries({ queryKey: ["teams"] });
-      void qc.invalidateQueries({ queryKey: ["members"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.team.all(activeOrgId) });
       toast.success("Departamento removido.");
     },
     onError: (err: Error) => {
@@ -76,8 +79,7 @@ export function DepartmentsTeamsManager({
   const upsertTeamMutation = useMutation({
     mutationFn: (req: UpsertTeamRequest) => getApiClient().upsertTeam(req),
     onSuccess: (saved) => {
-      void qc.invalidateQueries({ queryKey: ["teams"] });
-      void qc.invalidateQueries({ queryKey: ["members"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.team.all(activeOrgId) });
       toast.success(
         `Equipe "${saved.name}" ${editingTeamId ? "atualizada" : "criada"}${isMockMode ? " (simulação local)" : ""}.`,
       );

@@ -31,6 +31,7 @@ import { MOCK_STORE_KEY } from "@/lib/storage";
 import { PLATFORM_ROLE_LABELS } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { apiBaseUrl, getPrototypeTools, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 
 export const Route = createFileRoute("/dev")({
   head: () => ({
@@ -188,7 +189,7 @@ export function DevToolsPage() {
   const canAccessDevTools = isExecutiveCeo && isMockMode;
 
   const { data: snapshot, isLoading: isLoadingSnapshot } = useQuery({
-    queryKey: ["prototype-snapshot", activeOrgId],
+    queryKey: queryKeys.prototype.snapshot(activeOrgId),
     queryFn: () => getPrototypeTools().exportPrototypeSnapshot(),
     enabled: canAccessDevTools,
     placeholderData: (prev) => prev,

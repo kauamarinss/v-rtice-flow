@@ -21,6 +21,7 @@ import { useOptionalSession } from "@/components/vt/session";
 import { DEPARTMENT_LABELS, DEPARTMENT_ORDER, formatCentsBRL } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
   CreateWorkflowRequest,
   Department,
@@ -141,7 +142,7 @@ export function CreateWorkflowModal({ open, onOpenChange, onCreated }: CreateWor
   const [assistantPrompt, setAssistantPrompt] = useState("");
 
   const { data: orgDepartments = [] } = useQuery({
-    queryKey: ["departments", activeOrgId],
+    queryKey: queryKeys.team.departments(activeOrgId),
     queryFn: () => getApiClient().listDepartments(),
     enabled: open,
     placeholderData: (prev) => prev,
@@ -182,8 +183,8 @@ export function CreateWorkflowModal({ open, onOpenChange, onCreated }: CreateWor
   const createMutation = useMutation({
     mutationFn: (req: CreateWorkflowRequest) => getApiClient().createWorkflow(req),
     onSuccess: (created) => {
-      void qc.invalidateQueries({ queryKey: ["workflows"] });
-      void qc.invalidateQueries({ queryKey: ["overview"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.workflows.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.inbox.all(activeOrgId) });
       toast.success(
         `${created.code} · "${created.name}" criada como rascunho${isMockMode ? " (simulação local)" : ""}`,
       );

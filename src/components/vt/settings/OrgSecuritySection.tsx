@@ -7,6 +7,7 @@ import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { MFA_POLICY_LABELS, SSO_PROVIDER_LABELS } from "@/lib/team";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type { MfaPolicy, SaveOrgSecuritySettingsRequest, SsoProvider } from "@/types/verticeApi";
 
 export interface OrgSecuritySectionProps {
@@ -25,7 +26,7 @@ export function OrgSecuritySection({ activeOrgId }: OrgSecuritySectionProps) {
   const qc = useQueryClient();
 
   const { data: settings } = useQuery({
-    queryKey: ["org-security-settings", activeOrgId],
+    queryKey: queryKeys.settings.security(activeOrgId),
     queryFn: () => getApiClient().getOrgSecuritySettings(),
     placeholderData: (prev) => prev,
   });
@@ -53,7 +54,7 @@ export function OrgSecuritySection({ activeOrgId }: OrgSecuritySectionProps) {
     mutationFn: (req: SaveOrgSecuritySettingsRequest) =>
       getApiClient().saveOrgSecuritySettings(req),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["org-security-settings"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.settings.all(activeOrgId) });
       toast.success(
         `Políticas de segurança organizacional salvas${isMockMode ? " (simulação local)" : ""}.`,
       );

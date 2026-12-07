@@ -13,6 +13,7 @@ import {
 } from "@/lib/ai";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type { AgentEntity, AgentRoleKind, AgentTone, CreateAgentRequest } from "@/types/verticeApi";
 
 export interface CreateAgentModalProps {
@@ -73,7 +74,7 @@ export function CreateAgentModal({ open, onOpenChange, onCreated }: CreateAgentM
   const [modelSelection, setModelSelection] = useState<string>("org_default");
 
   const { data: providers = [] } = useQuery({
-    queryKey: ["ai-providers", activeOrgId],
+    queryKey: queryKeys.aiProviders.list(activeOrgId),
     queryFn: () => getApiClient().listAiProviders(),
     enabled: open,
   });
@@ -102,7 +103,7 @@ export function CreateAgentModal({ open, onOpenChange, onCreated }: CreateAgentM
   const createMutation = useMutation({
     mutationFn: (req: CreateAgentRequest) => getApiClient().createAgent(req),
     onSuccess: (created) => {
-      void qc.invalidateQueries({ queryKey: ["agents"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.agents.all(activeOrgId) });
       toast.success(
         `${created.code} · "${created.name}" criado em rascunho${isMockMode ? " (simulação local)" : ""}`,
       );

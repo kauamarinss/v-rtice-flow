@@ -35,6 +35,7 @@ import { formatCentsBRL, formatDateTime, largestRemainderPercentages } from "@/l
 import { AI_BILLING_MODE_LABELS, ENABLED_MODULE_LABELS } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type { CapacityRevisionRequestStatus, OrganizationEntitlements } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/billing")({
@@ -184,7 +185,7 @@ export function BillingPage() {
   const [revisionModalOpen, setRevisionModalOpen] = useState(false);
 
   const { data: usage, isLoading } = useQuery({
-    queryKey: ["billing-usage", activeOrgId],
+    queryKey: queryKeys.billing.usage(activeOrgId),
     queryFn: () => getApiClient().getOrganizationUsage(),
     enabled: canViewBilling,
     placeholderData: (prev) => prev,

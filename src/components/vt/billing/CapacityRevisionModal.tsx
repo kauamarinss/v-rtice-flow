@@ -3,10 +3,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, ArrowUpRight, Check, Loader2, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
+import { useOptionalSession } from "@/components/vt/session";
 import { VtButton } from "@/components/vt/surfaces";
-import { ENABLED_MODULE_LABELS, ENABLED_MODULE_ORDER } from "@/lib/tenant";
+import { DEFAULT_ORG_ID, ENABLED_MODULE_LABELS, ENABLED_MODULE_ORDER } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
   CapacityRevisionRequest,
   CreateCapacityRevisionRequest,
@@ -30,6 +32,8 @@ export function CapacityRevisionModal({
   onCreated,
 }: CapacityRevisionModalProps) {
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
 
   const [runsInput, setRunsInput] = useState("");
   const [agentsInput, setAgentsInput] = useState("");
@@ -58,10 +62,7 @@ export function CapacityRevisionModal({
     mutationFn: (payload: CreateCapacityRevisionRequest) =>
       getApiClient().requestCapacityRevision(payload),
     onSuccess: async (created) => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["billing-usage"] }),
-        qc.invalidateQueries({ queryKey: ["capacity-revision-requests"] }),
-      ]);
+      await qc.invalidateQueries({ queryKey: queryKeys.billing.all(activeOrgId) });
       toast.success(
         "Solicitação de ampliação registrada. Nossa equipe comercial retornará com a proposta.",
       );

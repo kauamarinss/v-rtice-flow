@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
@@ -111,12 +112,13 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
     isLoading: loadingConnector,
     error: connectorError,
   } = useQuery({
-    queryKey: ["connector", slug],
+    queryKey: queryKeys.integrations.connector(slug),
     queryFn: () => getApiClient().getConnector(slug),
+    staleTime: STALE_TIMES.CATALOG,
   });
 
   const { data: connections = [], isLoading: loadingConnections } = useQuery({
-    queryKey: ["connections", activeOrgId, slug],
+    queryKey: queryKeys.integrations.connections(activeOrgId, slug),
     queryFn: () => getApiClient().listConnections(slug),
     enabled: Boolean(connector),
     placeholderData: (prev) => prev,
@@ -125,7 +127,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
   const connectionIdsKey = connections.map((c) => c.id).join(",");
 
   const { data: usageLogs = [] } = useQuery({
-    queryKey: ["connection-usage", activeOrgId, slug, connectionIdsKey],
+    queryKey: queryKeys.integrations.usage(activeOrgId, slug, connectionIdsKey),
     queryFn: async (): Promise<ConnectionUsageLog[]> => {
       const api = getApiClient();
       const pages = await Promise.all(
@@ -139,7 +141,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
   });
 
   const { data: dynamicCapabilities = [] } = useQuery({
-    queryKey: ["connection-capabilities", activeOrgId, slug, connectionIdsKey],
+    queryKey: queryKeys.integrations.capabilitiesBySlug(activeOrgId, slug, connectionIdsKey),
     queryFn: async (): Promise<ConnectorCapability[]> => {
       if (connections.length === 0) return connector?.capabilities ?? [];
       const api = getApiClient();
@@ -159,7 +161,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
   const testMutation = useMutation({
     mutationFn: (id: string) => getApiClient().testConnection(id),
     onSuccess: (res) => {
-      void qc.invalidateQueries({ queryKey: ["connections"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
       if (res.ok) {
         toast.success(`Conexão verificada (HTTP ${res.http_status} · ${res.latency_ms} ms).`);
       } else {
@@ -172,7 +174,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
   const reconnectMutation = useMutation({
     mutationFn: (id: string) => getApiClient().reauthorizeConnection(id),
     onSuccess: (updated) => {
-      void qc.invalidateQueries({ queryKey: ["connections"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
       toast.success(`Autorização renovada para "${updated.account_label}".`);
     },
     onError: (err: Error) => toast.error(err.message || "Não foi possível reautorizar."),
@@ -181,7 +183,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
   const disconnectMutation = useMutation({
     mutationFn: (id: string) => getApiClient().disconnectConnection(id),
     onSuccess: (updated) => {
-      void qc.invalidateQueries({ queryKey: ["connections"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
       toast.success(`Conta "${updated.account_label}" desativada.`);
     },
     onError: (err: Error) => toast.error(err.message || "Não foi possível desativar."),
@@ -200,7 +202,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
   }, [isMcpConnector, activeMcpConnection, selectedMcpConnId]);
 
   const { data: activeMcpCaps = [] } = useQuery({
-    queryKey: ["connection-capabilities", activeOrgId, activeMcpConnection?.id],
+    queryKey: queryKeys.integrations.capabilities(activeOrgId, activeMcpConnection?.id ?? null),
     queryFn: () => getApiClient().listConnectionCapabilities(activeMcpConnection!.id),
     enabled: Boolean(isMcpConnector && activeMcpConnection?.id),
   });
@@ -223,10 +225,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
       });
     },
     onSuccess: async (updated) => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["connections"] }),
-        qc.invalidateQueries({ queryKey: ["connection-capabilities"] }),
-      ]);
+      await qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
       setMcpPoliciesDirty(false);
       toast.success(`Políticas MCP de "${updated.account_label}" salvas com sucesso.`);
     },

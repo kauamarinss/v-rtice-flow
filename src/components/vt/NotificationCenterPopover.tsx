@@ -17,6 +17,7 @@ import { GlassPopover, SegmentedControl } from "@/components/vt/surfaces";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type { NotificationItem, NotificationKind, NotificationSeverity } from "@/types/verticeApi";
 
 type NotificationFilter = "all" | "unread";
@@ -51,7 +52,7 @@ export function NotificationCenterPopover() {
   const [filter, setFilter] = useState<NotificationFilter>("all");
 
   const { data: notificationsPage } = useQuery({
-    queryKey: ["notifications", activeOrgId],
+    queryKey: queryKeys.settings.notifications(activeOrgId),
     queryFn: () => getApiClient().listNotifications({ limit: 50 }),
     placeholderData: (prev) => prev,
   });
@@ -60,19 +61,19 @@ export function NotificationCenterPopover() {
   const markReadMutation = useMutation({
     mutationFn: (id: string) => getApiClient().markNotificationRead(id),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["notifications", activeOrgId] });
+      void qc.invalidateQueries({ queryKey: queryKeys.settings.notifications(activeOrgId) });
     },
   });
 
   const markAllReadMutation = useMutation({
     mutationFn: () => getApiClient().markAllNotificationsRead(),
     onSuccess: (updated) => {
-      qc.setQueryData(["notifications", activeOrgId], {
+      qc.setQueryData(queryKeys.settings.notifications(activeOrgId), {
         items: updated,
         next_cursor: null,
         total: updated.length,
       });
-      void qc.invalidateQueries({ queryKey: ["notifications", activeOrgId] });
+      void qc.invalidateQueries({ queryKey: queryKeys.settings.notifications(activeOrgId) });
     },
   });
 

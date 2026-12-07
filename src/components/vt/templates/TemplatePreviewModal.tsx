@@ -17,14 +17,17 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
+import { useOptionalSession } from "@/components/vt/session";
 import { VtButton } from "@/components/vt/surfaces";
 import {
   TEMPLATE_KIND_LABELS,
   TEMPLATE_SEGMENT_BADGE_CLASSES,
   TEMPLATE_SEGMENT_LABELS,
 } from "@/lib/templates";
+import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
   ConnectorConnection,
   ConnectorDefinition,
@@ -102,15 +105,17 @@ export function TemplatePreviewModal({
   onInstalled,
 }: TemplatePreviewModalProps) {
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
 
   const installMutation = useMutation({
     mutationFn: (templateId: string) => getApiClient().installTemplate(templateId),
     onSuccess: (result) => {
-      void qc.invalidateQueries({ queryKey: ["workflows"] });
-      void qc.invalidateQueries({ queryKey: ["agents"] });
-      void qc.invalidateQueries({ queryKey: ["overview"] });
-      void qc.invalidateQueries({ queryKey: ["billing-usage"] });
-      void qc.invalidateQueries({ queryKey: ["notifications"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.workflows.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.agents.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.inbox.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.billing.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.settings.notifications(activeOrgId) });
 
       if (result.kind === "workflow") {
         toast.success(

@@ -21,6 +21,7 @@ import { StatusBadge } from "@/components/vt/StatusBadge";
 import { DrawerResizeHandle, GlassPopover, VtButton } from "@/components/vt/surfaces";
 import { VtDataTable, type VtDataTableColumn } from "@/components/vt/VtDataTable";
 import { usePermissions } from "@/components/vt/permissions";
+import { useOptionalSession } from "@/components/vt/session";
 import { useIsCompactFooter } from "@/hooks/use-mobile";
 import { useResizableDrawer } from "@/hooks/useResizableDrawer";
 import { GroundedEvidenceBox } from "./GroundedEvidenceBox";
@@ -35,8 +36,10 @@ import {
   normalizeDecimalQuantityInput,
   parseCanonicalDecimalScaled,
 } from "@/lib/format";
+import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import type { Approval, ApprovalBatchItem, DecideApprovalRequest } from "@/types/verticeApi";
 
 const nf = new Intl.NumberFormat("pt-BR");
@@ -55,6 +58,8 @@ export function BatchApprovalDrawer({
   onResolved,
 }: BatchApprovalDrawerProps) {
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
   const perms = usePermissions();
   const isCompactFooter = useIsCompactFooter();
   const resizable = useResizableDrawer({ defaultWidth: 960, minWidth: 480, maxWidth: 1280 });
@@ -66,8 +71,9 @@ export function BatchApprovalDrawer({
     isLoading,
     error,
   } = useQuery({
-    queryKey: ["approval", approvalId],
+    queryKey: queryKeys.runs.approval(activeOrgId, approvalId),
     queryFn: () => getApiClient().getApproval(approvalId ?? ""),
+    staleTime: STALE_TIMES.OPERATIONAL,
     enabled: open && Boolean(approvalId),
   });
 
@@ -149,7 +155,9 @@ export function BatchApprovalDrawer({
       toast.success(
         `${updated.status === "approved" ? "Lote aprovado" : "Lote rejeitado"}${isMockMode ? " (simulação local)" : ""}`,
       );
-      void qc.invalidateQueries();
+      void qc.invalidateQueries({ queryKey: queryKeys.inbox.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.runs.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.settings.notifications(activeOrgId) });
       onResolved?.(updated);
       onOpenChange(false);
     },
@@ -172,7 +180,9 @@ export function BatchApprovalDrawer({
       toast.success(
         `Lote encaminhado para ${targetName} e registrado na trilha auditável${isMockMode ? " (simulação local)" : ""}.`,
       );
-      void qc.invalidateQueries();
+      void qc.invalidateQueries({ queryKey: queryKeys.inbox.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.runs.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.settings.notifications(activeOrgId) });
       onResolved?.(updated);
     },
     onError: (err: Error) => {

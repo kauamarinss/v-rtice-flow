@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { VtTableSkeleton } from "@/components/vt/Skeletons";
@@ -95,12 +96,16 @@ export function RunsPage() {
   const currentCursor = cursorHistory[cursorHistory.length - 1];
 
   const { data: runsPage, isLoading } = useQuery({
-    queryKey: ["runs", "all", activeOrgId, currentCursor],
+    queryKey: queryKeys.runs.list(activeOrgId, {
+      limit: 25,
+      ...(currentCursor ? { cursor: currentCursor } : {}),
+    }),
     queryFn: () =>
       getApiClient().listRuns({
         limit: 25,
         ...(currentCursor ? { cursor: currentCursor } : {}),
       }),
+    staleTime: STALE_TIMES.OPERATIONAL,
     enabled: canViewRuns,
     placeholderData: (prev) => prev,
   });

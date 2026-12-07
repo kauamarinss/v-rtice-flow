@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import {
@@ -150,65 +151,68 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
   const itemRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
 
   const { data: workflowsPage, isLoading: isLoadingWorkflows } = useQuery({
-    queryKey: ["workflows", activeOrgId],
+    queryKey: queryKeys.workflows.list(activeOrgId, { limit: 100 }),
     queryFn: () => getApiClient().listWorkflows({ limit: 100 }),
     enabled: open,
   });
   const workflows = workflowsPage?.items ?? [];
 
   const { data: runsPage, isLoading: isLoadingRuns } = useQuery({
-    queryKey: ["runs", "all", activeOrgId],
+    queryKey: queryKeys.runs.list(activeOrgId, { limit: 100 }),
     queryFn: () => getApiClient().listRuns({ limit: 100 }),
+    staleTime: STALE_TIMES.OPERATIONAL,
     enabled: open,
   });
   const runs = runsPage?.items ?? [];
 
   const { data: connectors = [] } = useQuery({
-    queryKey: ["connectors"],
+    queryKey: queryKeys.integrations.catalog(),
     queryFn: () => getApiClient().listConnectors(),
+    staleTime: STALE_TIMES.CATALOG,
     enabled: open,
   });
 
   const { data: connections = [] } = useQuery({
-    queryKey: ["connections", activeOrgId],
+    queryKey: queryKeys.integrations.connections(activeOrgId),
     queryFn: () => getApiClient().listConnections(),
     enabled: open,
   });
 
   const { data: aiProviders = [] } = useQuery({
-    queryKey: ["ai-providers", activeOrgId],
+    queryKey: queryKeys.aiProviders.list(activeOrgId),
     queryFn: () => getApiClient().listAiProviders(),
     enabled: open,
   });
 
   const { data: variables = [] } = useQuery({
-    queryKey: ["variables", activeOrgId, "all"],
+    queryKey: queryKeys.variables.list(activeOrgId),
     queryFn: () => getApiClient().listVariables(),
     enabled: open,
   });
 
   const { data: agents = [] } = useQuery({
-    queryKey: ["agents", activeOrgId],
+    queryKey: queryKeys.agents.list(activeOrgId),
     queryFn: () => getApiClient().listAgents(),
     enabled: open,
   });
 
   const { data: membersPage } = useQuery({
-    queryKey: ["members", activeOrgId],
+    queryKey: queryKeys.team.members(activeOrgId, { limit: 100 }),
     queryFn: () => getApiClient().listMembers({ limit: 100 }),
     enabled: open,
   });
   const members = membersPage?.items ?? [];
 
   const { data: departments = [] } = useQuery({
-    queryKey: ["departments", activeOrgId],
+    queryKey: queryKeys.team.departments(activeOrgId),
     queryFn: () => getApiClient().listDepartments(),
     enabled: open,
   });
 
   const { data: templates = [] } = useQuery({
-    queryKey: ["templates"],
+    queryKey: queryKeys.templates.list(activeOrgId),
     queryFn: () => getApiClient().listTemplates(),
+    staleTime: STALE_TIMES.CATALOG,
     enabled: open,
   });
 

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { FlaskConical, X } from "lucide-react";
 import { toast } from "sonner";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
+import { useOptionalSession } from "@/components/vt/session";
 import { VtButton } from "@/components/vt/surfaces";
 import {
   AI_PROVIDER_KIND_LABELS,
@@ -12,7 +13,9 @@ import {
   centsToBrlInput,
   parseBrlToCents,
 } from "@/lib/ai";
+import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type { AiProviderConfig, AiProviderKind } from "@/types/verticeApi";
 
 export interface AddProviderModalProps {
@@ -29,6 +32,8 @@ export function AddProviderModal({
   onConfigured,
 }: AddProviderModalProps) {
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
   const [kind, setKind] = useState<AiProviderKind>("openrouter");
   const [displayName, setDisplayName] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
@@ -98,8 +103,7 @@ export function AddProviderModal({
       return saved;
     },
     onSuccess: async (saved) => {
-      await qc.invalidateQueries({ queryKey: ["ai-providers"] });
-      await qc.invalidateQueries({ queryKey: ["ai-fallback-policy"] });
+      await qc.invalidateQueries({ queryKey: queryKeys.aiProviders.all(activeOrgId) });
       toast.success(`Provedor "${saved.display_name}" configurado localmente (Modo Protótipo).`);
       onOpenChange(false);
       onConfigured?.(saved);

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import { GlassPopover, OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
@@ -109,7 +110,10 @@ export function FlowsPage() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["workflows", activeOrgId, currentCursor],
+    queryKey: queryKeys.workflows.list(activeOrgId, {
+      limit: 24,
+      ...(currentCursor ? { cursor: currentCursor } : {}),
+    }),
     queryFn: () =>
       getApiClient().listWorkflows({
         limit: 24,
@@ -122,7 +126,7 @@ export function FlowsPage() {
   const nextWorkflowCursor = workflowsPage?.next_cursor ?? null;
 
   const { data: orgDepartments = [] } = useQuery({
-    queryKey: ["departments", activeOrgId],
+    queryKey: queryKeys.team.departments(activeOrgId),
     queryFn: () => getApiClient().listDepartments(),
     placeholderData: (prev) => prev,
   });
@@ -151,8 +155,8 @@ export function FlowsPage() {
   const duplicateMutation = useMutation({
     mutationFn: (workflowId: string) => getApiClient().duplicateWorkflow(workflowId),
     onSuccess: (duplicated) => {
-      void qc.invalidateQueries({ queryKey: ["workflows"] });
-      void qc.invalidateQueries({ queryKey: ["overview"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.workflows.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.inbox.all(activeOrgId) });
       toast.success(
         `${duplicated.code} · "${duplicated.name}" duplicada como rascunho${isMockMode ? " (simulação local)" : ""}`,
       );

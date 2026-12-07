@@ -36,6 +36,7 @@ import {
 } from "@/lib/ai";
 import { formatDateTime } from "@/lib/format";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type { AgentEntity, AiProviderConfig } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/agents/")({
@@ -123,13 +124,13 @@ export function AgentsPage() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["agents", activeOrgId],
+    queryKey: queryKeys.agents.list(activeOrgId),
     queryFn: () => getApiClient().listAgents(),
     placeholderData: (prev) => prev,
   });
 
   const { data: aiProviders = [] } = useQuery({
-    queryKey: ["ai-providers", activeOrgId],
+    queryKey: queryKeys.aiProviders.list(activeOrgId),
     queryFn: () => getApiClient().listAiProviders(),
     placeholderData: (prev) => prev,
   });
@@ -137,7 +138,7 @@ export function AgentsPage() {
   const duplicateMutation = useMutation({
     mutationFn: (agentId: string) => getApiClient().duplicateAgent(agentId),
     onSuccess: (duplicated) => {
-      void qc.invalidateQueries({ queryKey: ["agents"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.agents.all(activeOrgId) });
       toast.success(
         `${duplicated.code} · "${duplicated.name}" duplicado em rascunho${isMockMode ? " (simulação local)" : ""}`,
       );

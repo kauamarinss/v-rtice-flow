@@ -1,9 +1,10 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { isPublicAuthPath } from "@/components/vt/nav";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { VerticeApiError, type FieldValidationError, type SessionState } from "@/types/verticeApi";
 
-const SESSION_KEY = ["session"] as const;
+const SESSION_KEY = queryKeys.session.all();
 
 export interface ExtractedFieldErrors {
   /** Mapa `campo -> primeira mensagem de erro`, pronto para exibição inline em formulários. */
@@ -362,6 +363,7 @@ export function createVerticeQueryClient(options: VerticeQueryClientOptions = {}
     mutationCache,
     defaultOptions: {
       queries: {
+        staleTime: STALE_TIMES.DEFAULT,
         retry: options.retry ?? defaultQueryRetry,
       },
     },

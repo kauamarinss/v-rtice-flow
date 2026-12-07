@@ -4,10 +4,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, FlaskConical, Mail, ShieldCheck, UserPlus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
+import { useOptionalSession } from "@/components/vt/session";
 import { VtButton, VtSelect } from "@/components/vt/surfaces";
 import { formatCentsBRL, formatCentsForInput, parseBrlInputToCents } from "@/lib/format";
+import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
   CustomRoleEntity,
   DepartmentEntity,
@@ -42,6 +45,8 @@ export function InviteMemberModal({
   onSaved,
 }: InviteMemberModalProps) {
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
   const isEditing = Boolean(editingMember);
 
   const [name, setName] = useState("");
@@ -119,8 +124,7 @@ export function InviteMemberModal({
   const inviteMutation = useMutation({
     mutationFn: (req: InviteMemberRequest) => getApiClient().inviteMember(req),
     onSuccess: (created) => {
-      void qc.invalidateQueries({ queryKey: ["members"] });
-      void qc.invalidateQueries({ queryKey: ["teams"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.team.all(activeOrgId) });
       toast.success(
         `Convite criado para ${created.name} (/invite/${created.invite_token ?? "demo"})${isMockMode ? " · simulação local" : ""}`,
       );
@@ -136,8 +140,7 @@ export function InviteMemberModal({
     mutationFn: ({ id, req }: { id: string; req: UpdateMemberRequest }) =>
       getApiClient().updateMember(id, req),
     onSuccess: (updated) => {
-      void qc.invalidateQueries({ queryKey: ["members"] });
-      void qc.invalidateQueries({ queryKey: ["teams"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.team.all(activeOrgId) });
       toast.success(
         `Permissões e alçada de ${updated.name} atualizadas${isMockMode ? " (simulação local)" : ""}.`,
       );

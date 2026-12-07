@@ -15,6 +15,7 @@ import {
 } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
   AiBillingMode,
   EnabledPlatformModule,
@@ -169,9 +170,7 @@ export function CreateOrganizationModal({
     onSuccess: async (created) => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: SESSION_QUERY_KEY }),
-        qc.invalidateQueries({ queryKey: ["admin-overview"] }),
-        qc.invalidateQueries({ queryKey: ["admin-details"] }),
-        qc.invalidateQueries({ queryKey: ["admin-organizations"] }),
+        qc.invalidateQueries({ queryKey: queryKeys.platform.all() }),
       ]);
       toast.success(`Empresa "${created.name}" cadastrada com cotas e módulos habilitados.`);
       onOpenChange(false);

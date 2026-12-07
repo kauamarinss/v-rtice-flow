@@ -53,6 +53,7 @@ import {
 import { formatCentsBRL, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import {
   VerticeApiError,
   type AgentEntity,
@@ -118,37 +119,38 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
     isLoading,
     error,
   } = useQuery({
-    queryKey: ["agent", activeOrgId, agentId],
+    queryKey: queryKeys.agents.detail(activeOrgId, agentId),
     queryFn: () => getApiClient().getAgent(agentId),
   });
 
   const { data: allOrgAgents = [] } = useQuery({
-    queryKey: ["agents", activeOrgId],
+    queryKey: queryKeys.agents.list(activeOrgId),
     queryFn: () => getApiClient().listAgents(),
   });
 
   const { data: aiProviders = [] } = useQuery({
-    queryKey: ["ai-providers", activeOrgId],
+    queryKey: queryKeys.aiProviders.list(activeOrgId),
     queryFn: () => getApiClient().listAiProviders(),
   });
 
   const { data: fallbackPolicy } = useQuery({
-    queryKey: ["ai-fallback-policy", activeOrgId],
+    queryKey: queryKeys.aiProviders.fallbackPolicy(activeOrgId),
     queryFn: () => getApiClient().getAiFallbackPolicy(),
   });
 
   const { data: connections = [] } = useQuery({
-    queryKey: ["connections", activeOrgId],
+    queryKey: queryKeys.integrations.connections(activeOrgId),
     queryFn: () => getApiClient().listConnections(),
   });
 
   const { data: connectors = [] } = useQuery({
-    queryKey: ["connectors"],
+    queryKey: queryKeys.integrations.catalog(),
     queryFn: () => getApiClient().listConnectors(),
+    staleTime: STALE_TIMES.CATALOG,
   });
 
   const { data: workflowsPage } = useQuery({
-    queryKey: ["workflows", activeOrgId],
+    queryKey: queryKeys.workflows.list(activeOrgId, { limit: 100 }),
     queryFn: () => getApiClient().listWorkflows({ limit: 100 }),
   });
   const workflows = workflowsPage?.items ?? [];
@@ -353,8 +355,8 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
     },
     onSuccess: (updated) => {
       hydrateFromAgent(updated);
-      qc.setQueryData(["agent", activeOrgId, updated.id], updated);
-      void qc.invalidateQueries({ queryKey: ["agents"] });
+      qc.setQueryData(queryKeys.agents.detail(activeOrgId, updated.id), updated);
+      void qc.invalidateQueries({ queryKey: queryKeys.agents.all(activeOrgId) });
       toast.success(
         `${updated.code} salvo na revisão r${updated.revision}${isMockMode ? " (simulação local)" : ""}`,
       );
@@ -372,7 +374,7 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
   const duplicateMutation = useMutation({
     mutationFn: () => getApiClient().duplicateAgent(agentId),
     onSuccess: (duplicated) => {
-      void qc.invalidateQueries({ queryKey: ["agents"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.agents.all(activeOrgId) });
       toast.success(
         `${duplicated.code} · "${duplicated.name}" criado por duplicação${isMockMode ? " (simulação local)" : ""}`,
       );
@@ -387,8 +389,8 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
     mutationFn: (version: number) => getApiClient().restoreAgentVersion(agentId, version),
     onSuccess: (restored, version) => {
       hydrateFromAgent(restored);
-      qc.setQueryData(["agent", activeOrgId, restored.id], restored);
-      void qc.invalidateQueries({ queryKey: ["agents"] });
+      qc.setQueryData(queryKeys.agents.detail(activeOrgId, restored.id), restored);
+      void qc.invalidateQueries({ queryKey: queryKeys.agents.all(activeOrgId) });
       toast.success(`Versão v${version} restaurada — nova revisão ativa r${restored.revision}.`);
     },
     onError: (err: Error) => {
@@ -401,7 +403,7 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
     try {
       const latest = await getApiClient().getAgent(agentId);
       hydrateFromAgent(latest);
-      qc.setQueryData(["agent", activeOrgId, latest.id], latest);
+      qc.setQueryData(queryKeys.agents.detail(activeOrgId, latest.id), latest);
       toast.success(`Versão mais recente (r${latest.revision}) recarregada.`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao recarregar agente.");

@@ -2,9 +2,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Code2, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { useOptionalSession } from "@/components/vt/session";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { inferOutputSchemaFromJsonSample } from "@/lib/integrations";
+import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
   CapabilityRiskProfile,
   ConnectorConnection,
@@ -30,6 +33,8 @@ export function CustomRestOperationsSection({
   onOperationSaved,
 }: CustomRestOperationsSectionProps) {
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
   const [selectedConnectionId, setSelectedConnectionId] = useState<string>(
     connections[0]?.id ?? "",
   );
@@ -84,8 +89,8 @@ export function CustomRestOperationsSection({
       setFormError(null);
       setLabel("");
       setDescription("");
-      void qc.invalidateQueries({ queryKey: ["connection-capabilities"] });
-      void qc.invalidateQueries({ queryKey: ["connector", "custom-rest-api"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.integrations.connector("custom-rest-api") });
       toast.success(
         `Operação "${cap.label}" (${cap.key}) registrada e disponível no Editor e nos Agentes.`,
       );

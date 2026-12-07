@@ -12,12 +12,14 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
+import { useOptionalSession } from "@/components/vt/session";
 import { VtButton, VtSelect } from "@/components/vt/surfaces";
 import { formatCentsBRL, formatCentsForInput, parseBrlInputToCents } from "@/lib/format";
 import { DEFAULT_ROLE_PERMISSIONS, PERMISSION_CATALOG, PERMISSION_GROUPS } from "@/lib/team";
-import { PLATFORM_ROLE_LABELS } from "@/lib/tenant";
+import { DEFAULT_ORG_ID, PLATFORM_ROLE_LABELS } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
   CustomRoleEntity,
   OrgSecuritySettings,
@@ -34,6 +36,8 @@ export interface RbacMatrixEditorProps {
 
 export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorProps) {
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
 
   const [selectedRoleId, setSelectedRoleId] = useState<string>(roles[0]?.id ?? "");
   const [isCreatingCustom, setIsCreatingCustom] = useState(false);
@@ -69,8 +73,7 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
   const upsertRoleMutation = useMutation({
     mutationFn: (req: UpsertRoleRequest) => getApiClient().upsertRole(req),
     onSuccess: (saved) => {
-      void qc.invalidateQueries({ queryKey: ["roles"] });
-      void qc.invalidateQueries({ queryKey: ["members"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.team.all(activeOrgId) });
       setIsCreatingCustom(false);
       setSelectedRoleId(saved.id);
       toast.success(
@@ -96,7 +99,7 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
       return getApiClient().saveOrgSecuritySettings(req);
     },
     onSuccess: (saved) => {
-      void qc.invalidateQueries({ queryKey: ["org-security-settings"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.settings.all(activeOrgId) });
       toast.success(
         saved.sod_enforced_demo
           ? "Segregação de Funções (SoD) ativada (demonstração visual)."

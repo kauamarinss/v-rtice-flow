@@ -18,12 +18,14 @@ import {
 import { toast } from "sonner";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { CursorPaginationBar } from "@/components/vt/PaginationBar";
+import { useOptionalSession } from "@/components/vt/session";
 import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { formatDateTime } from "@/lib/format";
-import { formatApprovalCeiling, getUserInitials } from "@/lib/tenant";
+import { DEFAULT_ORG_ID, formatApprovalCeiling, getUserInitials } from "@/lib/tenant";
 import { MEMBER_STATUS_LABELS } from "@/lib/team";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
   DepartmentEntity,
   OrganizationMember,
@@ -74,6 +76,8 @@ export function MembersTable({
   onInviteClick,
 }: MembersTableProps) {
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [departmentFilter, setDepartmentFilter] = useState<string>("all");
@@ -85,7 +89,7 @@ export function MembersTable({
   const toggleStatusMutation = useMutation({
     mutationFn: (memberId: string) => getApiClient().toggleMemberStatus(memberId),
     onSuccess: (updated) => {
-      void qc.invalidateQueries({ queryKey: ["members"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.team.all(activeOrgId) });
       toast.success(
         `${updated.name} ${updated.status === "disabled" ? "desativado(a)" : "reativado(a)"}${isMockMode ? " (simulação local)" : ""}.`,
       );

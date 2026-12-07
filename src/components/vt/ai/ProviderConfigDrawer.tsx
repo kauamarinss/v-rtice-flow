@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
+import { useOptionalSession } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { DrawerResizeHandle, SegmentedControl, VtButton, VtSelect } from "@/components/vt/surfaces";
@@ -30,8 +31,10 @@ import {
   parseBrlToCents,
 } from "@/lib/ai";
 import { formatCentsBRL, formatDateTime } from "@/lib/format";
+import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type { AiApiKeyScope, AiProviderConfig, AiProviderStatus } from "@/types/verticeApi";
 
 export interface ProviderConfigDrawerProps {
@@ -44,6 +47,8 @@ type DrawerTab = "keys" | "models" | "limits";
 
 export function ProviderConfigDrawer({ open, onOpenChange, provider }: ProviderConfigDrawerProps) {
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
   const resizable = useResizableDrawer({ defaultWidth: 680, minWidth: 480, maxWidth: 1280 });
   const [activeTab, setActiveTab] = useState<DrawerTab>("keys");
 
@@ -79,8 +84,7 @@ export function ProviderConfigDrawer({ open, onOpenChange, provider }: ProviderC
   }, [provider, open]);
 
   const invalidateAi = async () => {
-    await qc.invalidateQueries({ queryKey: ["ai-providers"] });
-    await qc.invalidateQueries({ queryKey: ["ai-fallback-policy"] });
+    await qc.invalidateQueries({ queryKey: queryKeys.aiProviders.all(activeOrgId) });
   };
 
   const addKeyMutation = useMutation({

@@ -14,6 +14,7 @@ import {
 } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
   AiBillingMode,
   EnabledPlatformModule,
@@ -108,14 +109,12 @@ export function EditOrgLimitsModal({ organization, open, onOpenChange }: EditOrg
         enabled_modules: payload.enabled_modules,
       });
     },
-    onSuccess: async () => {
+    onSuccess: async (_updated, payload) => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: SESSION_QUERY_KEY }),
-        qc.invalidateQueries({ queryKey: ["admin-overview"] }),
-        qc.invalidateQueries({ queryKey: ["admin-details"] }),
-        qc.invalidateQueries({ queryKey: ["admin-organizations"] }),
-        qc.invalidateQueries({ queryKey: ["billing-usage"] }),
-        qc.invalidateQueries({ queryKey: ["notifications"] }),
+        qc.invalidateQueries({ queryKey: queryKeys.platform.all() }),
+        qc.invalidateQueries({ queryKey: queryKeys.billing.all(payload.orgId) }),
+        qc.invalidateQueries({ queryKey: queryKeys.settings.notifications() }),
       ]);
       toast.success(`Cotas e módulos de "${organization?.name ?? "organização"}" atualizados.`);
       onOpenChange(false);

@@ -15,6 +15,7 @@ import { MemberActivityDrawer } from "@/components/vt/team/MemberActivityDrawer"
 import { MembersTable } from "@/components/vt/team/MembersTable";
 import { RbacMatrixEditor } from "@/components/vt/team/RbacMatrixEditor";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type { OrganizationMember } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/team")({
@@ -57,7 +58,10 @@ export function TeamPage() {
   const currentMemberCursor = memberCursors[memberCursors.length - 1];
 
   const { data: membersPage, isLoading: loadingMembers } = useQuery({
-    queryKey: ["members", activeOrgId, currentMemberCursor],
+    queryKey: queryKeys.team.members(activeOrgId, {
+      limit: 25,
+      ...(currentMemberCursor ? { cursor: currentMemberCursor } : {}),
+    }),
     queryFn: () =>
       getApiClient().listMembers({
         limit: 25,
@@ -71,28 +75,28 @@ export function TeamPage() {
   const nextMemberCursor = membersPage?.next_cursor ?? null;
 
   const { data: departments = [] } = useQuery({
-    queryKey: ["departments", activeOrgId],
+    queryKey: queryKeys.team.departments(activeOrgId),
     queryFn: () => getApiClient().listDepartments(),
     enabled: canManageTeam,
     placeholderData: (prev) => prev,
   });
 
   const { data: teams = [] } = useQuery({
-    queryKey: ["teams", activeOrgId],
+    queryKey: queryKeys.team.teams(activeOrgId),
     queryFn: () => getApiClient().listTeams(),
     enabled: canManageTeam,
     placeholderData: (prev) => prev,
   });
 
   const { data: roles = [] } = useQuery({
-    queryKey: ["roles", activeOrgId],
+    queryKey: queryKeys.team.roles(activeOrgId),
     queryFn: () => getApiClient().listRoles(),
     enabled: canManageTeam,
     placeholderData: (prev) => prev,
   });
 
   const { data: securitySettings = null } = useQuery({
-    queryKey: ["org-security-settings", activeOrgId],
+    queryKey: queryKeys.settings.security(activeOrgId),
     queryFn: () => getApiClient().getOrgSecuritySettings(),
     enabled: canManageTeam,
     placeholderData: (prev) => prev,

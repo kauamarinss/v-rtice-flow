@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
+import { useOptionalSession } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import {
@@ -26,8 +27,10 @@ import {
   connectionNeedsReauth,
   getConnectorIcon,
 } from "@/lib/integrations";
+import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import {
   VerticeApiError,
   type ConnectionEnvironment,
@@ -65,6 +68,8 @@ export function ConnectAccountModal({
   onSaved,
 }: ConnectAccountModalProps) {
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
   const isEditing = Boolean(initialConnection);
   const Icon = getConnectorIcon(connector.icon_key);
 
@@ -87,7 +92,7 @@ export function ConnectAccountModal({
   const hasCertificateField = connector.config_fields.some((f) => f.type === "certificate");
 
   const { data: variables = [] } = useQuery({
-    queryKey: ["variables", "for-connect-modal"],
+    queryKey: queryKeys.variables.list(activeOrgId),
     queryFn: () => getApiClient().listVariables(),
     enabled: open && hasSecretRefField,
   });
@@ -204,9 +209,8 @@ export function ConnectAccountModal({
       return { connection: created, oauthInitiation: null as OAuthInitiationResult | null };
     },
     onSuccess: ({ connection, oauthInitiation }) => {
-      void qc.invalidateQueries({ queryKey: ["connections"] });
-      void qc.invalidateQueries({ queryKey: ["connection-usage"] });
-      void qc.invalidateQueries({ queryKey: ["variables"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.variables.all(activeOrgId) });
 
       if (oauthInitiation) {
         setOauthStep({ connection, initiation: oauthInitiation });
@@ -239,8 +243,7 @@ export function ConnectAccountModal({
   const completeOAuthMutation = useMutation({
     mutationFn: async (connectionId: string) => getApiClient().reauthorizeConnection(connectionId),
     onSuccess: (authorized) => {
-      void qc.invalidateQueries({ queryKey: ["connections"] });
-      void qc.invalidateQueries({ queryKey: ["connection-usage"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
       toast.success(`Conta "${authorized.account_label}" autorizada e ativa.`);
       setOauthStep(null);
       onOpenChange(false);

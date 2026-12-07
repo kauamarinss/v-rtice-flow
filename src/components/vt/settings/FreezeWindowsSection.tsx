@@ -8,6 +8,7 @@ import { formatDateTime } from "@/lib/format";
 import { FREEZE_SCOPE_LABELS, isFreezeWindowCurrentlyActive } from "@/lib/team";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
   FreezeWindowEntity,
   FreezeWindowScope,
@@ -36,13 +37,13 @@ export function FreezeWindowsSection({ activeOrgId }: FreezeWindowsSectionProps)
   const qc = useQueryClient();
 
   const { data: freezeWindows = [] } = useQuery({
-    queryKey: ["freeze-windows", activeOrgId],
+    queryKey: queryKeys.settings.freezeWindows(activeOrgId),
     queryFn: () => getApiClient().listFreezeWindows(),
     placeholderData: (prev) => prev,
   });
 
   const { data: departments = [] } = useQuery({
-    queryKey: ["departments", activeOrgId],
+    queryKey: queryKeys.team.departments(activeOrgId),
     queryFn: () => getApiClient().listDepartments(),
     placeholderData: (prev) => prev,
   });
@@ -58,7 +59,7 @@ export function FreezeWindowsSection({ activeOrgId }: FreezeWindowsSectionProps)
   const upsertMutation = useMutation({
     mutationFn: (req: UpsertFreezeWindowRequest) => getApiClient().upsertFreezeWindow(req),
     onSuccess: (saved) => {
-      void qc.invalidateQueries({ queryKey: ["freeze-windows"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.settings.all(activeOrgId) });
       toast.success(
         `Janela de Congelamento "${saved.title}" salva${isMockMode ? " (simulação local)" : ""}.`,
       );
@@ -75,7 +76,7 @@ export function FreezeWindowsSection({ activeOrgId }: FreezeWindowsSectionProps)
   const deleteMutation = useMutation({
     mutationFn: (id: string) => getApiClient().deleteFreezeWindow(id),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["freeze-windows"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.settings.all(activeOrgId) });
       toast.success("Janela de Congelamento removida.");
     },
     onError: (err: Error) => {

@@ -36,6 +36,7 @@ import {
 import { formatCentsBRL, formatDurationMs } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type { AiProviderConfig } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/ai-providers")({
@@ -70,21 +71,21 @@ export function AiProvidersPage() {
   const [addModalOpen, setAddModalOpen] = useState(false);
 
   const { data: providers = [], isLoading: loadingProviders } = useQuery({
-    queryKey: ["ai-providers", activeOrgId],
+    queryKey: queryKeys.aiProviders.list(activeOrgId),
     queryFn: () => getApiClient().listAiProviders(),
     enabled: canManageAiProviders,
     placeholderData: (prev) => prev,
   });
 
   const { data: fallbackPolicy, isLoading: loadingPolicy } = useQuery({
-    queryKey: ["ai-fallback-policy", activeOrgId],
+    queryKey: queryKeys.aiProviders.fallbackPolicy(activeOrgId),
     queryFn: () => getApiClient().getAiFallbackPolicy(),
     enabled: canManageAiProviders,
     placeholderData: (prev) => prev,
   });
 
   const { data: orgUsage } = useQuery({
-    queryKey: ["billing-usage", activeOrgId],
+    queryKey: queryKeys.billing.usage(activeOrgId),
     queryFn: () => getApiClient().getOrganizationUsage(),
     enabled: canManageAiProviders,
     placeholderData: (prev) => prev,

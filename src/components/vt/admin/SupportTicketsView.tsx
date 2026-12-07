@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/vt/StatusBadge";
 import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { formatDateTime } from "@/lib/format";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
   AdminAuditLogEntry,
   SupportTicketDemo,
@@ -39,11 +40,7 @@ export function SupportTicketsView({ tickets, auditLogs }: SupportTicketsViewPro
       setMutatingTicketId(ticketId);
     },
     onSuccess: async (updated) => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["admin-tickets"] }),
-        qc.invalidateQueries({ queryKey: ["admin-overview"] }),
-        qc.invalidateQueries({ queryKey: ["admin-details"] }),
-      ]);
+      await Promise.all([qc.invalidateQueries({ queryKey: queryKeys.platform.all() })]);
       toast.success(
         updated.status === "resolved"
           ? `Chamado ${updated.id} marcado como resolvido.`

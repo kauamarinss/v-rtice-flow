@@ -15,6 +15,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
@@ -151,8 +152,13 @@ export function OperationsPage() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["overview", apiPeriod, dateRange.startDate, dateRange.endDate, activeOrgId],
+    queryKey: queryKeys.inbox.overview(activeOrgId, {
+      period: apiPeriod,
+      from: dateRange.startDate,
+      to: dateRange.endDate,
+    }),
     queryFn: () => getApiClient().getOperationsOverview(apiPeriod),
+    staleTime: STALE_TIMES.OPERATIONAL,
     enabled: canViewInbox,
     placeholderData: (prev) => prev,
   });

@@ -27,6 +27,7 @@ import {
 } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 
 export const Route = createFileRoute("/invite/$token")({
   head: () => ({
@@ -61,7 +62,7 @@ export function InviteAcceptPage({ token }: { token: string }) {
   const session = useOptionalSession();
 
   const { data: invite, isLoading } = useQuery({
-    queryKey: ["invite-token", token],
+    queryKey: queryKeys.team.inviteToken(token),
     queryFn: () => getApiClient().resolveInviteToken(token),
   });
 

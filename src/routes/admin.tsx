@@ -28,6 +28,7 @@ import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfa
 import { formatCentsBRL } from "@/lib/format";
 import { PLATFORM_ROLE_LABELS } from "@/lib/tenant";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import type { GlobalReconciliationSummary, OrganizationSummary } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/admin")({
@@ -66,31 +67,32 @@ export function SuperAdminPage() {
   const isExecutiveCeo = user?.platform_role === "super_admin";
 
   const { data: overview, isLoading: loadingOverview } = useQuery({
-    queryKey: ["admin-overview"],
+    queryKey: queryKeys.platform.overview(),
     queryFn: () => getApiClient().getPlatformOverview(),
     enabled: isExecutiveCeo,
   });
 
   const { data: organizations = [] } = useQuery({
-    queryKey: ["admin-organizations"],
+    queryKey: queryKeys.platform.organizations(),
     queryFn: () => getApiClient().listOrganizations(),
     enabled: isExecutiveCeo,
   });
 
   const { data: details } = useQuery({
-    queryKey: ["admin-details"],
+    queryKey: queryKeys.platform.details(),
     queryFn: () => getApiClient().getPlatformAdminDetails(),
     enabled: isExecutiveCeo,
   });
 
   const { data: connectors = [] } = useQuery({
-    queryKey: ["connectors"],
+    queryKey: queryKeys.integrations.catalog(),
     queryFn: () => getApiClient().listConnectors(),
+    staleTime: STALE_TIMES.CATALOG,
     enabled: isExecutiveCeo,
   });
 
   const { data: tickets = [] } = useQuery({
-    queryKey: ["admin-tickets"],
+    queryKey: queryKeys.platform.supportTickets(),
     queryFn: () => getApiClient().listGlobalSupportTickets(),
     enabled: isExecutiveCeo,
   });

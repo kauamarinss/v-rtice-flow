@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
+import { useOptionalSession } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { VtButton } from "@/components/vt/surfaces";
 import { AGENT_TOOL_PERMISSION_LABELS, AGENT_TOOL_PERMISSION_ORDER } from "@/lib/ai";
@@ -23,8 +24,10 @@ import {
   MCP_SUSPENSION_SCOPE_LABELS,
   getConnectorIcon,
 } from "@/lib/integrations";
+import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
   AgentEntity,
   AgentRoleKind,
@@ -56,6 +59,8 @@ export function AgentToolsBinding({
   delegatedAgentIds,
   onChangeDelegatedAgentIds,
 }: AgentToolsBindingProps) {
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
   const connectorBySlug = useMemo(() => new Map(connectors.map((c) => [c.slug, c])), [connectors]);
   const connectionById = useMemo(() => new Map(connections.map((c) => [c.id, c])), [connections]);
 
@@ -91,7 +96,7 @@ export function AgentToolsBinding({
   );
 
   const { data: connectionCapabilities } = useQuery({
-    queryKey: ["connection-capabilities", selectedConnId],
+    queryKey: queryKeys.integrations.capabilities(activeOrgId, selectedConnId || null),
     queryFn: () => getApiClient().listConnectionCapabilities(selectedConnId),
     enabled: Boolean(selectedConnId),
   });
@@ -102,7 +107,7 @@ export function AgentToolsBinding({
     [toolBindings],
   );
   const { data: boundCapsByConn = {} } = useQuery({
-    queryKey: ["agent-bound-connection-capabilities", boundConnectionIds.join(",")],
+    queryKey: queryKeys.integrations.boundCapabilities(activeOrgId, boundConnectionIds.join(",")),
     queryFn: async (): Promise<Record<string, ConnectorCapability[]>> => {
       const api = getApiClient();
       const entries = await Promise.all(

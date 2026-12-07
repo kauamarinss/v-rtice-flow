@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useOptionalSession } from "@/components/vt/session";
 import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import {
   CONNECTION_ENVIRONMENT_LABELS,
@@ -24,8 +25,10 @@ import {
   MCP_DATA_CLASSIFICATION_LABELS,
   MCP_TRANSPORT_LABELS,
 } from "@/lib/integrations";
+import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
   ConnectionEnvironment,
   ConnectorConnection,
@@ -71,6 +74,8 @@ function detectAuthHintFromUrl(url: string): McpAuthMethod {
 
 export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModalProps) {
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
 
   const [step, setStep] = useState<WizardStep>(1);
   // Passo 1
@@ -94,7 +99,7 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
   const [stepError, setStepError] = useState<string | null>(null);
 
   const { data: variables = [] } = useQuery({
-    queryKey: ["variables", "for-mcp-wizard"],
+    queryKey: queryKeys.variables.list(activeOrgId),
     queryFn: () => getApiClient().listVariables(),
     enabled: open,
   });
@@ -187,9 +192,8 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
     },
     onSuccess: async (created) => {
       await Promise.all([
-        qc.invalidateQueries({ queryKey: ["connections"] }),
-        qc.invalidateQueries({ queryKey: ["connection-capabilities"] }),
-        qc.invalidateQueries({ queryKey: ["variables"] }),
+        qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) }),
+        qc.invalidateQueries({ queryKey: queryKeys.variables.all(activeOrgId) }),
       ]);
       toast.success(`Servidor MCP "${created.account_label}" conectado com governança ativa.`);
       onOpenChange(false);

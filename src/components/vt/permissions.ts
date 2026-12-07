@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import { DEFAULT_ORG_ID, PLATFORM_ROLE_LABELS } from "@/lib/tenant";
 import { formatCentsBRL } from "@/lib/format";
 import {
@@ -74,23 +75,20 @@ export function usePermissions(): PermissionsContextValue {
   const userEmail = session?.user?.email ?? null;
 
   const rolesQuery = useQuery({
-    queryKey: ["roles", activeOrgId],
+    queryKey: queryKeys.team.roles(activeOrgId),
     queryFn: () => getApiClient().listRoles(),
-    staleTime: 5_000,
     placeholderData: (prev) => prev,
   });
 
   const securityQuery = useQuery({
-    queryKey: ["org-security-settings", activeOrgId],
+    queryKey: queryKeys.settings.security(activeOrgId),
     queryFn: () => getApiClient().getOrgSecuritySettings(),
-    staleTime: 5_000,
     placeholderData: (prev) => prev,
   });
 
   const freezeQuery = useQuery({
-    queryKey: ["freeze-windows", activeOrgId],
+    queryKey: queryKeys.settings.freezeWindows(activeOrgId),
     queryFn: () => getApiClient().listFreezeWindows(),
-    staleTime: 5_000,
     placeholderData: (prev) => prev,
   });
 

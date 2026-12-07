@@ -14,6 +14,7 @@ import {
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
   ConnectorAvailability,
   ConnectorCategory,
@@ -47,7 +48,7 @@ export function GlobalConnectorsManager({
   const [newDomainNote, setNewDomainNote] = useState("");
 
   const { data: mcpDomainRules = [] } = useQuery({
-    queryKey: ["admin-mcp-domains"],
+    queryKey: queryKeys.platform.mcpDomains(),
     queryFn: () => getApiClient().listMcpDomainRules(),
   });
 
@@ -59,10 +60,7 @@ export function GlobalConnectorsManager({
         note: newDomainNote.trim() || "Regra configurada no Painel Executivo Vértice.",
       }),
     onSuccess: async (saved) => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["admin-mcp-domains"] }),
-        qc.invalidateQueries({ queryKey: ["admin-details"] }),
-      ]);
+      await Promise.all([qc.invalidateQueries({ queryKey: queryKeys.platform.all() })]);
       setNewDomainPattern("");
       setNewDomainNote("");
       toast.success(
@@ -75,10 +73,7 @@ export function GlobalConnectorsManager({
   const deleteDomainMutation = useMutation({
     mutationFn: (id: string) => getApiClient().deleteMcpDomainRule(id),
     onSuccess: async () => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["admin-mcp-domains"] }),
-        qc.invalidateQueries({ queryKey: ["admin-details"] }),
-      ]);
+      await Promise.all([qc.invalidateQueries({ queryKey: queryKeys.platform.all() })]);
       toast.success("Regra de domínio MCP removida.");
     },
     onError: (err: Error) => toast.error(err.message || "Não foi possível remover regra MCP."),
@@ -114,9 +109,8 @@ export function GlobalConnectorsManager({
     },
     onSuccess: async (updated) => {
       await Promise.all([
-        qc.invalidateQueries({ queryKey: ["connectors"] }),
-        qc.invalidateQueries({ queryKey: ["connector", updated.slug] }),
-        qc.invalidateQueries({ queryKey: ["admin-details"] }),
+        qc.invalidateQueries({ queryKey: queryKeys.integrations.catalog() }),
+        qc.invalidateQueries({ queryKey: queryKeys.platform.all() }),
       ]);
       toast.success(
         `${updated.name} atualizado globalmente para "${CONNECTOR_AVAILABILITY_LABELS[updated.availability]}".`,

@@ -17,9 +17,12 @@ import {
 import { toast } from "sonner";
 import { VtButton } from "@/components/vt/surfaces";
 import { usePermissions } from "@/components/vt/permissions";
+import { useOptionalSession } from "@/components/vt/session";
 import { formatCentsBRL, formatDateTime } from "@/lib/format";
+import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import type { ExternalOp, ReconcileAction, ReconcileExternalOpRequest } from "@/types/verticeApi";
 
 export interface ReconciliationModalProps {
@@ -88,6 +91,8 @@ export function ReconciliationModal({
   onResolved,
 }: ReconciliationModalProps) {
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
   const perms = usePermissions();
   const canExecuteReconciliation = perms.can("reconciliation.execute");
   const remoteRefInputRef = useRef<HTMLInputElement | null>(null);
@@ -98,8 +103,9 @@ export function ReconciliationModal({
     isLoading,
     error,
   } = useQuery({
-    queryKey: ["external-op", externalOpOrRunId],
+    queryKey: queryKeys.runs.externalOp(activeOrgId, externalOpOrRunId),
     queryFn: () => getApiClient().getExternalOp(externalOpOrRunId ?? ""),
+    staleTime: STALE_TIMES.OPERATIONAL,
     enabled: open && Boolean(externalOpOrRunId),
   });
 
@@ -122,7 +128,10 @@ export function ReconciliationModal({
       return getApiClient().reconcileExternalOp(op.id, req);
     },
     onSuccess: (updated, variables) => {
-      void qc.invalidateQueries();
+      void qc.invalidateQueries({ queryKey: queryKeys.inbox.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.runs.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.settings.notifications(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.platform.all() });
       if (variables.action === "verify_remote") {
         toast.success(`Estado remoto consultado${isMockMode ? " (simulação local)" : ""}`);
         setNote("");

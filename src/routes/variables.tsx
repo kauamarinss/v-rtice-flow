@@ -30,6 +30,7 @@ import { useOptionalSession } from "@/components/vt/session";
 import { VariableSecretModal } from "@/components/vt/variables/VariableSecretModal";
 import { formatDateTime } from "@/lib/format";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type { EnvironmentVariable, VariableEnvironment } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/variables")({
@@ -78,20 +79,23 @@ export function VariablesPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const { data: variables = [], isLoading } = useQuery({
-    queryKey: ["variables", activeOrgId, envFilter],
+    queryKey: queryKeys.variables.list(
+      activeOrgId,
+      envFilter === "all" ? undefined : { environment: envFilter },
+    ),
     queryFn: () => getApiClient().listVariables(envFilter === "all" ? undefined : envFilter),
     placeholderData: (prev) => prev,
   });
 
   const { data: workflowsPage } = useQuery({
-    queryKey: ["workflows", activeOrgId],
+    queryKey: queryKeys.workflows.list(activeOrgId, { limit: 200 }),
     queryFn: () => getApiClient().listWorkflows({ limit: 200 }),
     placeholderData: (prev) => prev,
   });
   const workflows = workflowsPage?.items ?? [];
 
   const { data: connections = [] } = useQuery({
-    queryKey: ["connections", activeOrgId],
+    queryKey: queryKeys.integrations.connections(activeOrgId),
     queryFn: () => getApiClient().listConnections(),
     placeholderData: (prev) => prev,
   });
@@ -103,7 +107,7 @@ export function VariablesPage() {
     onSuccess: async () => {
       const deletedKey = deletingVar?.key;
       setDeletingVar(null);
-      await qc.invalidateQueries({ queryKey: ["variables"] });
+      await qc.invalidateQueries({ queryKey: queryKeys.variables.all(activeOrgId) });
       toast.success(
         deletedKey
           ? `Variável ${deletedKey} excluída do cofre da organização.`

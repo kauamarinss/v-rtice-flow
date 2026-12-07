@@ -33,6 +33,7 @@ import {
 } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import type {
   InstalledTemplateResult,
   TemplateItem,
@@ -86,19 +87,21 @@ export function TemplatesPage() {
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateItem | null>(null);
 
   const { data: templates = [], isLoading } = useQuery({
-    queryKey: ["templates"],
+    queryKey: queryKeys.templates.list(activeOrgId),
     queryFn: () => getApiClient().listTemplates(),
+    staleTime: STALE_TIMES.CATALOG,
     placeholderData: (prev) => prev,
   });
 
   const { data: connectors = [] } = useQuery({
-    queryKey: ["connectors"],
+    queryKey: queryKeys.integrations.catalog(),
     queryFn: () => getApiClient().listConnectors(),
+    staleTime: STALE_TIMES.CATALOG,
     placeholderData: (prev) => prev,
   });
 
   const { data: connections = [] } = useQuery({
-    queryKey: ["connections", activeOrgId],
+    queryKey: queryKeys.integrations.connections(activeOrgId),
     queryFn: () => getApiClient().listConnections(),
     placeholderData: (prev) => prev,
   });

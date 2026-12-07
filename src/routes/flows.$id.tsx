@@ -28,11 +28,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { useViewportLayout } from "@/hooks/use-mobile";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { usePermissions } from "@/components/vt/permissions";
 import { FLOW_DEV_MODE_KEY, useOptionalPreferences } from "@/components/vt/preferences";
+import { useOptionalSession } from "@/components/vt/session";
 import {
   DrawerResizeHandle,
   OpaqueSurface,
@@ -48,6 +50,7 @@ import {
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { UnsavedChangesDialog } from "@/components/vt/UnsavedChangesDialog";
 import { formatCentsBRL, resolveDepartmentLabel } from "@/lib/format";
+import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import {
   VerticeApiError,
@@ -121,6 +124,8 @@ function isEditableElement(target: EventTarget | null): boolean {
 
 export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   const qc = useQueryClient();
+  const session = useOptionalSession();
+  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
   const prefs = useOptionalPreferences();
   const perms = usePermissions();
   const canViewWorkflows = perms.can("workflows.view");
@@ -164,37 +169,38 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
     isLoading,
     error,
   } = useQuery({
-    queryKey: ["workflow", workflowId],
+    queryKey: queryKeys.workflows.detail(activeOrgId, workflowId),
     queryFn: () => getApiClient().getWorkflow(workflowId),
   });
 
   const { data: connectors = [] } = useQuery({
-    queryKey: ["connectors"],
+    queryKey: queryKeys.integrations.catalog(),
     queryFn: () => getApiClient().listConnectors(),
+    staleTime: STALE_TIMES.CATALOG,
   });
 
   const { data: connections = [] } = useQuery({
-    queryKey: ["connections"],
+    queryKey: queryKeys.integrations.connections(activeOrgId),
     queryFn: () => getApiClient().listConnections(),
   });
 
   const { data: agents = [] } = useQuery({
-    queryKey: ["agents"],
+    queryKey: queryKeys.agents.list(activeOrgId),
     queryFn: () => getApiClient().listAgents(),
   });
 
   const { data: aiProviders = [] } = useQuery({
-    queryKey: ["ai-providers"],
+    queryKey: queryKeys.aiProviders.list(activeOrgId),
     queryFn: () => getApiClient().listAiProviders(),
   });
 
   const { data: variables = [] } = useQuery({
-    queryKey: ["variables"],
+    queryKey: queryKeys.variables.list(activeOrgId),
     queryFn: () => getApiClient().listVariables(),
   });
 
   const { data: orgDepartments = [] } = useQuery({
-    queryKey: ["departments"],
+    queryKey: queryKeys.team.departments(activeOrgId),
     queryFn: () => getApiClient().listDepartments(),
   });
 
@@ -466,8 +472,8 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
       setSimulatedRun(run);
       setRightTab("output");
       if (isBelowEditorSplit) setSideDrawerOpen(true);
-      void qc.invalidateQueries({ queryKey: ["runs"] });
-      void qc.invalidateQueries({ queryKey: ["overview"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.runs.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.inbox.all(activeOrgId) });
       toast.success(
         `Simulação ${run.id} concluída (${run.steps.length} etapas) e gravada em /runs.`,
       );
@@ -492,9 +498,9 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
       });
     },
     onSuccess: (updated) => {
-      qc.setQueryData(["workflow", workflowId], updated);
-      void qc.invalidateQueries({ queryKey: ["workflows"] });
-      void qc.invalidateQueries({ queryKey: ["overview"] });
+      qc.setQueryData(queryKeys.workflows.detail(activeOrgId, workflowId), updated);
+      void qc.invalidateQueries({ queryKey: queryKeys.workflows.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.inbox.all(activeOrgId) });
       hydrateFromWorkflow(updated, false);
       setStageError(null);
       toast.success(`Rascunho salvo com sucesso (revisão r${updated.revision}).`);
@@ -513,8 +519,8 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
     mutationFn: (targetRevision: number) =>
       getApiClient().restoreWorkflowVersion(workflowId, targetRevision, baseRevision),
     onSuccess: (updated) => {
-      qc.setQueryData(["workflow", workflowId], updated);
-      void qc.invalidateQueries({ queryKey: ["workflows"] });
+      qc.setQueryData(queryKeys.workflows.detail(activeOrgId, workflowId), updated);
+      void qc.invalidateQueries({ queryKey: queryKeys.workflows.all(activeOrgId) });
       hydrateFromWorkflow(updated, false);
       setSelectedNodeId(null);
       setSimulatedRun(null);
@@ -540,9 +546,9 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
         ...(note ? { note } : {}),
       }),
     onSuccess: (updated) => {
-      qc.setQueryData(["workflow", workflowId], updated);
-      void qc.invalidateQueries({ queryKey: ["workflows"] });
-      void qc.invalidateQueries({ queryKey: ["overview"] });
+      qc.setQueryData(queryKeys.workflows.detail(activeOrgId, workflowId), updated);
+      void qc.invalidateQueries({ queryKey: queryKeys.workflows.all(activeOrgId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.inbox.all(activeOrgId) });
       hydrateFromWorkflow(updated, false);
       setStageError(null);
       setStageModalOpen(false);
@@ -564,7 +570,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
     setIsReloadingLatest(true);
     try {
       const fresh = await getApiClient().getWorkflow(workflowId);
-      qc.setQueryData(["workflow", workflowId], fresh);
+      qc.setQueryData(queryKeys.workflows.detail(activeOrgId, workflowId), fresh);
       hydrateFromWorkflow(fresh, false);
       setValidationReport(null);
       setSimulatedRun(null);
