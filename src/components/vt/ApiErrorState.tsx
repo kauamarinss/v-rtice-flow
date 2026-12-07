@@ -80,7 +80,11 @@ function resolvePresentation(
       };
     }
 
-    if (error.status >= 500 || error.code === "INTERNAL_ERROR" || error.code === "SERVICE_UNAVAILABLE") {
+    if (
+      error.status >= 500 ||
+      error.code === "INTERNAL_ERROR" ||
+      error.code === "SERVICE_UNAVAILABLE"
+    ) {
       return {
         icon: ServerCrash,
         toneClass: "bg-vt-danger-bg text-vt-danger",

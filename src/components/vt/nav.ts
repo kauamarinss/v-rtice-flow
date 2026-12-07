@@ -50,8 +50,18 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     id: "operation",
     label: "Operação",
     items: [
-      { to: "/inbox", label: "Central de operações", icon: Inbox, requiredPermissions: ["inbox.view"] },
-      { to: "/flows", label: "Automações", icon: Workflow, requiredPermissions: ["workflows.view"] },
+      {
+        to: "/inbox",
+        label: "Central de operações",
+        icon: Inbox,
+        requiredPermissions: ["inbox.view"],
+      },
+      {
+        to: "/flows",
+        label: "Automações",
+        icon: Workflow,
+        requiredPermissions: ["workflows.view"],
+      },
       { to: "/runs", label: "Execuções", icon: Activity, requiredPermissions: ["runs.view"] },
     ],
   },
@@ -134,9 +144,7 @@ export function getVisibleNavSections(
   permissions?: ReadonlySet<PermissionKey>,
 ): readonly NavSection[] {
   const permSet = resolvePermissionSet(role, permissions);
-  return NAV_SECTIONS.filter(
-    (section) => !section.requiredRole || section.requiredRole === role,
-  )
+  return NAV_SECTIONS.filter((section) => !section.requiredRole || section.requiredRole === role)
     .map((section) => ({
       ...section,
       items: section.items.filter(

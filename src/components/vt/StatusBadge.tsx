@@ -1,6 +1,23 @@
 import {
-  AlertTriangle, Archive, Ban, CheckCircle2, CircleDashed, Clock, Eye, FlaskConical, Hourglass,
-  Layers, Loader2, PencilLine, Rocket, Scale, Sparkles, TimerOff, Unplug, XCircle, type LucideIcon,
+  AlertTriangle,
+  Archive,
+  Ban,
+  CheckCircle2,
+  CircleDashed,
+  Clock,
+  Eye,
+  FlaskConical,
+  Hourglass,
+  Layers,
+  Loader2,
+  PencilLine,
+  Rocket,
+  Scale,
+  Sparkles,
+  TimerOff,
+  Unplug,
+  XCircle,
+  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type {
@@ -18,8 +35,14 @@ import type {
   WorkflowStatus,
 } from "@/types/verticeApi";
 
-type Tone = "success" | "warning" | "danger" | "info" | "reconciliation" | "draft" | "shadow" | "ai";
-interface Spec { label: string; icon: LucideIcon; tone: Tone; spin?: boolean }
+type Tone =
+  "success" | "warning" | "danger" | "info" | "reconciliation" | "draft" | "shadow" | "ai";
+interface Spec {
+  label: string;
+  icon: LucideIcon;
+  tone: Tone;
+  spin?: boolean;
+}
 
 const tones: Record<Tone, string> = {
   success: "text-vt-success bg-vt-success-bg",
@@ -133,18 +156,29 @@ type Props =
 
 export function StatusBadge(props: Props) {
   const spec =
-    props.kind === "workflow" ? WORKFLOW_STATUS[props.value]
-    : props.kind === "run" ? RUN_STATUS[props.value]
-    : props.kind === "mode" ? RUN_MODE[props.value]
-    : props.kind === "connector_availability" ? CONNECTOR_AVAILABILITY[props.value]
-    : props.kind === "connection_status" ? CONNECTION_STATUS[props.value]
-    : props.kind === "connection_environment" ? CONNECTION_ENVIRONMENT[props.value]
-    : props.kind === "ai_provider_status" ? AI_PROVIDER_STATUS[props.value]
-    : props.kind === "variable_environment" ? VARIABLE_ENVIRONMENT[props.value]
-    : props.kind === "agent_status" ? AGENT_STATUS[props.value]
-    : props.kind === "organization_status" ? ORGANIZATION_STATUS[props.value]
-    : props.kind === "ticket_status" ? TICKET_STATUS[props.value]
-    : TICKET_SEVERITY[props.value];
+    props.kind === "workflow"
+      ? WORKFLOW_STATUS[props.value]
+      : props.kind === "run"
+        ? RUN_STATUS[props.value]
+        : props.kind === "mode"
+          ? RUN_MODE[props.value]
+          : props.kind === "connector_availability"
+            ? CONNECTOR_AVAILABILITY[props.value]
+            : props.kind === "connection_status"
+              ? CONNECTION_STATUS[props.value]
+              : props.kind === "connection_environment"
+                ? CONNECTION_ENVIRONMENT[props.value]
+                : props.kind === "ai_provider_status"
+                  ? AI_PROVIDER_STATUS[props.value]
+                  : props.kind === "variable_environment"
+                    ? VARIABLE_ENVIRONMENT[props.value]
+                    : props.kind === "agent_status"
+                      ? AGENT_STATUS[props.value]
+                      : props.kind === "organization_status"
+                        ? ORGANIZATION_STATUS[props.value]
+                        : props.kind === "ticket_status"
+                          ? TICKET_STATUS[props.value]
+                          : TICKET_SEVERITY[props.value];
   const Icon = spec.icon;
   return (
     <span
@@ -154,7 +188,10 @@ export function StatusBadge(props: Props) {
         props.className,
       )}
     >
-      <Icon aria-hidden className={cn("size-3.5", spec.spin && "animate-spin motion-reduce:animate-none")} />
+      <Icon
+        aria-hidden
+        className={cn("size-3.5", spec.spin && "animate-spin motion-reduce:animate-none")}
+      />
       {spec.label}
     </span>
   );

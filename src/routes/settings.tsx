@@ -1,13 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-  Bell,
-  Lock,
-  ShieldEllipsis,
-  Snowflake,
-  User,
-  type LucideIcon,
-} from "lucide-react";
+import { Bell, Lock, ShieldEllipsis, Snowflake, User, type LucideIcon } from "lucide-react";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
@@ -100,14 +93,8 @@ export function SettingsPage() {
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[264px_minmax(0,1fr)]">
         {/* Navegação lateral por seções */}
-        <OpaqueSurface
-          variant="card"
-          className="p-2.5 sm:p-3 lg:sticky lg:top-[84px]"
-        >
-          <nav
-            aria-label="Seções de configurações"
-            className="flex flex-col gap-1"
-          >
+        <OpaqueSurface variant="card" className="p-2.5 sm:p-3 lg:sticky lg:top-[84px]">
+          <nav aria-label="Seções de configurações" className="flex flex-col gap-1">
             {SETTINGS_SECTIONS.map((item) => {
               const Icon = item.icon;
               const isActive = activeSection === item.id;

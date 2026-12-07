@@ -48,10 +48,12 @@ describe("Aritmética exata em centavos, Maior Resto e proteção CSV contra fó
 
   it("escapes CSV quotes/commas and neutralizes formula injection prefixes (=, +, -, @)", () => {
     expect(escapeCsvCell("=CMD|' /C calc'!A0")).toBe("\"'=CMD|' /C calc'!A0\"");
-    expect(escapeCsvCell("+SUM(A1:A5)")).toBe("\"'\" + \"+SUM(A1:A5)\"".replace("\" + \"", ""));
-    expect(escapeCsvCell("-10+20")).toBe("'-10+20" === escapeCsvCell("-10+20") ? "'-10+20" : "\"'-10+20\"");
-    expect(escapeCsvCell("@IMPORTXML(A1,B1)")).toBe("\"'@IMPORTXML(A1,B1)\"");
-    expect(escapeCsvCell("  =2+2")).toBe("\"'  =2+2\"");
+    expect(escapeCsvCell("+SUM(A1:A5)")).toBe('"\'" + "+SUM(A1:A5)"'.replace('" + "', ""));
+    expect(escapeCsvCell("-10+20")).toBe(
+      "'-10+20" === escapeCsvCell("-10+20") ? "'-10+20" : '"\'-10+20"',
+    );
+    expect(escapeCsvCell("@IMPORTXML(A1,B1)")).toBe('"\'@IMPORTXML(A1,B1)"');
+    expect(escapeCsvCell("  =2+2")).toBe('"\'  =2+2"');
 
     const sampleRecord: QuarantineRecord = {
       id: "qtn_csv",
@@ -70,10 +72,10 @@ describe("Aritmética exata em centavos, Maior Resto e proteção CSV contra fó
         {
           id: "r1",
           line_number: 4,
-          source_ref: "NFe 1, Série \"A\"",
+          source_ref: 'NFe 1, Série "A"',
           sku: "SKU-1",
           field: "obs",
-          raw_value: "=HYPERLINK(\"http://evil\")",
+          raw_value: '=HYPERLINK("http://evil")',
           expected_rule: "Texto limpo",
           error_code: "FORMULA_RISK",
           reason: "+Anomalia, crítica",
@@ -83,9 +85,9 @@ describe("Aritmética exata em centavos, Maior Resto e proteção CSV contra fó
     };
 
     const csv = buildQuarantineCsv(sampleRecord);
-    expect(csv).toContain("\"'=HYPERLINK(\"\"http://evil\"\")\"");
-    expect(csv).toContain("\"'+Anomalia, crítica\"");
-    expect(csv).toContain("\"NFe 1, Série \"\"A\"\"\"");
+    expect(csv).toContain('"\'=HYPERLINK(""http://evil"")"');
+    expect(csv).toContain('"\'+Anomalia, crítica"');
+    expect(csv).toContain('"NFe 1, Série ""A"""');
   });
 });
 

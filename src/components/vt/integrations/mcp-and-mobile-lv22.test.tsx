@@ -275,9 +275,7 @@ describe("Etapa 22 / PROMPT-LV-22 — Conexão MCP Governada (4 Passos) & Kit M�
     fireEvent.click(within(changeCard).getByTestId("mcp-approve-change-btn-crm_lookup_customer"));
 
     await waitFor(() => {
-      expect(
-        screen.queryByTestId("mcp-change-card-crm_lookup_customer"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTestId("mcp-change-card-crm_lookup_customer")).not.toBeInTheDocument();
     });
 
     // 3. Simula diff de descrição -> suspende apenas para Agentes de IA (tool poisoning)
@@ -374,8 +372,7 @@ describe("Etapa 22 / PROMPT-LV-22 — Conexão MCP Governada (4 Passos) & Kit M�
     expect(
       trace.simulated_tool_calls?.some(
         (c) =>
-          c.tool_label.includes("MCP ·") &&
-          c.tool_label.includes("Consultar ficha do cliente"),
+          c.tool_label.includes("MCP ·") && c.tool_label.includes("Consultar ficha do cliente"),
       ),
     ).toBe(true);
   }, 20_000);
@@ -456,8 +453,8 @@ describe("Etapa 22 / PROMPT-LV-22 — Conexão MCP Governada (4 Passos) & Kit M�
     // Abre menu compacto "Mais ações" e verifica opção "Rejeitar lote"
     const moreBtn = within(mobileFooter).getByTestId("batch-approval-more-actions-btn");
     fireEvent.click(moreBtn);
-    expect(
-      await screen.findByTestId("batch-approval-mobile-reject-item"),
-    ).toHaveTextContent(/Rejeitar lote/i);
+    expect(await screen.findByTestId("batch-approval-mobile-reject-item")).toHaveTextContent(
+      /Rejeitar lote/i,
+    );
   }, 15_000);
 });

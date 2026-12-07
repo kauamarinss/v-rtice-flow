@@ -24,11 +24,7 @@ import {
   type UpdateAgentRequest,
   type UpsertAiProviderRequest,
 } from "@/types/verticeApi";
-import {
-  AGENT_TONE_LABELS,
-  AGENT_TOOL_PERMISSION_LABELS,
-  AI_PROVIDER_KIND_LABELS,
-} from "@/lib/ai";
+import { AGENT_TONE_LABELS, AGENT_TOOL_PERMISSION_LABELS, AI_PROVIDER_KIND_LABELS } from "@/lib/ai";
 import { CONNECTOR_CATALOG } from "./connectorsCatalog";
 import { clone, getActiveOrgId, type MockStore } from "./store";
 import { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID } from "./tenants";
@@ -381,8 +377,7 @@ export function buildSeedAiData(): {
           monthly_budget_cents: 150_000,
           estimated_spend_cents: 42_800,
           estimated_tokens_30d: 9_150_000,
-          last_check_note:
-            "Formato compatível (sk-). Latência elevada simulada em modo protótipo.",
+          last_check_note: "Formato compatível (sk-). Latência elevada simulada em modo protótipo.",
         },
       ],
       monthly_token_limit: 60_000_000,
@@ -1087,11 +1082,7 @@ export function validateAiKeyFormatDemoOp(
     );
   }
   if (target.status === "revoked") {
-    throw new VerticeApiError(
-      "INVALID_STATE",
-      422,
-      "Não é possível validar uma chave revogada.",
-    );
+    throw new VerticeApiError("INVALID_STATE", 422, "Não é possível validar uma chave revogada.");
   }
 
   const now = new Date().toISOString();
@@ -1192,9 +1183,7 @@ export function saveAiFallbackPolicyOp(
 ): AiFallbackPolicy {
   const activeOrgId = getActiveOrgId(store);
   const orgProviders = new Map(
-    store.ai_providers
-      .filter((p) => p.organization_id === activeOrgId)
-      .map((p) => [p.id, p]),
+    store.ai_providers.filter((p) => p.organization_id === activeOrgId).map((p) => [p.id, p]),
   );
 
   const uniqueTriggers = Array.from(new Set(policy.trigger_on)).filter((t) =>
@@ -1365,7 +1354,8 @@ export function buildSeedAgents(): AgentEntity[] {
         {
           version: 2,
           created_at: "2026-11-27T16:40:00Z",
-          summary: "Inclusão obrigatória da conferência física WMS (3-Way Match completo) e upgrade para GPT-4.1.",
+          summary:
+            "Inclusão obrigatória da conferência física WMS (3-Way Match completo) e upgrade para GPT-4.1.",
           instructions:
             "1. Cruze obrigatoriamente os três documentos de origem (parse_nfe, fetch_po e fetch_receipt) antes de emitir qualquer parecer.\n2. Classifique desvios de preço acima de ±0,5% ou quantidade acima de ±1 un indicando SKU, NCM e diferença em centavos exatos.\n3. Nunca autorize lançamento direto no SAP MIRO quando houver divergência — proponha liberação parcial ou glosa formal para aprovação humana.",
           model_id: "gpt-4.1",
@@ -1737,9 +1727,7 @@ export function buildSeedAgents(): AgentEntity[] {
 
 function findOrgAgentOrThrow(store: MockStore, agentId: string): AgentEntity {
   const activeOrgId = getActiveOrgId(store);
-  const found = store.agents.find(
-    (a) => a.id === agentId && a.organization_id === activeOrgId,
-  );
+  const found = store.agents.find((a) => a.id === agentId && a.organization_id === activeOrgId);
   if (!found) {
     throw new VerticeApiError(
       "NOT_FOUND",
@@ -1773,7 +1761,11 @@ function assertValidTemperatureTenths(tenths: number): void {
 }
 
 function assertValidMemoryConfig(cfg: AgentMemoryConfig): void {
-  if (!Number.isInteger(cfg.short_term_window_messages) || cfg.short_term_window_messages < 0 || cfg.short_term_window_messages > 100) {
+  if (
+    !Number.isInteger(cfg.short_term_window_messages) ||
+    cfg.short_term_window_messages < 0 ||
+    cfg.short_term_window_messages > 100
+  ) {
     throw new VerticeApiError(
       "VALIDATION_FAILED",
       422,
@@ -1840,9 +1832,7 @@ function validateToolBindings(
   bindings: AgentToolBinding[],
 ): AgentToolBinding[] {
   const orgConns = new Map(
-    store.connections
-      .filter((c) => c.organization_id === orgId)
-      .map((c) => [c.id, c]),
+    store.connections.filter((c) => c.organization_id === orgId).map((c) => [c.id, c]),
   );
   const catalogBySlug = new Map(CONNECTOR_CATALOG.map((c) => [c.slug, c]));
   const seen = new Set<string>();
@@ -1923,9 +1913,7 @@ function validateDelegatedAgents(
     return [];
   }
   const orgAgents = new Map(
-    store.agents
-      .filter((a) => a.organization_id === orgId)
-      .map((a) => [a.id, a]),
+    store.agents.filter((a) => a.organization_id === orgId).map((a) => [a.id, a]),
   );
   const uniqueIds = Array.from(new Set(delegatedIds));
   for (const targetId of uniqueIds) {
@@ -1995,9 +1983,7 @@ function synthesizeAgentFromNaturalLanguage(
   } else if (/(lead|comercial|venda|proposta|crm|hubspot|desconto|cliente|churn)/.test(lower)) {
     departmentLabel = "Comercial B2B";
     tone = "consultative";
-    defaultBaseName = looksCoordinator
-      ? "Coordenador Comercial B2B"
-      : "Especialista Comercial B2B";
+    defaultBaseName = looksCoordinator ? "Coordenador Comercial B2B" : "Especialista Comercial B2B";
   } else if (/(atendimento|suporte|ticket|sla|chamado)/.test(lower)) {
     departmentLabel = "Operações & Atendimento";
     tone = "operational_concise";
@@ -2013,8 +1999,7 @@ function synthesizeAgentFromNaturalLanguage(
       ? firstClause.charAt(0).toUpperCase() + firstClause.slice(1)
       : defaultBaseName;
 
-  const description =
-    cleaned.length > 150 ? `${cleaned.slice(0, 147).trimEnd()}…` : cleaned;
+  const description = cleaned.length > 150 ? `${cleaned.slice(0, 147).trimEnd()}…` : cleaned;
 
   const instructions = [
     `Objetivo principal: ${cleaned}`,
@@ -2043,10 +2028,11 @@ function synthesizeAgentFromNaturalLanguage(
 
   const scoredConns = activeConns.map((conn) => {
     const def = catalogBySlug.get(conn.connector_slug);
-    const haystack = `${conn.account_label} ${conn.connector_slug} ${def?.name ?? ""} ${def?.short_description ?? ""}`
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase();
+    const haystack =
+      `${conn.account_label} ${conn.connector_slug} ${def?.name ?? ""} ${def?.short_description ?? ""}`
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase();
     let score = 0;
     const keywords = [
       ["sap", "erp", "pedido", "miro", "fatura", "compra"],
@@ -2087,9 +2073,7 @@ function synthesizeAgentFromNaturalLanguage(
     ? store.agents
         .filter(
           (a) =>
-            a.organization_id === orgId &&
-            a.role_kind === "specialist" &&
-            a.status !== "archived",
+            a.organization_id === orgId && a.role_kind === "specialist" && a.status !== "archived",
         )
         .slice(0, 2)
         .map((a) => a.id)
@@ -2238,11 +2222,7 @@ export function createAgentOp(store: MockStore, req: CreateAgentRequest): AgentE
   return clone(created);
 }
 
-export function updateAgentOp(
-  store: MockStore,
-  id: string,
-  req: UpdateAgentRequest,
-): AgentEntity {
+export function updateAgentOp(store: MockStore, id: string, req: UpdateAgentRequest): AgentEntity {
   const activeOrgId = getActiveOrgId(store);
   const existing = findOrgAgentOrThrow(store, id);
 
@@ -2256,11 +2236,7 @@ export function updateAgentOp(
 
   const nextName = req.name !== undefined ? req.name.trim() : existing.name;
   if (!nextName) {
-    throw new VerticeApiError(
-      "VALIDATION_FAILED",
-      422,
-      "O nome do agente não pode ficar vazio.",
-    );
+    throw new VerticeApiError("VALIDATION_FAILED", 422, "O nome do agente não pode ficar vazio.");
   }
 
   const nextRoleKind = req.role_kind ?? existing.role_kind;
@@ -2390,11 +2366,7 @@ export function duplicateAgentOp(store: MockStore, id: string): AgentEntity {
   return clone(duplicated);
 }
 
-export function restoreAgentVersionOp(
-  store: MockStore,
-  id: string,
-  version: number,
-): AgentEntity {
+export function restoreAgentVersionOp(store: MockStore, id: string, version: number): AgentEntity {
   const activeOrgId = getActiveOrgId(store);
   const existing = findOrgAgentOrThrow(store, id);
   const target = existing.versions.find((v) => v.version === version);
@@ -2463,17 +2435,14 @@ export function runAgentPlaygroundDemoOp(
     (agent.provider_id
       ? orgProviders.find((p) => p.id === agent.provider_id)
       : orgProviders.find((p) => p.is_default_provider)) ?? orgProviders[0];
-  const effectiveModelId =
-    agent.model_id ?? effectiveProvider?.default_model_id ?? "gpt-4.1-mini";
+  const effectiveModelId = agent.model_id ?? effectiveProvider?.default_model_id ?? "gpt-4.1-mini";
   const effectiveModelOption = effectiveProvider?.available_models.find(
     (m) => m.id === effectiveModelId,
   );
 
   // Build simulated tool calls from agent's actual bound tools
   const connById = new Map(
-    store.connections
-      .filter((c) => c.organization_id === activeOrgId)
-      .map((c) => [c.id, c]),
+    store.connections.filter((c) => c.organization_id === activeOrgId).map((c) => [c.id, c]),
   );
   const catalogBySlug = new Map(CONNECTOR_CATALOG.map((c) => [c.slug, c]));
 
@@ -2488,7 +2457,8 @@ export function runAgentPlaygroundDemoOp(
       connCaps.find((c) => c.key === binding.capability_key) ??
       def?.capabilities.find((c) => c.key === binding.capability_key);
     const isMcp = binding.connector_slug === "mcp-server" || cap?.source === "mcp";
-    const mcpPolicy = conn?.mcp_metadata?.tool_policies?.[binding.capability_key] ?? cap?.mcp_policy;
+    const mcpPolicy =
+      conn?.mcp_metadata?.tool_policies?.[binding.capability_key] ?? cap?.mcp_policy;
     const toolLabel = isMcp
       ? `MCP · ${conn?.account_label ?? "Servidor MCP"} · ${cap?.label ?? binding.capability_key}`
       : `${def?.name ?? binding.connector_slug} · ${cap?.label ?? binding.capability_key}`;
@@ -2547,9 +2517,7 @@ export function runAgentPlaygroundDemoOp(
   const simulatedDelegation: string[] = [];
   if (agent.role_kind === "coordinator" && agent.delegated_agent_ids.length > 0) {
     for (const subId of agent.delegated_agent_ids) {
-      const sub = store.agents.find(
-        (a) => a.id === subId && a.organization_id === activeOrgId,
-      );
+      const sub = store.agents.find((a) => a.id === subId && a.organization_id === activeOrgId);
       if (sub) {
         simulatedDelegation.push(
           `${sub.code} · ${sub.name} (${sub.department_label}) — análise especializada delegada`,

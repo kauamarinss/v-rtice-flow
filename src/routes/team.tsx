@@ -1,14 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import {
-  Building2,
-  MailCheck,
-  ShieldCheck,
-  UserPlus,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+import { Building2, MailCheck, ShieldCheck, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { PageHeader } from "@/components/vt/PageHeader";
@@ -120,10 +113,7 @@ export function TeamPage() {
 
   if (!canManageTeam) {
     return (
-      <AccessDeniedView
-        areaLabel="Equipe e permissões"
-        requiredPermissions={["team.manage"]}
-      />
+      <AccessDeniedView areaLabel="Equipe e permissões" requiredPermissions={["team.manage"]} />
     );
   }
 
@@ -134,13 +124,8 @@ export function TeamPage() {
         title="Equipe e permissões"
         description="Colaboradores, departamentos dinâmicos, equipes, matriz RBAC, SoD e alçadas financeiras."
         actions={
-          <VtButton
-            variant="primary"
-            data-testid="invite-member-cta"
-            onClick={openInviteModal}
-          >
-            <UserPlus aria-hidden className="size-4" />
-            + Convidar colaborador
+          <VtButton variant="primary" data-testid="invite-member-cta" onClick={openInviteModal}>
+            <UserPlus aria-hidden className="size-4" />+ Convidar colaborador
           </VtButton>
         }
       />
@@ -177,9 +162,7 @@ export function TeamPage() {
           label="Perfis RBAC configurados"
           value={nf.format(roles.length)}
           detail={
-            securitySettings?.sod_enforced_demo
-              ? "SoD ativo (simulação visual)"
-              : "SoD desativado"
+            securitySettings?.sod_enforced_demo ? "SoD ativo (simulação visual)" : "SoD desativado"
           }
         />
       </section>
@@ -237,11 +220,7 @@ export function TeamPage() {
             onInviteClick={openInviteModal}
           />
         ) : activeTab === "departments" ? (
-          <DepartmentsTeamsManager
-            departments={departments}
-            teams={teams}
-            members={members}
-          />
+          <DepartmentsTeamsManager departments={departments} teams={teams} members={members} />
         ) : (
           <RbacMatrixEditor roles={roles} securitySettings={securitySettings} />
         )}
@@ -285,10 +264,7 @@ function TeamKpiCard({
   detail: string;
 }) {
   return (
-    <OpaqueSurface
-      data-testid={testId}
-      className="flex flex-col px-4 py-3.5 sm:px-5 sm:py-4"
-    >
+    <OpaqueSurface data-testid={testId} className="flex flex-col px-4 py-3.5 sm:px-5 sm:py-4">
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-semibold leading-snug text-vt-muted-text">{label}</span>
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-vt-surface-subtle text-vt-graphite">

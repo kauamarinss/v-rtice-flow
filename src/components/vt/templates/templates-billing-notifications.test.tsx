@@ -181,7 +181,9 @@ describe("Etapa 14 — Hub de Templates (/templates), Central de Notificações 
     // Open NotificationCenterPopover
     fireEvent.click(screen.getByTestId("notifications-trigger"));
     const popover = await screen.findByTestId("notifications-popover");
-    expect(within(popover).getByTestId("notification-item-notif_reconcile_run_1040")).toBeInTheDocument();
+    expect(
+      within(popover).getByTestId("notification-item-notif_reconcile_run_1040"),
+    ).toBeInTheDocument();
 
     // Mark all as read -> badge disappears and empty state appears on "Não lidas" tab
     fireEvent.click(within(popover).getByTestId("mark-all-notifications-read-btn"));
@@ -221,7 +223,10 @@ describe("Etapa 14 — Hub de Templates (/templates), Central de Notificações 
     expect(screen.queryByTestId("billing-invoices-table")).not.toBeInTheDocument();
 
     // Block 2: 4 operational capacity cards
-    expect(screen.getByTestId("billing-card-runs")).toHaveAttribute("data-threshold-tone", "warning");
+    expect(screen.getByTestId("billing-card-runs")).toHaveAttribute(
+      "data-threshold-tone",
+      "warning",
+    );
     expect(screen.getByTestId("billing-card-agents")).toBeInTheDocument();
     expect(screen.getByTestId("billing-card-workflows")).toBeInTheDocument();
     expect(screen.getByTestId("billing-card-ai-budget")).toBeInTheDocument();
@@ -253,7 +258,9 @@ describe("Etapa 14 — Hub de Templates (/templates), Central de Notificações 
       expect(screen.queryByTestId("capacity-revision-modal")).not.toBeInTheDocument();
     });
     const requestsSection = await screen.findByTestId("billing-capacity-requests");
-    expect(requestsSection).toHaveTextContent("Expansão da auditoria fiscal para 12 novas filiais no Q1.");
+    expect(requestsSection).toHaveTextContent(
+      "Expansão da auditoria fiscal para 12 novas filiais no Q1.",
+    );
     expect(requestsSection).toHaveTextContent("Solicitado");
 
     // Simulate reload (F5) -> capacity revision request persists

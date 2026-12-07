@@ -81,11 +81,7 @@ export function ErrorComponent({ error, reset }: ErrorComponentProps) {
         data-testid="error-boundary-page"
         className="flex min-h-screen flex-col items-center justify-center gap-6 bg-vt-canvas px-4 py-10 text-vt-graphite"
       >
-        <img
-          src="/brand/vertice-horizontal-fundo-claro.svg"
-          alt="Vértice"
-          className="h-7 w-auto"
-        />
+        <img src="/brand/vertice-horizontal-fundo-claro.svg" alt="Vértice" className="h-7 w-auto" />
         <ApiErrorState
           error={error}
           onRetry={() => {
@@ -165,9 +161,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Vértice" },
-      { name: "description", content: "Vértice Flow — desenhe, simule e governe automações híbridas." },
+      {
+        name: "description",
+        content: "Vértice Flow — desenhe, simule e governe automações híbridas.",
+      },
       { property: "og:title", content: "Vértice" },
-      { property: "og:description", content: "Vértice Flow — desenhe, simule e governe automações híbridas." },
+      {
+        property: "og:description",
+        content: "Vértice Flow — desenhe, simule e governe automações híbridas.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

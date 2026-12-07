@@ -106,11 +106,7 @@ export function VtResizableSplit({
       defaultLayout={defaultLayout}
       onLayoutChanged={onLayoutChanged}
       data-testid={`resizable-split-${storageId}`}
-      className={cn(
-        "flex w-full",
-        fullHeight ? "h-full min-h-0" : "items-start",
-        className,
-      )}
+      className={cn("flex w-full", fullHeight ? "h-full min-h-0" : "items-start", className)}
     >
       <Panel
         id={leftId}
@@ -122,10 +118,7 @@ export function VtResizableSplit({
         {left}
       </Panel>
 
-      <VtResizeSeparator
-        id={`${storageId}-sep`}
-        className={fullHeight ? "my-1" : "self-stretch"}
-      />
+      <VtResizeSeparator id={`${storageId}-sep`} className={fullHeight ? "my-1" : "self-stretch"} />
 
       <Panel
         id={rightId}

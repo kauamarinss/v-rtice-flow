@@ -71,9 +71,10 @@ export function McpChangesDiffView({ connection }: McpChangesDiffViewProps) {
               Monitoramento de integridade por <code className="font-mono">schema_hash</code>
             </h3>
             <p className="mt-0.5 text-xs text-vt-muted-text">
-              Mudanças na descrição suspendem a ferramenta para <strong>Agentes de IA</strong> (defesa contra{" "}
-              <em>tool poisoning</em>). Mudanças estruturais no <code className="font-mono">input_schema</code>{" "}
-              suspendem para <strong>Fluxos e Agentes</strong> até nova aprovação.
+              Mudanças na descrição suspendem a ferramenta para <strong>Agentes de IA</strong>{" "}
+              (defesa contra <em>tool poisoning</em>). Mudanças estruturais no{" "}
+              <code className="font-mono">input_schema</code> suspendem para{" "}
+              <strong>Fluxos e Agentes</strong> até nova aprovação.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -168,7 +169,9 @@ export function McpChangesDiffView({ connection }: McpChangesDiffViewProps) {
                 <code className="rounded bg-vt-surface px-2 py-0.5 font-mono text-vt-muted-text line-through">
                   {change.previous_schema_hash}
                 </code>
-                <span aria-hidden className="text-vt-muted-text">→</span>
+                <span aria-hidden className="text-vt-muted-text">
+                  →
+                </span>
                 <code className="rounded bg-vt-warning-bg px-2 py-0.5 font-mono font-semibold text-vt-warning">
                   {change.next_schema_hash}
                 </code>

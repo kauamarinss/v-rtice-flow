@@ -84,7 +84,8 @@ export const NODE_CATEGORY_META: Record<NodeCategory, NodeCategoryMeta> = {
     id: "logic",
     label: "Lógica",
     shortLabel: "Lógica",
-    description: "Condições Se/Senão, Switch, regras AND/OR, filtros, loops, esperas e tratamento de erro.",
+    description:
+      "Condições Se/Senão, Switch, regras AND/OR, filtros, loops, esperas e tratamento de erro.",
     icon: GitBranch,
     iconBoxClass: "bg-vt-surface-hover text-vt-graphite",
     pillClass: "bg-vt-surface-hover text-vt-muted-text",
@@ -94,7 +95,8 @@ export const NODE_CATEGORY_META: Record<NodeCategory, NodeCategoryMeta> = {
     id: "data",
     label: "Dados",
     shortLabel: "Dados",
-    description: "Consulta, transformação, mapeamento, junção de fontes, conversão de formatos e variáveis.",
+    description:
+      "Consulta, transformação, mapeamento, junção de fontes, conversão de formatos e variáveis.",
     icon: Database,
     iconBoxClass: "bg-vt-surface-hover text-vt-graphite",
     pillClass: "bg-vt-surface-hover text-vt-muted-text",
@@ -104,7 +106,8 @@ export const NODE_CATEGORY_META: Record<NodeCategory, NodeCategoryMeta> = {
     id: "action",
     label: "Ações & Integrações",
     shortLabel: "Ação",
-    description: "Executa ações nas conexões corporativas cadastradas em /integrations ou via HTTP/API.",
+    description:
+      "Executa ações nas conexões corporativas cadastradas em /integrations ou via HTTP/API.",
     icon: Zap,
     iconBoxClass: "bg-vt-orange-mist text-vt-orange-deep",
     pillClass: "bg-vt-orange-mist text-vt-orange-deep",
@@ -114,7 +117,8 @@ export const NODE_CATEGORY_META: Record<NodeCategory, NodeCategoryMeta> = {
     id: "ai",
     label: "Inteligência Artificial",
     shortLabel: "IA",
-    description: "Aciona agentes do Estúdio (/agents) ou tarefas especializadas usando provedores de /ai-providers.",
+    description:
+      "Aciona agentes do Estúdio (/agents) ou tarefas especializadas usando provedores de /ai-providers.",
     icon: Bot,
     iconBoxClass: "bg-vt-ai-bg text-vt-ai",
     pillClass: "bg-vt-ai-bg text-vt-ai",
@@ -124,7 +128,8 @@ export const NODE_CATEGORY_META: Record<NodeCategory, NodeCategoryMeta> = {
     id: "governance",
     label: "Governança",
     shortLabel: "Governança",
-    description: "Aprovação humana com alçada em centavos, porta de quarentena e desfechos terminais auditáveis.",
+    description:
+      "Aprovação humana com alçada em centavos, porta de quarentena e desfechos terminais auditáveis.",
     icon: ShieldCheck,
     iconBoxClass: "bg-vt-warning-bg text-vt-warning",
     pillClass: "bg-vt-warning-bg text-vt-warning",
@@ -158,10 +163,24 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     label: "Disparo manual",
     shortDescription: "Inicia o fluxo sob demanda pelo operador com parâmetros iniciais.",
     icon: Play,
-    defaultConfig: { connector: "Disparo Manual Vértice", trigger_mode: "manual", failure_mode: "halt_run" },
+    defaultConfig: {
+      connector: "Disparo Manual Vértice",
+      trigger_mode: "manual",
+      failure_mode: "halt_run",
+    },
     defaultOutputSchema: [
-      { key: "triggered_by", label: "Operador", type: "string", example: "mariana.costa@atlasvarejo.com.br" },
-      { key: "reference_id", label: "Referência informada", type: "string", example: "LOTE-2026-119" },
+      {
+        key: "triggered_by",
+        label: "Operador",
+        type: "string",
+        example: "mariana.costa@atlasvarejo.com.br",
+      },
+      {
+        key: "reference_id",
+        label: "Referência informada",
+        type: "string",
+        example: "LOTE-2026-119",
+      },
       { key: "triggered_at", label: "Data/hora", type: "string", example: "2026-11-29T14:00:00Z" },
     ],
   },
@@ -170,7 +189,8 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     category: "trigger",
     kind: "source",
     label: "Agendamento (Cron)",
-    shortDescription: "Executa em horários recorrentes (dias úteis, fechamento mensal, janela fiscal).",
+    shortDescription:
+      "Executa em horários recorrentes (dias úteis, fechamento mensal, janela fiscal).",
     icon: CalendarClock,
     defaultConfig: {
       connector: "Agendador Vértice",
@@ -179,7 +199,12 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
       failure_mode: "retry_once",
     },
     defaultOutputSchema: [
-      { key: "scheduled_at", label: "Horário agendado", type: "string", example: "2026-11-30T08:00:00-03:00" },
+      {
+        key: "scheduled_at",
+        label: "Horário agendado",
+        type: "string",
+        example: "2026-11-30T08:00:00-03:00",
+      },
       { key: "cron_expression", label: "Expressão Cron", type: "string", example: "0 8 * * 1-5" },
       { key: "window_id", label: "ID da janela", type: "string", example: "WIN-20261130-0800" },
     ],
@@ -189,7 +214,8 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     category: "trigger",
     kind: "source",
     label: "Webhook HTTP",
-    shortDescription: "Recebe eventos JSON externos via URL dedicada com verificação de assinatura.",
+    shortDescription:
+      "Recebe eventos JSON externos via URL dedicada com verificação de assinatura.",
     icon: Webhook,
     defaultConfig: {
       connector: "Webhook HTTP Vértice",
@@ -201,7 +227,12 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     defaultOutputSchema: [
       { key: "event_id", label: "ID do evento", type: "string", example: "evt_948102" },
       { key: "event_type", label: "Tipo do evento", type: "string", example: "invoice.received" },
-      { key: "payload_json", label: "Corpo JSON", type: "object", example: '{"document_id":"DOC-412","total_cents":4823075}' },
+      {
+        key: "payload_json",
+        label: "Corpo JSON",
+        type: "object",
+        example: '{"document_id":"DOC-412","total_cents":4823075}',
+      },
     ],
   },
   {
@@ -219,7 +250,12 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     defaultOutputSchema: [
       { key: "record_id", label: "ID do registro", type: "string", example: "ROW-142" },
       { key: "entity_name", label: "Entidade", type: "string", example: "Pedidos_Entrada" },
-      { key: "customer_name", label: "Cliente / Fornecedor", type: "string", example: "Distribuidora Sul Ltda." },
+      {
+        key: "customer_name",
+        label: "Cliente / Fornecedor",
+        type: "string",
+        example: "Distribuidora Sul Ltda.",
+      },
       { key: "amount_cents", label: "Valor (centavos)", type: "number", example: "1845000" },
     ],
   },
@@ -247,7 +283,8 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     category: "trigger",
     kind: "source",
     label: "E-mail recebido",
-    shortDescription: "Monitora caixa postal corporativa para mensagens e anexos (XML, PDF, boleto).",
+    shortDescription:
+      "Monitora caixa postal corporativa para mensagens e anexos (XML, PDF, boleto).",
     icon: Mail,
     defaultConfig: {
       connector: "Caixa Postal Corporativa",
@@ -258,9 +295,19 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     },
     defaultOutputSchema: [
       { key: "message_id", label: "ID da mensagem", type: "string", example: "msg_194a8f2c" },
-      { key: "from_email", label: "Remetente", type: "string", example: "faturamento@fornecedor.com.br" },
+      {
+        key: "from_email",
+        label: "Remetente",
+        type: "string",
+        example: "faturamento@fornecedor.com.br",
+      },
       { key: "subject", label: "Assunto", type: "string", example: "NFe 080.412 + Boleto" },
-      { key: "attachment_name", label: "Anexo principal", type: "string", example: "NFe_080412.xml" },
+      {
+        key: "attachment_name",
+        label: "Anexo principal",
+        type: "string",
+        example: "NFe_080412.xml",
+      },
     ],
   },
   {
@@ -286,7 +333,8 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     category: "trigger",
     kind: "source",
     label: "Chamado por outro fluxo",
-    shortDescription: "Permite reutilizar esta automação como sub-fluxo modular com entrada tipada.",
+    shortDescription:
+      "Permite reutilizar esta automação como sub-fluxo modular com entrada tipada.",
     icon: Workflow,
     defaultConfig: {
       connector: "Orquestrador de Sub-fluxos",
@@ -296,7 +344,12 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     defaultOutputSchema: [
       { key: "caller_workflow_code", label: "Fluxo chamador", type: "string", example: "AUTO-01" },
       { key: "caller_run_id", label: "Execução origem", type: "string", example: "run_1042" },
-      { key: "input_reference", label: "Referência repassada", type: "string", example: "NFe-080412" },
+      {
+        key: "input_reference",
+        label: "Referência repassada",
+        type: "string",
+        example: "NFe-080412",
+      },
     ],
   },
 
@@ -326,7 +379,8 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     category: "logic",
     kind: "decision",
     label: "Roteador Switch (Casos)",
-    shortDescription: "Direciona o fluxo para múltiplos ramos conforme categoria, UF ou faixa de valor.",
+    shortDescription:
+      "Direciona o fluxo para múltiplos ramos conforme categoria, UF ou faixa de valor.",
     icon: Split,
     defaultConfig: {
       connector: "Motor Lógico Vértice",
@@ -440,7 +494,8 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     category: "logic",
     kind: "deterministic",
     label: "Tratador de erros / fallback",
-    shortDescription: "Intercepta falhas recuperáveis e roteia para compensação ou alerta auditável.",
+    shortDescription:
+      "Intercepta falhas recuperáveis e roteia para compensação ou alerta auditável.",
     icon: ShieldAlert,
     defaultConfig: {
       connector: "Guarda de Resiliência",
@@ -487,8 +542,18 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
       quarantine_port: true,
     },
     defaultOutputSchema: [
-      { key: "normalized_document", label: "Documento normalizado", type: "string", example: "42108911000180" },
-      { key: "amount_cents", label: "Valor normalizado (centavos)", type: "number", example: "4823075" },
+      {
+        key: "normalized_document",
+        label: "Documento normalizado",
+        type: "string",
+        example: "42108911000180",
+      },
+      {
+        key: "amount_cents",
+        label: "Valor normalizado (centavos)",
+        type: "number",
+        example: "4823075",
+      },
     ],
   },
   {
@@ -505,7 +570,12 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
       quarantine_port: true,
     },
     defaultOutputSchema: [
-      { key: "mapped_payload", label: "Objeto mapeado", type: "object", example: '{"external_ref":"PO-4500081920","total_cents":4823075}' },
+      {
+        key: "mapped_payload",
+        label: "Objeto mapeado",
+        type: "object",
+        example: '{"external_ref":"PO-4500081920","total_cents":4823075}',
+      },
     ],
   },
   {
@@ -522,7 +592,12 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     },
     defaultOutputSchema: [
       { key: "valid_items_count", label: "Itens válidos", type: "number", example: "18" },
-      { key: "filtered_out_count", label: "Itens descartados/isolados", type: "number", example: "2" },
+      {
+        key: "filtered_out_count",
+        label: "Itens descartados/isolados",
+        type: "number",
+        example: "2",
+      },
     ],
   },
   {
@@ -548,7 +623,8 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     category: "data",
     kind: "deterministic",
     label: "Converter formato (XML/CSV/PDF)",
-    shortDescription: "Converte arquivos XML fiscal, OFX bancário, CSV ou planilha para estrutura tipada.",
+    shortDescription:
+      "Converte arquivos XML fiscal, OFX bancário, CSV ou planilha para estrutura tipada.",
     icon: FileCode2,
     defaultConfig: {
       connector: "Conversor Documental",
@@ -567,7 +643,8 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     category: "data",
     kind: "deterministic",
     label: "Manipular JSON",
-    shortDescription: "Extrai propriedades aninhadas, agrega listas ou monta payload JSON validado.",
+    shortDescription:
+      "Extrai propriedades aninhadas, agrega listas ou monta payload JSON validado.",
     icon: Braces,
     defaultConfig: {
       connector: "Processador JSON",
@@ -575,7 +652,12 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
       failure_mode: "halt_run",
     },
     defaultOutputSchema: [
-      { key: "json_result", label: "Resultado JSON", type: "object", example: '{"ok":true,"count":3}' },
+      {
+        key: "json_result",
+        label: "Resultado JSON",
+        type: "object",
+        example: '{"ok":true,"count":3}',
+      },
     ],
   },
   {
@@ -583,7 +665,8 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     category: "data",
     kind: "deterministic",
     label: "Definir variável local",
-    shortDescription: "Calcula ou armazena um valor intermediário reutilizável nas etapas seguintes.",
+    shortDescription:
+      "Calcula ou armazena um valor intermediário reutilizável nas etapas seguintes.",
     icon: Variable,
     defaultConfig: {
       connector: "Contexto da Execução",
@@ -592,7 +675,12 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
       failure_mode: "halt_run",
     },
     defaultOutputSchema: [
-      { key: "variable_name", label: "Nome da variável", type: "string", example: "referencia_lote" },
+      {
+        key: "variable_name",
+        label: "Nome da variável",
+        type: "string",
+        example: "referencia_lote",
+      },
       { key: "variable_value", label: "Valor atribuído", type: "string", example: "LOTE-2026-119" },
     ],
   },
@@ -603,7 +691,8 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     category: "action",
     kind: "action",
     label: "Ação em conector corporativo",
-    shortDescription: "Executa operação em qualquer integração ativa em /integrations (ERP, CRM, Slack, Sheets…).",
+    shortDescription:
+      "Executa operação em qualquer integração ativa em /integrations (ERP, CRM, Slack, Sheets…).",
     icon: Zap,
     defaultConfig: {
       connector: "Selecionar conexão em /integrations",
@@ -629,7 +718,12 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     },
     defaultOutputSchema: [
       { key: "mcp_status", label: "Status MCP", type: "string", example: "ok" },
-      { key: "result_json", label: "Resultado da ferramenta", type: "object", example: '{"ok":true}' },
+      {
+        key: "result_json",
+        label: "Resultado da ferramenta",
+        type: "object",
+        example: '{"ok":true}',
+      },
     ],
   },
   {
@@ -647,7 +741,12 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     },
     defaultOutputSchema: [
       { key: "status_code", label: "Código HTTP", type: "number", example: "200" },
-      { key: "response_body", label: "Corpo da resposta", type: "object", example: '{"accepted":true,"id":"req_801"}' },
+      {
+        key: "response_body",
+        label: "Corpo da resposta",
+        type: "object",
+        example: '{"accepted":true,"id":"req_801"}',
+      },
     ],
   },
 
@@ -657,15 +756,22 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     category: "ai",
     kind: "ai_agent",
     label: "Classificar com IA",
-    shortDescription: "Rotula documentos, divergências, tickets ou leads em categorias padronizadas.",
+    shortDescription:
+      "Rotula documentos, divergências, tickets ou leads em categorias padronizadas.",
     icon: Sparkles,
     defaultConfig: {
       connector: "Tarefa de IA · Classificação",
-      ai_prompt: "Classifique a ocorrência em: conforme, divergencia_preco, divergencia_qtd ou cadastro_invalido.",
+      ai_prompt:
+        "Classifique a ocorrência em: conforme, divergencia_preco, divergencia_qtd ou cadastro_invalido.",
       failure_mode: "escalate",
     },
     defaultOutputSchema: [
-      { key: "category", label: "Categoria atribuída", type: "string", example: "divergencia_preco" },
+      {
+        key: "category",
+        label: "Categoria atribuída",
+        type: "string",
+        example: "divergencia_preco",
+      },
       { key: "confidence_pct", label: "Confiança (%)", type: "number", example: "96" },
     ],
   },
@@ -674,17 +780,29 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     category: "ai",
     kind: "ai_agent",
     label: "Extrair dados com IA",
-    shortDescription: "Converte textos livres, e-mails ou PDFs em campos estruturados verificáveis.",
+    shortDescription:
+      "Converte textos livres, e-mails ou PDFs em campos estruturados verificáveis.",
     icon: Cpu,
     defaultConfig: {
       connector: "Tarefa de IA · Extração",
-      ai_prompt: "Extraia CNPJ, número do documento, vencimento e valor total em centavos inteiros.",
+      ai_prompt:
+        "Extraia CNPJ, número do documento, vencimento e valor total em centavos inteiros.",
       failure_mode: "quarantine",
       quarantine_port: true,
     },
     defaultOutputSchema: [
-      { key: "extracted_entity", label: "Entidade extraída", type: "string", example: "Fornecedor Alfa S/A" },
-      { key: "extracted_amount_cents", label: "Valor extraído (centavos)", type: "number", example: "1287340" },
+      {
+        key: "extracted_entity",
+        label: "Entidade extraída",
+        type: "string",
+        example: "Fornecedor Alfa S/A",
+      },
+      {
+        key: "extracted_amount_cents",
+        label: "Valor extraído (centavos)",
+        type: "number",
+        example: "1287340",
+      },
     ],
   },
   {
@@ -692,16 +810,23 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     category: "ai",
     kind: "ai_agent",
     label: "Analisar divergência / risco (IA)",
-    shortDescription: "Avalia evidências determinísticas e explica causa raiz sem executar escrita direta.",
+    shortDescription:
+      "Avalia evidências determinísticas e explica causa raiz sem executar escrita direta.",
     icon: Bot,
     defaultConfig: {
       connector: "Tarefa de IA · Análise",
-      ai_prompt: "Analise as evidências recebidas, destaque desvios relevantes e recomende ação governada.",
+      ai_prompt:
+        "Analise as evidências recebidas, destaque desvios relevantes e recomende ação governada.",
       failure_mode: "escalate",
     },
     defaultOutputSchema: [
       { key: "risk_level", label: "Nível de risco", type: "string", example: "medio" },
-      { key: "analysis_summary", label: "Resumo analítico", type: "string", example: "Variação unitária de +1,8% acima da tolerância contratual." },
+      {
+        key: "analysis_summary",
+        label: "Resumo analítico",
+        type: "string",
+        example: "Variação unitária de +1,8% acima da tolerância contratual.",
+      },
     ],
   },
   {
@@ -709,7 +834,8 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     category: "ai",
     kind: "ai_agent",
     label: "Resumir documento / histórico (IA)",
-    shortDescription: "Condensa relatórios longos, histórico do cliente ou dossiê para aprovação rápida.",
+    shortDescription:
+      "Condensa relatórios longos, histórico do cliente ou dossiê para aprovação rápida.",
     icon: Sparkles,
     defaultConfig: {
       connector: "Tarefa de IA · Resumo",
@@ -717,7 +843,13 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
       failure_mode: "escalate",
     },
     defaultOutputSchema: [
-      { key: "executive_summary", label: "Resumo executivo", type: "string", example: "Cliente ativo há 18 meses, sem atrasos recentes; desconto solicitado dentro da política." },
+      {
+        key: "executive_summary",
+        label: "Resumo executivo",
+        type: "string",
+        example:
+          "Cliente ativo há 18 meses, sem atrasos recentes; desconto solicitado dentro da política.",
+      },
     ],
   },
   {
@@ -729,11 +861,17 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     icon: Bot,
     defaultConfig: {
       connector: "Tarefa de IA · Geração",
-      ai_prompt: "Redija comunicação clara e auditável informando status, referência e próximos passos.",
+      ai_prompt:
+        "Redija comunicação clara e auditável informando status, referência e próximos passos.",
       failure_mode: "escalate",
     },
     defaultOutputSchema: [
-      { key: "generated_text", label: "Texto gerado", type: "string", example: "Prezado fornecedor, identificamos divergência na NFe 080.412…" },
+      {
+        key: "generated_text",
+        label: "Texto gerado",
+        type: "string",
+        example: "Prezado fornecedor, identificamos divergência na NFe 080.412…",
+      },
     ],
   },
   {
@@ -741,7 +879,8 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     category: "ai",
     kind: "ai_agent",
     label: "Orquestrar multi-agente (IA)",
-    shortDescription: "Delega subtarefas a agentes especialistas mantendo trilha de auditoria e teto de custo.",
+    shortDescription:
+      "Delega subtarefas a agentes especialistas mantendo trilha de auditoria e teto de custo.",
     icon: Network,
     defaultConfig: {
       connector: "Orquestração Multi-Agente (IA)",
@@ -749,8 +888,18 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
       failure_mode: "escalate",
     },
     defaultOutputSchema: [
-      { key: "consolidated_decision", label: "Recomendação consolidada", type: "string", example: "aprovar_com_ressalva" },
-      { key: "delegated_agents_count", label: "Especialistas consultados", type: "number", example: "2" },
+      {
+        key: "consolidated_decision",
+        label: "Recomendação consolidada",
+        type: "string",
+        example: "aprovar_com_ressalva",
+      },
+      {
+        key: "delegated_agents_count",
+        label: "Especialistas consultados",
+        type: "number",
+        example: "2",
+      },
     ],
   },
 
@@ -770,7 +919,12 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     },
     defaultOutputSchema: [
       { key: "decision", label: "Decisão", type: "string", example: "approved" },
-      { key: "approved_total_cents", label: "Total aprovado (centavos)", type: "number", example: "1500000" },
+      {
+        key: "approved_total_cents",
+        label: "Total aprovado (centavos)",
+        type: "number",
+        example: "1500000",
+      },
       { key: "decided_by", label: "Aprovador", type: "string", example: "Diretoria Financeira" },
     ],
   },
@@ -779,7 +933,8 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
     category: "governance",
     kind: "deterministic",
     label: "Quarentena de exceções",
-    shortDescription: "Isola registros inválidos na porta quarantined sem interromper os demais itens.",
+    shortDescription:
+      "Isola registros inválidos na porta quarantined sem interromper os demais itens.",
     icon: ShieldAlert,
     defaultConfig: {
       connector: "Porta de Quarentena Vértice",
@@ -787,7 +942,12 @@ export const STATIC_NODE_CATALOG: readonly CatalogNodeTemplate[] = [
       quarantine_port: true,
     },
     defaultOutputSchema: [
-      { key: "valid_rows_forwarded", label: "Linhas válidas liberadas", type: "number", example: "48" },
+      {
+        key: "valid_rows_forwarded",
+        label: "Linhas válidas liberadas",
+        type: "number",
+        example: "48",
+      },
       { key: "quarantined_rows_count", label: "Linhas isoladas", type: "number", example: "2" },
     ],
   },
@@ -843,7 +1003,12 @@ export function getDefaultOutputSchema(node: GraphNode): NodeOutputField[] {
   const stepKey = typeof node.config["step_key"] === "string" ? node.config["step_key"] : "";
   if (stepKey === "parse_nfe" || node.id === "src_nfe_xml") {
     return [
-      { key: "access_key", label: "Chave NFe (44 dígitos)", type: "string", example: "35261142108911000180550010000804121445109281" },
+      {
+        key: "access_key",
+        label: "Chave NFe (44 dígitos)",
+        type: "string",
+        example: "35261142108911000180550010000804121445109281",
+      },
       { key: "invoice_number", label: "Número NFe", type: "string", example: "080412" },
       { key: "total_cents", label: "Total em centavos", type: "number", example: "4823075" },
       { key: "billed_qty", label: "Quantidade faturada", type: "number", example: "120" },
@@ -853,7 +1018,12 @@ export function getDefaultOutputSchema(node: GraphNode): NodeOutputField[] {
     return [
       { key: "po_number", label: "Pedido ERP", type: "string", example: "PO-4500081920" },
       { key: "ordered_qty", label: "Quantidade pedida", type: "number", example: "120" },
-      { key: "contracted_price_cents", label: "Preço contratado (centavos)", type: "number", example: "40192" },
+      {
+        key: "contracted_price_cents",
+        label: "Preço contratado (centavos)",
+        type: "number",
+        example: "40192",
+      },
     ];
   }
   if (stepKey === "fetch_receipt" || node.id === "src_dock_wms") {
@@ -869,20 +1039,40 @@ export function getDefaultOutputSchema(node: GraphNode): NodeOutputField[] {
   }
   if (node.kind === "ai_agent") {
     return [
-      { key: "classification", label: "Classificação IA", type: "string", example: "divergencia_quantidade" },
+      {
+        key: "classification",
+        label: "Classificação IA",
+        type: "string",
+        example: "divergencia_quantidade",
+      },
       { key: "confidence_pct", label: "Confiança (%)", type: "number", example: "94" },
-      { key: "recommendation", label: "Recomendação", type: "string", example: "Encaminhar para aprovação humana" },
+      {
+        key: "recommendation",
+        label: "Recomendação",
+        type: "string",
+        example: "Encaminhar para aprovação humana",
+      },
     ];
   }
   if (node.kind === "approval") {
     return [
       { key: "decision", label: "Decisão", type: "string", example: "approved" },
-      { key: "approved_total_cents", label: "Total aprovado (centavos)", type: "number", example: "4823075" },
+      {
+        key: "approved_total_cents",
+        label: "Total aprovado (centavos)",
+        type: "number",
+        example: "4823075",
+      },
     ];
   }
   if (node.kind === "decision") {
     return [
-      { key: "matched_branch", label: "Ramo selecionado", type: "string", example: "com_divergencia" },
+      {
+        key: "matched_branch",
+        label: "Ramo selecionado",
+        type: "string",
+        example: "com_divergencia",
+      },
       { key: "condition_passed", label: "Condição atendida", type: "boolean", example: "true" },
     ];
   }
@@ -897,17 +1087,18 @@ export function createNodeFromCatalogTemplate(
   graph: WorkflowGraph,
   selectedNodeId: string | null,
 ): { node: GraphNode; edge: GraphEdge | null } {
-  const prefix = template.category === "trigger"
-    ? "trg"
-    : template.category === "logic"
-      ? "log"
-      : template.category === "data"
-        ? "dat"
-        : template.category === "action"
-          ? "act"
-          : template.category === "ai"
-            ? "ai"
-            : "gov";
+  const prefix =
+    template.category === "trigger"
+      ? "trg"
+      : template.category === "logic"
+        ? "log"
+        : template.category === "data"
+          ? "dat"
+          : template.category === "action"
+            ? "act"
+            : template.category === "ai"
+              ? "ai"
+              : "gov";
 
   let seq = graph.nodes.length + 1;
   while (graph.nodes.some((n) => n.id === `${prefix}_${seq}`)) {
@@ -925,9 +1116,10 @@ export function createNodeFromCatalogTemplate(
   if (template.category === "trigger") {
     const existingTriggers = graph.nodes.filter((n) => n.kind === "source");
     posX = 24;
-    posY = existingTriggers.length > 0
-      ? Math.max(...existingTriggers.map((n) => n.position.y)) + 128
-      : 48;
+    posY =
+      existingTriggers.length > 0
+        ? Math.max(...existingTriggers.map((n) => n.position.y)) + 128
+        : 48;
   } else if (anchor) {
     posX = anchor.position.x + 276;
     posY = anchor.position.y + (anchor.kind === "terminal" ? 128 : 0);
@@ -1046,7 +1238,9 @@ export function generateFlowSopMarkdown(params: {
   const nodeMap = new Map(draftGraph.nodes.map((n) => [n.id, n]));
 
   const triggers = draftGraph.nodes.filter((n) => resolveNodeCategory(n) === "trigger");
-  const approvals = draftGraph.nodes.filter((n) => n.kind === "approval" || n.subtype === "gov_approval");
+  const approvals = draftGraph.nodes.filter(
+    (n) => n.kind === "approval" || n.subtype === "gov_approval",
+  );
   const quarantineNodes = draftGraph.nodes.filter(
     (n) => n.config["failure_mode"] === "quarantine" || n.config["quarantine_port"] === true,
   );
@@ -1083,12 +1277,14 @@ export function generateFlowSopMarkdown(params: {
       : []),
     "",
     "### Objetivo do processo",
-    draftDescription || "Automação híbrida combinando etapas determinísticas, IA e governança humana.",
+    draftDescription ||
+      "Automação híbrida combinando etapas determinísticas, IA e governança humana.",
     "",
     "## 2. Gatilhos e Fontes de Entrada",
     ...(triggers.length > 0
       ? triggers.map((t) => {
-          const stepKey = typeof t.config["step_key"] === "string" ? ` (\`${t.config["step_key"]}\`)` : "";
+          const stepKey =
+            typeof t.config["step_key"] === "string" ? ` (\`${t.config["step_key"]}\`)` : "";
           return `- **${t.label}**${stepKey}: ${t.description ?? "Entrada de dados do processo."}`;
         })
       : ["- Nenhum gatilho formal cadastrado até o momento."]),
@@ -1122,7 +1318,9 @@ export function generateFlowSopMarkdown(params: {
         lines.push(`- **Sistema / Conector:** ${node.config["connector"]}`);
       }
       if (agent) {
-        lines.push(`- **Agente de IA:** ${agent.code} — ${agent.name} (${agent.model_id ?? "modelo padrão"})`);
+        lines.push(
+          `- **Agente de IA:** ${agent.code} — ${agent.name} (${agent.model_id ?? "modelo padrão"})`,
+        );
       }
       if (node.kind === "approval" || node.subtype === "gov_approval") {
         const cap =
@@ -1130,7 +1328,9 @@ export function generateFlowSopMarkdown(params: {
             ? formatCentsBRL(node.config["approval_ceiling_cents"])
             : "Sem teto específico";
         const sla =
-          typeof node.config["sla_hours"] === "number" ? `${node.config["sla_hours"]}h úteis` : "Não definido";
+          typeof node.config["sla_hours"] === "number"
+            ? `${node.config["sla_hours"]}h úteis`
+            : "Não definido";
         lines.push(`- **Alçada e SLA:** Teto ${cap} · Prazo ${sla}`);
       }
       if (node.input_mappings && node.input_mappings.length > 0) {

@@ -96,10 +96,7 @@ export function VariablesPage() {
     placeholderData: (prev) => prev,
   });
 
-  const connectionById = useMemo(
-    () => new Map(connections.map((c) => [c.id, c])),
-    [connections],
-  );
+  const connectionById = useMemo(() => new Map(connections.map((c) => [c.id, c])), [connections]);
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => getApiClient().deleteVariable(id),
@@ -118,10 +115,7 @@ export function VariablesPage() {
     },
   });
 
-  const workflowById = useMemo(
-    () => new Map(workflows.map((wf) => [wf.id, wf])),
-    [workflows],
-  );
+  const workflowById = useMemo(() => new Map(workflows.map((wf) => [wf.id, wf])), [workflows]);
 
   const filteredVariables = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -200,8 +194,8 @@ export function VariablesPage() {
           <div className="flex items-start gap-2.5 text-xs text-vt-graphite">
             <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-vt-warning" />
             <p className="leading-relaxed">
-              <strong>Proteção de segredos:</strong> itens marcados como{" "}
-              <strong>Segredo</strong> são exibidos apenas como{" "}
+              <strong>Proteção de segredos:</strong> itens marcados como <strong>Segredo</strong>{" "}
+              são exibidos apenas como{" "}
               <code className="rounded bg-vt-surface-subtle px-1.5 py-0.5 font-mono text-xs">
                 ••••••••
               </code>
@@ -484,11 +478,7 @@ export function VariablesPage() {
       )}
 
       {/* Modal Criar / Editar */}
-      <VariableSecretModal
-        open={modalOpen}
-        onOpenChange={setModalOpen}
-        editing={editingVar}
-      />
+      <VariableSecretModal open={modalOpen} onOpenChange={setModalOpen} editing={editingVar} />
 
       {/* Modal 100% opaco de confirmação de exclusão */}
       <Dialog.Root
@@ -545,8 +535,10 @@ export function VariablesPage() {
                 >
                   <strong>Exclusão bloqueada por referência cruzada (`secret_ref`):</strong> esta
                   variável está vinculada a{" "}
-                  {deletingVar.used_in_connection_ids!
-                    .map((id) => connectionById.get(id)?.account_label ?? id)
+                  {deletingVar
+                    .used_in_connection_ids!.map(
+                      (id) => connectionById.get(id)?.account_label ?? id,
+                    )
                     .join(", ")}
                   . Remova o vínculo em Integrações antes de excluir.
                 </div>

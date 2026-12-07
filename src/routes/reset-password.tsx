@@ -75,9 +75,7 @@ export function ResetPasswordPage() {
   );
   const [email, setEmail] = useState(searchParams.email);
   const [emailError, setEmailError] = useState<string | null>(null);
-  const [submittedEmail, setSubmittedEmail] = useState<string | null>(
-    searchParams.email || null,
-  );
+  const [submittedEmail, setSubmittedEmail] = useState<string | null>(searchParams.email || null);
   const [resetToken] = useState(searchParams.token || "demo-reset-2026");
 
   // Etapa 2: criação e confirmação de nova senha
@@ -169,8 +167,8 @@ export function ResetPasswordPage() {
               </p>
               <p className="mt-1 text-xs leading-relaxed text-vt-graphite">
                 Em produção, instruções temporárias de redefinição seriam encaminhadas para{" "}
-                <span className="font-mono font-semibold">{submittedEmail}</span>. Nenhum envio
-                real foi realizado neste protótipo.
+                <span className="font-mono font-semibold">{submittedEmail}</span>. Nenhum envio real
+                foi realizado neste protótipo.
               </p>
             </div>
           </div>
@@ -380,7 +378,11 @@ export function ResetPasswordPage() {
             </p>
           </div>
           <Link to="/login" search={{}}>
-            <VtButton variant="primary" data-testid="reset-password-back-login-btn" className="w-full">
+            <VtButton
+              variant="primary"
+              data-testid="reset-password-back-login-btn"
+              className="w-full"
+            >
               Ir para o login
               <ArrowRight aria-hidden className="size-4" />
             </VtButton>

@@ -32,7 +32,13 @@ import {
   type VtDateRangeValue,
 } from "@/components/vt/VtDateRangePicker";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { ActivityHeatmap, DepartmentDonut, Gauge, Sparkline, VolumeChart } from "@/components/vt/ops/charts";
+import {
+  ActivityHeatmap,
+  DepartmentDonut,
+  Gauge,
+  Sparkline,
+  VolumeChart,
+} from "@/components/vt/ops/charts";
 import { BatchApprovalDrawer } from "@/components/vt/ops/BatchApprovalDrawer";
 import { QuarantineDrawer } from "@/components/vt/ops/QuarantineDrawer";
 import { ReconciliationModal } from "@/components/vt/ops/ReconciliationModal";
@@ -44,9 +50,15 @@ export const Route = createFileRoute("/inbox")({
   head: () => ({
     meta: [
       { title: "Central de operações — Vértice" },
-      { name: "description", content: "Indicadores, saúde operacional e fila priorizada das automações Vértice." },
+      {
+        name: "description",
+        content: "Indicadores, saúde operacional e fila priorizada das automações Vértice.",
+      },
       { property: "og:title", content: "Central de operações — Vértice" },
-      { property: "og:description", content: "Indicadores, saúde operacional e fila priorizada das automações Vértice." },
+      {
+        property: "og:description",
+        content: "Indicadores, saúde operacional e fila priorizada das automações Vértice.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -93,7 +105,9 @@ function MetricCard({
           <Sparkline data={spark} />
         </div>
       </div>
-      {foot && <div className="mt-auto border-t border-vt-border-subtle pt-2 text-[11px]">{foot}</div>}
+      {foot && (
+        <div className="mt-auto border-t border-vt-border-subtle pt-2 text-[11px]">{foot}</div>
+      )}
     </OpaqueSurface>
   );
 }
@@ -121,9 +135,7 @@ export function OperationsPage() {
   const canViewBilling = perms.can("billing.view");
   const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
 
-  const [dateRange, setDateRange] = useState<VtDateRangeValue>(() =>
-    createPresetDateRange("7d"),
-  );
+  const [dateRange, setDateRange] = useState<VtDateRangeValue>(() => createPresetDateRange("7d"));
   const apiPeriod = mapDateRangeToOverviewPeriod(dateRange);
   const [mainTab, setMainTab] = useState<InboxMainTab>("queue");
   const [filter, setFilter] = useState<QueueFilter>("all");
@@ -157,10 +169,7 @@ export function OperationsPage() {
 
   if (!canViewInbox) {
     return (
-      <AccessDeniedView
-        areaLabel="Central de operações"
-        requiredPermissions={["inbox.view"]}
-      />
+      <AccessDeniedView areaLabel="Central de operações" requiredPermissions={["inbox.view"]} />
     );
   }
 
@@ -233,9 +242,7 @@ export function OperationsPage() {
           spark={o.simulated_hours.spark}
           foot={
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-vt-muted-text">
-                Estimativa simulada (12 min/execução).
-              </span>
+              <span className="text-vt-muted-text">Estimativa simulada (12 min/execução).</span>
               {canViewBilling && (
                 <Link
                   to="/billing"
@@ -296,7 +303,11 @@ export function OperationsPage() {
         </div>
 
         {mainTab === "queue" ? (
-          <OpaqueSurface variant="table" data-testid="inbox-operational-queue" className="col-span-12">
+          <OpaqueSurface
+            variant="table"
+            data-testid="inbox-operational-queue"
+            className="col-span-12"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-vt-border-subtle px-4 py-3.5 sm:px-6">
               <div className="flex items-center justify-between gap-2 max-sm:w-full">
                 <h2 className="text-base font-semibold">Fila operacional priorizada</h2>
@@ -591,7 +602,11 @@ function QueueDataTable({
           <p className="font-semibold text-vt-graphite">{q.title}</p>
           <p className="text-xs text-vt-muted-text">
             <span className="font-mono">{q.workflow_code}</span> ·{" "}
-            <Link to="/runs/$id" params={{ id: q.run_id }} className="font-mono hover:text-vt-orange-deep">
+            <Link
+              to="/runs/$id"
+              params={{ id: q.run_id }}
+              className="font-mono hover:text-vt-orange-deep"
+            >
               {q.run_id}
             </Link>
           </p>

@@ -1,15 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import {
-  Bot,
-  Cpu,
-  FlaskConical,
-  Network,
-  SlidersHorizontal,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { Bot, Cpu, FlaskConical, Network, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { useOptionalSession } from "@/components/vt/session";
@@ -21,12 +13,7 @@ import {
 } from "@/lib/ai";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
-import type {
-  AgentEntity,
-  AgentRoleKind,
-  AgentTone,
-  CreateAgentRequest,
-} from "@/types/verticeApi";
+import type { AgentEntity, AgentRoleKind, AgentTone, CreateAgentRequest } from "@/types/verticeApi";
 
 export interface CreateAgentModalProps {
   open: boolean;
@@ -208,7 +195,8 @@ export function CreateAgentModal({ open, onOpenChange, onCreated }: CreateAgentM
                   id="create-agent-description"
                   className="mt-0.5 text-sm text-vt-muted-text"
                 >
-                  Crie um especialista ou coordenador multi-agente descrevendo o objetivo em linguagem natural ou configurando do zero.
+                  Crie um especialista ou coordenador multi-agente descrevendo o objetivo em
+                  linguagem natural ou configurando do zero.
                 </Dialog.Description>
               </div>
               <Dialog.Close asChild>
@@ -252,7 +240,9 @@ export function CreateAgentModal({ open, onOpenChange, onCreated }: CreateAgentM
                       Simulação visual de interface · sem chamada a LLM externo
                     </span>
                     <p className="mt-1 text-[11px] leading-relaxed">
-                      A partir da sua descrição, o protótipo gera localmente um rascunho coerente de nome, instruções, tom e sugestão de ferramentas compatíveis com as conexões da organização ativa.
+                      A partir da sua descrição, o protótipo gera localmente um rascunho coerente de
+                      nome, instruções, tom e sugestão de ferramentas compatíveis com as conexões da
+                      organização ativa.
                     </p>
                   </div>
 
@@ -353,9 +343,7 @@ export function CreateAgentModal({ open, onOpenChange, onCreated }: CreateAgentM
                             <span
                               className={cn(
                                 "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-[10px]",
-                                selected
-                                  ? "bg-vt-ai text-vt-on-accent"
-                                  : "bg-vt-ai-bg text-vt-ai",
+                                selected ? "bg-vt-ai text-vt-on-accent" : "bg-vt-ai-bg text-vt-ai",
                               )}
                             >
                               <Icon aria-hidden className="size-4" />
@@ -472,8 +460,9 @@ export function CreateAgentModal({ open, onOpenChange, onCreated }: CreateAgentM
             {/* Rodapé 100% opaco com único CTA primário #B84A1A */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-vt-border-subtle bg-vt-surface px-6 py-4">
               <p className="text-xs text-vt-muted-text">
-                Criado sempre em <span className="font-semibold text-vt-graphite">Rascunho (r1)</span>{" "}
-                com governança de escrita ativa.
+                Criado sempre em{" "}
+                <span className="font-semibold text-vt-graphite">Rascunho (r1)</span> com governança
+                de escrita ativa.
               </p>
               <div className="flex items-center gap-2">
                 <VtButton

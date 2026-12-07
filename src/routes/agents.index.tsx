@@ -147,10 +147,7 @@ export function AgentsPage() {
     },
   });
 
-  const visibleAgents = useMemo(
-    () => agents.filter((a) => a.status !== "archived"),
-    [agents],
-  );
+  const visibleAgents = useMemo(() => agents.filter((a) => a.status !== "archived"), [agents]);
 
   const filterCounts = useMemo(() => {
     const base = visibleAgents.filter((a) => matchesAgentSearch(a, searchQuery));
@@ -188,12 +185,7 @@ export function AgentsPage() {
   };
 
   if (!canManageAgents) {
-    return (
-      <AccessDeniedView
-        areaLabel="Agentes de IA"
-        requiredPermissions={["agents.manage"]}
-      />
-    );
+    return <AccessDeniedView areaLabel="Agentes de IA" requiredPermissions={["agents.manage"]} />;
   }
 
   return (
@@ -325,7 +317,9 @@ export function AgentsPage() {
               agent={agent}
               provider={resolveAgentProvider(agent, aiProviders)}
               modelLabel={resolveAgentModelLabel(agent, aiProviders)}
-              isDuplicating={duplicateMutation.isPending && duplicateMutation.variables === agent.id}
+              isDuplicating={
+                duplicateMutation.isPending && duplicateMutation.variables === agent.id
+              }
               onOpenStudio={() => openStudio(agent.id)}
               onDuplicate={() => duplicateMutation.mutate(agent.id)}
             />
@@ -445,11 +439,7 @@ function AgentCard({
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="inline-flex shrink-0 items-center gap-1.5 text-vt-muted-text">
               {provider ? (
-                <ProviderLogo
-                  brandKey={provider.kind}
-                  name={provider.display_name}
-                  size="xs"
-                />
+                <ProviderLogo brandKey={provider.kind} name={provider.display_name} size="xs" />
               ) : (
                 <Cpu aria-hidden className="size-3.5 shrink-0" />
               )}
@@ -465,12 +455,7 @@ function AgentCard({
               {uniqueToolSlugs.length > 0 ? (
                 <span className="inline-flex items-center -space-x-1">
                   {uniqueToolSlugs.map((slug) => (
-                    <ProviderLogo
-                      key={slug}
-                      brandKey={slug}
-                      name={slug}
-                      size="xs"
-                    />
+                    <ProviderLogo key={slug} brandKey={slug} name={slug} size="xs" />
                   ))}
                 </span>
               ) : (
@@ -573,11 +558,7 @@ function AgentListRow({
       <td className="px-4 py-4 text-xs text-vt-graphite">
         <div className="flex items-center gap-2">
           {provider && (
-            <ProviderLogo
-              brandKey={provider.kind}
-              name={provider.display_name}
-              size="sm"
-            />
+            <ProviderLogo brandKey={provider.kind} name={provider.display_name} size="sm" />
           )}
           <div className="min-w-0">
             <p className="truncate font-medium">{modelLabel}</p>

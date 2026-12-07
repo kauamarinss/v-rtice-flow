@@ -45,7 +45,9 @@ export function PageHeader({
             </p>
           )}
         </div>
-        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2 pr-0">{actions}</div>}
+        {actions && (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 pr-0">{actions}</div>
+        )}
       </div>
     );
   }
@@ -79,9 +81,7 @@ export function PageHeader({
           </div>
         )}
       </div>
-      {actions && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 pr-0">{actions}</div>
-      )}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2 pr-0">{actions}</div>}
     </div>
   );
 }

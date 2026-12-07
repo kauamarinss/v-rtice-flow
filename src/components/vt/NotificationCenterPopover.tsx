@@ -76,10 +76,7 @@ export function NotificationCenterPopover() {
     },
   });
 
-  const unreadCount = useMemo(
-    () => notifications.filter((n) => !n.read).length,
-    [notifications],
-  );
+  const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
 
   const visibleNotifications = useMemo(
     () => (filter === "unread" ? notifications.filter((n) => !n.read) : notifications),

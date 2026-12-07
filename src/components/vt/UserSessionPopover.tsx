@@ -90,7 +90,9 @@ export function UserSessionPopover({
       await logout();
       void navigate({ to: "/login", search: {} });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Não foi possível encerrar a sessão visual.");
+      toast.error(
+        err instanceof Error ? err.message : "Não foi possível encerrar a sessão visual.",
+      );
     }
   };
 

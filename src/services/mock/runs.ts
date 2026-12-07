@@ -181,13 +181,20 @@ function deriveRunGovernanceFields(
 > {
   const orgId = run.organization_id ?? DEFAULT_ORG_ID;
   const pendingApproval = store.approvals.find(
-    (a) => (a.organization_id ?? DEFAULT_ORG_ID) === orgId && a.run_id === run.id && a.status === "pending",
+    (a) =>
+      (a.organization_id ?? DEFAULT_ORG_ID) === orgId &&
+      a.run_id === run.id &&
+      a.status === "pending",
   );
   const openQuarantine = store.quarantine.find(
-    (q) => (q.organization_id ?? DEFAULT_ORG_ID) === orgId && q.run_id === run.id && q.status === "open",
+    (q) =>
+      (q.organization_id ?? DEFAULT_ORG_ID) === orgId && q.run_id === run.id && q.status === "open",
   );
   const uncertainOp = store.external_ops.find(
-    (op) => (op.organization_id ?? DEFAULT_ORG_ID) === orgId && op.run_id === run.id && op.status === "uncertain",
+    (op) =>
+      (op.organization_id ?? DEFAULT_ORG_ID) === orgId &&
+      op.run_id === run.id &&
+      op.status === "uncertain",
   );
 
   const notes: string[] = [];
@@ -242,7 +249,9 @@ export function listRunsOp(
 
 export function getRunOp(store: MockStore, id: string): RunDetail {
   const orgId = getActiveOrgId(store);
-  const run = store.runs.find((r) => r.id === id && (r.organization_id ?? DEFAULT_ORG_ID) === orgId);
+  const run = store.runs.find(
+    (r) => r.id === id && (r.organization_id ?? DEFAULT_ORG_ID) === orgId,
+  );
   if (!run) throw new VerticeApiError("NOT_FOUND", 404, `Execução ${id} não encontrada.`);
   return {
     ...clone(run),
@@ -257,7 +266,11 @@ export function startRunOp(store: MockStore, req: StartRunRequest): RunDetail {
   );
   if (!wf) throw new VerticeApiError("NOT_FOUND", 404, "Fluxo não encontrado.");
   if (req.mode === "production" && wf.status !== "published") {
-    throw new VerticeApiError("INVALID_STATE", 422, "Somente fluxos publicados executam em produção.");
+    throw new VerticeApiError(
+      "INVALID_STATE",
+      422,
+      "Somente fluxos publicados executam em produção.",
+    );
   }
 
   const graphForRun = req.mode === "simulation" && req.draft_graph ? req.draft_graph : wf.graph;
@@ -324,7 +337,8 @@ export function getExternalOpOp(store: MockStore, idOrRunId: string): ExternalOp
       (x.organization_id ?? DEFAULT_ORG_ID) === orgId &&
       (x.id === idOrRunId || x.run_id === idOrRunId),
   );
-  if (!op) throw new VerticeApiError("NOT_FOUND", 404, `Operação externa ${idOrRunId} não encontrada.`);
+  if (!op)
+    throw new VerticeApiError("NOT_FOUND", 404, `Operação externa ${idOrRunId} não encontrada.`);
   return clone(op);
 }
 
@@ -353,7 +367,11 @@ export function reconcileExternalOpOp(
     );
   }
   if (req.expected_revision !== undefined && op.revision !== req.expected_revision) {
-    throw new VerticeApiError("REVISION_CONFLICT", 409, "Esta operação externa foi atualizada por outro operador.");
+    throw new VerticeApiError(
+      "REVISION_CONFLICT",
+      409,
+      "Esta operação externa foi atualizada por outro operador.",
+    );
   }
   if (run.status !== "requires_reconciliation" || op.status !== "uncertain") {
     throw new VerticeApiError("INVALID_STATE", 422, "Esta operação externa já foi reconciliada.");
@@ -368,7 +386,8 @@ export function reconcileExternalOpOp(
       op.last_verification = {
         checked_at: now,
         remote_found: false,
-        remote_status: "Simulação local (Mocks Locais) · Nenhum registro efetivado na massa demonstrativa",
+        remote_status:
+          "Simulação local (Mocks Locais) · Nenhum registro efetivado na massa demonstrativa",
         suggested_remote_ref: null,
         summary: `Simulação visual de interface para ${op.idempotency_key} (nenhuma chamada real ao SAP S/4HANA foi realizada): nenhuma fatura efetivada automaticamente consta no mock local. Se houve escrituração manual pela controladoria, registre a referência em "Marcar como já efetivado"; caso contrário, autorize 1 única tentativa ou aborte.`,
       };
@@ -385,7 +404,8 @@ export function reconcileExternalOpOp(
             at: now,
             kind: "reconciliation",
             actor: "Operador (Reconciliação)",
-            summary: "Consulta remota simulada executada (verify_remote) — nenhum registro encontrado no mock local.",
+            summary:
+              "Consulta remota simulada executada (verify_remote) — nenhum registro encontrado no mock local.",
             ...(note ? { justification: note } : {}),
           });
         }
@@ -546,10 +566,16 @@ export function reconcileRunOp(store: MockStore, id: string, req: ReconcileReque
     return getRunOp(store, id);
   }
 
-  const run = store.runs.find((r) => r.id === id && (r.organization_id ?? DEFAULT_ORG_ID) === orgId);
+  const run = store.runs.find(
+    (r) => r.id === id && (r.organization_id ?? DEFAULT_ORG_ID) === orgId,
+  );
   if (!run) throw new VerticeApiError("NOT_FOUND", 404, "Execução não encontrada.");
   if (run.mode !== "production") {
-    throw new VerticeApiError("INVALID_STATE", 422, "Apenas execuções em produção permitem reconciliação.");
+    throw new VerticeApiError(
+      "INVALID_STATE",
+      422,
+      "Apenas execuções em produção permitem reconciliação.",
+    );
   }
   if (run.status !== "requires_reconciliation") {
     throw new VerticeApiError("INVALID_STATE", 422, "Execução não requer reconciliação.");
@@ -606,24 +632,40 @@ export function decideApprovalOp(
 
   const idempotencyKey = req.idempotency_key.trim();
   if (!idempotencyKey) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, "Chave de idempotência (idempotency_key) obrigatória.");
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "Chave de idempotência (idempotency_key) obrigatória.",
+    );
   }
   if (apr.status !== "pending" && apr.decision_idempotency_key === idempotencyKey) {
     return clone(apr);
   }
 
   if (req.expected_revision !== undefined && apr.revision !== req.expected_revision) {
-    throw new VerticeApiError("REVISION_CONFLICT", 409, "Esta aprovação foi alterada por outra pessoa.");
+    throw new VerticeApiError(
+      "REVISION_CONFLICT",
+      409,
+      "Esta aprovação foi alterada por outra pessoa.",
+    );
   }
   if (apr.status !== "pending") {
     throw new VerticeApiError("INVALID_STATE", 422, "Aprovação não está pendente.");
   }
   const expectedHash = req.expected_preview_sha256.trim();
   if (!expectedHash) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, "Hash da prévia do lote (expected_preview_sha256) obrigatório.");
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "Hash da prévia do lote (expected_preview_sha256) obrigatório.",
+    );
   }
   if (expectedHash !== apr.expected_preview_sha256) {
-    throw new VerticeApiError("REVISION_CONFLICT", 409, "O resumo do lote foi alterado antes da confirmação.");
+    throw new VerticeApiError(
+      "REVISION_CONFLICT",
+      409,
+      "O resumo do lote foi alterado antes da confirmação.",
+    );
   }
 
   const justification = req.justification?.trim() ?? "";
@@ -633,7 +675,11 @@ export function decideApprovalOp(
   if (req.selected_item_ids !== undefined) {
     for (const selId of req.selected_item_ids) {
       if (!knownItemIds.has(selId)) {
-        throw new VerticeApiError("VALIDATION_FAILED", 422, `Item ${selId} não pertence a este lote.`);
+        throw new VerticeApiError(
+          "VALIDATION_FAILED",
+          422,
+          `Item ${selId} não pertence a este lote.`,
+        );
       }
     }
     const selectedSet = new Set(req.selected_item_ids);
@@ -645,7 +691,11 @@ export function decideApprovalOp(
   if (req.item_overrides !== undefined) {
     for (const [overrideId, rawDecimal] of Object.entries(req.item_overrides)) {
       if (!knownItemIds.has(overrideId)) {
-        throw new VerticeApiError("VALIDATION_FAILED", 422, `Item ${overrideId} não pertence a este lote.`);
+        throw new VerticeApiError(
+          "VALIDATION_FAILED",
+          422,
+          `Item ${overrideId} não pertence a este lote.`,
+        );
       }
       if (parseCanonicalDecimalScaled(rawDecimal) === null) {
         throw new VerticeApiError(
@@ -722,7 +772,9 @@ export function decideApprovalOp(
     if (nextItems.length > 0) {
       for (const it of nextItems) {
         if (it.selected) {
-          approvedTotalBigInt += BigInt(calculateItemLineCents(it.approved_qty_decimal, it.unit_price_cents));
+          approvedTotalBigInt += BigInt(
+            calculateItemLineCents(it.approved_qty_decimal, it.unit_price_cents),
+          );
         }
       }
     } else {
@@ -760,7 +812,9 @@ export function decideApprovalOp(
       if (step.status === "waiting_approval") {
         step.status = run.status;
         step.finished_at = now;
-        step.duration_ms = step.started_at ? Math.max(0, Date.parse(now) - Date.parse(step.started_at)) : null;
+        step.duration_ms = step.started_at
+          ? Math.max(0, Date.parse(now) - Date.parse(step.started_at))
+          : null;
         step.idempotency_key = idempotencyKey;
         step.output_summary =
           req.decision === "approved"
@@ -811,7 +865,11 @@ export function escalateApprovalOp(
     );
   }
   if (apr.status !== "pending") {
-    throw new VerticeApiError("INVALID_STATE", 422, "Somente aprovações pendentes podem ser encaminhadas.");
+    throw new VerticeApiError(
+      "INVALID_STATE",
+      422,
+      "Somente aprovações pendentes podem ser encaminhadas.",
+    );
   }
 
   const currentUser = store.session.user;
@@ -877,7 +935,8 @@ export function getQuarantineOp(store: MockStore, id: string): QuarantineRecord 
   const q = store.quarantine.find(
     (x) => x.id === id && (x.organization_id ?? DEFAULT_ORG_ID) === orgId,
   );
-  if (!q) throw new VerticeApiError("NOT_FOUND", 404, `Registro em quarentena ${id} não encontrado.`);
+  if (!q)
+    throw new VerticeApiError("NOT_FOUND", 404, `Registro em quarentena ${id} não encontrado.`);
   return clone(q);
 }
 
@@ -892,7 +951,11 @@ export function resolveQuarantineOp(
   );
   if (!q) throw new VerticeApiError("NOT_FOUND", 404, "Registro em quarentena não encontrado.");
   if (q.revision !== req.expected_revision) {
-    throw new VerticeApiError("REVISION_CONFLICT", 409, "Este registro foi alterado por outra pessoa.");
+    throw new VerticeApiError(
+      "REVISION_CONFLICT",
+      409,
+      "Este registro foi alterado por outra pessoa.",
+    );
   }
   if (q.status !== "open") throw new VerticeApiError("INVALID_STATE", 422, "Registro já tratado.");
 

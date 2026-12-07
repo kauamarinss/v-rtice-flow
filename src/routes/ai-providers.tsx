@@ -111,10 +111,7 @@ export function AiProvidersPage() {
     );
   }, [defaultProvider]);
 
-  const providerById = useMemo(
-    () => new Map(providers.map((p) => [p.id, p])),
-    [providers],
-  );
+  const providerById = useMemo(() => new Map(providers.map((p) => [p.id, p])), [providers]);
 
   // KPIs agregados estritamente em inteiros / centavos inteiros (zero float)
   // Orçamento e gasto da organização usam a fonte única de verdade (`getOrganizationUsage`)

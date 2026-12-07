@@ -35,11 +35,7 @@ const STATUS_OPTIONS: readonly { value: OrganizationStatus; label: string }[] = 
 
 const AI_MODE_OPTIONS: readonly AiBillingMode[] = ["byok", "managed_quota"];
 
-export function EditOrgLimitsModal({
-  organization,
-  open,
-  onOpenChange,
-}: EditOrgLimitsModalProps) {
+export function EditOrgLimitsModal({ organization, open, onOpenChange }: EditOrgLimitsModalProps) {
   const qc = useQueryClient();
   const [status, setStatus] = useState<OrganizationStatus>("active");
   const [contractLabel, setContractLabel] = useState("");
@@ -59,8 +55,7 @@ export function EditOrgLimitsModal({
     const ent = organization.entitlements;
     setStatus(organization.status);
     setContractLabel(
-      ent?.contract_label ??
-        `Personalizado · ${ORGANIZATION_SEGMENT_LABELS[organization.segment]}`,
+      ent?.contract_label ?? `Personalizado · ${ORGANIZATION_SEGMENT_LABELS[organization.segment]}`,
     );
     setExternalContractRef(ent?.external_contract_ref ?? "");
     setMonthlyRunLimit(String(ent?.monthly_run_limit ?? organization.monthly_run_limit));
@@ -198,8 +193,8 @@ export function EditOrgLimitsModal({
                 id="edit-org-limits-desc"
                 className="mt-0.5 text-sm text-vt-muted-text"
               >
-                Ajuste status da organização, limites operacionais, controle técnico de IA e
-                módulos habilitados no ambiente.
+                Ajuste status da organização, limites operacionais, controle técnico de IA e módulos
+                habilitados no ambiente.
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>

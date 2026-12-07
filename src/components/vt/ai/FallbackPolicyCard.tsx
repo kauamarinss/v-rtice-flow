@@ -1,21 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import {
-  ArrowDown,
-  ArrowUp,
-  GitBranch,
-  Plus,
-  Save,
-  Trash2,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, GitBranch, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
-import {
-  AI_FALLBACK_TRIGGER_DESCRIPTIONS,
-  AI_FALLBACK_TRIGGER_LABELS,
-} from "@/lib/ai";
+import { AI_FALLBACK_TRIGGER_DESCRIPTIONS, AI_FALLBACK_TRIGGER_LABELS } from "@/lib/ai";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
 import type {
@@ -30,11 +20,7 @@ export interface FallbackPolicyCardProps {
   policy: AiFallbackPolicy;
 }
 
-const ALL_TRIGGERS: readonly AiFallbackTrigger[] = [
-  "rate_limit_429",
-  "timeout",
-  "provider_5xx",
-];
+const ALL_TRIGGERS: readonly AiFallbackTrigger[] = ["rate_limit_429", "timeout", "provider_5xx"];
 
 const POSITION_LABELS = ["1º Primário", "2º Secundário", "3º Terciário", "4º Contingência"];
 
@@ -120,8 +106,7 @@ export function FallbackPolicyCard({ providers, policy }: FallbackPolicyCardProp
 
   const addStep = () => {
     const usedIds = new Set(chain.map((c) => c.provider_id));
-    const nextCandidate =
-      eligibleProviders.find((p) => !usedIds.has(p.id)) ?? eligibleProviders[0];
+    const nextCandidate = eligibleProviders.find((p) => !usedIds.has(p.id)) ?? eligibleProviders[0];
     if (!nextCandidate) return;
     setChain((prev) => [
       ...prev,
@@ -130,11 +115,7 @@ export function FallbackPolicyCard({ providers, policy }: FallbackPolicyCardProp
   };
 
   return (
-    <OpaqueSurface
-      variant="card"
-      data-testid="fallback-policy-card"
-      className="space-y-5"
-    >
+    <OpaqueSurface variant="card" data-testid="fallback-policy-card" className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3">
           <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-vt-ai-bg text-vt-ai">
@@ -242,13 +223,7 @@ export function FallbackPolicyCard({ providers, policy }: FallbackPolicyCardProp
                   {posLabel}
                 </span>
 
-                {prov && (
-                  <ProviderLogo
-                    brandKey={prov.kind}
-                    name={prov.display_name}
-                    size="sm"
-                  />
-                )}
+                {prov && <ProviderLogo brandKey={prov.kind} name={prov.display_name} size="sm" />}
 
                 <div className="grid min-w-[240px] flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
                   <VtSelect

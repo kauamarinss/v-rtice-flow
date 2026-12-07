@@ -1,23 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
-import {
-  AlertTriangle,
-  KeyRound,
-  Save,
-  ShieldCheck,
-  ShieldEllipsis,
-} from "lucide-react";
+import { AlertTriangle, KeyRound, Save, ShieldCheck, ShieldEllipsis } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { MFA_POLICY_LABELS, SSO_PROVIDER_LABELS } from "@/lib/team";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
-import type {
-  MfaPolicy,
-  SaveOrgSecuritySettingsRequest,
-  SsoProvider,
-} from "@/types/verticeApi";
+import type { MfaPolicy, SaveOrgSecuritySettingsRequest, SsoProvider } from "@/types/verticeApi";
 
 export interface OrgSecuritySectionProps {
   activeOrgId: string;
@@ -84,7 +74,9 @@ export function OrgSecuritySection({ activeOrgId }: OrgSecuritySectionProps) {
     const cleanDomain = ssoDomain.trim().toLowerCase();
     if (ssoEnabled) {
       if (ssoProvider === "none") {
-        setFormError("Escolha um provedor SSO (Okta, Microsoft Entra ID ou Google Workspace SAML).");
+        setFormError(
+          "Escolha um provedor SSO (Okta, Microsoft Entra ID ou Google Workspace SAML).",
+        );
         return;
       }
       if (!/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(cleanDomain)) {
@@ -104,10 +96,7 @@ export function OrgSecuritySection({ activeOrgId }: OrgSecuritySectionProps) {
   };
 
   return (
-    <OpaqueSurface
-      data-testid="settings-section-org-security"
-      className="space-y-5"
-    >
+    <OpaqueSurface data-testid="settings-section-org-security" className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-vt-surface-hover text-vt-graphite">
@@ -118,7 +107,8 @@ export function OrgSecuritySection({ activeOrgId }: OrgSecuritySectionProps) {
               Segurança da organização (MFA, SSO &amp; SoD)
             </h2>
             <p className="mt-0.5 text-sm text-vt-muted-text">
-              Políticas organizacionais de autenticação multifator, provedor SSO empresarial, expiração de sessão e Segregação de Funções.
+              Políticas organizacionais de autenticação multifator, provedor SSO empresarial,
+              expiração de sessão e Segregação de Funções.
             </p>
           </div>
         </div>
@@ -181,7 +171,8 @@ export function OrgSecuritySection({ activeOrgId }: OrgSecuritySectionProps) {
                   SSO Empresarial (SAML 2.0 / OIDC · demonstrativo)
                 </p>
                 <p className="text-xs text-vt-muted-text">
-                  Configure o provedor de identidade corporativo e o domínio verificado da organização.
+                  Configure o provedor de identidade corporativo e o domínio verificado da
+                  organização.
                 </p>
               </div>
             </div>
@@ -200,7 +191,10 @@ export function OrgSecuritySection({ activeOrgId }: OrgSecuritySectionProps) {
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label htmlFor="sso-provider-select" className="block text-xs font-semibold text-vt-graphite">
+              <label
+                htmlFor="sso-provider-select"
+                className="block text-xs font-semibold text-vt-graphite"
+              >
                 Provedor SSO
               </label>
               <VtSelect
@@ -218,7 +212,10 @@ export function OrgSecuritySection({ activeOrgId }: OrgSecuritySectionProps) {
             </div>
 
             <div>
-              <label htmlFor="sso-domain-input" className="block text-xs font-semibold text-vt-graphite">
+              <label
+                htmlFor="sso-domain-input"
+                className="block text-xs font-semibold text-vt-graphite"
+              >
                 Domínio verificado (demo)
               </label>
               <input
@@ -261,8 +258,9 @@ export function OrgSecuritySection({ activeOrgId }: OrgSecuritySectionProps) {
                 Segregação de Funções (SoD) na publicação de fluxos
               </p>
               <p className="text-xs text-vt-muted-text">
-                Sincronizado com a aba Funções, RBAC & SoD em <code className="font-mono text-[11px]">/team</code>.
-                Impede que o autor da última edição do rascunho publique a própria alteração em produção.
+                Sincronizado com a aba Funções, RBAC & SoD em{" "}
+                <code className="font-mono text-[11px]">/team</code>. Impede que o autor da última
+                edição do rascunho publique a própria alteração em produção.
               </p>
             </div>
           </div>
@@ -275,7 +273,10 @@ export function OrgSecuritySection({ activeOrgId }: OrgSecuritySectionProps) {
         </div>
 
         {formError && (
-          <p role="alert" className="flex items-center gap-1.5 text-xs font-semibold text-vt-danger">
+          <p
+            role="alert"
+            className="flex items-center gap-1.5 text-xs font-semibold text-vt-danger"
+          >
             <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
             {formError}
           </p>

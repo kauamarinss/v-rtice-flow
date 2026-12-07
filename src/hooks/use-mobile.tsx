@@ -95,13 +95,13 @@ function evaluateBelow(breakpoint: number): boolean {
   const query = `(max-width: ${breakpoint - 1}px)`;
   const mqMatch = readMatch(query);
   if (mqMatch) return true;
-  return typeof window.innerWidth === "number" && window.innerWidth > 0 && window.innerWidth < breakpoint;
+  return (
+    typeof window.innerWidth === "number" && window.innerWidth > 0 && window.innerWidth < breakpoint
+  );
 }
 
 export function useIsMobile(): boolean {
-  const [isMobile, setIsMobile] = React.useState<boolean>(() =>
-    evaluateBelow(MOBILE_BREAKPOINT),
-  );
+  const [isMobile, setIsMobile] = React.useState<boolean>(() => evaluateBelow(MOBILE_BREAKPOINT));
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;

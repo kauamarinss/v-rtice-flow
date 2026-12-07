@@ -20,12 +20,7 @@ import {
 import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { VtCardsSkeleton } from "@/components/vt/Skeletons";
-import {
-  GlassPopover,
-  OpaqueSurface,
-  SegmentedControl,
-  VtButton,
-} from "@/components/vt/surfaces";
+import { GlassPopover, OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
@@ -136,7 +131,10 @@ export function FlowsPage() {
     const items =
       orgDepartments.length > 0
         ? orgDepartments.map((d) => ({ slug: d.slug as Department, name: d.name }))
-        : DEPARTMENT_ORDER.map((slug) => ({ slug: slug as Department, name: DEPARTMENT_LABELS[slug] }));
+        : DEPARTMENT_ORDER.map((slug) => ({
+            slug: slug as Department,
+            name: DEPARTMENT_LABELS[slug],
+          }));
     const seen = new Set(items.map((item) => item.slug));
     for (const wf of workflows) {
       if (!seen.has(wf.department)) {
@@ -228,12 +226,7 @@ export function FlowsPage() {
   };
 
   if (!canViewWorkflows) {
-    return (
-      <AccessDeniedView
-        areaLabel="Automações"
-        requiredPermissions={["workflows.view"]}
-      />
-    );
+    return <AccessDeniedView areaLabel="Automações" requiredPermissions={["workflows.view"]} />;
   }
 
   return (
@@ -276,9 +269,12 @@ export function FlowsPage() {
         >
           <Lock aria-hidden className="size-3.5 shrink-0 text-vt-warning" />
           <span>
-            <strong className="font-semibold text-vt-graphite">Modo leitura ({perms.roleName}):</strong>{" "}
-            você pode inspecionar fluxos (<code className="font-mono text-[11px]">workflows.view</code>),
-            mas criação e duplicação exigem <code className="font-mono text-[11px]">workflows.edit</code>.
+            <strong className="font-semibold text-vt-graphite">
+              Modo leitura ({perms.roleName}):
+            </strong>{" "}
+            você pode inspecionar fluxos (
+            <code className="font-mono text-[11px]">workflows.view</code>), mas criação e duplicação
+            exigem <code className="font-mono text-[11px]">workflows.edit</code>.
           </span>
         </div>
       )}
@@ -642,7 +638,9 @@ function WorkflowCard({
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="text-vt-muted-text">Versão ativa</span>
             <span className="vt-num font-mono font-semibold text-vt-graphite">
-              {wf.active_version ? `${wf.active_version} · r${wf.revision}` : `Não publicada · r${wf.revision}`}
+              {wf.active_version
+                ? `${wf.active_version} · r${wf.revision}`
+                : `Não publicada · r${wf.revision}`}
             </span>
           </div>
           <HybridNodeBadges
@@ -682,7 +680,9 @@ function WorkflowCard({
             variant="ghost"
             onClick={onDuplicate}
             disabled={isDuplicating || !canEdit}
-            title={canEdit ? undefined : "Requer permissão workflows.edit para duplicar automações."}
+            title={
+              canEdit ? undefined : "Requer permissão workflows.edit para duplicar automações."
+            }
           >
             <Copy aria-hidden className="size-3.5" />
             Duplicar
@@ -727,14 +727,14 @@ function WorkflowListRow({
         </Link>
         <p className="text-xs text-vt-muted-text">{wf.owner}</p>
       </td>
-      <td className="px-4 py-4 text-xs font-medium text-vt-graphite">
-        {departmentLabel}
-      </td>
+      <td className="px-4 py-4 text-xs font-medium text-vt-graphite">{departmentLabel}</td>
       <td className="px-4 py-4">
         <div className="flex flex-col items-start gap-1">
           <StatusBadge kind="workflow" value={wf.status} />
           <span className="vt-num font-mono text-[11px] text-vt-muted-text">
-            {wf.active_version ? `${wf.active_version} · r${wf.revision}` : `Não publicada · r${wf.revision}`}
+            {wf.active_version
+              ? `${wf.active_version} · r${wf.revision}`
+              : `Não publicada · r${wf.revision}`}
           </span>
         </div>
       </td>
@@ -770,7 +770,9 @@ function WorkflowListRow({
             variant="ghost"
             onClick={onDuplicate}
             disabled={isDuplicating || !canEdit}
-            title={canEdit ? undefined : "Requer permissão workflows.edit para duplicar automações."}
+            title={
+              canEdit ? undefined : "Requer permissão workflows.edit para duplicar automações."
+            }
           >
             <Copy aria-hidden className="size-3.5" />
             Duplicar

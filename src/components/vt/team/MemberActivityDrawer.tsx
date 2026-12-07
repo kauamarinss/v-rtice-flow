@@ -60,13 +60,13 @@ const EVENT_KIND_META: Record<
   },
 };
 
-export function MemberActivityDrawer({
-  member,
-  open,
-  onOpenChange,
-}: MemberActivityDrawerProps) {
+export function MemberActivityDrawer({ member, open, onOpenChange }: MemberActivityDrawerProps) {
   const resizable = useResizableDrawer({ defaultWidth: 720, minWidth: 420, maxWidth: 1280 });
-  const { data: summary, isLoading, error } = useQuery({
+  const {
+    data: summary,
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: ["member-activity", member?.id],
     queryFn: () => getApiClient().getMemberActivitySummary(member?.id ?? ""),
     enabled: open && Boolean(member?.id),

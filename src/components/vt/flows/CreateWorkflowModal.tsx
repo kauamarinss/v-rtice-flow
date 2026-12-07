@@ -130,11 +130,7 @@ const ASSISTANT_SUGGESTIONS: ReadonlyArray<{
   },
 ];
 
-export function CreateWorkflowModal({
-  open,
-  onOpenChange,
-  onCreated,
-}: CreateWorkflowModalProps) {
+export function CreateWorkflowModal({ open, onOpenChange, onCreated }: CreateWorkflowModalProps) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const session = useOptionalSession();
@@ -210,9 +206,7 @@ export function CreateWorkflowModal({
       origin,
       department,
       ...(trimmedName ? { name: trimmedName } : {}),
-      ...(origin === "blank_assistant" && trimmedPrompt
-        ? { assistant_prompt: trimmedPrompt }
-        : {}),
+      ...(origin === "blank_assistant" && trimmedPrompt ? { assistant_prompt: trimmedPrompt } : {}),
     });
   };
 
@@ -224,7 +218,10 @@ export function CreateWorkflowModal({
           aria-describedby="create-workflow-description"
           className="vt-modal-panel fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100vh-32px)] w-[min(760px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-modal border border-vt-border bg-vt-surface text-vt-graphite shadow-vt-overlay outline-none"
         >
-          <form onSubmit={handleSubmit} className="flex max-h-[calc(100vh-32px)] flex-col overflow-hidden">
+          <form
+            onSubmit={handleSubmit}
+            className="flex max-h-[calc(100vh-32px)] flex-col overflow-hidden"
+          >
             {/* Cabeçalho opaco */}
             <div className="flex items-start justify-between gap-4 border-b border-vt-border-subtle bg-vt-surface px-6 py-5">
               <div>
@@ -246,7 +243,8 @@ export function CreateWorkflowModal({
                   id="create-workflow-description"
                   className="mt-0.5 text-sm text-vt-muted-text"
                 >
-                  Inicie em branco conversando com o Assistente Vértice ou instancie um template corporativo auditável.
+                  Inicie em branco conversando com o Assistente Vértice ou instancie um template
+                  corporativo auditável.
                 </Dialog.Description>
               </div>
               <Dialog.Close asChild>
@@ -453,7 +451,9 @@ export function CreateWorkflowModal({
             {/* Rodapé 100% opaco com único CTA primário #B84A1A */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-vt-border-subtle bg-vt-surface px-6 py-4">
               <p className="text-xs text-vt-muted-text">
-                Criado sempre em <span className="font-semibold text-vt-graphite">Rascunho (draft_only)</span> sem efeito externo.
+                Criado sempre em{" "}
+                <span className="font-semibold text-vt-graphite">Rascunho (draft_only)</span> sem
+                efeito externo.
               </p>
               <div className="flex items-center gap-2">
                 <VtButton
@@ -463,11 +463,7 @@ export function CreateWorkflowModal({
                 >
                   Cancelar
                 </VtButton>
-                <VtButton
-                  type="submit"
-                  variant="primary"
-                  disabled={createMutation.isPending}
-                >
+                <VtButton type="submit" variant="primary" disabled={createMutation.isPending}>
                   <activeSpec.icon aria-hidden className="size-4" />
                   {activeSpec.ctaLabel}
                 </VtButton>

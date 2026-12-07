@@ -32,11 +32,7 @@ import {
 import { formatCentsBRL, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
-import type {
-  AiApiKeyScope,
-  AiProviderConfig,
-  AiProviderStatus,
-} from "@/types/verticeApi";
+import type { AiApiKeyScope, AiProviderConfig, AiProviderStatus } from "@/types/verticeApi";
 
 export interface ProviderConfigDrawerProps {
   open: boolean;
@@ -46,11 +42,7 @@ export interface ProviderConfigDrawerProps {
 
 type DrawerTab = "keys" | "models" | "limits";
 
-export function ProviderConfigDrawer({
-  open,
-  onOpenChange,
-  provider,
-}: ProviderConfigDrawerProps) {
+export function ProviderConfigDrawer({ open, onOpenChange, provider }: ProviderConfigDrawerProps) {
   const qc = useQueryClient();
   const resizable = useResizableDrawer({ defaultWidth: 680, minWidth: 480, maxWidth: 1280 });
   const [activeTab, setActiveTab] = useState<DrawerTab>("keys");
@@ -296,7 +288,10 @@ export function ProviderConfigDrawer({
                     </span>
                   )}
                 </div>
-                <Dialog.Description id="provider-drawer-desc" className="text-xs text-vt-muted-text">
+                <Dialog.Description
+                  id="provider-drawer-desc"
+                  className="text-xs text-vt-muted-text"
+                >
                   {AI_PROVIDER_KIND_LABELS[provider.kind]} · Modelo atual:{" "}
                   <code className="rounded bg-vt-surface-subtle px-1.5 py-0.5 font-mono text-[11px] text-vt-graphite">
                     {provider.default_model_id}
@@ -327,8 +322,8 @@ export function ProviderConfigDrawer({
                 {isPlanned ? (
                   <>
                     <strong className="text-vt-graphite">Suporte planejado / Self-hosted:</strong>{" "}
-                    modelos locais (vLLM / Ollama) estarão disponíveis quando o gateway de inferência
-                    do backend for conectado.
+                    modelos locais (vLLM / Ollama) estarão disponíveis quando o gateway de
+                    inferência do backend for conectado.
                   </>
                 ) : (
                   <>
@@ -408,7 +403,9 @@ export function ProviderConfigDrawer({
                           onChange={(e) => setKeyScope(e.target.value as AiApiKeyScope)}
                         >
                           <option value="organization">{AI_KEY_SCOPE_LABELS.organization}</option>
-                          <option value="agent_override">{AI_KEY_SCOPE_LABELS.agent_override}</option>
+                          <option value="agent_override">
+                            {AI_KEY_SCOPE_LABELS.agent_override}
+                          </option>
                           <option value="workflow_override">
                             {AI_KEY_SCOPE_LABELS.workflow_override}
                           </option>
@@ -500,9 +497,7 @@ export function ProviderConfigDrawer({
                       <EmptyState
                         icon={KeyRound}
                         title={
-                          isPlanned
-                            ? "Provedor em suporte planejado"
-                            : "Nenhuma chave cadastrada"
+                          isPlanned ? "Provedor em suporte planejado" : "Nenhuma chave cadastrada"
                         }
                         description={
                           isPlanned
@@ -673,8 +668,7 @@ export function ProviderConfigDrawer({
                     <tbody className="divide-y divide-vt-border-subtle bg-vt-surface">
                       {provider.available_models.map((model) => {
                         const isOrgDefault =
-                          provider.is_default_provider &&
-                          provider.default_model_id === model.id;
+                          provider.is_default_provider && provider.default_model_id === model.id;
                         return (
                           <tr
                             key={model.id}

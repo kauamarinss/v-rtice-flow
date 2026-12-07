@@ -4,11 +4,7 @@ import { AlertCircle, FlaskConical, KeyRound, ShieldCheck, X } from "lucide-reac
 import { toast } from "sonner";
 import { VtButton } from "@/components/vt/surfaces";
 import { useOptionalSession } from "@/components/vt/session";
-import {
-  CEO_DEMO_EMAIL,
-  CEO_DEMO_NAME,
-  CEO_DEMO_PASSCODE,
-} from "@/lib/tenant";
+import { CEO_DEMO_EMAIL, CEO_DEMO_NAME, CEO_DEMO_PASSCODE } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getPrototypeTools } from "@/services/apiClient";
 
@@ -22,11 +18,7 @@ export interface CeoAccessModalProps {
  * Modal 100% opaco (#FFFFFF) exigindo a senha demonstrativa do Fundador & CEO (Kauã Marins)
  * para liberar o modo de avaliação multi-perfil em ambiente de protótipo.
  */
-export function CeoAccessModal({
-  open,
-  onOpenChange,
-  onUnlocked,
-}: CeoAccessModalProps) {
+export function CeoAccessModal({ open, onOpenChange, onUnlocked }: CeoAccessModalProps) {
   const session = useOptionalSession();
   const [passcode, setPasscode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -55,9 +47,7 @@ export function CeoAccessModal({
       } else {
         await getPrototypeTools().unlockCeoTestMode(trimmed);
       }
-      toast.success(
-        `Acesso executivo liberado — ${CEO_DEMO_NAME} (Fundador & CEO · Vértice).`,
-      );
+      toast.success(`Acesso executivo liberado — ${CEO_DEMO_NAME} (Fundador & CEO · Vértice).`);
       onOpenChange(false);
       onUnlocked?.();
     } catch (err) {
@@ -119,9 +109,7 @@ export function CeoAccessModal({
                     CEO · Vértice
                   </span>
                 </div>
-                <p className="mt-0.5 font-mono text-[11px] text-vt-muted-text">
-                  {CEO_DEMO_EMAIL}
-                </p>
+                <p className="mt-0.5 font-mono text-[11px] text-vt-muted-text">{CEO_DEMO_EMAIL}</p>
               </div>
 
               <div>

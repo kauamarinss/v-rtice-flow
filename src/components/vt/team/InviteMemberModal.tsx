@@ -1,15 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
-import {
-  AlertTriangle,
-  FlaskConical,
-  Mail,
-  ShieldCheck,
-  UserPlus,
-  Users,
-  X,
-} from "lucide-react";
+import { AlertTriangle, FlaskConical, Mail, ShieldCheck, UserPlus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { VtButton, VtSelect } from "@/components/vt/surfaces";
@@ -77,8 +69,7 @@ export function InviteMemberModal({
       setDelegateMemberId(editingMember.delegate_member_id ?? "");
       setMfaEnabledDemo(editingMember.mfa_enabled_demo);
     } else {
-      const defaultRole =
-        roles.find((r) => r.base_role === "operator") ?? roles[0];
+      const defaultRole = roles.find((r) => r.base_role === "operator") ?? roles[0];
       setName("");
       setEmail("");
       setRoleId(defaultRole?.id ?? "");
@@ -96,8 +87,7 @@ export function InviteMemberModal({
   useEffect(() => {
     if (!open || editingMember) return;
     if (!roleId && roles.length > 0) {
-      const defaultRole =
-        roles.find((r) => r.base_role === "operator") ?? roles[0];
+      const defaultRole = roles.find((r) => r.base_role === "operator") ?? roles[0];
       if (defaultRole) setRoleId(defaultRole.id);
     }
     if (selectedDeptIds.length === 0 && departments.length > 0 && departments[0]) {
@@ -237,7 +227,10 @@ export function InviteMemberModal({
           data-testid="invite-member-modal"
           className="vt-surface-opaque vt-modal-panel fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100vh-32px)] w-[min(640px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-modal border border-vt-border bg-vt-surface p-0 text-vt-graphite shadow-vt-overlay outline-none"
         >
-          <form onSubmit={handleSubmit} className="flex max-h-[calc(100vh-32px)] flex-col overflow-hidden">
+          <form
+            onSubmit={handleSubmit}
+            className="flex max-h-[calc(100vh-32px)] flex-col overflow-hidden"
+          >
             {/* Cabeçalho 100% opaco */}
             <div className="flex items-start justify-between gap-4 border-b border-vt-border-subtle bg-vt-surface px-6 py-5">
               <div>
@@ -254,7 +247,9 @@ export function InviteMemberModal({
                   )}
                 </div>
                 <Dialog.Title className="mt-1 font-brand text-[21px] font-bold leading-snug tracking-h2 text-vt-graphite">
-                  {isEditing ? `Editar permissões — ${editingMember?.name}` : "Convidar colaborador"}
+                  {isEditing
+                    ? `Editar permissões — ${editingMember?.name}`
+                    : "Convidar colaborador"}
                 </Dialog.Title>
                 <Dialog.Description
                   id="invite-member-desc"
@@ -290,7 +285,10 @@ export function InviteMemberModal({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="member-name" className="block text-xs font-semibold text-vt-graphite">
+                  <label
+                    htmlFor="member-name"
+                    className="block text-xs font-semibold text-vt-graphite"
+                  >
                     Nome completo
                   </label>
                   <input
@@ -303,7 +301,10 @@ export function InviteMemberModal({
                   />
                 </div>
                 <div>
-                  <label htmlFor="member-email" className="block text-xs font-semibold text-vt-graphite">
+                  <label
+                    htmlFor="member-email"
+                    className="block text-xs font-semibold text-vt-graphite"
+                  >
                     E-mail corporativo
                   </label>
                   <input
@@ -324,7 +325,10 @@ export function InviteMemberModal({
               {/* Função RBAC + Alçada financeira em centavos inteiros */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="member-role" className="block text-xs font-semibold text-vt-graphite">
+                  <label
+                    htmlFor="member-role"
+                    className="block text-xs font-semibold text-vt-graphite"
+                  >
                     Cargo / Função RBAC
                   </label>
                   <VtSelect
@@ -502,11 +506,7 @@ export function InviteMemberModal({
 
             {/* Rodapé 100% opaco com único CTA primário #B84A1A */}
             <div className="flex items-center justify-end gap-2 border-t border-vt-border-subtle bg-vt-surface px-6 py-4">
-              <VtButton
-                variant="ghost"
-                disabled={isPending}
-                onClick={() => onOpenChange(false)}
-              >
+              <VtButton variant="ghost" disabled={isPending} onClick={() => onOpenChange(false)}>
                 Cancelar
               </VtButton>
               <VtButton

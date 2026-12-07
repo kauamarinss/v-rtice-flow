@@ -98,7 +98,7 @@ interface LegacyV211Store {
   activity: [number, number, number][];
 }
 
-export const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 export function getActiveOrgId(store: MockStore): string {
   return store.session.user.active_organization_id || DEFAULT_ORG_ID;
@@ -111,7 +111,9 @@ export function scopeStoreForOrg(store: MockStore, orgId = getActiveOrgId(store)
     runs: store.runs.filter((r) => (r.organization_id ?? DEFAULT_ORG_ID) === orgId),
     approvals: store.approvals.filter((a) => (a.organization_id ?? DEFAULT_ORG_ID) === orgId),
     quarantine: store.quarantine.filter((q) => (q.organization_id ?? DEFAULT_ORG_ID) === orgId),
-    external_ops: store.external_ops.filter((op) => (op.organization_id ?? DEFAULT_ORG_ID) === orgId),
+    external_ops: store.external_ops.filter(
+      (op) => (op.organization_id ?? DEFAULT_ORG_ID) === orgId,
+    ),
     reference_at: store.reference_at,
     activity: store.activity_by_org[orgId] ?? [],
   };
@@ -155,7 +157,11 @@ function hasValidCoreEntities(parsed: {
   ) {
     return false;
   }
-  if (!parsed.quarantine.every((q) => Array.isArray(q.rows) && typeof q.total_rows_ingested === "number")) {
+  if (
+    !parsed.quarantine.every(
+      (q) => Array.isArray(q.rows) && typeof q.total_rows_ingested === "number",
+    )
+  ) {
     return false;
   }
   if (
@@ -177,7 +183,11 @@ export function isStoreSchemaCurrent(
 ): parsed is MockStore {
   if (!parsed || parsed.version !== "2.2.0") return false;
   if (!Array.isArray(parsed.organizations) || parsed.organizations.length === 0) return false;
-  if (!parsed.session || typeof parsed.session.authenticated !== "boolean" || !parsed.session.user) {
+  if (
+    !parsed.session ||
+    typeof parsed.session.authenticated !== "boolean" ||
+    !parsed.session.user
+  ) {
     return false;
   }
   if (!parsed.activity_by_org || typeof parsed.activity_by_org !== "object") return false;
@@ -198,7 +208,9 @@ function migrateLegacyV211ToMultiTenant(legacy: LegacyV211Store): MockStore {
   const nonAtlasRuns = fresh.runs.filter((r) => r.organization_id !== DEFAULT_ORG_ID);
   const nonAtlasApprovals = fresh.approvals.filter((a) => a.organization_id !== DEFAULT_ORG_ID);
   const nonAtlasQuarantine = fresh.quarantine.filter((q) => q.organization_id !== DEFAULT_ORG_ID);
-  const nonAtlasExternalOps = fresh.external_ops.filter((op) => op.organization_id !== DEFAULT_ORG_ID);
+  const nonAtlasExternalOps = fresh.external_ops.filter(
+    (op) => op.organization_id !== DEFAULT_ORG_ID,
+  );
 
   return {
     ...fresh,
@@ -207,10 +219,7 @@ function migrateLegacyV211ToMultiTenant(legacy: LegacyV211Store): MockStore {
       ...legacy.workflows.map((w) => ({ ...w, organization_id: DEFAULT_ORG_ID })),
       ...nonAtlasWorkflows,
     ],
-    runs: [
-      ...legacy.runs.map((r) => ({ ...r, organization_id: DEFAULT_ORG_ID })),
-      ...nonAtlasRuns,
-    ],
+    runs: [...legacy.runs.map((r) => ({ ...r, organization_id: DEFAULT_ORG_ID })), ...nonAtlasRuns],
     approvals: [
       ...legacy.approvals.map((a) => ({ ...a, organization_id: DEFAULT_ORG_ID })),
       ...nonAtlasApprovals,
@@ -306,7 +315,10 @@ function normalizeStoreLegacyValues(store: MockStore): { store: MockStore; chang
     }
   }
 
-  if (!store.connector_availability_overrides || typeof store.connector_availability_overrides !== "object") {
+  if (
+    !store.connector_availability_overrides ||
+    typeof store.connector_availability_overrides !== "object"
+  ) {
     store.connector_availability_overrides = {};
     changed = true;
   }
@@ -412,7 +424,9 @@ export class MockStoreRepository {
             const fresh = createSeedStore();
             hydrated = {
               ...parsed,
-              connections: Array.isArray(parsed.connections) ? parsed.connections : fresh.connections,
+              connections: Array.isArray(parsed.connections)
+                ? parsed.connections
+                : fresh.connections,
               connection_usage_logs: Array.isArray(parsed.connection_usage_logs)
                 ? parsed.connection_usage_logs
                 : fresh.connection_usage_logs,
@@ -431,7 +445,9 @@ export class MockStoreRepository {
                 ? parsed.environment_variables
                 : fresh.environment_variables,
               agents: Array.isArray(parsed.agents) ? parsed.agents : fresh.agents,
-              departments: Array.isArray(parsed.departments) ? parsed.departments : fresh.departments,
+              departments: Array.isArray(parsed.departments)
+                ? parsed.departments
+                : fresh.departments,
               teams: Array.isArray(parsed.teams) ? parsed.teams : fresh.teams,
               roles: Array.isArray(parsed.roles) ? parsed.roles : fresh.roles,
               members: Array.isArray(parsed.members) ? parsed.members : fresh.members,

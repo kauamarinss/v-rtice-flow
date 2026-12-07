@@ -73,8 +73,7 @@ const RECONCILE_OPTIONS: readonly ActionOption[] = [
   {
     action: "abort",
     title: "Abortar operação externa",
-    description:
-      "Cancela definitivamente a escrita incerta sem nenhum reenvio ao sistema destino.",
+    description: "Cancela definitivamente a escrita incerta sem nenhum reenvio ao sistema destino.",
     ctaLabel: "Abortar operação",
     icon: Ban,
     requiresNote: true,
@@ -94,7 +93,11 @@ export function ReconciliationModal({
   const remoteRefInputRef = useRef<HTMLInputElement | null>(null);
   const noteInputRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const { data: op, isLoading, error } = useQuery({
+  const {
+    data: op,
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: ["external-op", externalOpOrRunId],
     queryFn: () => getApiClient().getExternalOp(externalOpOrRunId ?? ""),
     enabled: open && Boolean(externalOpOrRunId),
@@ -121,9 +124,7 @@ export function ReconciliationModal({
     onSuccess: (updated, variables) => {
       void qc.invalidateQueries();
       if (variables.action === "verify_remote") {
-        toast.success(
-          `Estado remoto consultado${isMockMode ? " (simulação local)" : ""}`,
-        );
+        toast.success(`Estado remoto consultado${isMockMode ? " (simulação local)" : ""}`);
         setNote("");
         setFormError(null);
         return;
@@ -153,7 +154,7 @@ export function ReconciliationModal({
 
     if (selectedAction === "authorize_single_retry" && !op.last_verification) {
       setFormError(
-        "Política Zero Retry Cego: execute primeiro \"Verificar no sistema remoto\" antes de autorizar 1 única tentativa.",
+        'Política Zero Retry Cego: execute primeiro "Verificar no sistema remoto" antes de autorizar 1 única tentativa.',
       );
       return;
     }
@@ -169,9 +170,7 @@ export function ReconciliationModal({
       return;
     }
     if (activeSpec.requiresNote && !trimmedNote) {
-      setFormError(
-        `Nota auditada obrigatória para a ação "${activeSpec.title}".`,
-      );
+      setFormError(`Nota auditada obrigatória para a ação "${activeSpec.title}".`);
       noteInputRef.current?.focus();
       return;
     }
@@ -245,9 +244,7 @@ export function ReconciliationModal({
                   >
                     <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
                     <div className="space-y-1">
-                      <p className="font-semibold">
-                        Reconciliação bloqueada por permissão RBAC
-                      </p>
+                      <p className="font-semibold">Reconciliação bloqueada por permissão RBAC</p>
                       <p className="leading-relaxed text-vt-graphite">
                         O papel ativo (<strong>{perms.roleName}</strong>) não possui a permissão{" "}
                         <code className="font-mono text-[11px]">reconciliation.execute</code> para
@@ -316,7 +313,11 @@ export function ReconciliationModal({
                   <p className="mb-2 text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
                     Escolha exatamente 1 ação governada (ReconcileAction)
                   </p>
-                  <div role="radiogroup" aria-label="Ações de reconciliação" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div
+                    role="radiogroup"
+                    aria-label="Ações de reconciliação"
+                    className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                  >
                     {RECONCILE_OPTIONS.map((opt) => {
                       const active = selectedAction === opt.action;
                       const isDisabledOption =
@@ -353,11 +354,16 @@ export function ReconciliationModal({
                             <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-vt-graphite">
                               <Icon
                                 aria-hidden
-                                className={cn("size-4", active ? "text-vt-orange-deep" : "text-vt-muted-text")}
+                                className={cn(
+                                  "size-4",
+                                  active ? "text-vt-orange-deep" : "text-vt-muted-text",
+                                )}
                               />
                               {opt.title}
                             </span>
-                            <span className="font-mono text-[10px] text-vt-muted-text">{opt.action}</span>
+                            <span className="font-mono text-[10px] text-vt-muted-text">
+                              {opt.action}
+                            </span>
                           </div>
                           <p className="mt-1 text-xs text-vt-muted-text">{opt.description}</p>
                           {isDisabledOption && (
@@ -378,7 +384,8 @@ export function ReconciliationModal({
                       htmlFor="reconcile-remote-ref"
                       className="block text-xs font-semibold text-vt-graphite"
                     >
-                      Referência remota efetivada (<span className="font-mono">remote_ref</span> · obrigatória)
+                      Referência remota efetivada (<span className="font-mono">remote_ref</span> ·
+                      obrigatória)
                     </label>
                     <input
                       id="reconcile-remote-ref"
@@ -429,7 +436,10 @@ export function ReconciliationModal({
                 </div>
 
                 {formError && (
-                  <p role="alert" className="flex items-center gap-1.5 text-xs font-semibold text-vt-danger">
+                  <p
+                    role="alert"
+                    className="flex items-center gap-1.5 text-xs font-semibold text-vt-danger"
+                  >
                     <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
                     {formError}
                   </p>
@@ -438,7 +448,11 @@ export function ReconciliationModal({
 
               {/* Rodapé 100% opaco com único CTA de confirmação */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-vt-border-subtle bg-vt-surface px-6 py-4">
-                <VtButton variant="ghost" onClick={() => onOpenChange(false)} disabled={reconcileMutation.isPending}>
+                <VtButton
+                  variant="ghost"
+                  onClick={() => onOpenChange(false)}
+                  disabled={reconcileMutation.isPending}
+                >
                   Cancelar
                 </VtButton>
                 <VtButton

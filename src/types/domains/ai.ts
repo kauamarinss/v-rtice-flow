@@ -5,18 +5,9 @@
  */
 
 export type AiProviderKind =
-  | "openai"
-  | "anthropic"
-  | "google_gemini"
-  | "deepseek"
-  | "openrouter"
-  | "local_self_hosted";
+  "openai" | "anthropic" | "google_gemini" | "deepseek" | "openrouter" | "local_self_hosted";
 
-export type AiProviderStatus =
-  | "active"
-  | "degraded"
-  | "disabled"
-  | "planned_local";
+export type AiProviderStatus = "active" | "degraded" | "disabled" | "planned_local";
 
 export type AiApiKeyScope = "organization" | "agent_override" | "workflow_override";
 
@@ -131,15 +122,9 @@ export type AgentRoleKind = "specialist" | "coordinator";
 export type AgentStatus = "draft" | "shadow" | "active" | "archived";
 
 export type AgentTone =
-  | "formal_audit"
-  | "analytical_direct"
-  | "consultative"
-  | "operational_concise";
+  "formal_audit" | "analytical_direct" | "consultative" | "operational_concise";
 
-export type AgentToolPermissionMode =
-  | "read_only"
-  | "propose_with_approval"
-  | "execute_governed";
+export type AgentToolPermissionMode = "read_only" | "propose_with_approval" | "execute_governed";
 
 export type AgentShareScope = "organization" | "department_only" | "private_owner";
 
@@ -261,12 +246,7 @@ export interface UpdateAgentRequest {
 
 export type TemplateKind = "workflow" | "agent";
 
-export type TemplateSegment =
-  | "varejo"
-  | "contabil"
-  | "comercial"
-  | "financeiro"
-  | "operacoes";
+export type TemplateSegment = "varejo" | "contabil" | "comercial" | "financeiro" | "operacoes";
 
 export interface TemplateItem {
   id: string;

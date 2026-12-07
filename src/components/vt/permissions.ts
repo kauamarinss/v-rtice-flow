@@ -117,7 +117,7 @@ export function usePermissions(): PermissionsContextValue {
     const roleName =
       platformRole === "super_admin"
         ? PLATFORM_ROLE_LABELS.super_admin
-        : matchedRole?.name ?? PLATFORM_ROLE_LABELS[platformRole];
+        : (matchedRole?.name ?? PLATFORM_ROLE_LABELS[platformRole]);
 
     const isSodEnforced = securityQuery.data?.sod_enforced_demo ?? false;
     const nowMs = Date.now();

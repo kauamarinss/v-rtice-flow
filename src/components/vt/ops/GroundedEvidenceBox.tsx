@@ -1,4 +1,13 @@
-import { Bot, FileCheck2, FileCode2, PackageCheck, ShieldCheck, TrendingUp, Warehouse, X } from "lucide-react";
+import {
+  Bot,
+  FileCheck2,
+  FileCode2,
+  PackageCheck,
+  ShieldCheck,
+  TrendingUp,
+  Warehouse,
+  X,
+} from "lucide-react";
 import { VtButton } from "@/components/vt/surfaces";
 import { formatCentsBRL, formatDateTime, formatDecimalPtBr } from "@/lib/format";
 import { isMockMode } from "@/services/apiClient";
@@ -24,7 +33,8 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-pill bg-vt-ai-bg px-2.5 py-0.5 text-xs font-semibold text-vt-ai">
               <Bot aria-hidden className="size-3.5" />
-              Evidência ancorada · {evidence.kind === "three_way_match" ? "3-Way Match" : "Giro & Cobertura"}
+              Evidência ancorada ·{" "}
+              {evidence.kind === "three_way_match" ? "3-Way Match" : "Giro & Cobertura"}
             </span>
             <span className="font-mono text-xs font-semibold text-vt-graphite">{item.sku}</span>
             {isMockMode && (
@@ -36,7 +46,12 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
           <p className="mt-2 text-sm text-vt-graphite">{evidence.divergence_summary}</p>
         </div>
         {onClose && (
-          <VtButton size="sm" variant="ghost" onClick={onClose} aria-label={`Fechar evidência de ${item.sku}`}>
+          <VtButton
+            size="sm"
+            variant="ghost"
+            onClick={onClose}
+            aria-label={`Fechar evidência de ${item.sku}`}
+          >
             <X className="size-4" />
             Fechar
           </VtButton>
@@ -53,7 +68,9 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
             <dl className="space-y-1.5 text-xs">
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Nota / Série</dt>
-                <dd className="font-semibold text-vt-graphite">{evidence.nfe_xml.invoice_number}</dd>
+                <dd className="font-semibold text-vt-graphite">
+                  {evidence.nfe_xml.invoice_number}
+                </dd>
               </div>
               <div>
                 <dt className="text-vt-muted-text">Chave de acesso SEFAZ (44 dígitos)</dt>
@@ -79,7 +96,9 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Emissão</dt>
-                <dd className="vt-num text-vt-muted-text">{formatDateTime(evidence.nfe_xml.issued_at)}</dd>
+                <dd className="vt-num text-vt-muted-text">
+                  {formatDateTime(evidence.nfe_xml.issued_at)}
+                </dd>
               </div>
             </dl>
           </div>
@@ -92,7 +111,9 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
             <dl className="space-y-1.5 text-xs">
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Nº Pedido ERP</dt>
-                <dd className="font-mono font-semibold text-vt-graphite">{evidence.purchase_order.po_number}</dd>
+                <dd className="font-mono font-semibold text-vt-graphite">
+                  {evidence.purchase_order.po_number}
+                </dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Comprador</dt>
@@ -127,7 +148,9 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
             <dl className="space-y-1.5 text-xs">
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">ID Conferência WMS</dt>
-                <dd className="font-mono font-semibold text-vt-graphite">{evidence.dock_receipt.receipt_id}</dd>
+                <dd className="font-mono font-semibold text-vt-graphite">
+                  {evidence.dock_receipt.receipt_id}
+                </dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Doca / CD</dt>
@@ -151,7 +174,9 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Conferido em</dt>
-                <dd className="vt-num text-vt-muted-text">{formatDateTime(evidence.dock_receipt.received_at)}</dd>
+                <dd className="vt-num text-vt-muted-text">
+                  {formatDateTime(evidence.dock_receipt.received_at)}
+                </dd>
               </div>
             </dl>
           </div>
@@ -166,7 +191,9 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
             <dl className="space-y-1.5 text-xs">
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Depósito / Endereço</dt>
-                <dd className="text-right font-semibold text-vt-graphite">{evidence.wms_position.warehouse}</dd>
+                <dd className="text-right font-semibold text-vt-graphite">
+                  {evidence.wms_position.warehouse}
+                </dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Estoque livre</dt>
@@ -203,7 +230,9 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
             <dl className="space-y-1.5 text-xs">
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Classificação ABC</dt>
-                <dd className="font-semibold text-vt-graphite">Curva {evidence.turnover_history.abc_class}</dd>
+                <dd className="font-semibold text-vt-graphite">
+                  Curva {evidence.turnover_history.abc_class}
+                </dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Consumo médio/dia</dt>

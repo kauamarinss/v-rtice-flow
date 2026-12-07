@@ -55,10 +55,7 @@ const ROLE_HIERARCHY_RANK: Record<PlatformRole, number> = {
   operator: 0,
 };
 
-function canSuperviseMember(
-  viewerRole: PlatformRole,
-  targetRole: PlatformRole,
-): boolean {
+function canSuperviseMember(viewerRole: PlatformRole, targetRole: PlatformRole): boolean {
   if (viewerRole !== "super_admin" && viewerRole !== "org_admin") return false;
   return ROLE_HIERARCHY_RANK[viewerRole] > ROLE_HIERARCHY_RANK[targetRole];
 }
@@ -82,14 +79,8 @@ export function MembersTable({
   const [departmentFilter, setDepartmentFilter] = useState<string>("all");
   const [hierarchyFilter, setHierarchyFilter] = useState<HierarchyFilter>("all");
 
-  const deptById = useMemo(
-    () => new Map(departments.map((d) => [d.id, d])),
-    [departments],
-  );
-  const memberById = useMemo(
-    () => new Map(members.map((m) => [m.id, m])),
-    [members],
-  );
+  const deptById = useMemo(() => new Map(departments.map((d) => [d.id, d])), [departments]);
+  const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
 
   const toggleStatusMutation = useMutation({
     mutationFn: (memberId: string) => getApiClient().toggleMemberStatus(memberId),
@@ -121,10 +112,8 @@ export function MembersTable({
 
   const statusCounts = useMemo(() => {
     const base = members.filter((m) => {
-      const matchesDept =
-        departmentFilter === "all" || m.department_ids.includes(departmentFilter);
-      const matchesRole =
-        hierarchyFilter === "all" || m.platform_role === hierarchyFilter;
+      const matchesDept = departmentFilter === "all" || m.department_ids.includes(departmentFilter);
+      const matchesRole = hierarchyFilter === "all" || m.platform_role === hierarchyFilter;
       const q = searchQuery.trim().toLowerCase();
       const matchesQuery =
         !q ||
@@ -442,8 +431,7 @@ export function MembersTable({
 }
 
 function MemberStatusPill({ status }: { status: OrganizationMemberStatus }) {
-  const Icon =
-    status === "active" ? CheckCircle2 : status === "invited" ? Clock : Ban;
+  const Icon = status === "active" ? CheckCircle2 : status === "invited" ? Clock : Ban;
   const tone =
     status === "active"
       ? "bg-vt-success-bg text-vt-success"

@@ -467,10 +467,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return getQuarantineOp(this.repo.load(), id);
   }
 
-  async resolveQuarantine(
-    id: string,
-    req: ResolveQuarantineRequest,
-  ): Promise<QuarantineRecord> {
+  async resolveQuarantine(id: string, req: ResolveQuarantineRequest): Promise<QuarantineRecord> {
     await this.tick();
     const store = this.repo.load();
     const resolved = resolveQuarantineOp(store, id, req);
@@ -503,10 +500,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return created;
   }
 
-  async updateConnection(
-    id: string,
-    req: UpdateConnectionRequest,
-  ): Promise<ConnectorConnection> {
+  async updateConnection(id: string, req: UpdateConnectionRequest): Promise<ConnectorConnection> {
     await this.tick();
     const store = this.repo.load();
     const updated = updateConnectionOp(store, id, req);
@@ -514,9 +508,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return updated;
   }
 
-  async testConnection(
-    reqOrId: string | TestConnectionRequest,
-  ): Promise<ConnectionTestResult> {
+  async testConnection(reqOrId: string | TestConnectionRequest): Promise<ConnectionTestResult> {
     await this.tick();
     const store = this.repo.load();
     const result = testConnectionOp(store, reqOrId);
@@ -891,9 +883,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return getOrgSecuritySettingsOp(this.repo.load());
   }
 
-  async saveOrgSecuritySettings(
-    req: SaveOrgSecuritySettingsRequest,
-  ): Promise<OrgSecuritySettings> {
+  async saveOrgSecuritySettings(req: SaveOrgSecuritySettingsRequest): Promise<OrgSecuritySettings> {
     await this.tick();
     const store = this.repo.load();
     const saved = saveOrgSecuritySettingsOp(store, req);
@@ -1076,7 +1066,8 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
         runs: scoped.runs.length,
         pending_approvals: scoped.approvals.filter((a) => a.status === "pending").length,
         open_quarantines: scoped.quarantine.filter((q) => q.status === "open").length,
-        uncertain_external_ops: scoped.external_ops.filter((op) => op.status === "uncertain").length,
+        uncertain_external_ops: scoped.external_ops.filter((op) => op.status === "uncertain")
+          .length,
       },
       data: {
         workflows: clone(scoped.workflows),

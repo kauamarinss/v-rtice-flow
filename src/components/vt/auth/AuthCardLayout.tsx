@@ -41,10 +41,7 @@ export function AuthCardLayout({
       />
 
       <div className="relative z-10 w-full max-w-[464px]">
-        <OpaqueSurface
-          variant="modal"
-          className="border-vt-border-subtle bg-vt-surface p-6 sm:p-8"
-        >
+        <OpaqueSurface variant="modal" className="border-vt-border-subtle bg-vt-surface p-6 sm:p-8">
           {/* Logotipo institucional horizontal (NUNCA app-icon.svg) */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <img

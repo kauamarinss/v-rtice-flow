@@ -1,15 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMemo, useState } from "react";
-import {
-  Check,
-  Copy,
-  Download,
-  FileText,
-  FlaskConical,
-  History,
-  RotateCcw,
-  X,
-} from "lucide-react";
+import { Check, Copy, Download, FileText, FlaskConical, History, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
@@ -86,7 +77,16 @@ export function WorkflowVersionHistoryModal({
         connectors,
         agents,
       }),
-    [workflow, draftName, draftDescription, draftGraph, baseRevision, connections, connectors, agents],
+    [
+      workflow,
+      draftName,
+      draftDescription,
+      draftGraph,
+      baseRevision,
+      connections,
+      connectors,
+      agents,
+    ],
   );
 
   const handleCopyMarkdown = async () => {
@@ -138,7 +138,8 @@ export function WorkflowVersionHistoryModal({
                 id="version-history-desc"
                 className="mt-0.5 text-sm text-vt-muted-text"
               >
-                Restaure revisões anteriores com proteção otimista ou exporte o Procedimento Operacional Padrão (Flow-to-SOP).
+                Restaure revisões anteriores com proteção otimista ou exporte o Procedimento
+                Operacional Padrão (Flow-to-SOP).
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
@@ -177,7 +178,8 @@ export function WorkflowVersionHistoryModal({
               <div className="mb-4 rounded-inner-card border border-dashed border-vt-warning bg-vt-warning-bg px-3.5 py-2.5 text-xs text-vt-warning">
                 <span className="inline-flex items-center gap-1.5 font-semibold">
                   <FlaskConical aria-hidden className="size-3.5 shrink-0" />
-                  Modo Protótipo (Mocks Locais) — histórico persistido localmente em localStorage; POP gerado deterministicamente no cliente.
+                  Modo Protótipo (Mocks Locais) — histórico persistido localmente em localStorage;
+                  POP gerado deterministicamente no cliente.
                 </span>
               </div>
             )}
@@ -186,7 +188,8 @@ export function WorkflowVersionHistoryModal({
               <div data-testid="versions-history-tab" className="space-y-3">
                 {hasUnsavedChanges && (
                   <p className="rounded-inner-card border border-vt-warning/35 bg-vt-warning-bg/70 px-3.5 py-2.5 text-xs text-vt-warning">
-                    Atenção: existem alterações não salvas no canvas. Restaurar uma revisão anterior substituirá o rascunho atual gerando a revisão r{baseRevision + 1}.
+                    Atenção: existem alterações não salvas no canvas. Restaurar uma revisão anterior
+                    substituirá o rascunho atual gerando a revisão r{baseRevision + 1}.
                   </p>
                 )}
 
@@ -198,8 +201,12 @@ export function WorkflowVersionHistoryModal({
                   <ol className="space-y-2.5">
                     {versions.map((ver, idx) => {
                       const prev = versions[idx + 1];
-                      const nodeDelta = prev ? ver.graph.nodes.length - prev.graph.nodes.length : null;
-                      const edgeDelta = prev ? ver.graph.edges.length - prev.graph.edges.length : null;
+                      const nodeDelta = prev
+                        ? ver.graph.nodes.length - prev.graph.nodes.length
+                        : null;
+                      const edgeDelta = prev
+                        ? ver.graph.edges.length - prev.graph.edges.length
+                        : null;
                       const isLatest = ver.revision === baseRevision;
 
                       return (
@@ -225,11 +232,16 @@ export function WorkflowVersionHistoryModal({
                             </div>
                             <p className="text-sm font-semibold text-vt-graphite">{ver.summary}</p>
                             <p className="vt-num text-xs text-vt-muted-text">
-                              {ver.graph.nodes.length} etapa(s) · {ver.graph.edges.length} conexão(ões)
+                              {ver.graph.nodes.length} etapa(s) · {ver.graph.edges.length}{" "}
+                              conexão(ões)
                               {nodeDelta !== null && (
                                 <span className="ml-2 font-mono text-[11px]">
-                                  (Δ etapas: {nodeDelta >= 0 ? `+${nodeDelta}` : nodeDelta} · Δ conexões:{" "}
-                                  {edgeDelta !== null && edgeDelta >= 0 ? `+${edgeDelta}` : edgeDelta})
+                                  (Δ etapas: {nodeDelta >= 0 ? `+${nodeDelta}` : nodeDelta} · Δ
+                                  conexões:{" "}
+                                  {edgeDelta !== null && edgeDelta >= 0
+                                    ? `+${edgeDelta}`
+                                    : edgeDelta}
+                                  )
                                 </span>
                               )}
                             </p>
@@ -259,7 +271,11 @@ export function WorkflowVersionHistoryModal({
                     {draftGraph.edges.length} conexões).
                   </p>
                   <div className="flex items-center gap-2">
-                    <VtButton size="sm" variant="secondary" onClick={() => void handleCopyMarkdown()}>
+                    <VtButton
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void handleCopyMarkdown()}
+                    >
                       {copied ? (
                         <>
                           <Check aria-hidden className="size-3.5 text-vt-success" />

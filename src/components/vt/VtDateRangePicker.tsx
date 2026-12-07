@@ -220,9 +220,7 @@ export function VtDateRangePicker({
   };
 
   const triggerLabel = formatDateRangeTriggerLabel(value);
-  const presetOptions = allowAllPeriod
-    ? [...PRESET_OPTIONS, ALL_PERIOD_OPTION]
-    : PRESET_OPTIONS;
+  const presetOptions = allowAllPeriod ? [...PRESET_OPTIONS, ALL_PERIOD_OPTION] : PRESET_OPTIONS;
 
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>

@@ -1,11 +1,7 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { isPublicAuthPath } from "@/components/vt/nav";
-import {
-  VerticeApiError,
-  type FieldValidationError,
-  type SessionState,
-} from "@/types/verticeApi";
+import { VerticeApiError, type FieldValidationError, type SessionState } from "@/types/verticeApi";
 
 const SESSION_KEY = ["session"] as const;
 
@@ -68,9 +64,7 @@ export function isForbiddenError(error: unknown): boolean {
 }
 
 export function isRevisionConflictError(error: unknown): boolean {
-  return (
-    isVerticeApiError(error) && (error.status === 409 || error.code === "REVISION_CONFLICT")
-  );
+  return isVerticeApiError(error) && (error.status === 409 || error.code === "REVISION_CONFLICT");
 }
 
 export function isValidationError(error: unknown): boolean {
@@ -106,10 +100,7 @@ function escapeCssIdentifier(value: string): string {
  * Localiza e foca o primeiro controle de formulário correspondente ao nome do campo inválido.
  * Aceita seletores por `name`, `id`, `data-field` e sufixo `-<campo>` (incluindo campos aninhados `a.b`).
  */
-export function focusFirstInvalidField(
-  fieldName: string,
-  container?: ParentNode | null,
-): boolean {
+export function focusFirstInvalidField(fieldName: string, container?: ParentNode | null): boolean {
   if (typeof document === "undefined") return false;
   const root: ParentNode = container ?? document;
   const trimmed = fieldName.trim();
@@ -201,7 +192,12 @@ function resolveCurrentLocationPath(getCurrentPath?: () => string): string {
 
 function buildLoginRedirectUrl(redirect: string | undefined): string {
   const params = new URLSearchParams();
-  if (redirect && redirect.startsWith("/") && !redirect.startsWith("//") && !isPublicAuthPath(redirect)) {
+  if (
+    redirect &&
+    redirect.startsWith("/") &&
+    !redirect.startsWith("//") &&
+    !isPublicAuthPath(redirect)
+  ) {
     params.set("redirect", redirect);
   }
   params.set("reason", "session_expired");

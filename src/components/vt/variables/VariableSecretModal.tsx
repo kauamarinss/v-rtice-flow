@@ -25,11 +25,7 @@ export interface VariableSecretModalProps {
   editing: EnvironmentVariable | null;
 }
 
-export function VariableSecretModal({
-  open,
-  onOpenChange,
-  editing,
-}: VariableSecretModalProps) {
+export function VariableSecretModal({ open, onOpenChange, editing }: VariableSecretModalProps) {
   const qc = useQueryClient();
 
   const [keyName, setKeyName] = useState("");
@@ -193,10 +189,16 @@ export function VariableSecretModal({
                 className="h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 font-mono text-sm text-vt-graphite placeholder:text-vt-muted-text"
               />
               <p className="text-xs text-vt-muted-text">
-                Ex.: <code className="font-mono font-semibold text-vt-graphite">CHAVE_ERP_PRODUCAO</code> — formatado automaticamente em maiúsculas.
+                Ex.:{" "}
+                <code className="font-mono font-semibold text-vt-graphite">CHAVE_ERP_PRODUCAO</code>{" "}
+                — formatado automaticamente em maiúsculas.
               </p>
               {keyError && (
-                <p role="alert" data-testid="variable-key-error" className="text-xs font-medium text-vt-danger">
+                <p
+                  role="alert"
+                  data-testid="variable-key-error"
+                  className="text-xs font-medium text-vt-danger"
+                >
                   {keyError}
                 </p>
               )}

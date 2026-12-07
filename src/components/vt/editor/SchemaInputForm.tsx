@@ -159,10 +159,7 @@ export function SchemaInputForm({
           return (
             <div key={fieldKey} className="space-y-1">
               <div className="flex items-center justify-between gap-1.5">
-                <label
-                  htmlFor={inputId}
-                  className="text-[11px] font-semibold text-vt-graphite"
-                >
+                <label htmlFor={inputId} className="text-[11px] font-semibold text-vt-graphite">
                   {prop.title ?? fieldKey}
                   {isRequired && <span className="ml-0.5 text-vt-danger">*</span>}
                   <span className="ml-1 font-mono text-[10px] font-normal text-vt-muted-text">
@@ -195,9 +192,7 @@ export function SchemaInputForm({
                     data-testid={`schema-input-${fieldKey}`}
                     type="checkbox"
                     checked={value === "true"}
-                    onChange={(ev) =>
-                      setFieldValue(fieldKey, ev.target.checked ? "true" : "false")
-                    }
+                    onChange={(ev) => setFieldValue(fieldKey, ev.target.checked ? "true" : "false")}
                     className="size-4 rounded border-vt-border-control accent-vt-orange-deep"
                   />
                   <span>{prop.description ?? prop.title ?? fieldKey}</span>
@@ -312,7 +307,9 @@ export function SchemaInputForm({
                               onClick={() => appendTokenToField(fieldKey, prop, token)}
                               className="inline-flex items-center gap-1 rounded-pill border border-vt-border bg-vt-surface px-2 py-0.5 font-mono text-[10px] text-vt-graphite hover:border-vt-orange-deep hover:bg-vt-orange-mist/60 hover:text-vt-orange-deep"
                             >
-                              {v.is_secret && <Lock aria-hidden className="size-2.5 text-vt-warning" />}
+                              {v.is_secret && (
+                                <Lock aria-hidden className="size-2.5 text-vt-warning" />
+                              )}
                               env.{v.key}
                             </button>
                           );

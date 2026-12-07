@@ -153,9 +153,7 @@ describe("Etapa 13 — Equipe (/team), Departamentos Dinâmicos, RBAC, Alçadas 
     });
     fireEvent.click(within(deptForm).getByTestId("save-department-btn"));
 
-    expect(
-      await screen.findByTestId("department-card-prevencao_de_perdas"),
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId("department-card-prevencao_de_perdas")).toBeInTheDocument();
 
     // Navigate to /flows -> new department appears in the Department filter popover
     await act(async () => {
@@ -172,7 +170,9 @@ describe("Etapa 13 — Equipe (/team), Departamentos Dinâmicos, RBAC, Alçadas 
     fireEvent.keyDown(document.body, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "+ Nova automação" }));
     const deptSelect = await screen.findByLabelText("Departamento responsável");
-    expect(within(deptSelect).getByRole("option", { name: "Prevenção de Perdas" })).toBeInTheDocument();
+    expect(
+      within(deptSelect).getByRole("option", { name: "Prevenção de Perdas" }),
+    ).toBeInTheDocument();
   }, 15_000);
 
   it("creates a custom RBAC role and toggles Segregation of Duties (SoD) in /team", async () => {

@@ -158,7 +158,10 @@ function normalizeBaseUrl(raw?: string): string {
 }
 
 function defaultGenerateIdempotencyKey(): string {
-  if (typeof globalThis.crypto !== "undefined" && typeof globalThis.crypto.randomUUID === "function") {
+  if (
+    typeof globalThis.crypto !== "undefined" &&
+    typeof globalThis.crypto.randomUUID === "function"
+  ) {
     return globalThis.crypto.randomUUID();
   }
   return `idem_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
@@ -225,7 +228,9 @@ function parseFieldValidationErrors(raw: unknown): FieldValidationError[] {
     if (Array.isArray(item["loc"]) && typeof item["msg"] === "string") {
       const locParts = item["loc"]
         .map((part) => String(part))
-        .filter((part, idx) => !(idx === 0 && (part === "body" || part === "query" || part === "path")));
+        .filter(
+          (part, idx) => !(idx === 0 && (part === "body" || part === "query" || part === "path")),
+        );
       const field = locParts.length > 0 ? locParts.join(".") : "form";
       const entry: FieldValidationError = {
         field,

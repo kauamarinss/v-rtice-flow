@@ -1,20 +1,9 @@
 import { useRef } from "react";
-import {
-  AlertTriangle,
-  LayoutGrid,
-  List,
-  Plus,
-  ShieldAlert,
-  Sparkles,
-} from "lucide-react";
+import { AlertTriangle, LayoutGrid, List, Plus, ShieldAlert, Sparkles } from "lucide-react";
 import { GlassChrome, OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { cn } from "@/lib/utils";
-import type {
-  ConnectorConnection,
-  ValidationIssue,
-  WorkflowGraph,
-} from "@/types/verticeApi";
+import type { ConnectorConnection, ValidationIssue, WorkflowGraph } from "@/types/verticeApi";
 import { formatEdgeCondition, hasQuarantinePort } from "./graphUtils";
 import {
   NODE_CATEGORY_META,
@@ -97,14 +86,18 @@ export function AccessibleFlowList({
         </div>
       )}
 
-      <OpaqueSurface variant="table" className="vt-scrollbar-subtle flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <OpaqueSurface
+        variant="table"
+        className="vt-scrollbar-subtle flex min-h-0 flex-1 flex-col overflow-y-auto"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-vt-border-subtle px-5 py-4">
           <div>
             <h2 className="font-brand text-base font-bold text-vt-graphite">
               Lista acessível de etapas ({graph.nodes.length})
             </h2>
             <p className="text-xs text-vt-muted-text">
-              Navegue pelas linhas com as setas ↑ / ↓, Home / End e pressione Enter para inspecionar e editar cada etapa.
+              Navegue pelas linhas com as setas ↑ / ↓, Home / End e pressione Enter para inspecionar
+              e editar cada etapa.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -140,12 +133,24 @@ export function AccessibleFlowList({
             <table className="w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-vt-border-subtle bg-vt-surface-subtle text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text">
-                  <th scope="col" className="px-4 py-3">#</th>
-                  <th scope="col" className="px-4 py-3">Etapa</th>
-                  <th scope="col" className="px-4 py-3">Família / Tipo</th>
-                  <th scope="col" className="px-4 py-3">Entradas</th>
-                  <th scope="col" className="px-4 py-3">Saídas</th>
-                  <th scope="col" className="px-4 py-3">Status / Governança</th>
+                  <th scope="col" className="px-4 py-3">
+                    #
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    Etapa
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    Família / Tipo
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    Entradas
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    Saídas
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    Status / Governança
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-vt-border-subtle">
@@ -333,9 +338,7 @@ export function AccessibleFlowList({
             aria-pressed={assistantOpen}
             className={cn(
               "inline-flex min-h-[34px] items-center gap-1.5 rounded-control px-2.5 text-xs font-semibold",
-              assistantOpen
-                ? "bg-vt-ai-bg text-vt-ai"
-                : "text-vt-ai hover:bg-vt-ai-bg/75",
+              assistantOpen ? "bg-vt-ai-bg text-vt-ai" : "text-vt-ai hover:bg-vt-ai-bg/75",
             )}
           >
             <Sparkles aria-hidden className="size-3.5" />

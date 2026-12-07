@@ -1,14 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  Check,
-  Loader2,
-  SlidersHorizontal,
-  X,
-} from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Check, Loader2, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
 import { VtButton } from "@/components/vt/surfaces";
 import { ENABLED_MODULE_LABELS, ENABLED_MODULE_ORDER } from "@/lib/tenant";
@@ -154,8 +147,8 @@ export function CapacityRevisionModal({
                   id="capacity-revision-desc"
                   className="mt-0.5 text-sm text-vt-muted-text"
                 >
-                  Informe os novos volumes operacionais ou módulos desejados. A proposta comercial
-                  é elaborada externamente pelo seu executivo de contas.
+                  Informe os novos volumes operacionais ou módulos desejados. A proposta comercial é
+                  elaborada externamente pelo seu executivo de contas.
                 </Dialog.Description>
               </div>
             </div>
@@ -289,7 +282,9 @@ export function CapacityRevisionModal({
                             {ENABLED_MODULE_LABELS[mod]}
                           </span>
                           <span className="mt-0.5 block text-xs text-vt-muted-text">
-                            {alreadyEnabled ? "Já habilitado no contrato atual" : "Solicitar habilitação"}
+                            {alreadyEnabled
+                              ? "Já habilitado no contrato atual"
+                              : "Solicitar habilitação"}
                           </span>
                         </span>
                         {alreadyEnabled && (

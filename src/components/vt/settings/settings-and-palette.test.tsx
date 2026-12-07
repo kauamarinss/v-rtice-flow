@@ -185,9 +185,10 @@ describe("Etapa 7 — CommandPalette (⌘K / Ctrl+K) e Configurações (/setting
     const palette2 = await screen.findByTestId("command-palette-dialog");
     const input2 = within(palette2).getByRole("combobox");
     fireEvent.change(input2, { target: { value: "transparencia" } });
-    expect(
-      await screen.findByTestId("command-item-action-reduce-transparency"),
-    ).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByTestId("command-item-action-reduce-transparency")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     fireEvent.keyDown(input2, { key: "Enter" });
 
     await waitFor(() => {
@@ -200,14 +201,13 @@ describe("Etapa 7 — CommandPalette (⌘K / Ctrl+K) e Configurações (/setting
     const palette3 = await screen.findByTestId("command-palette-dialog");
     const input3 = within(palette3).getByRole("combobox");
     fireEvent.change(input3, { target: { value: "Nova automacao" } });
-    expect(
-      await screen.findByTestId("command-item-action-new-workflow"),
-    ).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByTestId("command-item-action-new-workflow")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     fireEvent.keyDown(input3, { key: "Enter" });
 
-    expect(
-      await screen.findByRole("heading", { name: "Nova automação" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nova automação" })).toBeInTheDocument();
   });
 
   it("organizes /settings by client sections, persists 'Reduzir transparência' across reload and keeps prototype badge only in AppShell", async () => {
@@ -319,7 +319,11 @@ describe("Etapa 7 — CommandPalette (⌘K / Ctrl+K) e Configurações (/setting
 
       // /dev unlocks with all 3 opaque sections and mutated live counters
       expect(await screen.findByTestId("dev-tools-page")).toBeInTheDocument();
-      for (const testId of ["dev-section-data", "dev-section-governance", "dev-section-readiness"]) {
+      for (const testId of [
+        "dev-section-data",
+        "dev-section-governance",
+        "dev-section-readiness",
+      ]) {
         const section = screen.getByTestId(testId);
         expect(section.className).toContain("vt-surface-opaque");
         expect(section.className).not.toContain("vt-glass");

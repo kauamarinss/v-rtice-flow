@@ -87,10 +87,9 @@ function buildConfigSummaryAndPreview(
   let maskedCredentialPreview: string;
   if (connector.auth_type === "oauth2") {
     const scopeCount = scopes.length;
-    maskedCredentialPreview =
-      primaryIdentifier
-        ? `OAuth 2.0 (simulado) · ${primaryIdentifier} · ${scopeCount} ${scopeCount === 1 ? "escopo" : "escopos"}`
-        : `OAuth 2.0 (simulado) · ${scopeCount} ${scopeCount === 1 ? "escopo" : "escopos"}`;
+    maskedCredentialPreview = primaryIdentifier
+      ? `OAuth 2.0 (simulado) · ${primaryIdentifier} · ${scopeCount} ${scopeCount === 1 ? "escopo" : "escopos"}`
+      : `OAuth 2.0 (simulado) · ${scopeCount} ${scopeCount === 1 ? "escopo" : "escopos"}`;
   } else if (connector.auth_type === "webhook_secret") {
     maskedCredentialPreview = `HMAC ${secretPreview ?? "••••••"}${primaryIdentifier ? ` · ${primaryIdentifier}` : ""}`;
   } else if (connector.auth_type === "basic") {
@@ -556,7 +555,11 @@ function findOrgConnectionOrThrow(store: MockStore, id: string): ConnectorConnec
     (conn) => conn.id === id && conn.organization_id === activeOrgId,
   );
   if (!found) {
-    throw new VerticeApiError("NOT_FOUND", 404, `Conexão ${id} não encontrada na organização ativa.`);
+    throw new VerticeApiError(
+      "NOT_FOUND",
+      404,
+      `Conexão ${id} não encontrada na organização ativa.`,
+    );
   }
   return found;
 }
@@ -629,10 +632,7 @@ function deriveConnectionBindings(
   };
 }
 
-export function listConnectionsOp(
-  store: MockStore,
-  connectorSlug?: string,
-): ConnectorConnection[] {
+export function listConnectionsOp(store: MockStore, connectorSlug?: string): ConnectorConnection[] {
   const activeOrgId = getActiveOrgId(store);
   const filtered = store.connections
     .filter(
@@ -704,9 +704,7 @@ function validateConnectorConfigFields(
     } else if (field.type === "secret_ref") {
       const normalizedKey = trimmed.replace(/^\{\{env\.|\}\}$/g, "");
       const foundVar = store.environment_variables.find(
-        (v) =>
-          v.organization_id === activeOrgId &&
-          (v.id === trimmed || v.key === normalizedKey),
+        (v) => v.organization_id === activeOrgId && (v.id === trimmed || v.key === normalizedKey),
       );
       if (!foundVar) {
         errors.push({
@@ -739,7 +737,8 @@ export function createConnectionOp(
   if (!label) {
     fieldErrors.push({
       field: "account_label",
-      message: "Informe um rótulo de conta para identificar esta conexão (ex.: Matriz SP ou Financeiro).",
+      message:
+        "Informe um rótulo de conta para identificar esta conexão (ex.: Matriz SP ou Financeiro).",
       code: "REQUIRED",
     });
   }
@@ -748,12 +747,7 @@ export function createConnectionOp(
   fieldErrors.push(...validateConnectorConfigFields(store, connector, values, false));
 
   if (fieldErrors.length > 0) {
-    throw new VerticeApiError(
-      "VALIDATION_FAILED",
-      422,
-      fieldErrors[0]!.message,
-      fieldErrors,
-    );
+    throw new VerticeApiError("VALIDATION_FAILED", 422, fieldErrors[0]!.message, fieldErrors);
   }
 
   const selectedScopes =
@@ -1107,7 +1101,10 @@ export function upsertCustomHttpOperationOp(
   op: UpsertCustomHttpOperationRequest,
 ): ConnectorCapability {
   const existing = findOrgConnectionOrThrow(store, connectionId);
-  if (existing.connector_slug !== "custom-rest-api" && existing.connector_slug !== "openapi-custom") {
+  if (
+    existing.connector_slug !== "custom-rest-api" &&
+    existing.connector_slug !== "openapi-custom"
+  ) {
     throw new VerticeApiError(
       "INVALID_STATE",
       422,
@@ -1140,7 +1137,8 @@ export function upsertCustomHttpOperationOp(
     if (!inferredOutput) {
       fieldErrors.push({
         field: "sample_output_json",
-        message: "O JSON de exemplo de saída deve ser um objeto JSON válido (ex.: {\"status\":\"autorizada\"}).",
+        message:
+          'O JSON de exemplo de saída deve ser um objeto JSON válido (ex.: {"status":"autorizada"}).',
         code: "INVALID_JSON",
       });
     }
@@ -1192,7 +1190,8 @@ export function upsertCustomHttpOperationOp(
     kind: "action",
     label,
     description:
-      op.description?.trim() || `${op.method} ${path} · Operação REST nomeada (${existing.account_label})`,
+      op.description?.trim() ||
+      `${op.method} ${path} · Operação REST nomeada (${existing.account_label})`,
     source: "http_operation",
     input_schema: inputSchema,
     output_schema: outputSchema,
@@ -1210,10 +1209,7 @@ export function upsertCustomHttpOperationOp(
   };
 
   const currentList = store.connection_capabilities[existing.id] ?? [];
-  const nextList = [
-    ...currentList.filter((item) => item.key !== capKey),
-    capability,
-  ];
+  const nextList = [...currentList.filter((item) => item.key !== capKey), capability];
   store.connection_capabilities[existing.id] = nextList;
 
   return clone(capability);
@@ -1436,9 +1432,7 @@ function findConnectionsReferencingVariable(
     if (conn.organization_id !== activeOrgId) return false;
     const def = CONNECTOR_CATALOG.find((c) => c.slug === conn.connector_slug);
     const secretRefKeys = new Set(
-      (def?.config_fields ?? [])
-        .filter((f) => f.type === "secret_ref")
-        .map((f) => f.key),
+      (def?.config_fields ?? []).filter((f) => f.type === "secret_ref").map((f) => f.key),
     );
     for (const [fieldKey, val] of Object.entries(conn.config_summary)) {
       if (!val) continue;
@@ -1458,9 +1452,7 @@ export function listVariablesOp(
   const activeOrgId = getActiveOrgId(store);
   const filtered = store.environment_variables
     .filter(
-      (v) =>
-        v.organization_id === activeOrgId &&
-        (!env || env === "all" || v.environment === env),
+      (v) => v.organization_id === activeOrgId && (!env || env === "all" || v.environment === env),
     )
     .map((v) => {
       const linkedConns = findConnectionsReferencingVariable(store, activeOrgId, v);
@@ -1493,9 +1485,7 @@ export function upsertVariableOp(
   const now = new Date().toISOString();
 
   const existing = req.id
-    ? store.environment_variables.find(
-        (v) => v.id === req.id && v.organization_id === activeOrgId,
-      )
+    ? store.environment_variables.find((v) => v.id === req.id && v.organization_id === activeOrgId)
     : undefined;
 
   if (req.id && !existing) {

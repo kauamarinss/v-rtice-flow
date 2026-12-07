@@ -162,9 +162,7 @@ function inferPropertyFromJsonValue(value: unknown, key: string): VerticeSchemaP
       type: "array",
       title: key,
       items:
-        first !== undefined
-          ? inferPropertyFromJsonValue(first, `${key}_item`)
-          : { type: "string" },
+        first !== undefined ? inferPropertyFromJsonValue(first, `${key}_item`) : { type: "string" },
     };
   }
   if (value !== null && typeof value === "object") {

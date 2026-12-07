@@ -304,28 +304,13 @@ export type RunStatus =
   | "expired";
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "expired" | "cancelled";
 export type ReconcileAction =
-  | "verify_remote"
-  | "mark_already_committed"
-  | "authorize_single_retry"
-  | "abort";
+  "verify_remote" | "mark_already_committed" | "authorize_single_retry" | "abort";
 export type ValidationSource = "mock_client_preview" | "server_compiler";
 
 export type NodeKind =
-  | "source"
-  | "deterministic"
-  | "ai_agent"
-  | "decision"
-  | "approval"
-  | "action"
-  | "terminal";
+  "source" | "deterministic" | "ai_agent" | "decision" | "approval" | "action" | "terminal";
 
-export type NodeCategory =
-  | "trigger"
-  | "logic"
-  | "data"
-  | "action"
-  | "ai"
-  | "governance";
+export type NodeCategory = "trigger" | "logic" | "data" | "action" | "ai" | "governance";
 
 export interface NodeInputMapping {
   target_field: string;
@@ -477,12 +462,7 @@ export interface ValidationReport {
 
 /** Valor JSON serializável estritamente tipado (zero any). */
 export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonValue[]
-  | { [key: string]: JsonValue };
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
 export type StepAuditKind = "approval" | "quarantine" | "reconciliation" | "system";
 
@@ -782,18 +762,12 @@ export interface RunFilter extends PageRequest {
 }
 
 export type OverviewPeriod = "today" | "7d" | "30d";
-export type DefaultDepartmentSlug =
-  | "financeiro_fiscal"
-  | "compras"
-  | "operacoes"
-  | "comercial";
+export type DefaultDepartmentSlug = "financeiro_fiscal" | "compras" | "operacoes" | "comercial";
 export type Department = DefaultDepartmentSlug | (string & {});
 export type QueueKind = "approval" | "quarantine" | "reconciliation";
 
 export type WorkflowCreationOrigin =
-  | "blank_assistant"
-  | "template_three_way_match"
-  | "template_anti_rupture_curve_a";
+  "blank_assistant" | "template_three_way_match" | "template_anti_rupture_curve_a";
 
 export interface CreateWorkflowRequest {
   origin: WorkflowCreationOrigin;
@@ -949,7 +923,10 @@ export interface IVerticeApiClient {
   createWorkflow(req: CreateWorkflowRequest): Promise<WorkflowDetail>;
   duplicateWorkflow(id: string): Promise<WorkflowDetail>;
   patchWorkflowDraft(id: string, req: PatchDraftRequest): Promise<WorkflowDetail>;
-  transitionWorkflowStatus(id: string, req: TransitionWorkflowStatusRequest): Promise<WorkflowDetail>;
+  transitionWorkflowStatus(
+    id: string,
+    req: TransitionWorkflowStatusRequest,
+  ): Promise<WorkflowDetail>;
   validateWorkflow(id: string, draftGraph?: WorkflowGraph): Promise<ValidationReport>;
   restoreWorkflowVersion(
     id: string,
@@ -1023,10 +1000,7 @@ export interface IVerticeApiClient {
   upsertAiProvider(req: UpsertAiProviderRequest): Promise<AiProviderConfig>;
   addAiProviderKey(providerId: string, req: AddAiProviderKeyRequest): Promise<AiProviderConfig>;
   revokeAiProviderKey(providerId: string, keyId: string): Promise<AiProviderConfig>;
-  validateAiKeyFormat(
-    providerId: string,
-    keyId: string,
-  ): Promise<AiKeyFormatValidationResult>;
+  validateAiKeyFormat(providerId: string, keyId: string): Promise<AiKeyFormatValidationResult>;
   setDefaultAiModel(providerId: string, modelId: string): Promise<AiProviderConfig>;
   getAiFallbackPolicy(): Promise<AiFallbackPolicy>;
   saveAiFallbackPolicy(policy: SaveAiFallbackPolicyRequest): Promise<AiFallbackPolicy>;

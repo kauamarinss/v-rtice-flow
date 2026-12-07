@@ -203,13 +203,15 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
 
   const policyRows: McpToolPolicyRowItem[] = useMemo(() => {
     if (!discovery) return [];
-    return discovery.tools.map((tool) => ({
-      key: tool.key,
-      label: tool.label,
-      description: tool.description,
-      schema_hash: tool.schema_hash,
-      policy: policiesByKey[tool.key]!,
-    })).filter((row) => Boolean(row.policy));
+    return discovery.tools
+      .map((tool) => ({
+        key: tool.key,
+        label: tool.label,
+        description: tool.description,
+        schema_hash: tool.schema_hash,
+        policy: policiesByKey[tool.key]!,
+      }))
+      .filter((row) => Boolean(row.policy));
   }, [discovery, policiesByKey]);
 
   const activePolicies = useMemo(
@@ -299,7 +301,8 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
                     id="connect-mcp-description"
                     className="text-xs text-vt-muted-text"
                   >
-                    {STEP_META[step - 1]!.title} — descoberta de ferramentas e política fail-closed por schema_hash.
+                    {STEP_META[step - 1]!.title} — descoberta de ferramentas e política fail-closed
+                    por schema_hash.
                   </Dialog.Description>
                 </div>
               </div>
@@ -369,7 +372,10 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
               <div data-testid="mcp-step-1" className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="mcp-account-label" className="block text-xs font-semibold text-vt-graphite">
+                    <label
+                      htmlFor="mcp-account-label"
+                      className="block text-xs font-semibold text-vt-graphite"
+                    >
                       Rótulo do servidor MCP <span className="text-vt-danger">*</span>
                     </label>
                     <input
@@ -400,7 +406,10 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
                 <div className="space-y-3 rounded-inner-card border border-vt-border-subtle bg-vt-surface p-4">
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label htmlFor="mcp-transport" className="block text-xs font-semibold text-vt-graphite">
+                      <label
+                        htmlFor="mcp-transport"
+                        className="block text-xs font-semibold text-vt-graphite"
+                      >
                         Transporte do protocolo
                       </label>
                       <select
@@ -409,14 +418,19 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
                         onChange={(e) => setTransport(e.target.value as McpTransportKind)}
                         className="mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
                       >
-                        <option value="streamable_http">{MCP_TRANSPORT_LABELS.streamable_http}</option>
+                        <option value="streamable_http">
+                          {MCP_TRANSPORT_LABELS.streamable_http}
+                        </option>
                         <option value="on_prem_gateway_planned">
                           {MCP_TRANSPORT_LABELS.on_prem_gateway_planned}
                         </option>
                       </select>
                     </div>
                     <div>
-                      <label htmlFor="mcp-data-class" className="block text-xs font-semibold text-vt-graphite">
+                      <label
+                        htmlFor="mcp-data-class"
+                        className="block text-xs font-semibold text-vt-graphite"
+                      >
                         Classificação de dados permitidos
                       </label>
                       <select
@@ -429,19 +443,22 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
                         }}
                         className="mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
                       >
-                        {(Object.keys(MCP_DATA_CLASSIFICATION_LABELS) as McpDataClassification[]).map(
-                          (k) => (
-                            <option key={k} value={k}>
-                              {MCP_DATA_CLASSIFICATION_LABELS[k]}
-                            </option>
-                          ),
-                        )}
+                        {(
+                          Object.keys(MCP_DATA_CLASSIFICATION_LABELS) as McpDataClassification[]
+                        ).map((k) => (
+                          <option key={k} value={k}>
+                            {MCP_DATA_CLASSIFICATION_LABELS[k]}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   </div>
 
                   <div>
-                    <label htmlFor="mcp-endpoint-url" className="block text-xs font-semibold text-vt-graphite">
+                    <label
+                      htmlFor="mcp-endpoint-url"
+                      className="block text-xs font-semibold text-vt-graphite"
+                    >
                       URL Streamable HTTP <span className="text-vt-danger">*</span>
                     </label>
                     <input
@@ -478,7 +495,8 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
                       className="size-4 rounded border-vt-border-control accent-vt-orange-deep"
                     />
                     <span>
-                      <strong>Permite dados fiscais / PII?</strong> Autoriza envio de CNPJ, chaves NF-e e dados pessoais para este servidor MCP sob auditoria.
+                      <strong>Permite dados fiscais / PII?</strong> Autoriza envio de CNPJ, chaves
+                      NF-e e dados pessoais para este servidor MCP sob auditoria.
                     </span>
                   </label>
                 </div>
@@ -516,14 +534,19 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
 
                   {authMethod === "oauth_2_1" && (
                     <p className="rounded-[10px] border border-dashed border-vt-info/45 bg-vt-info-bg/50 px-3 py-2 text-xs text-vt-info">
-                      O fluxo OAuth 2.1 com PKCE será conduzido no servidor FastAPI; no Modo Protótipo, a descoberta simula o consentimento e consulta <code className="font-mono">tools/list</code>.
+                      O fluxo OAuth 2.1 com PKCE será conduzido no servidor FastAPI; no Modo
+                      Protótipo, a descoberta simula o consentimento e consulta{" "}
+                      <code className="font-mono">tools/list</code>.
                     </p>
                   )}
 
                   {authMethod === "static_header" && (
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
-                        <label htmlFor="mcp-header-name" className="block text-xs font-semibold text-vt-graphite">
+                        <label
+                          htmlFor="mcp-header-name"
+                          className="block text-xs font-semibold text-vt-graphite"
+                        >
                           Nome do cabeçalho
                         </label>
                         <input
@@ -536,7 +559,10 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
                         />
                       </div>
                       <div>
-                        <label htmlFor="mcp-header-token" className="block text-xs font-semibold text-vt-graphite">
+                        <label
+                          htmlFor="mcp-header-token"
+                          className="block text-xs font-semibold text-vt-graphite"
+                        >
                           Token / API Key <span className="text-vt-danger">*</span>
                         </label>
                         <input
@@ -554,7 +580,10 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
 
                   {authMethod === "secret_ref" && (
                     <div>
-                      <label htmlFor="mcp-secret-ref" className="block text-xs font-semibold text-vt-graphite">
+                      <label
+                        htmlFor="mcp-secret-ref"
+                        className="block text-xs font-semibold text-vt-graphite"
+                      >
                         Segredo do cofre (/variables) <span className="text-vt-danger">*</span>
                       </label>
                       <select
@@ -636,9 +665,10 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
                 <div className="flex items-start gap-2.5 rounded-inner-card border border-vt-warning/40 bg-vt-warning-bg/70 px-4 py-3 text-xs text-vt-warning">
                   <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
                   <p className="leading-relaxed">
-                    <strong>Política Fail-Closed:</strong> os perfis declarados pelo servidor entram marcados como{" "}
-                    <em>&ldquo;Dica do servidor (confirmar)&rdquo;</em>. Ferramentas de escrita ou destrutivas começam{" "}
-                    <strong>desativadas</strong> e só podem ser habilitadas após confirmação explícita do administrador.
+                    <strong>Política Fail-Closed:</strong> os perfis declarados pelo servidor entram
+                    marcados como <em>&ldquo;Dica do servidor (confirmar)&rdquo;</em>. Ferramentas
+                    de escrita ou destrutivas começam <strong>desativadas</strong> e só podem ser
+                    habilitadas após confirmação explícita do administrador.
                   </p>
                 </div>
 
@@ -665,7 +695,8 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
                   <div>
                     <span className="text-vt-muted-text">Ambiente &amp; Autenticação</span>
                     <p className="mt-0.5 font-semibold text-vt-graphite">
-                      {CONNECTION_ENVIRONMENT_LABELS[environment]} · {MCP_AUTH_METHOD_LABELS[authMethod]}
+                      {CONNECTION_ENVIRONMENT_LABELS[environment]} ·{" "}
+                      {MCP_AUTH_METHOD_LABELS[authMethod]}
                     </p>
                   </div>
                   <div>
@@ -689,7 +720,8 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
                     <div className="flex items-start gap-2 rounded-inner-card border border-vt-warning/40 bg-vt-warning-bg px-3.5 py-2.5 text-xs text-vt-warning">
                       <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
                       <p>
-                        <strong>{activeWritePolicies.length} ferramenta(s) de escrita</strong> habilitada(s) com confirmação explícita.
+                        <strong>{activeWritePolicies.length} ferramenta(s) de escrita</strong>{" "}
+                        habilitada(s) com confirmação explícita.
                         {environment === "shadow" &&
                           " Em Modo sombra, chamadas de escrita permanecem fisicamente bloqueadas até promoção."}
                       </p>
@@ -698,7 +730,12 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
                   <div className="flex items-start gap-2 rounded-inner-card border border-vt-success/30 bg-vt-success-bg/60 px-3.5 py-2.5 text-xs text-vt-success">
                     <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
                     <p>
-                      <strong>{activePolicies.length} de {discovery.tools.length} ferramentas</strong> ficarão imediatamente disponíveis no Editor de Fluxos (bloco &ldquo;Ferramenta MCP&rdquo;) e no Estúdio de Agentes, protegidas por <code className="font-mono">schema_hash</code>.
+                      <strong>
+                        {activePolicies.length} de {discovery.tools.length} ferramentas
+                      </strong>{" "}
+                      ficarão imediatamente disponíveis no Editor de Fluxos (bloco &ldquo;Ferramenta
+                      MCP&rdquo;) e no Estúdio de Agentes, protegidas por{" "}
+                      <code className="font-mono">schema_hash</code>.
                     </p>
                   </div>
                 </div>
@@ -718,7 +755,9 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
                         >
                           <div>
                             <span className="font-semibold text-vt-graphite">{r.label}</span>{" "}
-                            <code className="font-mono text-[11px] text-vt-muted-text">({r.key})</code>
+                            <code className="font-mono text-[11px] text-vt-muted-text">
+                              ({r.key})
+                            </code>
                           </div>
                           <div className="vt-num flex items-center gap-2 text-[11px] text-vt-muted-text">
                             <span className="font-mono">{r.schema_hash}</span>
@@ -758,11 +797,7 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
             </VtButton>
 
             {step < 4 ? (
-              <VtButton
-                variant="primary"
-                data-testid="mcp-wizard-next-btn"
-                onClick={handleNext}
-              >
+              <VtButton variant="primary" data-testid="mcp-wizard-next-btn" onClick={handleNext}>
                 Avançar
                 <ArrowRight aria-hidden className="size-4" />
               </VtButton>

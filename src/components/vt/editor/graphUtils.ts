@@ -273,8 +273,7 @@ export function createNewNodeAndEdge(
   graph: WorkflowGraph,
   selectedNodeId: string | null,
 ): { node: GraphNode; edge: GraphEdge | null } {
-  const prefix =
-    kind === "deterministic" ? "det" : kind === "ai_agent" ? "ai" : "apr";
+  const prefix = kind === "deterministic" ? "det" : kind === "ai_agent" ? "ai" : "apr";
   let seq = graph.nodes.length + 1;
   while (graph.nodes.some((n) => n.id === `${prefix}_step_${seq}`)) {
     seq += 1;
@@ -465,7 +464,12 @@ function detectIntegrationsInPrompt(
     const def = connectors.find((c) => c.slug === pattern.slug);
     const matchingConns = connections.filter((c) => c.connector_slug === pattern.slug);
     const activeConn = matchingConns.find((c) => c.status === "active");
-    const reauthConn = matchingConns.find((c) => c.status === "needs_reauth" || c.status === "expired" || c.status === "pending_authorization");
+    const reauthConn = matchingConns.find(
+      (c) =>
+        c.status === "needs_reauth" ||
+        c.status === "expired" ||
+        c.status === "pending_authorization",
+    );
 
     if (activeConn) {
       found.push({
@@ -527,10 +531,16 @@ function suggestAgentsForPrompt(
       if (/fiscal|nfe|sped|boleto|dda|fatura/.test(lower) && /fiscal|3-way|sped|cont/.test(hay)) {
         return true;
       }
-      if (/estoque|ruptura|compra|wms|reposi/.test(lower) && /compra|estoque|supr|demanda/.test(hay)) {
+      if (
+        /estoque|ruptura|compra|wms|reposi/.test(lower) &&
+        /compra|estoque|supr|demanda/.test(hay)
+      ) {
         return true;
       }
-      if (/cliente|hubspot|crm|proposta|comercial|lead/.test(lower) && /comercial|proposta|crm|vend/.test(hay)) {
+      if (
+        /cliente|hubspot|crm|proposta|comercial|lead/.test(lower) &&
+        /comercial|proposta|crm|vend/.test(hay)
+      ) {
         return true;
       }
       return false;
@@ -601,7 +611,9 @@ export function buildAssistantProposal(
     const triggerInt = sheetsInt ?? gmailInt ?? hubspotInt ?? detectedIntegrations[0];
     const nodes: GraphNode[] = [];
     const edges: GraphEdge[] = [];
-    const baseY = isBlank ? 140 : Math.max(...currentGraph.nodes.map((n) => n.position.y), 100) + 148;
+    const baseY = isBlank
+      ? 140
+      : Math.max(...currentGraph.nodes.map((n) => n.position.y), 100) + 148;
     let cursorX = isBlank ? 24 : Math.max(...currentGraph.nodes.map((n) => n.position.x), 24) + 276;
 
     const trigId = `trg_nl_${suffix}`;
@@ -609,7 +621,11 @@ export function buildAssistantProposal(
       id: trigId,
       kind: "source",
       category: "trigger",
-      subtype: sheetsInt ? "trigger_new_record" : gmailInt ? "trigger_email" : "trigger_external_event",
+      subtype: sheetsInt
+        ? "trigger_new_record"
+        : gmailInt
+          ? "trigger_email"
+          : "trigger_external_event",
       label: sheetsInt
         ? "Nova linha no Google Sheets"
         : gmailInt
@@ -627,7 +643,12 @@ export function buildAssistantProposal(
       },
       output_schema: [
         { key: "row_number", label: "Linha / ID", type: "number", example: "142" },
-        { key: "customer_email", label: "E-mail do cliente", type: "string", example: "contato@cliente-b2b.com.br" },
+        {
+          key: "customer_email",
+          label: "E-mail do cliente",
+          type: "string",
+          example: "contato@cliente-b2b.com.br",
+        },
         { key: "amount_cents", label: "Valor (centavos)", type: "number", example: "1845000" },
       ],
       position: { x: cursorX, y: baseY },
@@ -656,8 +677,18 @@ export function buildAssistantProposal(
         ],
         output_schema: [
           { key: "contact_id", label: "ID do contato CRM", type: "string", example: "HS-99412" },
-          { key: "lifecycle_stage", label: "Estágio comercial", type: "string", example: "customer" },
-          { key: "account_owner", label: "Executivo responsável", type: "string", example: "Camila Duarte" },
+          {
+            key: "lifecycle_stage",
+            label: "Estágio comercial",
+            type: "string",
+            example: "customer",
+          },
+          {
+            key: "account_owner",
+            label: "Executivo responsável",
+            type: "string",
+            example: "Camila Duarte",
+          },
         ],
         config: {
           connector: hubspotInt?.connectionLabel ?? "HubSpot (conectar em /integrations)",
@@ -679,7 +710,8 @@ export function buildAssistantProposal(
         category: "ai",
         subtype: primaryAgent?.matchedExisting ? "ai_agent_ref" : "ai_analyze",
         label: primaryAgent?.matchedExisting ? primaryAgent.name : "Analisar perfil e risco (IA)",
-        description: "Sintetiza dados da entrada e do CRM recomendando classificação e próxima ação.",
+        description:
+          "Sintetiza dados da entrada e do CRM recomendando classificação e próxima ação.",
         agent_id: primaryAgent?.agentId ?? null,
         provider_id: defaultProvider?.id ?? null,
         model_id: defaultProvider?.default_model_id ?? null,
@@ -691,8 +723,18 @@ export function buildAssistantProposal(
           },
         ],
         output_schema: [
-          { key: "classification", label: "Classificação IA", type: "string", example: "prioritario_revisao" },
-          { key: "summary", label: "Parecer executivo", type: "string", example: "Cliente ativo com alto potencial; recomenda-se atualização imediata." },
+          {
+            key: "classification",
+            label: "Classificação IA",
+            type: "string",
+            example: "prioritario_revisao",
+          },
+          {
+            key: "summary",
+            label: "Parecer executivo",
+            type: "string",
+            example: "Cliente ativo com alto potencial; recomenda-se atualização imediata.",
+          },
         ],
         config: {
           connector: primaryAgent?.name ?? "Agente Vértice (IA)",
@@ -790,7 +832,12 @@ export function buildAssistantProposal(
           },
         ],
         output_schema: [
-          { key: "message_ts", label: "ID da notificação", type: "string", example: "1732894200.001200" },
+          {
+            key: "message_ts",
+            label: "ID da notificação",
+            type: "string",
+            example: "1732894200.001200",
+          },
         ],
         config: {
           connector: notifyInt?.connectionLabel ?? notifyInt?.connectorName ?? "Slack",
@@ -913,11 +960,33 @@ export function buildAssistantProposal(
           "Estruturei um fluxo híbrido de monitoramento logístico com porta de quarentena para dados inconsistentes, agente de IA para classificação de risco e alçada da torre de controle.",
         nodes,
         edges: [
-          { id: `src_tms_${suffix}__det_sla_${suffix}`, source: `src_tms_${suffix}`, target: `det_sla_${suffix}` },
-          { id: `det_sla_${suffix}__ai_risk_${suffix}`, source: `det_sla_${suffix}`, target: `ai_risk_${suffix}` },
-          { id: `ai_risk_${suffix}__apr_ops_${suffix}`, source: `ai_risk_${suffix}`, target: `apr_ops_${suffix}` },
-          { id: `apr_ops_${suffix}__t_resolved_${suffix}`, source: `apr_ops_${suffix}`, target: `t_resolved_${suffix}`, condition: "approved" },
-          { id: `apr_ops_${suffix}__t_dismissed_${suffix}`, source: `apr_ops_${suffix}`, target: `t_dismissed_${suffix}`, condition: "rejected" },
+          {
+            id: `src_tms_${suffix}__det_sla_${suffix}`,
+            source: `src_tms_${suffix}`,
+            target: `det_sla_${suffix}`,
+          },
+          {
+            id: `det_sla_${suffix}__ai_risk_${suffix}`,
+            source: `det_sla_${suffix}`,
+            target: `ai_risk_${suffix}`,
+          },
+          {
+            id: `ai_risk_${suffix}__apr_ops_${suffix}`,
+            source: `ai_risk_${suffix}`,
+            target: `apr_ops_${suffix}`,
+          },
+          {
+            id: `apr_ops_${suffix}__t_resolved_${suffix}`,
+            source: `apr_ops_${suffix}`,
+            target: `t_resolved_${suffix}`,
+            condition: "approved",
+          },
+          {
+            id: `apr_ops_${suffix}__t_dismissed_${suffix}`,
+            source: `apr_ops_${suffix}`,
+            target: `t_dismissed_${suffix}`,
+            condition: "rejected",
+          },
         ],
         detectedIntegrations,
         suggestedAgents,
@@ -934,7 +1003,10 @@ export function buildAssistantProposal(
           subtype: "trigger_external_event",
           label: isCredit ? "Pedido retido + títulos ERP" : "Saldo WMS + giro 90 dias",
           description: "Captura dados transacionais verificados no ERP.",
-          config: { connector: isCredit ? "ERP · Contas a Receber" : "WMS · Posição", failure_mode: "retry_once" },
+          config: {
+            connector: isCredit ? "ERP · Contas a Receber" : "WMS · Posição",
+            failure_mode: "retry_once",
+          },
           position: { x: 24, y: 140 },
         },
         {
@@ -944,7 +1016,11 @@ export function buildAssistantProposal(
           subtype: "data_filter",
           label: isCredit ? "Calcular exposição e limite" : "Filtrar itens críticos e lote",
           description: "Aplica política determinística e isola cadastros inválidos em quarentena.",
-          config: { connector: "Motor de Regras Vértice", failure_mode: "quarantine", quarantine_port: true },
+          config: {
+            connector: "Motor de Regras Vértice",
+            failure_mode: "quarantine",
+            quarantine_port: true,
+          },
           position: { x: 300, y: 140 },
         },
         {
@@ -1000,11 +1076,33 @@ export function buildAssistantProposal(
         summary: `Estruturei um rascunho inicial para ${titlePrefix} combinando validação determinística com porta de quarentena, parecer de agente de IA e aprovação humana.`,
         nodes,
         edges: [
-          { id: `src_erp_${suffix}__det_rule_${suffix}`, source: `src_erp_${suffix}`, target: `det_rule_${suffix}` },
-          { id: `det_rule_${suffix}__ai_memo_${suffix}`, source: `det_rule_${suffix}`, target: `ai_memo_${suffix}` },
-          { id: `ai_memo_${suffix}__apr_com_${suffix}`, source: `ai_memo_${suffix}`, target: `apr_com_${suffix}` },
-          { id: `apr_com_${suffix}__t_ok_${suffix}`, source: `apr_com_${suffix}`, target: `t_ok_${suffix}`, condition: "approved" },
-          { id: `apr_com_${suffix}__t_rej_${suffix}`, source: `apr_com_${suffix}`, target: `t_rej_${suffix}`, condition: "rejected" },
+          {
+            id: `src_erp_${suffix}__det_rule_${suffix}`,
+            source: `src_erp_${suffix}`,
+            target: `det_rule_${suffix}`,
+          },
+          {
+            id: `det_rule_${suffix}__ai_memo_${suffix}`,
+            source: `det_rule_${suffix}`,
+            target: `ai_memo_${suffix}`,
+          },
+          {
+            id: `ai_memo_${suffix}__apr_com_${suffix}`,
+            source: `ai_memo_${suffix}`,
+            target: `apr_com_${suffix}`,
+          },
+          {
+            id: `apr_com_${suffix}__t_ok_${suffix}`,
+            source: `apr_com_${suffix}`,
+            target: `t_ok_${suffix}`,
+            condition: "approved",
+          },
+          {
+            id: `apr_com_${suffix}__t_rej_${suffix}`,
+            source: `apr_com_${suffix}`,
+            target: `t_rej_${suffix}`,
+            condition: "rejected",
+          },
         ],
         detectedIntegrations,
         suggestedAgents,
@@ -1020,7 +1118,11 @@ export function buildAssistantProposal(
         subtype: "trigger_external_event",
         label: "Captura de documentos / DDA",
         description: "Leitura estruturada de boletos, XMLs ou títulos recebidos.",
-        config: { connector: "Banco DDA / SEFAZ", failure_mode: "quarantine", quarantine_port: true },
+        config: {
+          connector: "Banco DDA / SEFAZ",
+          failure_mode: "quarantine",
+          quarantine_port: true,
+        },
         position: { x: 24, y: 76 },
       },
       {
@@ -1040,7 +1142,11 @@ export function buildAssistantProposal(
         subtype: "data_join",
         label: "Cruzar valores e CNPJ (Quarentena)",
         description: "Confere CNPJ, vencimento e valor; isola anomalias na porta quarantined.",
-        config: { connector: "Motor Fiscal Vértice", failure_mode: "quarantine", quarantine_port: true },
+        config: {
+          connector: "Motor Fiscal Vértice",
+          failure_mode: "quarantine",
+          quarantine_port: true,
+        },
         position: { x: 300, y: 146 },
       },
       {
@@ -1098,12 +1204,38 @@ export function buildAssistantProposal(
         "Montei uma arquitetura híbrida inicial com 2 fontes, validação determinística com porta de quarentena, agente de IA para exceções e alçada financeira auditável.",
       nodes,
       edges: [
-        { id: `src_doc_${suffix}__det_match_${suffix}`, source: `src_doc_${suffix}`, target: `det_match_${suffix}` },
-        { id: `src_erp_${suffix}__det_match_${suffix}`, source: `src_erp_${suffix}`, target: `det_match_${suffix}` },
-        { id: `det_match_${suffix}__ai_audit_${suffix}`, source: `det_match_${suffix}`, target: `ai_audit_${suffix}` },
-        { id: `ai_audit_${suffix}__apr_fin_${suffix}`, source: `ai_audit_${suffix}`, target: `apr_fin_${suffix}` },
-        { id: `apr_fin_${suffix}__t_ok_${suffix}`, source: `apr_fin_${suffix}`, target: `t_ok_${suffix}`, condition: "approved" },
-        { id: `apr_fin_${suffix}__t_hold_${suffix}`, source: `apr_fin_${suffix}`, target: `t_hold_${suffix}`, condition: "rejected" },
+        {
+          id: `src_doc_${suffix}__det_match_${suffix}`,
+          source: `src_doc_${suffix}`,
+          target: `det_match_${suffix}`,
+        },
+        {
+          id: `src_erp_${suffix}__det_match_${suffix}`,
+          source: `src_erp_${suffix}`,
+          target: `det_match_${suffix}`,
+        },
+        {
+          id: `det_match_${suffix}__ai_audit_${suffix}`,
+          source: `det_match_${suffix}`,
+          target: `ai_audit_${suffix}`,
+        },
+        {
+          id: `ai_audit_${suffix}__apr_fin_${suffix}`,
+          source: `ai_audit_${suffix}`,
+          target: `apr_fin_${suffix}`,
+        },
+        {
+          id: `apr_fin_${suffix}__t_ok_${suffix}`,
+          source: `apr_fin_${suffix}`,
+          target: `t_ok_${suffix}`,
+          condition: "approved",
+        },
+        {
+          id: `apr_fin_${suffix}__t_hold_${suffix}`,
+          source: `apr_fin_${suffix}`,
+          target: `t_hold_${suffix}`,
+          condition: "rejected",
+        },
       ],
       detectedIntegrations,
       suggestedAgents,
@@ -1157,7 +1289,8 @@ export function buildAssistantProposal(
       category: "ai",
       subtype: primaryAgent?.matchedExisting ? "ai_agent_ref" : "ai_analyze",
       label: "Agente de triagem e parecer (IA)",
-      description: "Resume evidências determinísticas e recomenda encaminhamento sem executar escrita externa.",
+      description:
+        "Resume evidências determinísticas e recomenda encaminhamento sem executar escrita externa.",
       agent_id: primaryAgent?.agentId ?? null,
       config: { connector: "Agente Vértice (IA)", failure_mode: "escalate" },
       position: { x: cursorX, y: baseY },

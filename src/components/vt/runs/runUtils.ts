@@ -10,11 +10,7 @@ import type {
 } from "@/types/verticeApi";
 
 export type RunStatusFilter =
-  | "all"
-  | "waiting_action"
-  | "reconciliation"
-  | "succeeded"
-  | "failed_other";
+  "all" | "waiting_action" | "reconciliation" | "succeeded" | "failed_other";
 
 export type RunModeFilter = "all" | RunMode;
 export type RunPeriodFilter = "today" | "7d" | "30d" | "all";

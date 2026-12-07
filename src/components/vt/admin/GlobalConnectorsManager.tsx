@@ -107,13 +107,8 @@ export function GlobalConnectorsManager({
   }, [connectors, search, categoryFilter, availabilityFilter]);
 
   const updateAvailabilityMutation = useMutation({
-    mutationFn: ({
-      slug,
-      availability,
-    }: {
-      slug: string;
-      availability: ConnectorAvailability;
-    }) => getApiClient().updateGlobalConnectorAvailability(slug, availability),
+    mutationFn: ({ slug, availability }: { slug: string; availability: ConnectorAvailability }) =>
+      getApiClient().updateGlobalConnectorAvailability(slug, availability),
     onMutate: ({ slug }) => {
       setUpdatingSlug(slug);
     },
@@ -247,10 +242,7 @@ export function GlobalConnectorsManager({
                       </span>
                     </td>
                     <td className="px-3 py-3">
-                      <StatusBadge
-                        kind="connector_availability"
-                        value={connector.availability}
-                      />
+                      <StatusBadge kind="connector_availability" value={connector.availability} />
                     </td>
                     <td className="px-5 py-3 text-right">
                       <VtSelect
@@ -282,10 +274,7 @@ export function GlobalConnectorsManager({
         </div>
       </OpaqueSurface>
       {/* Seção compacta: Domínios MCP permitidos/bloqueados pelo CEO */}
-      <OpaqueSurface
-        data-testid="admin-mcp-domains-section"
-        className="space-y-4 p-5"
-      >
+      <OpaqueSurface data-testid="admin-mcp-domains-section" className="space-y-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-2.5">
             <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-inner-card bg-vt-surface-subtle text-vt-graphite">
@@ -296,7 +285,8 @@ export function GlobalConnectorsManager({
                 Domínios MCP permitidos / bloqueados (Allowlist Global)
               </h3>
               <p className="mt-0.5 text-xs text-vt-muted-text">
-                Política executiva válida para todas as organizações ao conectar novos servidores MCP via Streamable HTTP.
+                Política executiva válida para todas as organizações ao conectar novos servidores
+                MCP via Streamable HTTP.
               </p>
             </div>
           </div>

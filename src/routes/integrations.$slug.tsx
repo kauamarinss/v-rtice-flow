@@ -143,9 +143,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
     queryFn: async (): Promise<ConnectorCapability[]> => {
       if (connections.length === 0) return connector?.capabilities ?? [];
       const api = getApiClient();
-      const lists = await Promise.all(
-        connections.map((c) => api.listConnectionCapabilities(c.id)),
-      );
+      const lists = await Promise.all(connections.map((c) => api.listConnectionCapabilities(c.id)));
       const merged = new Map<string, ConnectorCapability>();
       for (const cap of connector?.capabilities ?? []) {
         merged.set(cap.key, cap);
@@ -163,9 +161,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ["connections"] });
       if (res.ok) {
-        toast.success(
-          `Conexão verificada (HTTP ${res.http_status} · ${res.latency_ms} ms).`,
-        );
+        toast.success(`Conexão verificada (HTTP ${res.http_status} · ${res.latency_ms} ms).`);
       } else {
         toast.warning(res.summary);
       }
@@ -177,9 +173,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
     mutationFn: (id: string) => getApiClient().reauthorizeConnection(id),
     onSuccess: (updated) => {
       void qc.invalidateQueries({ queryKey: ["connections"] });
-      toast.success(
-        `Autorização renovada para "${updated.account_label}".`,
-      );
+      toast.success(`Autorização renovada para "${updated.account_label}".`);
     },
     onError: (err: Error) => toast.error(err.message || "Não foi possível reautorizar."),
   });
@@ -403,8 +397,8 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
                   Conector planejado para integração futura
                 </p>
                 <p className="mt-0.5 text-vt-muted-text">
-                  As especificações de gatilhos e ações já constam no catálogo para planejamento, mas
-                  a criação de contas permanece desabilitada até a homologação deste conector no
+                  As especificações de gatilhos e ações já constam no catálogo para planejamento,
+                  mas a criação de contas permanece desabilitada até a homologação deste conector no
                   servidor.
                 </p>
               </div>
@@ -443,9 +437,15 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
           ) : (
             <>
               {/* Seletor de servidor MCP quando há múltiplos servidores */}
-              <OpaqueSurface variant="card" className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+              <OpaqueSurface
+                variant="card"
+                className="flex flex-wrap items-center justify-between gap-3 py-3.5"
+              >
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <label htmlFor="mcp-server-selector" className="text-xs font-semibold text-vt-muted-text">
+                  <label
+                    htmlFor="mcp-server-selector"
+                    className="text-xs font-semibold text-vt-muted-text"
+                  >
                     Servidor MCP ativo:
                   </label>
                   <select
@@ -463,7 +463,10 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
                   </select>
                   {activeMcpConnection && (
                     <>
-                      <StatusBadge kind="connection_environment" value={activeMcpConnection.environment} />
+                      <StatusBadge
+                        kind="connection_environment"
+                        value={activeMcpConnection.environment}
+                      />
                       <StatusBadge kind="connection_status" value={activeMcpConnection.status} />
                     </>
                   )}
@@ -499,7 +502,8 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
                     {
                       value: "usage",
                       label: "Histórico de uso",
-                      badge: usageLogs.filter((u) => u.connection_id === activeMcpConnection?.id).length,
+                      badge: usageLogs.filter((u) => u.connection_id === activeMcpConnection?.id)
+                        .length,
                       icon: Activity,
                     },
                     {
@@ -549,7 +553,8 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
 
               {mcpTab === "usage" && activeMcpConnection && (
                 <section aria-label="Histórico de uso MCP">
-                  {usageLogs.filter((u) => u.connection_id === activeMcpConnection.id).length === 0 ? (
+                  {usageLogs.filter((u) => u.connection_id === activeMcpConnection.id).length ===
+                  0 ? (
                     <OpaqueSurface>
                       <EmptyState
                         icon={Activity}
@@ -607,8 +612,14 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
                           <h2 className="font-brand text-base font-bold text-vt-graphite">
                             {activeMcpConnection.account_label}
                           </h2>
-                          <StatusBadge kind="connection_environment" value={activeMcpConnection.environment} />
-                          <StatusBadge kind="connection_status" value={activeMcpConnection.status} />
+                          <StatusBadge
+                            kind="connection_environment"
+                            value={activeMcpConnection.environment}
+                          />
+                          <StatusBadge
+                            kind="connection_status"
+                            value={activeMcpConnection.status}
+                          />
                         </div>
                         <p className="font-mono text-xs text-vt-muted-text">
                           {activeMcpConnection.masked_credential_preview}
@@ -656,7 +667,11 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
                             Classificação de dados
                           </dt>
                           <dd className="mt-1 font-semibold text-vt-graphite">
-                            {MCP_DATA_CLASSIFICATION_LABELS[activeMcpConnection.mcp_metadata.data_classification]}
+                            {
+                              MCP_DATA_CLASSIFICATION_LABELS[
+                                activeMcpConnection.mcp_metadata.data_classification
+                              ]
+                            }
                           </dd>
                         </div>
                         <div>
@@ -719,293 +734,301 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
             />
           </div>
 
-      {/* Aba 1: Conexões da empresa (multi-conta) */}
-      {activeTab === "connections" && (
-        <section aria-label="Conexões da empresa" className="space-y-4">
-          {loadingConnections ? (
-            <VtCardsSkeleton count={2} columnsClassName="grid-cols-1" />
-          ) : connections.length === 0 ? (
-            <OpaqueSurface>
-              <EmptyState
-                icon={Link2}
-                title={`Nenhuma conta ${connector.name} conectada`}
-                description={
-                  isPlanned
-                    ? "Conector planejado para integração futura — ainda não aceita contas."
-                    : `Adicione uma ou mais contas ${connector.name} para a organização ativa (ex.: Financeiro, Compras, Matriz SP).`
-                }
-                action={
-                  !isPlanned ? (
-                    <VtButton
-                      variant="secondary"
-                      size="sm"
-                      data-testid="connect-first-account-btn"
-                      onClick={openCreateModal}
+          {/* Aba 1: Conexões da empresa (multi-conta) */}
+          {activeTab === "connections" && (
+            <section aria-label="Conexões da empresa" className="space-y-4">
+              {loadingConnections ? (
+                <VtCardsSkeleton count={2} columnsClassName="grid-cols-1" />
+              ) : connections.length === 0 ? (
+                <OpaqueSurface>
+                  <EmptyState
+                    icon={Link2}
+                    title={`Nenhuma conta ${connector.name} conectada`}
+                    description={
+                      isPlanned
+                        ? "Conector planejado para integração futura — ainda não aceita contas."
+                        : `Adicione uma ou mais contas ${connector.name} para a organização ativa (ex.: Financeiro, Compras, Matriz SP).`
+                    }
+                    action={
+                      !isPlanned ? (
+                        <VtButton
+                          variant="secondary"
+                          size="sm"
+                          data-testid="connect-first-account-btn"
+                          onClick={openCreateModal}
+                        >
+                          <Plus aria-hidden className="size-3.5" />
+                          Conectar primeira conta
+                        </VtButton>
+                      ) : undefined
+                    }
+                  />
+                </OpaqueSurface>
+              ) : (
+                <div data-testid="connector-accounts-list" className="space-y-4">
+                  {connections.map((conn) => (
+                    <OpaqueSurface
+                      key={conn.id}
+                      variant="card"
+                      data-testid={`account-card-${conn.id}`}
+                      className="space-y-4"
                     >
-                      <Plus aria-hidden className="size-3.5" />
-                      Conectar primeira conta
-                    </VtButton>
-                  ) : undefined
-                }
-              />
-            </OpaqueSurface>
-          ) : (
-            <div data-testid="connector-accounts-list" className="space-y-4">
-              {connections.map((conn) => (
-                <OpaqueSurface
-                  key={conn.id}
-                  variant="card"
-                  data-testid={`account-card-${conn.id}`}
-                  className="space-y-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-brand text-[17px] font-bold text-vt-graphite">
-                          {conn.account_label}
-                        </h2>
-                        <StatusBadge kind="connection_environment" value={conn.environment} />
-                        <StatusBadge kind="connection_status" value={conn.status} />
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="font-brand text-[17px] font-bold text-vt-graphite">
+                              {conn.account_label}
+                            </h2>
+                            <StatusBadge kind="connection_environment" value={conn.environment} />
+                            <StatusBadge kind="connection_status" value={conn.status} />
+                          </div>
+                          <p className="font-mono text-xs text-vt-muted-text">
+                            {conn.masked_credential_preview}
+                          </p>
+                        </div>
+
+                        <ConnectionActionsBar
+                          connection={conn}
+                          isBusy={busyConnectionId === conn.id}
+                          onTest={() => testMutation.mutate(conn.id)}
+                          onEdit={() => openEditModal(conn)}
+                          onReconnect={() => reconnectMutation.mutate(conn.id)}
+                          onDisconnect={() => disconnectMutation.mutate(conn.id)}
+                        />
                       </div>
-                      <p className="font-mono text-xs text-vt-muted-text">
-                        {conn.masked_credential_preview}
-                      </p>
-                    </div>
 
-                    <ConnectionActionsBar
-                      connection={conn}
-                      isBusy={busyConnectionId === conn.id}
-                      onTest={() => testMutation.mutate(conn.id)}
-                      onEdit={() => openEditModal(conn)}
-                      onReconnect={() => reconnectMutation.mutate(conn.id)}
-                      onDisconnect={() => disconnectMutation.mutate(conn.id)}
-                    />
-                  </div>
-
-                  {/* Alerta visual de vencimento próximo de Certificado A1 (<= 30 dias) */}
-                  {(() => {
-                    const daysLeft = getCredentialDaysRemaining(conn.credential_expires_at);
-                    if (daysLeft === null || daysLeft > 30) return null;
-                    const expired = daysLeft < 0;
-                    return (
-                      <div
-                        role="alert"
-                        data-testid={`cert-expiry-alert-${conn.id}`}
-                        className={
-                          expired
-                            ? "flex items-start gap-2.5 rounded-inner-card border border-vt-danger/40 bg-vt-danger-bg px-3.5 py-2.5 text-xs text-vt-danger"
-                            : "flex items-start gap-2.5 rounded-inner-card border border-vt-warning/45 bg-vt-warning-bg px-3.5 py-2.5 text-xs text-vt-warning"
-                        }
-                      >
-                        <FileKey2 aria-hidden className="mt-0.5 size-4 shrink-0" />
-                        <p className="leading-relaxed">
-                          <strong>
-                            {expired
-                              ? `Certificado A1 / credencial vencido há ${Math.abs(daysLeft)} dia(s)`
-                              : `Certificado A1 / credencial vence em ${daysLeft} dia(s)`}
-                          </strong>{" "}
-                          (validade:{" "}
-                          <span className="vt-num font-mono">
-                            {formatDateTime(conn.credential_expires_at!)}
-                          </span>
-                          ). Renove a credencial para evitar interrupção em produção.
-                        </p>
-                      </div>
-                    );
-                  })()}
-
-                  {/* Metadados e escopos em bloco interno concêntrico 14px */}
-                  <div className="grid grid-cols-1 gap-4 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4 lg:grid-cols-2">
-                    <div className="space-y-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text">
-                        Resumo de configuração (mascarado)
-                      </p>
-                      {Object.keys(conn.config_summary).length === 0 ? (
-                        <p className="text-xs text-vt-muted-text">
-                          Sem parâmetros extras informados.
-                        </p>
-                      ) : (
-                        <dl className="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
-                          {Object.entries(conn.config_summary).map(([key, val]) => (
-                            <div key={key} className="min-w-0">
-                              <dt className="font-mono text-[11px] text-vt-muted-text">{key}</dt>
-                              <dd className="truncate font-mono font-medium text-vt-graphite">
-                                {val}
-                              </dd>
-                            </div>
-                          ))}
-                        </dl>
-                      )}
-                    </div>
-
-                    <div className="space-y-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text">
-                        Escopos / permissões declaradas
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {conn.scopes.map((scope) => (
-                          <span
-                            key={scope}
-                            className="inline-flex items-center gap-1 rounded-md border border-vt-border-subtle bg-vt-surface px-2 py-0.5 font-mono text-[11px] text-vt-graphite"
+                      {/* Alerta visual de vencimento próximo de Certificado A1 (<= 30 dias) */}
+                      {(() => {
+                        const daysLeft = getCredentialDaysRemaining(conn.credential_expires_at);
+                        if (daysLeft === null || daysLeft > 30) return null;
+                        const expired = daysLeft < 0;
+                        return (
+                          <div
+                            role="alert"
+                            data-testid={`cert-expiry-alert-${conn.id}`}
+                            className={
+                              expired
+                                ? "flex items-start gap-2.5 rounded-inner-card border border-vt-danger/40 bg-vt-danger-bg px-3.5 py-2.5 text-xs text-vt-danger"
+                                : "flex items-start gap-2.5 rounded-inner-card border border-vt-warning/45 bg-vt-warning-bg px-3.5 py-2.5 text-xs text-vt-warning"
+                            }
                           >
-                            <ShieldCheck aria-hidden className="size-3 text-vt-muted-text" />
-                            {scope}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
+                            <FileKey2 aria-hidden className="mt-0.5 size-4 shrink-0" />
+                            <p className="leading-relaxed">
+                              <strong>
+                                {expired
+                                  ? `Certificado A1 / credencial vencido há ${Math.abs(daysLeft)} dia(s)`
+                                  : `Certificado A1 / credencial vence em ${daysLeft} dia(s)`}
+                              </strong>{" "}
+                              (validade:{" "}
+                              <span className="vt-num font-mono">
+                                {formatDateTime(conn.credential_expires_at!)}
+                              </span>
+                              ). Renove a credencial para evitar interrupção em produção.
+                            </p>
+                          </div>
+                        );
+                      })()}
 
-                  {/* Rodapé: último teste simulado e contagem de workflows */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-vt-border-subtle pt-3 text-xs text-vt-muted-text">
-                    <div data-testid={`account-test-note-${conn.id}`} className="min-w-0 flex-1">
-                      {conn.last_tested_at ? (
-                        <span>
-                          <strong className="font-semibold text-vt-graphite">
-                            Último teste simulado (
-                            <span className="vt-num">{formatDateTime(conn.last_tested_at)}</span>):
-                          </strong>{" "}
-                          {conn.last_test_note}
+                      {/* Metadados e escopos em bloco interno concêntrico 14px */}
+                      <div className="grid grid-cols-1 gap-4 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4 lg:grid-cols-2">
+                        <div className="space-y-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text">
+                            Resumo de configuração (mascarado)
+                          </p>
+                          {Object.keys(conn.config_summary).length === 0 ? (
+                            <p className="text-xs text-vt-muted-text">
+                              Sem parâmetros extras informados.
+                            </p>
+                          ) : (
+                            <dl className="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
+                              {Object.entries(conn.config_summary).map(([key, val]) => (
+                                <div key={key} className="min-w-0">
+                                  <dt className="font-mono text-[11px] text-vt-muted-text">
+                                    {key}
+                                  </dt>
+                                  <dd className="truncate font-mono font-medium text-vt-graphite">
+                                    {val}
+                                  </dd>
+                                </div>
+                              ))}
+                            </dl>
+                          )}
+                        </div>
+
+                        <div className="space-y-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text">
+                            Escopos / permissões declaradas
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {conn.scopes.map((scope) => (
+                              <span
+                                key={scope}
+                                className="inline-flex items-center gap-1 rounded-md border border-vt-border-subtle bg-vt-surface px-2 py-0.5 font-mono text-[11px] text-vt-graphite"
+                              >
+                                <ShieldCheck aria-hidden className="size-3 text-vt-muted-text" />
+                                {scope}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Rodapé: último teste simulado e contagem de workflows */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-vt-border-subtle pt-3 text-xs text-vt-muted-text">
+                        <div
+                          data-testid={`account-test-note-${conn.id}`}
+                          className="min-w-0 flex-1"
+                        >
+                          {conn.last_tested_at ? (
+                            <span>
+                              <strong className="font-semibold text-vt-graphite">
+                                Último teste simulado (
+                                <span className="vt-num">
+                                  {formatDateTime(conn.last_tested_at)}
+                                </span>
+                                ):
+                              </strong>{" "}
+                              {conn.last_test_note}
+                            </span>
+                          ) : (
+                            <span>
+                              {conn.last_test_note ??
+                                "Nenhum teste simulado executado ainda para esta conta."}
+                            </span>
+                          )}
+                        </div>
+                        <span className="vt-num shrink-0 font-medium">
+                          Criada em {formatDateTime(conn.created_at)}
                         </span>
-                      ) : (
-                        <span>
-                          {conn.last_test_note ??
-                            "Nenhum teste simulado executado ainda para esta conta."}
-                        </span>
-                      )}
-                    </div>
-                    <span className="vt-num shrink-0 font-medium">
-                      Criada em {formatDateTime(conn.created_at)}
-                    </span>
+                      </div>
+                    </OpaqueSurface>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Aba 2: Gatilhos e ações disponíveis */}
+          {activeTab === "capabilities" && (
+            <section aria-label="Gatilhos e ações disponíveis" className="space-y-5">
+              {connector.slug === "custom-rest-api" && (
+                <CustomRestOperationsSection connections={connections} />
+              )}
+
+              {triggers.length > 0 && (
+                <div className="space-y-3">
+                  <h2 className="font-brand text-base font-bold text-vt-graphite">
+                    Gatilhos ({triggers.length})
+                  </h2>
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    {triggers.map((cap) => (
+                      <CapabilityCard key={cap.key} capability={cap} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {actions.length > 0 && (
+                <div className="space-y-3">
+                  <h2 className="font-brand text-base font-bold text-vt-graphite">
+                    Ações ({actions.length})
+                  </h2>
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    {actions.map((cap) => (
+                      <CapabilityCard key={cap.key} capability={cap} />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Aba 3: Histórico de utilização */}
+          {activeTab === "usage" && (
+            <section aria-label="Histórico de utilização">
+              {usageLogs.length === 0 ? (
+                <OpaqueSurface>
+                  <EmptyState
+                    icon={Activity}
+                    title="Sem utilização registrada nos últimos 7 dias"
+                    description="Quando automações da organização ativa consumirem contas deste conector, o volume demonstrativo aparecerá aqui."
+                  />
+                </OpaqueSurface>
+              ) : (
+                <OpaqueSurface variant="table" data-testid="connection-usage-table">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-vt-border-subtle bg-vt-surface-subtle px-6 py-3 text-xs text-vt-muted-text">
+                    <span>Automações e agentes da organização que utilizam este conector</span>
+                    {isMockMode && (
+                      <span className="font-medium text-vt-warning">
+                        Volumes demonstrativos derivados dos grafos e agentes (Mocks Locais · 7d)
+                      </span>
+                    )}
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[820px] text-sm">
+                      <thead className="bg-vt-surface-subtle text-left text-xs uppercase tracking-caps text-vt-muted-text">
+                        <tr>
+                          <th className="px-6 py-3 font-semibold">Conta conectada</th>
+                          <th className="px-4 py-3 font-semibold">Automação / Agente</th>
+                          <th className="px-4 py-3 font-semibold">Gatilho / Ação</th>
+                          <th className="px-4 py-3 font-semibold">Último uso</th>
+                          <th className="px-6 py-3 text-right font-semibold">Chamadas (7d)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-vt-border-subtle bg-vt-surface">
+                        {usageLogs.map((log) => (
+                          <tr key={log.id} className="hover:bg-vt-surface-subtle/60">
+                            <td className="px-6 py-3.5 font-medium text-vt-graphite">
+                              {connectionLabelById.get(log.connection_id) ?? log.connection_id}
+                            </td>
+                            <td className="px-4 py-3.5">
+                              {log.source_kind === "agent" ? (
+                                <Link
+                                  to="/agents/$id"
+                                  params={{ id: log.agent_id ?? log.workflow_id }}
+                                  className="inline-flex items-center gap-1.5 font-semibold text-vt-graphite hover:text-vt-orange-deep"
+                                >
+                                  <span className="rounded bg-vt-ai-bg px-1.5 py-0.5 font-mono text-[11px] text-vt-ai">
+                                    {log.workflow_code}
+                                  </span>
+                                  <span>{log.workflow_name}</span>
+                                </Link>
+                              ) : (
+                                <Link
+                                  to="/flows/$id"
+                                  params={{ id: log.workflow_id }}
+                                  className="inline-flex items-center gap-1.5 font-semibold text-vt-graphite hover:text-vt-orange-deep"
+                                >
+                                  <span className="rounded bg-vt-surface-hover px-1.5 py-0.5 font-mono text-[11px]">
+                                    {log.workflow_code}
+                                  </span>
+                                  <span>{log.workflow_name}</span>
+                                </Link>
+                              )}
+                            </td>
+                            <td className="px-4 py-3.5">
+                              <span className="rounded-md border border-vt-border-subtle bg-vt-surface-subtle px-2 py-0.5 font-mono text-xs text-vt-graphite">
+                                {log.capability_key}
+                              </span>
+                            </td>
+                            <td className="vt-num px-4 py-3.5 text-xs text-vt-muted-text">
+                              {formatDateTime(log.last_used_at)}
+                            </td>
+                            <td className="vt-num px-6 py-3.5 text-right font-semibold text-vt-graphite">
+                              {nf.format(log.calls_7d)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 </OpaqueSurface>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Aba 2: Gatilhos e ações disponíveis */}
-      {activeTab === "capabilities" && (
-        <section aria-label="Gatilhos e ações disponíveis" className="space-y-5">
-          {connector.slug === "custom-rest-api" && (
-            <CustomRestOperationsSection connections={connections} />
+              )}
+            </section>
           )}
 
-          {triggers.length > 0 && (
-            <div className="space-y-3">
-              <h2 className="font-brand text-base font-bold text-vt-graphite">
-                Gatilhos ({triggers.length})
-              </h2>
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {triggers.map((cap) => (
-                  <CapabilityCard key={cap.key} capability={cap} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {actions.length > 0 && (
-            <div className="space-y-3">
-              <h2 className="font-brand text-base font-bold text-vt-graphite">
-                Ações ({actions.length})
-              </h2>
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {actions.map((cap) => (
-                  <CapabilityCard key={cap.key} capability={cap} />
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Aba 3: Histórico de utilização */}
-      {activeTab === "usage" && (
-        <section aria-label="Histórico de utilização">
-          {usageLogs.length === 0 ? (
-            <OpaqueSurface>
-              <EmptyState
-                icon={Activity}
-                title="Sem utilização registrada nos últimos 7 dias"
-                description="Quando automações da organização ativa consumirem contas deste conector, o volume demonstrativo aparecerá aqui."
-              />
-            </OpaqueSurface>
-          ) : (
-            <OpaqueSurface variant="table" data-testid="connection-usage-table">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-vt-border-subtle bg-vt-surface-subtle px-6 py-3 text-xs text-vt-muted-text">
-                <span>Automações e agentes da organização que utilizam este conector</span>
-                {isMockMode && (
-                  <span className="font-medium text-vt-warning">
-                    Volumes demonstrativos derivados dos grafos e agentes (Mocks Locais · 7d)
-                  </span>
-                )}
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[820px] text-sm">
-                  <thead className="bg-vt-surface-subtle text-left text-xs uppercase tracking-caps text-vt-muted-text">
-                    <tr>
-                      <th className="px-6 py-3 font-semibold">Conta conectada</th>
-                      <th className="px-4 py-3 font-semibold">Automação / Agente</th>
-                      <th className="px-4 py-3 font-semibold">Gatilho / Ação</th>
-                      <th className="px-4 py-3 font-semibold">Último uso</th>
-                      <th className="px-6 py-3 text-right font-semibold">Chamadas (7d)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-vt-border-subtle bg-vt-surface">
-                    {usageLogs.map((log) => (
-                      <tr key={log.id} className="hover:bg-vt-surface-subtle/60">
-                        <td className="px-6 py-3.5 font-medium text-vt-graphite">
-                          {connectionLabelById.get(log.connection_id) ?? log.connection_id}
-                        </td>
-                        <td className="px-4 py-3.5">
-                          {log.source_kind === "agent" ? (
-                            <Link
-                              to="/agents/$id"
-                              params={{ id: log.agent_id ?? log.workflow_id }}
-                              className="inline-flex items-center gap-1.5 font-semibold text-vt-graphite hover:text-vt-orange-deep"
-                            >
-                              <span className="rounded bg-vt-ai-bg px-1.5 py-0.5 font-mono text-[11px] text-vt-ai">
-                                {log.workflow_code}
-                              </span>
-                              <span>{log.workflow_name}</span>
-                            </Link>
-                          ) : (
-                            <Link
-                              to="/flows/$id"
-                              params={{ id: log.workflow_id }}
-                              className="inline-flex items-center gap-1.5 font-semibold text-vt-graphite hover:text-vt-orange-deep"
-                            >
-                              <span className="rounded bg-vt-surface-hover px-1.5 py-0.5 font-mono text-[11px]">
-                                {log.workflow_code}
-                              </span>
-                              <span>{log.workflow_name}</span>
-                            </Link>
-                          )}
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <span className="rounded-md border border-vt-border-subtle bg-vt-surface-subtle px-2 py-0.5 font-mono text-xs text-vt-graphite">
-                            {log.capability_key}
-                          </span>
-                        </td>
-                        <td className="vt-num px-4 py-3.5 text-xs text-vt-muted-text">
-                          {formatDateTime(log.last_used_at)}
-                        </td>
-                        <td className="vt-num px-6 py-3.5 text-right font-semibold text-vt-graphite">
-                          {nf.format(log.calls_7d)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </OpaqueSurface>
-          )}
-        </section>
-      )}
-
-      {/* Modal 100% opaco para criar ou editar conta */}
-      </>
+          {/* Modal 100% opaco para criar ou editar conta */}
+        </>
       )}
 
       <ConnectAccountModal
@@ -1066,9 +1089,7 @@ function CapabilityCard({ capability }: { capability: ConnectorCapability }) {
               </span>
             )}
           </div>
-          <h3 className="font-brand text-[15px] font-bold text-vt-graphite">
-            {capability.label}
-          </h3>
+          <h3 className="font-brand text-[15px] font-bold text-vt-graphite">{capability.label}</h3>
         </div>
       </div>
 

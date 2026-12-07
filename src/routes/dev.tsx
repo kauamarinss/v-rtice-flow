@@ -219,9 +219,7 @@ export function DevToolsPage() {
   });
 
   if (!canAccessDevTools) {
-    const currentRoleLabel = user
-      ? PLATFORM_ROLE_LABELS[user.platform_role]
-      : "Admin da Empresa";
+    const currentRoleLabel = user ? PLATFORM_ROLE_LABELS[user.platform_role] : "Admin da Empresa";
 
     return (
       <div data-testid="dev-access-restricted" className="mx-auto max-w-[680px] py-4">
@@ -567,7 +565,11 @@ export function DevToolsPage() {
                 </div>
               </div>
               <Dialog.Close asChild>
-                <VtButton size="icon" variant="ghost" aria-label="Fechar confirmação de restauração">
+                <VtButton
+                  size="icon"
+                  variant="ghost"
+                  aria-label="Fechar confirmação de restauração"
+                >
                   <X className="size-4" />
                 </VtButton>
               </Dialog.Close>

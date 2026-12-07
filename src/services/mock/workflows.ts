@@ -173,10 +173,11 @@ function ensureWorkflowVersions(wf: WorkflowDetail): WorkflowVersionRecord[] {
     const prevRev = wf.revision - 1;
     const prevGraph = clone(wf.graph);
     if (prevGraph.nodes.length > 1) {
-      const firstEditable = prevGraph.nodes.find((n) => n.kind === "approval" || n.kind === "deterministic");
+      const firstEditable = prevGraph.nodes.find(
+        (n) => n.kind === "approval" || n.kind === "deterministic",
+      );
       if (firstEditable) {
-        firstEditable.description =
-          `${firstEditable.description ?? "Regra anterior"} (snapshot anterior r${prevRev})`;
+        firstEditable.description = `${firstEditable.description ?? "Regra anterior"} (snapshot anterior r${prevRev})`;
       }
     }
     history.push({
@@ -231,7 +232,9 @@ function summarizePatchOps(ops: PatchDraftRequest["ops"]): string {
 
 function findScopedWorkflow(store: MockStore, id: string): WorkflowDetail | undefined {
   const orgId = getActiveOrgId(store);
-  return store.workflows.find((w) => w.id === id && (w.organization_id ?? DEFAULT_ORG_ID) === orgId);
+  return store.workflows.find(
+    (w) => w.id === id && (w.organization_id ?? DEFAULT_ORG_ID) === orgId,
+  );
 }
 
 export function listWorkflowsOp(
@@ -570,7 +573,12 @@ function getFallbackOutputSchemaForNode(node: GraphNode): NodeOutputField[] {
   const stepKey = typeof node.config["step_key"] === "string" ? node.config["step_key"] : "";
   if (stepKey === "parse_nfe" || node.id === "src_nfe_xml") {
     return [
-      { key: "access_key", label: "Chave NFe (44 dígitos)", type: "string", example: "35261142108911000180550010000804121445109281" },
+      {
+        key: "access_key",
+        label: "Chave NFe (44 dígitos)",
+        type: "string",
+        example: "35261142108911000180550010000804121445109281",
+      },
       { key: "invoice_number", label: "Número NFe", type: "string", example: "080412" },
       { key: "total_cents", label: "Total em centavos", type: "number", example: "4823075" },
       { key: "billed_qty", label: "Quantidade faturada", type: "number", example: "120" },
@@ -580,7 +588,12 @@ function getFallbackOutputSchemaForNode(node: GraphNode): NodeOutputField[] {
     return [
       { key: "po_number", label: "Pedido ERP", type: "string", example: "PO-4500081920" },
       { key: "ordered_qty", label: "Quantidade pedida", type: "number", example: "120" },
-      { key: "contracted_price_cents", label: "Preço contratado (centavos)", type: "number", example: "40192" },
+      {
+        key: "contracted_price_cents",
+        label: "Preço contratado (centavos)",
+        type: "number",
+        example: "40192",
+      },
     ];
   }
   if (stepKey === "fetch_receipt" || node.id === "src_dock_wms") {
@@ -592,21 +605,41 @@ function getFallbackOutputSchemaForNode(node: GraphNode): NodeOutputField[] {
   }
   if (node.kind === "ai_agent" || node.category === "ai") {
     return [
-      { key: "classification", label: "Classificação IA", type: "string", example: "divergencia_quantidade" },
+      {
+        key: "classification",
+        label: "Classificação IA",
+        type: "string",
+        example: "divergencia_quantidade",
+      },
       { key: "confidence_pct", label: "Confiança (%)", type: "number", example: "94" },
-      { key: "recommendation", label: "Recomendação", type: "string", example: "Encaminhar para aprovação de alçada" },
+      {
+        key: "recommendation",
+        label: "Recomendação",
+        type: "string",
+        example: "Encaminhar para aprovação de alçada",
+      },
     ];
   }
   if (node.kind === "approval" || node.subtype === "gov_approval") {
     return [
       { key: "decision", label: "Decisão", type: "string", example: "approved" },
-      { key: "approved_total_cents", label: "Total aprovado (centavos)", type: "number", example: "4823075" },
+      {
+        key: "approved_total_cents",
+        label: "Total aprovado (centavos)",
+        type: "number",
+        example: "4823075",
+      },
       { key: "approver_role", label: "Alçada", type: "string", example: "Controladoria" },
     ];
   }
   if (node.kind === "decision" || node.category === "logic") {
     return [
-      { key: "matched_branch", label: "Ramo selecionado", type: "string", example: "com_divergencia" },
+      {
+        key: "matched_branch",
+        label: "Ramo selecionado",
+        type: "string",
+        example: "com_divergencia",
+      },
       { key: "condition_passed", label: "Condição atendida", type: "boolean", example: "true" },
     ];
   }
@@ -699,7 +732,9 @@ export function testWorkflowNodeDemoOp(
       );
     }
   } else {
-    const incomingIds = draftGraph.edges.filter((ed) => ed.target === node.id).map((ed) => ed.source);
+    const incomingIds = draftGraph.edges
+      .filter((ed) => ed.target === node.id)
+      .map((ed) => ed.source);
     if (incomingIds.length > 0) {
       for (const srcId of incomingIds) {
         const srcNode = nodeById.get(srcId);
@@ -740,8 +775,13 @@ export function testWorkflowNodeDemoOp(
     } else {
       outputPayload["connection_label"] = conn.account_label;
     }
-  } else if ((node.kind === "action" || node.category === "action") && node.subtype !== "action_http") {
-    warnings.push("Nenhuma conexão ativa vinculada a esta ação — vincule em Configuração ou /integrations.");
+  } else if (
+    (node.kind === "action" || node.category === "action") &&
+    node.subtype !== "action_http"
+  ) {
+    warnings.push(
+      "Nenhuma conexão ativa vinculada a esta ação — vincule em Configuração ou /integrations.",
+    );
   }
 
   if (node.connector_slug && node.capability_key) {
@@ -769,7 +809,9 @@ export function testWorkflowNodeDemoOp(
         outputPayload["agent_name"] = agt.name;
         outputPayload["model_used"] = agt.model_id ?? "modelo_padrao_org";
       } else {
-        warnings.push("O agente vinculado não foi encontrado no Estúdio de Agentes da organização.");
+        warnings.push(
+          "O agente vinculado não foi encontrado no Estúdio de Agentes da organização.",
+        );
       }
     } else if (node.provider_id) {
       const prov = store.ai_providers.find(
@@ -782,7 +824,9 @@ export function testWorkflowNodeDemoOp(
         outputPayload["model_used"] = node.model_id ?? prov.default_model_id;
       }
     } else {
-      warnings.push("Nenhum agente ou provedor específico selecionado — usará configuração demonstrativa padrão.");
+      warnings.push(
+        "Nenhum agente ou provedor específico selecionado — usará configuração demonstrativa padrão.",
+      );
     }
   }
 
@@ -791,7 +835,13 @@ export function testWorkflowNodeDemoOp(
   }
 
   const baseDurationMs =
-    node.kind === "ai_agent" ? 420 : node.kind === "action" ? 260 : node.kind === "approval" ? 85 : 115;
+    node.kind === "ai_agent"
+      ? 420
+      : node.kind === "action"
+        ? 260
+        : node.kind === "approval"
+          ? 85
+          : 115;
 
   return {
     workflow_id: workflowId,

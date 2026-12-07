@@ -1,14 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  Braces,
-  ExternalLink,
-  KeyRound,
-  Lock,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { ArrowRight, Braces, ExternalLink, KeyRound, Lock, Plus, Trash2 } from "lucide-react";
 import { VtButton } from "@/components/vt/surfaces";
 import type {
   EnvironmentVariable,
@@ -17,10 +9,7 @@ import type {
   NodeInputMapping,
   NodeOutputField,
 } from "@/types/verticeApi";
-import {
-  getDefaultOutputSchema,
-  resolveExpressionPreview,
-} from "./nodeCatalog";
+import { getDefaultOutputSchema, resolveExpressionPreview } from "./nodeCatalog";
 
 export interface DataMappingPickerProps {
   node: GraphNode;
@@ -88,11 +77,12 @@ export function DataMappingPicker({
 
   const handleInsertToken = (token: string, sourceNodeId?: string) => {
     if (mappings.length === 0) {
-      const autoField = token
-        .replace(/^\{\{|\}\}$/g, "")
-        .replace(/^env\./, "")
-        .split(".")
-        .pop() ?? "entrada_1";
+      const autoField =
+        token
+          .replace(/^\{\{|\}\}$/g, "")
+          .replace(/^env\./, "")
+          .split(".")
+          .pop() ?? "entrada_1";
       setMappings([
         {
           target_field: autoField,
@@ -120,9 +110,10 @@ export function DataMappingPicker({
   const handleAddOutputField = () => {
     const cleanKey = newOutputKey.trim().replace(/[^a-zA-Z0-9_]/g, "_");
     if (!cleanKey) return;
-    const base = node.output_schema && node.output_schema.length > 0
-      ? [...node.output_schema]
-      : [...currentOutputSchema];
+    const base =
+      node.output_schema && node.output_schema.length > 0
+        ? [...node.output_schema]
+        : [...currentOutputSchema];
     if (base.some((f) => f.key === cleanKey)) return;
     const added: NodeOutputField = {
       key: cleanKey,

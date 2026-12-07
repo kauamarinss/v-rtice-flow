@@ -59,7 +59,10 @@ export const Route = createFileRoute("/runs/")({
   head: () => ({
     meta: [
       { title: "Execuções — Vértice" },
-      { name: "description", content: "Histórico e monitoramento de execuções em simulação, modo sombra e produção." },
+      {
+        name: "description",
+        content: "Histórico e monitoramento de execuções em simulação, modo sombra e produção.",
+      },
       { property: "og:title", content: "Execuções — Vértice" },
       {
         property: "og:description",
@@ -86,9 +89,7 @@ export function RunsPage() {
   const [statusFilter, setStatusFilter] = useState<RunStatusFilter>("all");
   const [modeFilter, setModeFilter] = useState<RunModeFilter>("all");
   const [workflowFilter, setWorkflowFilter] = useState<string>("all");
-  const [dateRange, setDateRange] = useState<VtDateRangeValue>(() =>
-    createPresetDateRange("all"),
-  );
+  const [dateRange, setDateRange] = useState<VtDateRangeValue>(() => createPresetDateRange("all"));
   const [modePopoverOpen, setModePopoverOpen] = useState(false);
   const [cursorHistory, setCursorHistory] = useState<Array<string | undefined>>([undefined]);
   const currentCursor = cursorHistory[cursorHistory.length - 1];
@@ -198,12 +199,7 @@ export function RunsPage() {
   };
 
   if (!canViewRuns) {
-    return (
-      <AccessDeniedView
-        areaLabel="Execuções"
-        requiredPermissions={["runs.view"]}
-      />
-    );
+    return <AccessDeniedView areaLabel="Execuções" requiredPermissions={["runs.view"]} />;
   }
 
   return (
@@ -218,7 +214,10 @@ export function RunsPage() {
         aria-label="Resumo operacional das execuções"
         className="grid grid-cols-2 gap-3 sm:gap-3.5 xl:grid-cols-4"
       >
-        <OpaqueSurface data-testid="runs-kpi-total" className="flex flex-col px-4 py-3.5 sm:px-5 sm:py-4">
+        <OpaqueSurface
+          data-testid="runs-kpi-total"
+          className="flex flex-col px-4 py-3.5 sm:px-5 sm:py-4"
+        >
           <div className="flex items-start justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
               Total de execuções
@@ -234,7 +233,10 @@ export function RunsPage() {
           </p>
         </OpaqueSurface>
 
-        <OpaqueSurface data-testid="runs-kpi-active" className="flex flex-col px-4 py-3.5 sm:px-5 sm:py-4">
+        <OpaqueSurface
+          data-testid="runs-kpi-active"
+          className="flex flex-col px-4 py-3.5 sm:px-5 sm:py-4"
+        >
           <div className="flex items-start justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
               Execuções pendentes
@@ -284,7 +286,10 @@ export function RunsPage() {
           </p>
         </OpaqueSurface>
 
-        <OpaqueSurface data-testid="runs-kpi-completion" className="flex flex-col px-4 py-3.5 sm:px-5 sm:py-4">
+        <OpaqueSurface
+          data-testid="runs-kpi-completion"
+          className="flex flex-col px-4 py-3.5 sm:px-5 sm:py-4"
+        >
           <div className="flex items-start justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
               Taxa de conclusão
@@ -426,8 +431,16 @@ export function RunsPage() {
               className="shrink-0 [&_span]:whitespace-nowrap"
               options={[
                 { value: "all", label: "Todas", badge: statusCounts.all },
-                { value: "waiting_action", label: "Aguardando ação", badge: statusCounts.waiting_action },
-                { value: "reconciliation", label: "Reconciliação", badge: statusCounts.reconciliation },
+                {
+                  value: "waiting_action",
+                  label: "Aguardando ação",
+                  badge: statusCounts.waiting_action,
+                },
+                {
+                  value: "reconciliation",
+                  label: "Reconciliação",
+                  badge: statusCounts.reconciliation,
+                },
                 { value: "succeeded", label: "Concluídas", badge: statusCounts.succeeded },
                 { value: "failed_other", label: "Falhas/Outras", badge: statusCounts.failed_other },
               ]}
@@ -617,7 +630,9 @@ function RunsDataTable({
       priority: 1,
       headerClassName: "whitespace-nowrap px-3 py-3 font-semibold",
       cellClassName: "whitespace-nowrap px-3 py-3.5 align-top",
-      renderCell: (run) => <StatusBadge kind="run" value={run.status} className="px-2 text-[11px]" />,
+      renderCell: (run) => (
+        <StatusBadge kind="run" value={run.status} className="px-2 text-[11px]" />
+      ),
     },
     {
       id: "mode",
@@ -625,7 +640,9 @@ function RunsDataTable({
       priority: 3,
       headerClassName: "whitespace-nowrap px-3 py-3 font-semibold",
       cellClassName: "whitespace-nowrap px-3 py-3.5 align-top",
-      renderCell: (run) => <StatusBadge kind="mode" value={run.mode} className="px-2 text-[11px]" />,
+      renderCell: (run) => (
+        <StatusBadge kind="mode" value={run.mode} className="px-2 text-[11px]" />
+      ),
     },
     {
       id: "started",
@@ -674,7 +691,10 @@ function RunsDataTable({
               <span className="truncate">{run.pending_summary}</span>
             </p>
           ) : (
-            <p className="mt-0.5 truncate text-xs text-vt-muted-text" title="Sem pendências abertas">
+            <p
+              className="mt-0.5 truncate text-xs text-vt-muted-text"
+              title="Sem pendências abertas"
+            >
               Sem pendências abertas
             </p>
           )}

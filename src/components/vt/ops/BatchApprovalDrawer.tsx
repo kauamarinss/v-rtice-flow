@@ -61,7 +61,11 @@ export function BatchApprovalDrawer({
   const justificationRef = useRef<HTMLTextAreaElement | null>(null);
   const [moreActionsOpen, setMoreActionsOpen] = useState(false);
 
-  const { data: approval, isLoading, error } = useQuery({
+  const {
+    data: approval,
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: ["approval", approvalId],
     queryFn: () => getApiClient().getApproval(approvalId ?? ""),
     enabled: open && Boolean(approvalId),
@@ -99,7 +103,10 @@ export function BatchApprovalDrawer({
       }
       const scaled = parseCanonicalDecimalScaled(canonical);
       if (scaled === null || scaled <= 0n) {
-        errs.set(item.id, `Quantidade de ${item.sku} deve ser maior que zero (ou desmarque o item).`);
+        errs.set(
+          item.id,
+          `Quantidade de ${item.sku} deve ser maior que zero (ou desmarque o item).`,
+        );
         continue;
       }
       if (exceedsAllowanceCeilingDecimal(canonical, item.suggested_qty)) {
@@ -222,7 +229,9 @@ export function BatchApprovalDrawer({
     if (decision === "approved") {
       for (const item of approval.items) {
         if (!selectedIds.has(item.id)) continue;
-        const canonical = normalizeDecimalQuantityInput(qtyInputs[item.id] ?? String(item.suggested_qty));
+        const canonical = normalizeDecimalQuantityInput(
+          qtyInputs[item.id] ?? String(item.suggested_qty),
+        );
         if (canonical !== null && isDifferentFromSuggested(canonical, item.suggested_qty)) {
           overrides[item.id] = canonical;
         }
@@ -274,7 +283,9 @@ export function BatchApprovalDrawer({
             </div>
           ) : error || !approval ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8">
-              <p className="text-sm text-vt-danger">Não foi possível carregar os dados desta aprovação.</p>
+              <p className="text-sm text-vt-danger">
+                Não foi possível carregar os dados desta aprovação.
+              </p>
               <VtButton size="sm" onClick={() => onOpenChange(false)}>
                 Fechar
               </VtButton>
@@ -326,7 +337,9 @@ export function BatchApprovalDrawer({
                         <dt className="flex items-center gap-1 text-vt-muted-text">
                           <Server aria-hidden className="size-3.5" /> Sistema destino
                         </dt>
-                        <dd className="mt-0.5 font-semibold text-vt-graphite">{approval.target_system}</dd>
+                        <dd className="mt-0.5 font-semibold text-vt-graphite">
+                          {approval.target_system}
+                        </dd>
                       </div>
                       <div>
                         <dt className="flex items-center gap-1 text-vt-muted-text">
@@ -407,7 +420,9 @@ export function BatchApprovalDrawer({
                   <div className="flex items-start gap-2.5 rounded-inner-card border border-dashed border-vt-info bg-vt-info-bg px-4 py-3 text-xs text-vt-info">
                     <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
                     <p>
-                      <strong>Modo sombra ativo:</strong> esta decisão registra o gabarito de governança na fila simulada, mas bloqueia fisicamente qualquer escrita externa em {approval.target_system}.
+                      <strong>Modo sombra ativo:</strong> esta decisão registra o gabarito de
+                      governança na fila simulada, mas bloqueia fisicamente qualquer escrita externa
+                      em {approval.target_system}.
                     </p>
                   </div>
                 )}
@@ -754,7 +769,10 @@ export function BatchApprovalDrawer({
                     className="mt-2 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 py-2 text-sm text-vt-graphite placeholder:text-vt-muted-text"
                   />
                   {formError && (
-                    <p role="alert" className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-vt-danger">
+                    <p
+                      role="alert"
+                      className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-vt-danger"
+                    >
                       <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
                       {formError}
                     </p>
@@ -786,7 +804,11 @@ export function BatchApprovalDrawer({
                       </VtButton>
                     }
                   >
-                    <div role="menu" aria-label="Ações secundárias" className="flex flex-col gap-0.5">
+                    <div
+                      role="menu"
+                      aria-label="Ações secundárias"
+                      className="flex flex-col gap-0.5"
+                    >
                       <button
                         type="button"
                         role="menuitem"
@@ -839,7 +861,11 @@ export function BatchApprovalDrawer({
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-vt-border-subtle bg-vt-surface px-6 py-4">
-                  <VtButton variant="ghost" onClick={() => onOpenChange(false)} disabled={decideMutation.isPending}>
+                  <VtButton
+                    variant="ghost"
+                    onClick={() => onOpenChange(false)}
+                    disabled={decideMutation.isPending}
+                  >
                     Cancelar
                   </VtButton>
                   <div className="flex flex-wrap items-center gap-2.5">

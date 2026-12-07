@@ -66,8 +66,7 @@ function getOrgCycleBaseRuns(orgId: string, activityCount30d: number): number {
 
 export function getOrganizationUsageOp(store: MockStore): OrganizationUsageSummary {
   const activeOrgId = getActiveOrgId(store);
-  const org =
-    store.organizations.find((o) => o.id === activeOrgId) ?? store.organizations[0]!;
+  const org = store.organizations.find((o) => o.id === activeOrgId) ?? store.organizations[0]!;
   const planSpec = PLAN_TIER_SPECS[org.plan];
   const scoped = scopeStoreForOrg(store, activeOrgId);
 
@@ -138,11 +137,7 @@ export function getOrganizationUsageOp(store: MockStore): OrganizationUsageSumma
 
   const memberWeights = activeOrInvitedMembers.map((member, idx) => {
     const roleWeight =
-      member.platform_role === "org_admin"
-        ? 38
-        : member.platform_role === "manager"
-          ? 30
-          : 18;
+      member.platform_role === "org_admin" ? 38 : member.platform_role === "manager" ? 30 : 18;
     return Math.max(5, roleWeight - idx * 2);
   });
   const memberRunShares = distributeIntegerProportionally(runsUsed, memberWeights);
@@ -249,14 +244,16 @@ export function requestPlanChangeDemoOp(
 
 /* ── Central de Notificações Dinâmica por Organização ─────────────────────── */
 
-export function computeQuotaTotalsForOrg(store: MockStore, activeOrgId: string): {
+export function computeQuotaTotalsForOrg(
+  store: MockStore,
+  activeOrgId: string,
+): {
   runsUsed: number;
   runsLimit: number;
   aiSpendCents: number;
   aiBudgetCents: number;
 } {
-  const org =
-    store.organizations.find((o) => o.id === activeOrgId) ?? store.organizations[0]!;
+  const org = store.organizations.find((o) => o.id === activeOrgId) ?? store.organizations[0]!;
   const endMin = Math.floor(Date.parse(store.reference_at) / 60_000);
   const start30d = endMin - 30 * 1440;
   const activity = store.activity_by_org[activeOrgId] ?? [];
@@ -267,9 +264,7 @@ export function computeQuotaTotalsForOrg(store: MockStore, activeOrgId: string):
       activity30d += 1;
     }
   }
-  const orgRuns = store.runs.filter(
-    (r) => (r.organization_id ?? DEFAULT_ORG_ID) === activeOrgId,
-  );
+  const orgRuns = store.runs.filter((r) => (r.organization_id ?? DEFAULT_ORG_ID) === activeOrgId);
   const runsUsed = getOrgCycleBaseRuns(activeOrgId, activity30d) + orgRuns.length;
   const aiSpendCents = store.ai_providers.reduce(
     (acc, p) =>
@@ -389,8 +384,7 @@ function deriveNotificationsForActiveOrg(store: MockStore): NotificationItem[] {
   // 5. Conexões sinalizadas para reautorização ou expiradas
   const reauthConns = store.connections.filter(
     (c) =>
-      c.organization_id === activeOrgId &&
-      (c.status === "needs_reauth" || c.status === "expired"),
+      c.organization_id === activeOrgId && (c.status === "needs_reauth" || c.status === "expired"),
   );
   for (const conn of reauthConns) {
     const id = `notif_system_conn_${conn.id}`;

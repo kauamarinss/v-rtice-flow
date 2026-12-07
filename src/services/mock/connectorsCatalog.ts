@@ -21,11 +21,7 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
     availability: "available",
     auth_type: "oauth2",
     icon_key: "spreadsheet",
-    scopes: [
-      "spreadsheets.readonly",
-      "spreadsheets.write",
-      "drive.metadata.readonly",
-    ],
+    scopes: ["spreadsheets.readonly", "spreadsheets.write", "drive.metadata.readonly"],
     config_fields: [
       {
         key: "workspace_domain",
@@ -49,10 +45,20 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         label: "Nova linha adicionada",
         description: "Dispara o fluxo quando uma nova linha válida é inserida na aba monitorada.",
         sample_output_fields: [
-          { key: "spreadsheet_id", label: "ID da planilha", type: "string", example: "1BxiMVs0XRA5..." },
+          {
+            key: "spreadsheet_id",
+            label: "ID da planilha",
+            type: "string",
+            example: "1BxiMVs0XRA5...",
+          },
           { key: "sheet_name", label: "Nome da aba", type: "string", example: "Auditoria_NFe" },
           { key: "row_number", label: "Número da linha", type: "number", example: "142" },
-          { key: "values", label: "Valores da linha", type: "array", example: '["NFe-080412", "48230.75"]' },
+          {
+            key: "values",
+            label: "Valores da linha",
+            type: "array",
+            example: '["NFe-080412", "48230.75"]',
+          },
         ],
       },
       {
@@ -61,7 +67,12 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         label: "Adicionar linha de auditoria",
         description: "Grava uma linha estruturada com chave de execução e valores decimais exatos.",
         sample_output_fields: [
-          { key: "updated_range", label: "Intervalo atualizado", type: "string", example: "Auditoria!A143:G143" },
+          {
+            key: "updated_range",
+            label: "Intervalo atualizado",
+            type: "string",
+            example: "Auditoria!A143:G143",
+          },
           { key: "updated_rows", label: "Linhas afetadas", type: "number", example: "1" },
         ],
       },
@@ -72,7 +83,12 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         description: "Busca registros correspondentes por SKU, CNPJ ou número de pedido.",
         sample_output_fields: [
           { key: "matched_count", label: "Total encontrado", type: "number", example: "3" },
-          { key: "rows", label: "Registros retornados", type: "array", example: '[{"sku":"SKU-8801"}]' },
+          {
+            key: "rows",
+            label: "Registros retornados",
+            type: "array",
+            example: '[{"sku":"SKU-8801"}]',
+          },
         ],
       },
     ],
@@ -117,7 +133,12 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         description: "Salva relatórios e comprovantes na estrutura de pastas da organização.",
         sample_output_fields: [
           { key: "file_id", label: "ID gerado", type: "string", example: "1zA7qW9..." },
-          { key: "web_view_link", label: "Link interno", type: "string", example: "https://drive.google.com/file/d/..." },
+          {
+            key: "web_view_link",
+            label: "Link interno",
+            type: "string",
+            example: "https://drive.google.com/file/d/...",
+          },
         ],
       },
     ],
@@ -158,7 +179,12 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         description: "Dispara ao detectar mensagens com anexos XML/PDF na caixa monitorada.",
         sample_output_fields: [
           { key: "message_id", label: "ID da mensagem", type: "string", example: "194a8f2c..." },
-          { key: "from_email", label: "Remetente", type: "string", example: "faturamento@fornecedor.com.br" },
+          {
+            key: "from_email",
+            label: "Remetente",
+            type: "string",
+            example: "faturamento@fornecedor.com.br",
+          },
           { key: "subject", label: "Assunto", type: "string", example: "Envio NFe 080.412" },
           { key: "attachments", label: "Anexos", type: "array", example: '[{"name":"nfe.xml"}]' },
         ],
@@ -167,7 +193,8 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         key: "gmail_send_message",
         kind: "action",
         label: "Enviar e-mail corporativo",
-        description: "Dispara comunicação estruturada com trilha de auditoria e referência do lote.",
+        description:
+          "Dispara comunicação estruturada com trilha de auditoria e referência do lote.",
         sample_output_fields: [
           { key: "message_id", label: "ID enviado", type: "string", example: "194a901b..." },
           { key: "thread_id", label: "ID da conversa", type: "string", example: "194a8f2c..." },
@@ -205,7 +232,12 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         sample_output_fields: [
           { key: "event_id", label: "ID do evento", type: "string", example: "evt_fechamento_11" },
           { key: "summary", label: "Título", type: "string", example: "Fechamento Fiscal Mensal" },
-          { key: "start_at", label: "Início (ISO)", type: "string", example: "2026-12-02T09:00:00Z" },
+          {
+            key: "start_at",
+            label: "Início (ISO)",
+            type: "string",
+            example: "2026-12-02T09:00:00Z",
+          },
         ],
       },
       {
@@ -215,7 +247,12 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         description: "Reserva horário automático quando um SLA crítico está próximo do vencimento.",
         sample_output_fields: [
           { key: "event_id", label: "ID criado", type: "string", example: "evt_sla_901" },
-          { key: "html_link", label: "URL do evento", type: "string", example: "https://calendar.google.com/event?..." },
+          {
+            key: "html_link",
+            label: "URL do evento",
+            type: "string",
+            example: "https://calendar.google.com/event?...",
+          },
         ],
       },
     ],
@@ -259,16 +296,27 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         sample_output_fields: [
           { key: "channel_id", label: "ID do canal", type: "string", example: "C04CONTROL01" },
           { key: "user_id", label: "Usuário Slack", type: "string", example: "U01MARIANA" },
-          { key: "command_text", label: "Texto do comando", type: "string", example: "status run_1040" },
+          {
+            key: "command_text",
+            label: "Texto do comando",
+            type: "string",
+            example: "status run_1040",
+          },
         ],
       },
       {
         key: "slack_post_message",
         kind: "action",
         label: "Publicar alerta operacional",
-        description: "Publica mensagem formatada com status, valor envolvido e link direto da execução.",
+        description:
+          "Publica mensagem formatada com status, valor envolvido e link direto da execução.",
         sample_output_fields: [
-          { key: "ts", label: "Timestamp da mensagem", type: "string", example: "1732894200.001200" },
+          {
+            key: "ts",
+            label: "Timestamp da mensagem",
+            type: "string",
+            example: "1732894200.001200",
+          },
           { key: "channel_id", label: "Canal destino", type: "string", example: "C04CONTROL01" },
         ],
       },
@@ -309,13 +357,17 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         label: "Enviar Adaptive Card",
         description: "Entrega resumo de aprovação pendente com prazo de SLA no canal selecionado.",
         sample_output_fields: [
-          { key: "activity_id", label: "ID da atividade", type: "string", example: "1732894200991" },
+          {
+            key: "activity_id",
+            label: "ID da atividade",
+            type: "string",
+            example: "1732894200991",
+          },
           { key: "delivered", label: "Entregue", type: "boolean", example: "true" },
         ],
       },
     ],
-    docs_notes:
-      "Prévia Beta: configuração preparada para Microsoft Graph API no servidor.",
+    docs_notes: "Prévia Beta: configuração preparada para Microsoft Graph API no servidor.",
   },
   {
     slug: "discord",
@@ -450,7 +502,12 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         description: "Dispara triagem assistida quando um contato responde no canal oficial.",
         sample_output_fields: [
           { key: "wa_id", label: "Número WhatsApp", type: "string", example: "5511999990001" },
-          { key: "message_body", label: "Conteúdo", type: "string", example: "Confirmamos o pedido #8841" },
+          {
+            key: "message_body",
+            label: "Conteúdo",
+            type: "string",
+            example: "Confirmamos o pedido #8841",
+          },
         ],
       },
       {
@@ -500,7 +557,8 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         key: "hubspot_deal_stage_changed",
         kind: "trigger",
         label: "Negócio mudou de etapa",
-        description: "Aciona análise de margem ou crédito quando o deal entra em proposta/fechamento.",
+        description:
+          "Aciona análise de margem ou crédito quando o deal entra em proposta/fechamento.",
         sample_output_fields: [
           { key: "deal_id", label: "ID do negócio", type: "string", example: "19842031" },
           { key: "stage", label: "Etapa atual", type: "string", example: "proposta_enviada" },
@@ -514,7 +572,12 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         description: "Grava status de aprovação comercial e cria atividade para o executivo.",
         sample_output_fields: [
           { key: "deal_id", label: "ID atualizado", type: "string", example: "19842031" },
-          { key: "updated_at", label: "Atualizado em", type: "string", example: "2026-11-29T14:15:00Z" },
+          {
+            key: "updated_at",
+            label: "Atualizado em",
+            type: "string",
+            example: "2026-11-29T14:15:00Z",
+          },
         ],
       },
     ],
@@ -554,7 +617,12 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         label: "Oportunidade atualizada",
         description: "Detecta alterações em oportunidades sujeitas a política de alçada.",
         sample_output_fields: [
-          { key: "opportunity_id", label: "ID da oportunidade", type: "string", example: "006Dn000008xK1A" },
+          {
+            key: "opportunity_id",
+            label: "ID da oportunidade",
+            type: "string",
+            example: "006Dn000008xK1A",
+          },
           { key: "account_name", label: "Conta", type: "string", example: "Rede Mercantil Centro" },
         ],
       },
@@ -613,7 +681,8 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         key: "pipedrive_add_note",
         kind: "action",
         label: "Adicionar parecer ao negócio",
-        description: "Registra resumo do parecer de crédito ou margem diretamente no card do negócio.",
+        description:
+          "Registra resumo do parecer de crédito ou margem diretamente no card do negócio.",
         sample_output_fields: [
           { key: "note_id", label: "ID da nota", type: "number", example: "89012" },
         ],
@@ -648,8 +717,18 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         label: "Nova conversão de lead",
         description: "Inicia roteamento comercial quando um lead qualificado converte.",
         sample_output_fields: [
-          { key: "lead_email", label: "E-mail do lead", type: "string", example: "compras@cliente.com.br" },
-          { key: "conversion_identifier", label: "Identificador", type: "string", example: "solicitacao-orcamento-b2b" },
+          {
+            key: "lead_email",
+            label: "E-mail do lead",
+            type: "string",
+            example: "compras@cliente.com.br",
+          },
+          {
+            key: "conversion_identifier",
+            label: "Identificador",
+            type: "string",
+            example: "solicitacao-orcamento-b2b",
+          },
         ],
       },
       {
@@ -658,12 +737,16 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         label: "Marcar oportunidade qualificada",
         description: "Atualiza estágio no funil e atribui responsável comercial.",
         sample_output_fields: [
-          { key: "contact_uuid", label: "UUID do contato", type: "string", example: "c2f891a0-..." },
+          {
+            key: "contact_uuid",
+            label: "UUID do contato",
+            type: "string",
+            example: "c2f891a0-...",
+          },
         ],
       },
     ],
-    docs_notes:
-      "Prévia Beta disponível para prototipagem visual de fluxos comerciais.",
+    docs_notes: "Prévia Beta disponível para prototipagem visual de fluxos comerciais.",
   },
   {
     slug: "zoho-crm",
@@ -704,8 +787,7 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         ],
       },
     ],
-    docs_notes:
-      "Conector planejado para integração futura no roadmap do backend FastAPI.",
+    docs_notes: "Conector planejado para integração futura no roadmap do backend FastAPI.",
   },
 
   /* ── 4. Gestão e produtividade (4) ──────────────────────────────────────── */
@@ -757,8 +839,7 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         ],
       },
     ],
-    docs_notes:
-      "Integração demonstrativa com escopos OAuth simulados localmente.",
+    docs_notes: "Integração demonstrativa com escopos OAuth simulados localmente.",
   },
   {
     slug: "trello",
@@ -801,7 +882,12 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         description: "Dispara continuação do fluxo quando um cartão entra em lista de aprovação.",
         sample_output_fields: [
           { key: "card_id", label: "ID do cartão", type: "string", example: "66a1b2c3" },
-          { key: "list_name", label: "Lista destino", type: "string", example: "Pronto para faturar" },
+          {
+            key: "list_name",
+            label: "Lista destino",
+            type: "string",
+            example: "Pronto para faturar",
+          },
         ],
       },
       {
@@ -811,12 +897,16 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         description: "Abre cartão estruturado com checklist para resolução de divergência.",
         sample_output_fields: [
           { key: "card_id", label: "ID criado", type: "string", example: "66a1b2c9" },
-          { key: "short_url", label: "URL curta", type: "string", example: "https://trello.com/c/abc123" },
+          {
+            key: "short_url",
+            label: "URL curta",
+            type: "string",
+            example: "https://trello.com/c/abc123",
+          },
         ],
       },
     ],
-    docs_notes:
-      "Chaves são mascaradas localmente para demonstração; sem chamadas reais ao Trello.",
+    docs_notes: "Chaves são mascaradas localmente para demonstração; sem chamadas reais ao Trello.",
   },
   {
     slug: "asana",
@@ -845,12 +935,16 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         description: "Atribui responsável e data limite vinculados ao fluxo em execução.",
         sample_output_fields: [
           { key: "task_gid", label: "GID da tarefa", type: "string", example: "120881920441" },
-          { key: "permalink_url", label: "Link", type: "string", example: "https://app.asana.com/0/..." },
+          {
+            key: "permalink_url",
+            label: "Link",
+            type: "string",
+            example: "https://app.asana.com/0/...",
+          },
         ],
       },
     ],
-    docs_notes:
-      "Prévia Beta: configuração local para desenho e validação de workflows.",
+    docs_notes: "Prévia Beta: configuração local para desenho e validação de workflows.",
   },
   {
     slug: "monday",
@@ -891,8 +985,7 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         ],
       },
     ],
-    docs_notes:
-      "Conector planejado para integração futura no backend FastAPI.",
+    docs_notes: "Conector planejado para integração futura no backend FastAPI.",
   },
 
   /* ── 5. Atendimento (2) ─────────────────────────────────────────────────── */
@@ -937,7 +1030,12 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         description: "Dispara classificação de assunto e busca de pedido/NFe vinculada.",
         sample_output_fields: [
           { key: "ticket_id", label: "ID do ticket", type: "number", example: "49102" },
-          { key: "subject", label: "Assunto", type: "string", example: "Divergência na NFe 080.412" },
+          {
+            key: "subject",
+            label: "Assunto",
+            type: "string",
+            example: "Divergência na NFe 080.412",
+          },
           { key: "priority", label: "Prioridade", type: "string", example: "high" },
         ],
       },
@@ -951,8 +1049,7 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         ],
       },
     ],
-    docs_notes:
-      "Credenciais simuladas localmente sem conexão real com a API do Zendesk.",
+    docs_notes: "Credenciais simuladas localmente sem conexão real com a API do Zendesk.",
   },
   {
     slug: "intercom",
@@ -993,8 +1090,7 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         ],
       },
     ],
-    docs_notes:
-      "Conector planejado para integração futura.",
+    docs_notes: "Conector planejado para integração futura.",
   },
 
   /* ── 6. ERP e gestão empresarial (4) ────────────────────────────────────── */
@@ -1043,18 +1139,25 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         key: "fetch_po",
         kind: "action",
         label: "Consultar Pedido de Compra (MM)",
-        description: "Obtém itens, quantidades contratadas, preços unitários e tolerâncias do pedido.",
+        description:
+          "Obtém itens, quantidades contratadas, preços unitários e tolerâncias do pedido.",
         sample_output_fields: [
           { key: "po_number", label: "Número do pedido", type: "string", example: "PO-4500198420" },
           { key: "buyer", label: "Comprador", type: "string", example: "Mariana Costa" },
-          { key: "contracted_total_cents", label: "Total contratado (centavos)", type: "number", example: "4735250" },
+          {
+            key: "contracted_total_cents",
+            label: "Total contratado (centavos)",
+            type: "number",
+            example: "4735250",
+          },
         ],
       },
       {
         key: "post_miro_invoice",
         kind: "action",
         label: "Lançar fatura / liberação (MIRO)",
-        description: "Executa lançamento governado com idempotency_key e reconciliação em caso de timeout.",
+        description:
+          "Executa lançamento governado com idempotency_key e reconciliação em caso de timeout.",
         sample_output_fields: [
           { key: "belnr", label: "Documento SAP (BELNR)", type: "string", example: "5105609921" },
           { key: "fiscal_year", label: "Exercício", type: "string", example: "2026" },
@@ -1122,7 +1225,12 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         description: "Recupera pedidos aprovados por filial e fornecedor.",
         sample_output_fields: [
           { key: "c7_num", label: "Número SC7", type: "string", example: "004821" },
-          { key: "total_cents", label: "Valor total (centavos)", type: "number", example: "1845000" },
+          {
+            key: "total_cents",
+            label: "Valor total (centavos)",
+            type: "number",
+            example: "1845000",
+          },
         ],
       },
       {
@@ -1179,8 +1287,7 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         ],
       },
     ],
-    docs_notes:
-      "Fluxo OAuth v3 do Bling simulado localmente no Modo Protótipo.",
+    docs_notes: "Fluxo OAuth v3 do Bling simulado localmente no Modo Protótipo.",
   },
   {
     slug: "erp-wms-generico",
@@ -1222,7 +1329,12 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         label: "Consultar conferência física na doca",
         description: "Retorna quantidades recebidas, avarias e responsável pela conferência.",
         sample_output_fields: [
-          { key: "receipt_id", label: "ID do recebimento", type: "string", example: "WMS-REC-99214" },
+          {
+            key: "receipt_id",
+            label: "ID do recebimento",
+            type: "string",
+            example: "WMS-REC-99214",
+          },
           { key: "received_qty", label: "Quantidade recebida", type: "number", example: "120" },
           { key: "damaged_qty", label: "Quantidade avariada", type: "number", example: "0" },
         ],
@@ -1298,7 +1410,12 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         description: "Retorna linhas tipadas com limite de linhas e proteção contra SQL injection.",
         sample_output_fields: [
           { key: "row_count", label: "Total de linhas", type: "number", example: "48" },
-          { key: "rows", label: "Registros", type: "array", example: '[{"cnpj":"27915480000132"}]' },
+          {
+            key: "rows",
+            label: "Registros",
+            type: "array",
+            example: '[{"cnpj":"27915480000132"}]',
+          },
         ],
       },
       {
@@ -1457,8 +1574,7 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         ],
       },
     ],
-    docs_notes:
-      "Conector planejado para integração futura com Google Cloud BigQuery.",
+    docs_notes: "Conector planejado para integração futura com Google Cloud BigQuery.",
   },
 
   /* ── 8. Marketing e e-commerce (5) ──────────────────────────────────────── */
@@ -1505,12 +1621,16 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         label: "Atualizar rastreio de entrega",
         description: "Grava código de rastreio e nota fiscal no pedido do cliente.",
         sample_output_fields: [
-          { key: "fulfillment_id", label: "ID do fulfillment", type: "string", example: "ful_98123" },
+          {
+            key: "fulfillment_id",
+            label: "ID do fulfillment",
+            type: "string",
+            example: "ful_98123",
+          },
         ],
       },
     ],
-    docs_notes:
-      "Credenciais simuladas localmente sem chamadas à API da Shopify.",
+    docs_notes: "Credenciais simuladas localmente sem chamadas à API da Shopify.",
   },
   {
     slug: "woocommerce",
@@ -1567,8 +1687,7 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         ],
       },
     ],
-    docs_notes:
-      "Chaves mascaradas localmente; validação real ocorrerá pelo servidor.",
+    docs_notes: "Chaves mascaradas localmente; validação real ocorrerá pelo servidor.",
   },
   {
     slug: "meta-ads",
@@ -1601,8 +1720,7 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         ],
       },
     ],
-    docs_notes:
-      "Prévia Beta: configuração pronta para múltiplos ad accounts.",
+    docs_notes: "Prévia Beta: configuração pronta para múltiplos ad accounts.",
   },
   {
     slug: "google-ads",
@@ -1634,8 +1752,7 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         ],
       },
     ],
-    docs_notes:
-      "Conector planejado para integração futura.",
+    docs_notes: "Conector planejado para integração futura.",
   },
   {
     slug: "mailchimp",
@@ -1674,8 +1791,7 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         ],
       },
     ],
-    docs_notes:
-      "Conector planejado para integração futura.",
+    docs_notes: "Conector planejado para integração futura.",
   },
 
   /* ── 9. Integrações genéricas (3) ───────────────────────────────────────── */
@@ -1702,7 +1818,12 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         label: "Cabeçalho de autenticação",
         type: "select",
         required: true,
-        options: ["Authorization (Bearer)", "X-API-Key", "Basic Auth", "mTLS / Certificado (servidor)"],
+        options: [
+          "Authorization (Bearer)",
+          "X-API-Key",
+          "Basic Auth",
+          "mTLS / Certificado (servidor)",
+        ],
       },
       {
         key: "credential_secret",
@@ -1717,7 +1838,8 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         type: "secret_ref",
         required: false,
         placeholder: "Selecione uma variável/segredo do cofre",
-        helper_text: "Opcional: referencia um segredo gerenciado em /variables sem duplicar a chave.",
+        helper_text:
+          "Opcional: referencia um segredo gerenciado em /variables sem duplicar a chave.",
       },
       {
         key: "client_certificate_a1",
@@ -1740,20 +1862,32 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         key: "parse_nfe",
         kind: "action",
         label: "Executar requisição GET (Leitura / DistDFe)",
-        description: "Consulta endpoints REST externos ou gateways fiscais com validação de schema.",
+        description:
+          "Consulta endpoints REST externos ou gateways fiscais com validação de schema.",
         sample_output_fields: [
           { key: "status_code", label: "Código HTTP", type: "number", example: "200" },
-          { key: "body", label: "Payload JSON", type: "object", example: '{"invoice_number":"080.412"}' },
+          {
+            key: "body",
+            label: "Payload JSON",
+            type: "object",
+            example: '{"invoice_number":"080.412"}',
+          },
         ],
       },
       {
         key: "http_request_write",
         kind: "action",
         label: "Executar requisição POST/PUT com idempotência",
-        description: "Envia mutação HTTP acompanhada de cabeçalho Idempotency-Key (bloqueado em Modo Sombra).",
+        description:
+          "Envia mutação HTTP acompanhada de cabeçalho Idempotency-Key (bloqueado em Modo Sombra).",
         sample_output_fields: [
           { key: "status_code", label: "Código HTTP", type: "number", example: "201" },
-          { key: "remote_ref", label: "Referência remota", type: "string", example: "REF-2026-901" },
+          {
+            key: "remote_ref",
+            label: "Referência remota",
+            type: "string",
+            example: "REF-2026-901",
+          },
         ],
       },
     ],
@@ -1856,9 +1990,15 @@ const RAW_CONNECTOR_CATALOG: readonly RawConnectorDefinition[] = [
         key: "openapi_invoke_operation",
         kind: "action",
         label: "Invocar operação OpenAPI",
-        description: "Executa operação catalogada pela especificação OpenAPI com validação de contrato.",
+        description:
+          "Executa operação catalogada pela especificação OpenAPI com validação de contrato.",
         sample_output_fields: [
-          { key: "operation_id", label: "Operation ID", type: "string", example: "listFreightInvoices" },
+          {
+            key: "operation_id",
+            label: "Operation ID",
+            type: "string",
+            example: "listFreightInvoices",
+          },
           { key: "response", label: "Resposta tipada", type: "object", example: '{"items":[]}' },
         ],
       },

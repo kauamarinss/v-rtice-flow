@@ -132,10 +132,7 @@ export function VtDataTable<T>({
               {columns
                 .filter((col) => !col.hideOnMobileCard)
                 .map((col) => (
-                  <div
-                    key={col.id}
-                    className="flex flex-wrap items-start justify-between gap-2"
-                  >
+                  <div key={col.id} className="flex flex-wrap items-start justify-between gap-2">
                     {col.mobileLabel && (
                       <span className="shrink-0 font-medium text-vt-muted-text">
                         {col.mobileLabel}

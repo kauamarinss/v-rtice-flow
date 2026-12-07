@@ -277,7 +277,9 @@ export function ConnectAccountModal({
     for (const field of connector.config_fields) {
       const val = (configValues[field.key] ?? "").trim();
       const secretAlreadyConfigured =
-        isEditing && field.type === "secret" && Boolean(initialConnection?.config_summary[field.key]);
+        isEditing &&
+        field.type === "secret" &&
+        Boolean(initialConnection?.config_summary[field.key]);
 
       if (field.required && !val && !secretAlreadyConfigured) {
         errors[field.key] = `Campo obrigatório: preencha "${field.label}".`;
@@ -297,7 +299,11 @@ export function ConnectAccountModal({
       }
     }
 
-    if (connector.auth_type === "oauth2" && connector.scopes.length > 0 && selectedScopes.length === 0) {
+    if (
+      connector.auth_type === "oauth2" &&
+      connector.scopes.length > 0 &&
+      selectedScopes.length === 0
+    ) {
       errors["scopes"] = "Selecione pelo menos um escopo para continuar.";
     }
 
@@ -405,7 +411,10 @@ export function ConnectAccountModal({
                   </div>
                   <div className="flex flex-wrap items-center gap-3 text-[11px] text-vt-muted-text">
                     <span>
-                      State: <code className="font-mono text-vt-graphite">{oauthStep.initiation.state}</code>
+                      State:{" "}
+                      <code className="font-mono text-vt-graphite">
+                        {oauthStep.initiation.state}
+                      </code>
                     </span>
                     <span>
                       Escopos:{" "}
@@ -598,7 +607,8 @@ export function ConnectAccountModal({
                     </div>
                     <p className="text-xs text-vt-muted-text">
                       Selecione as permissões previstas. Ao salvar, a conexão é criada como{" "}
-                      <strong>Aguardando autorização</strong> e avança para a etapa de consentimento.
+                      <strong>Aguardando autorização</strong> e avança para a etapa de
+                      consentimento.
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {connector.scopes.map((scope) => {
@@ -705,7 +715,8 @@ export function ConnectAccountModal({
                                 <option value="">Nenhum segredo vinculado</option>
                                 {variables.map((v) => (
                                   <option key={v.id} value={v.key}>
-                                    {v.key} ({v.is_secret ? "Segredo" : "Variável"} · {v.environment})
+                                    {v.key} ({v.is_secret ? "Segredo" : "Variável"} ·{" "}
+                                    {v.environment})
                                   </option>
                                 ))}
                               </select>
@@ -716,7 +727,10 @@ export function ConnectAccountModal({
                                   type="checkbox"
                                   checked={value === "true"}
                                   onChange={(ev) =>
-                                    handleFieldChange(field.key, ev.target.checked ? "true" : "false")
+                                    handleFieldChange(
+                                      field.key,
+                                      ev.target.checked ? "true" : "false",
+                                    )
                                   }
                                   className="size-4 rounded border-vt-border-control accent-vt-orange-deep"
                                 />
@@ -821,7 +835,8 @@ export function ConnectAccountModal({
                           className="vt-num mt-1.5 h-10 w-full max-w-[240px] rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite"
                         />
                         <p className="mt-1 text-[11px] text-vt-muted-text">
-                          Alertas automáticos serão exibidos quando o vencimento estiver em até 30 dias.
+                          Alertas automáticos serão exibidos quando o vencimento estiver em até 30
+                          dias.
                         </p>
                       </div>
                     )}

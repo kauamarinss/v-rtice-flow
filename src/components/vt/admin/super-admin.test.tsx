@@ -136,7 +136,9 @@ describe("Etapa 15/16 — Painel Executivo Vértice Multi-Tenant (/admin)", () =
     // CommandPalette must NOT index /admin for org_admin
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     const paletteOrgAdmin = await screen.findByTestId("command-palette-dialog");
-    expect(within(paletteOrgAdmin).queryByTestId("command-item-nav-/admin")).not.toBeInTheDocument();
+    expect(
+      within(paletteOrgAdmin).queryByTestId("command-item-nav-/admin"),
+    ).not.toBeInTheDocument();
     fireEvent.keyDown(paletteOrgAdmin, { key: "Escape" });
 
     // Open CEO access modal from UserSessionPopover and verify invalid passcode is rejected
@@ -219,9 +221,7 @@ describe("Etapa 15/16 — Painel Executivo Vértice Multi-Tenant (/admin)", () =
 
     // Appears immediately in Sidebar OrgSwitcherPopover
     fireEvent.click(screen.getByTestId("org-switcher-trigger"));
-    expect(
-      await screen.findByTestId("org-option-org_supermercados_horizonte"),
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId("org-option-org_supermercados_horizonte")).toBeInTheDocument();
     // Close popover
     fireEvent.keyDown(window, { key: "Escape" });
 

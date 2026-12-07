@@ -177,11 +177,7 @@ export function ConnectionActionsBar({
             </div>
 
             <div className="flex items-center justify-end gap-2 border-t border-vt-border-subtle bg-vt-surface px-6 py-3.5">
-              <VtButton
-                size="sm"
-                variant="ghost"
-                onClick={() => setConfirmDisconnectOpen(false)}
-              >
+              <VtButton size="sm" variant="ghost" onClick={() => setConfirmDisconnectOpen(false)}>
                 Cancelar
               </VtButton>
               <VtButton

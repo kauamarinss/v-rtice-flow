@@ -1,12 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import {
-  CheckCircle2,
-  Code2,
-  Plus,
-  ShieldAlert,
-  Trash2,
-} from "lucide-react";
+import { CheckCircle2, Code2, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { inferOutputSchemaFromJsonSample } from "@/lib/integrations";
@@ -177,7 +171,10 @@ export function CustomRestOperationsSection({
 
         <div className="grid grid-cols-[110px_minmax(0,1fr)] gap-2 md:col-span-2">
           <div>
-            <label htmlFor="custom-op-method" className="block text-xs font-semibold text-vt-graphite">
+            <label
+              htmlFor="custom-op-method"
+              className="block text-xs font-semibold text-vt-graphite"
+            >
               Método
             </label>
             <select
@@ -202,7 +199,10 @@ export function CustomRestOperationsSection({
             </select>
           </div>
           <div>
-            <label htmlFor="custom-op-path" className="block text-xs font-semibold text-vt-graphite">
+            <label
+              htmlFor="custom-op-path"
+              className="block text-xs font-semibold text-vt-graphite"
+            >
               Path relativo <span className="text-vt-danger">*</span>
             </label>
             <input
@@ -328,7 +328,10 @@ export function CustomRestOperationsSection({
                     setInputFields((prev) =>
                       prev.map((item, i) =>
                         i === idx
-                          ? { ...item, type: ev.target.value as CustomHttpOperationInputField["type"] }
+                          ? {
+                              ...item,
+                              type: ev.target.value as CustomHttpOperationInputField["type"],
+                            }
                           : item,
                       ),
                     )

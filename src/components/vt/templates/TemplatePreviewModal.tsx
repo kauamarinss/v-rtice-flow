@@ -360,9 +360,8 @@ export function TemplatePreviewModal({
           {/* Rodapé 100% opaco com único CTA primário #B84A1A */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-vt-border-subtle bg-vt-surface px-6 py-4">
             <p className="text-xs text-vt-muted-text">
-              Instalado sempre em{" "}
-              <span className="font-semibold text-vt-graphite">Rascunho</span>, sem efeitos
-              externos automáticos.
+              Instalado sempre em <span className="font-semibold text-vt-graphite">Rascunho</span>,
+              sem efeitos externos automáticos.
             </p>
             <div className="flex items-center gap-2">
               <VtButton

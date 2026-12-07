@@ -209,9 +209,7 @@ export function McpToolsPolicyTable({
                             onChange={(ev) => handleConfirmRisk(item, ev.target.checked)}
                             className="mt-0.5 size-3.5 rounded border-vt-border-control accent-vt-orange-deep"
                           />
-                          <span className="leading-snug">
-                            Confirmar escrita (fail-closed)
-                          </span>
+                          <span className="leading-snug">Confirmar escrita (fail-closed)</span>
                         </label>
                       )}
 
@@ -242,11 +240,7 @@ export function McpToolsPolicyTable({
                       className="h-8 w-full min-w-[148px] rounded-[8px] border border-vt-border-control bg-vt-surface px-2 text-xs text-vt-graphite disabled:bg-vt-disabled-bg"
                     >
                       {PERMISSION_OPTIONS.map((mode) => (
-                        <option
-                          key={mode}
-                          value={mode}
-                          disabled={isWrite && mode === "read_only"}
-                        >
+                        <option key={mode} value={mode} disabled={isWrite && mode === "read_only"}>
                           {MCP_PERMISSION_MODE_LABELS[mode]}
                         </option>
                       ))}
@@ -292,9 +286,7 @@ export function McpToolsPolicyTable({
                         onChangePolicy(item.key, {
                           ...policy,
                           max_calls_per_run:
-                            Number.isInteger(parsed) && parsed >= 1
-                              ? Math.min(500, parsed)
-                              : 1,
+                            Number.isInteger(parsed) && parsed >= 1 ? Math.min(500, parsed) : 1,
                         });
                       }}
                       className="vt-num h-8 w-20 rounded-[8px] border border-vt-border-control bg-vt-surface px-2 text-right font-mono text-xs text-vt-graphite disabled:bg-vt-disabled-bg"

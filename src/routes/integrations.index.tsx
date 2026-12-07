@@ -18,12 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getApiClient } from "@/services/apiClient";
-import {
-  GlassPopover,
-  OpaqueSurface,
-  SegmentedControl,
-  VtButton,
-} from "@/components/vt/surfaces";
+import { GlassPopover, OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
@@ -186,10 +181,7 @@ export function IntegrationsPage() {
     onError: (err: Error) => toast.error(err.message || "Não foi possível desativar."),
   });
 
-  const connectorBySlug = useMemo(
-    () => new Map(connectors.map((c) => [c.slug, c])),
-    [connectors],
-  );
+  const connectorBySlug = useMemo(() => new Map(connectors.map((c) => [c.slug, c])), [connectors]);
 
   const connectionsBySlug = useMemo(() => {
     const map = new Map<string, ConnectorConnection[]>();
@@ -265,9 +257,7 @@ export function IntegrationsPage() {
     }
 
     const base =
-      mainTab === "planned"
-        ? connectors.filter((c) => c.availability === "planned")
-        : connectors;
+      mainTab === "planned" ? connectors.filter((c) => c.availability === "planned") : connectors;
     for (const c of base) {
       if (!matchesConnectorSearch(c, searchQuery)) continue;
       counts.all += 1;
@@ -278,9 +268,7 @@ export function IntegrationsPage() {
 
   const filteredConnectors = useMemo(() => {
     const base =
-      mainTab === "planned"
-        ? connectors.filter((c) => c.availability === "planned")
-        : connectors;
+      mainTab === "planned" ? connectors.filter((c) => c.availability === "planned") : connectors;
     return base.filter(
       (c) =>
         (categoryFilter === "all" || c.category === categoryFilter) &&
@@ -319,10 +307,7 @@ export function IntegrationsPage() {
 
   if (!canManageIntegrations) {
     return (
-      <AccessDeniedView
-        areaLabel="Integrações"
-        requiredPermissions={["integrations.manage"]}
-      />
+      <AccessDeniedView areaLabel="Integrações" requiredPermissions={["integrations.manage"]} />
     );
   }
 
@@ -354,7 +339,11 @@ export function IntegrationsPage() {
               </VtButton>
             }
           >
-            <div role="menu" aria-label="Opções de conector personalizado" className="flex flex-col gap-0.5">
+            <div
+              role="menu"
+              aria-label="Opções de conector personalizado"
+              className="flex flex-col gap-0.5"
+            >
               {customMenuConnectors.map((item) => {
                 const ItemIcon = getConnectorIcon(item.icon_key);
                 const isMcp = item.slug === MCP_CONNECTOR_SLUG;
@@ -435,9 +424,7 @@ export function IntegrationsPage() {
           label="Requer reconexão"
           value={kpis.needsReauth}
           caption={
-            kpis.needsReauth > 0
-              ? "Contas pendentes de renovação"
-              : "Nenhuma pendência na empresa"
+            kpis.needsReauth > 0 ? "Contas pendentes de renovação" : "Nenhuma pendência na empresa"
           }
           icon={AlertTriangle}
           tone={kpis.needsReauth > 0 ? "warning" : "neutral"}
@@ -511,7 +498,11 @@ export function IntegrationsPage() {
               </VtButton>
             }
           >
-            <div role="menu" aria-label="Categorias de conectores" className="flex flex-col gap-0.5">
+            <div
+              role="menu"
+              aria-label="Categorias de conectores"
+              className="flex flex-col gap-0.5"
+            >
               <CategoryMenuItem
                 label="Todas as categorias"
                 count={categoryCounts.all}
@@ -609,11 +600,7 @@ export function IntegrationsPage() {
                     Limpar filtros
                   </VtButton>
                 ) : (
-                  <VtButton
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setMainTab("catalog")}
-                  >
+                  <VtButton variant="secondary" size="sm" onClick={() => setMainTab("catalog")}>
                     Explorar catálogo
                   </VtButton>
                 )
@@ -756,7 +743,9 @@ export function IntegrationsPage() {
                 {filteredConnectors.map((connector) => {
                   const Icon = getConnectorIcon(connector.icon_key);
                   const conns = connectionsBySlug.get(connector.slug) ?? [];
-                  const triggers = connector.capabilities.filter((c) => c.kind === "trigger").length;
+                  const triggers = connector.capabilities.filter(
+                    (c) => c.kind === "trigger",
+                  ).length;
                   const actions = connector.capabilities.filter((c) => c.kind === "action").length;
                   return (
                     <tr
@@ -791,10 +780,7 @@ export function IntegrationsPage() {
                         {CONNECTOR_CATEGORY_LABELS[connector.category]}
                       </td>
                       <td className="px-4 py-4">
-                        <StatusBadge
-                          kind="connector_availability"
-                          value={connector.availability}
-                        />
+                        <StatusBadge kind="connector_availability" value={connector.availability} />
                       </td>
                       <td className="px-4 py-4">
                         <span className="vt-num text-xs font-semibold text-vt-graphite">

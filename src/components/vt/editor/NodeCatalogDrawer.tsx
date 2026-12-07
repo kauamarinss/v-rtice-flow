@@ -31,10 +31,7 @@ export interface NodeCatalogDrawerProps {
 }
 
 /** Evita duplicação de prefixo quando `account_label` já inicia com o nome do conector. */
-export function formatCatalogConnectionLabel(
-  connectorName: string,
-  accountLabel: string,
-): string {
+export function formatCatalogConnectionLabel(connectorName: string, accountLabel: string): string {
   const trimmedConnector = connectorName.trim();
   const trimmedAccount = accountLabel.trim();
   if (!trimmedConnector) return trimmedAccount;
@@ -73,15 +70,9 @@ export function NodeCatalogDrawer({
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState<NodeCategory | "all">("all");
 
-  const connectorBySlug = useMemo(
-    () => new Map(connectors.map((c) => [c.slug, c])),
-    [connectors],
-  );
+  const connectorBySlug = useMemo(() => new Map(connectors.map((c) => [c.slug, c])), [connectors]);
 
-  const providerById = useMemo(
-    () => new Map(aiProviders.map((p) => [p.id, p])),
-    [aiProviders],
-  );
+  const providerById = useMemo(() => new Map(aiProviders.map((p) => [p.id, p])), [aiProviders]);
 
   const defaultProvider = useMemo(
     () =>
@@ -120,7 +111,12 @@ export function NodeCatalogDrawer({
             ? defaultActionCap.sample_output_fields.map((f) => ({ ...f }))
             : [
                 { key: "remote_status", label: "Status remoto", type: "string", example: "ok" },
-                { key: "remote_ref", label: "Referência externa", type: "string", example: "EXT-2026-01" },
+                {
+                  key: "remote_ref",
+                  label: "Referência externa",
+                  type: "string",
+                  example: "EXT-2026-01",
+                },
               ],
         };
       });
@@ -145,9 +141,19 @@ export function NodeCatalogDrawer({
           failure_mode: "escalate",
         },
         defaultOutputSchema: [
-          { key: "classification", label: "Classificação", type: "string", example: "recomendacao_pronta" },
+          {
+            key: "classification",
+            label: "Classificação",
+            type: "string",
+            example: "recomendacao_pronta",
+          },
           { key: "confidence_pct", label: "Confiança (%)", type: "number", example: "95" },
-          { key: "summary", label: "Parecer do agente", type: "string", example: `Análise gerada por ${agent.name}` },
+          {
+            key: "summary",
+            label: "Parecer do agente",
+            type: "string",
+            example: `Análise gerada por ${agent.name}`,
+          },
         ],
       }));
   }, [agents]);
@@ -235,7 +241,8 @@ export function NodeCatalogDrawer({
                 id="node-catalog-desc"
                 className="mt-0.5 text-xs text-vt-muted-text"
               >
-                Escolha entre gatilhos, lógica, dados, conexões ativas da empresa, agentes de IA e controles de governança.
+                Escolha entre gatilhos, lógica, dados, conexões ativas da empresa, agentes de IA e
+                controles de governança.
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>

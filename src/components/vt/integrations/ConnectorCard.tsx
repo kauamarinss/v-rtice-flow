@@ -17,20 +17,14 @@ export interface ConnectorCardProps {
   onConfigure: () => void;
 }
 
-export function ConnectorCard({
-  connector,
-  connections,
-  onConfigure,
-}: ConnectorCardProps) {
+export function ConnectorCard({ connector, connections, onConfigure }: ConnectorCardProps) {
   const Icon = getConnectorIcon(connector.icon_key);
   const triggerCount = connector.capabilities.filter((cap) => cap.kind === "trigger").length;
   const actionCount = connector.capabilities.filter((cap) => cap.kind === "action").length;
   const activeCount = connections.filter((c) => c.status !== "disabled").length;
   const needsReauthCount = connections.filter(
     (c) =>
-      c.status === "needs_reauth" ||
-      c.status === "expired" ||
-      c.status === "pending_authorization",
+      c.status === "needs_reauth" || c.status === "expired" || c.status === "pending_authorization",
   ).length;
 
   return (

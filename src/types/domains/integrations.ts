@@ -20,37 +20,14 @@ export type ConnectorCategory =
 export type ConnectorAvailability = "available" | "beta_preview" | "planned";
 
 export type ConnectorAuthType =
-  | "oauth2"
-  | "api_key"
-  | "basic"
-  | "webhook_secret"
-  | "custom_http"
-  | "mcp";
+  "oauth2" | "api_key" | "basic" | "webhook_secret" | "custom_http" | "mcp";
 
-export type ConnectorCapabilityFieldType =
-  | "string"
-  | "number"
-  | "boolean"
-  | "object"
-  | "array";
+export type ConnectorCapabilityFieldType = "string" | "number" | "boolean" | "object" | "array";
 
-export type VerticeSchemaType =
-  | "object"
-  | "string"
-  | "number"
-  | "integer"
-  | "boolean"
-  | "array";
+export type VerticeSchemaType = "object" | "string" | "number" | "integer" | "boolean" | "array";
 
 export type VerticeSchemaFormat =
-  | "date"
-  | "date-time"
-  | "email"
-  | "uri"
-  | "decimal"
-  | "cpf_cnpj"
-  | "multiline"
-  | "json";
+  "date" | "date-time" | "email" | "uri" | "decimal" | "cpf_cnpj" | "multiline" | "json";
 
 export interface VerticeSchemaProperty {
   type: VerticeSchemaType;
@@ -307,16 +284,11 @@ export type McpTransportKind = "streamable_http" | "on_prem_gateway_planned";
 export type McpAuthMethod = "oauth_2_1" | "static_header" | "secret_ref";
 
 export type McpDataClassification =
-  | "public_operational"
-  | "internal_business"
-  | "fiscal_pii_restricted";
+  "public_operational" | "internal_business" | "fiscal_pii_restricted";
 
 export type McpInputRequiredBehavior = "create_human_pending" | "fail_step";
 
-export type McpToolPermissionMode =
-  | "read_only"
-  | "propose_with_approval"
-  | "execute_governed";
+export type McpToolPermissionMode = "read_only" | "propose_with_approval" | "execute_governed";
 
 export type McpToolSuspensionScope = "none" | "agents_only" | "flows_and_agents";
 

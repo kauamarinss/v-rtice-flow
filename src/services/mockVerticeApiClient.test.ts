@@ -6,11 +6,7 @@ import {
   MockVerticeApiClient,
 } from "./mockVerticeApiClient";
 import { computeCompletionRateTenths, formatDurationMs, formatTenths } from "@/lib/format";
-import {
-  computeUsagePercentInt,
-  getBudgetThresholdTone,
-  parseBrlToCents,
-} from "@/lib/ai";
+import { computeUsagePercentInt, getBudgetThresholdTone, parseBrlToCents } from "@/lib/ai";
 import { buildAuditableRunExportReport } from "@/components/vt/runs/runUtils";
 import { VerticeApiError } from "@/types/verticeApi";
 
@@ -46,9 +42,12 @@ describe("MockVerticeApiClient", () => {
       "fetch_receipt",
       "parse_nfe",
     ]);
-    expect(wf.graph.nodes.filter((n) => n.kind === "terminal").map((n) => n.id).sort()).toEqual(
-      ["t_clean_match", "t_reject_glosa", "t_release_erp", "t_sla_escalation"],
-    );
+    expect(
+      wf.graph.nodes
+        .filter((n) => n.kind === "terminal")
+        .map((n) => n.id)
+        .sort(),
+    ).toEqual(["t_clean_match", "t_reject_glosa", "t_release_erp", "t_sla_escalation"]);
   });
 
   it("client validation is always labelled mock_client_preview", async () => {
@@ -57,9 +56,9 @@ describe("MockVerticeApiClient", () => {
   });
 
   it("refuses production runs for non-published workflows", async () => {
-    await expect(api.startRun({ workflow_id: "wf_auto_02", mode: "production" })).rejects.toBeInstanceOf(
-      VerticeApiError,
-    );
+    await expect(
+      api.startRun({ workflow_id: "wf_auto_02", mode: "production" }),
+    ).rejects.toBeInstanceOf(VerticeApiError);
   });
 });
 
@@ -278,9 +277,10 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
 
     // Reset and test 4. abort
     api.resetStore();
-    await expect(
-      api.reconcileExternalOp("ext_901", { action: "abort" }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    await expect(api.reconcileExternalOp("ext_901", { action: "abort" })).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+      status: 422,
+    });
 
     const aborted = await api.reconcileExternalOp("ext_901", {
       action: "abort",
@@ -492,9 +492,9 @@ describe("Editor /flows/:id (LV-05): transições de estágio, validação mock_
     const report = await api.validateWorkflow(wf.id, brokenDraft);
     expect(report.validation_source).toBe("mock_client_preview");
     expect(report.valid).toBe(false);
-    expect(report.issues.some((i) => i.code === "UNREACHABLE_NODE" && i.node_id === "orphan_det")).toBe(
-      true,
-    );
+    expect(
+      report.issues.some((i) => i.code === "UNREACHABLE_NODE" && i.node_id === "orphan_det"),
+    ).toBe(true);
   });
 
   it("runs simulation mode, traces path steps, persists run in localStorage and survives reload", async () => {
@@ -550,7 +550,8 @@ describe("Execuções /runs e /runs/:id (Etapa 6): trilha auditável, quarentena
     // Resolve quarantine on run_1041 and verify step audit note persists across reload
     await api.resolveQuarantine("qtn_301", {
       action: "discard",
-      justification: "Itens cadastrados incorretamente pelo fornecedor; aguardando NFe complementar.",
+      justification:
+        "Itens cadastrados incorretamente pelo fornecedor; aguardando NFe complementar.",
       expected_revision: 1,
     });
 
@@ -621,7 +622,11 @@ describe("Execuções /runs e /runs/:id (Etapa 6): trilha auditável, quarentena
     expect(initial.counts.uncertain_external_ops).toBe(1);
 
     await api.createWorkflow({ origin: "blank_assistant", name: "Teste Snapshot" });
-    await api.startRun({ workflow_id: "wf_auto_01", mode: "simulation", reference: "Sim Snapshot" });
+    await api.startRun({
+      workflow_id: "wf_auto_01",
+      mode: "simulation",
+      reference: "Sim Snapshot",
+    });
 
     const mutated = await api.exportPrototypeSnapshot();
     expect(mutated.counts.workflows).toBe(5);
@@ -885,9 +890,9 @@ describe("Central de Integrações Extensível e Conexões Multi-Conta (Etapa 9 
     // Usage logs for seeded SAP connection (paginated)
     const sapUsage = await api.listConnectionUsage("conn_atlas_sap_01");
     expect(sapUsage.items.length).toBeGreaterThanOrEqual(3);
-    expect(sapUsage.items.some((u) => u.workflow_code === "AUTO-01" && u.capability_key === "fetch_po")).toBe(
-      true,
-    );
+    expect(
+      sapUsage.items.some((u) => u.workflow_code === "AUTO-01" && u.capability_key === "fetch_po"),
+    ).toBe(true);
 
     // Reload persistence (F5)
     const reloaded = new MockVerticeApiClient(0);
@@ -1025,9 +1030,10 @@ describe("Provedores de IA (BYOK) e Cofre de Variáveis e Segredos (Etapa 10 / P
         scope: "organization",
       }),
     ).rejects.toMatchObject({ code: "INVALID_STATE", status: 422 });
-    await expect(
-      api.setDefaultAiModel(local.id, "llama-3.3-70b-instruct"),
-    ).rejects.toMatchObject({ code: "INVALID_STATE", status: 422 });
+    await expect(api.setDefaultAiModel(local.id, "llama-3.3-70b-instruct")).rejects.toMatchObject({
+      code: "INVALID_STATE",
+      status: 422,
+    });
 
     // Exact integer threshold helpers (zero float)
     expect(parseBrlToCents("8.000,50")).toBe(800_050);
@@ -1088,12 +1094,12 @@ describe("Provedores de IA (BYOK) e Cofre de Variáveis e Segredos (Etapa 10 / P
     // Simulate F5 reload
     const reloaded = new MockVerticeApiClient(0);
     const reloadedProviders = await reloaded.listAiProviders();
-    expect(
-      reloadedProviders.find((p) => p.id === "aip_atlas_anthropic")?.is_default_provider,
-    ).toBe(true);
-    expect(
-      reloadedProviders.find((p) => p.id === "aip_atlas_openai")?.is_default_provider,
-    ).toBe(false);
+    expect(reloadedProviders.find((p) => p.id === "aip_atlas_anthropic")?.is_default_provider).toBe(
+      true,
+    );
+    expect(reloadedProviders.find((p) => p.id === "aip_atlas_openai")?.is_default_provider).toBe(
+      false,
+    );
     expect(
       reloadedProviders
         .find((p) => p.id === "aip_atlas_openai")
@@ -1507,9 +1513,7 @@ describe("Equipe, Departamentos Dinâmicos, RBAC, SoD, Freeze Windows e Seguran�
     expect(reloadedSec.sso_domain).toBe("atlasvarejo.com.br");
 
     await reloaded.deleteFreezeWindow(createdFreeze.id);
-    expect((await reloaded.listFreezeWindows()).some((f) => f.id === createdFreeze.id)).toBe(
-      false,
-    );
+    expect((await reloaded.listFreezeWindows()).some((f) => f.id === createdFreeze.id)).toBe(false);
   });
 });
 
@@ -1571,7 +1575,9 @@ describe("Templates Multi-Segmento, Central de Notificações e Consumo/Plano (E
 
     // Multi-tenant isolation: switching to Prisma must not leak Atlas installed workflow/agent
     await reloaded.switchOrganization("org_prisma_contabil");
-    expect((await reloaded.listWorkflows()).items.some((w) => w.id === wfResult.created_id)).toBe(false);
+    expect((await reloaded.listWorkflows()).items.some((w) => w.id === wfResult.created_id)).toBe(
+      false,
+    );
     expect((await reloaded.listAgents()).some((a) => a.id === agtResult.created_id)).toBe(false);
 
     // Unknown template throws 404
@@ -1605,14 +1611,18 @@ describe("Templates Multi-Segmento, Central de Notificações e Consumo/Plano (E
 
     // Survives F5 reload
     const reloaded = new MockVerticeApiClient(0);
-    expect((await reloaded.listNotifications()).items.find((n) => n.id === firstId)?.read).toBe(true);
+    expect((await reloaded.listNotifications()).items.find((n) => n.id === firstId)?.read).toBe(
+      true,
+    );
 
     // Mark all as read
     const afterAll = await reloaded.markAllNotificationsRead();
     expect(afterAll.every((n) => n.read === true)).toBe(true);
 
     const reloadedAgain = new MockVerticeApiClient(0);
-    expect((await reloadedAgain.listNotifications()).items.every((n) => n.read === true)).toBe(true);
+    expect((await reloadedAgain.listNotifications()).items.every((n) => n.read === true)).toBe(
+      true,
+    );
   });
 
   it("computes exact integer usage/cost breakdown (zero float) and simulates plan change with quota update across reload", async () => {
@@ -1732,11 +1742,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
     // Switch into Supermercados Horizonte -> verify Varejo departments & initial org_admin
     await api.switchOrganization(varejoOrg.id);
     const varejoDepts = await api.listDepartments();
-    expect(varejoDepts.map((d) => d.name)).toEqual([
-      "Compras",
-      "Prevenção de Perdas",
-      "Operações",
-    ]);
+    expect(varejoDepts.map((d) => d.name)).toEqual(["Compras", "Prevenção de Perdas", "Operações"]);
     const varejoMembers = (await api.listMembers()).items;
     expect(varejoMembers).toHaveLength(1);
     expect(varejoMembers[0]?.platform_role).toBe("org_admin");
@@ -1873,7 +1879,9 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
       expect(membersPage1.total).toBeGreaterThan(2);
       expect(membersPage1.next_cursor).toBeTruthy();
       const membersPage2 = await api.listMembers({ limit: 2, cursor: membersPage1.next_cursor! });
-      expect(membersPage2.items.every((m) => !membersPage1.items.some((p1) => p1.id === m.id))).toBe(true);
+      expect(
+        membersPage2.items.every((m) => !membersPage1.items.some((p1) => p1.id === m.id)),
+      ).toBe(true);
 
       const notifPage1 = await api.listNotifications({ limit: 1 });
       expect(notifPage1.items.length).toBeLessThanOrEqual(1);
@@ -1913,9 +1921,11 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
 
       const migrated = new MockVerticeApiClient(0);
       const migratedConns = await migrated.listConnections();
-      expect(migratedConns.every((c) => !c.status.endsWith("_demo") && (c.status as string) !== "disconnected")).toBe(
-        true,
-      );
+      expect(
+        migratedConns.every(
+          (c) => !c.status.endsWith("_demo") && (c.status as string) !== "disconnected",
+        ),
+      ).toBe(true);
 
       const migratedProviders = await migrated.listAiProviders();
       expect(migratedProviders.every((p) => !p.status.endsWith("_demo"))).toBe(true);
@@ -2062,7 +2072,9 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
       expect(createdOp.output_schema?.properties).toHaveProperty("st_aplicavel");
 
       const caps = await api.listConnectionCapabilities(restConn.id);
-      expect(caps.some((c) => c.key === createdOp.key && c.label === "Consultar Alíquota ICMS")).toBe(true);
+      expect(
+        caps.some((c) => c.key === createdOp.key && c.label === "Consultar Alíquota ICMS"),
+      ).toBe(true);
     });
 
     it("blocks publishing a workflow that uses a draft connection with 422 DRAFT_CONNECTION_FORBIDDEN", async () => {
@@ -2103,7 +2115,9 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
         const apiErr = err as VerticeApiError;
         expect(apiErr.status).toBe(422);
         expect(apiErr.code).toBe("VALIDATION_FAILED");
-        expect(apiErr.fieldErrors?.some((fe) => fe.code === "DRAFT_CONNECTION_FORBIDDEN")).toBe(true);
+        expect(apiErr.fieldErrors?.some((fe) => fe.code === "DRAFT_CONNECTION_FORBIDDEN")).toBe(
+          true,
+        );
       }
 
       // And validateWorkflow flags DRAFT_CONNECTION_IN_PRODUCTION on an already published workflow
@@ -2170,7 +2184,9 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
       expect(usage.agents_limit).toBe(25);
       expect(usage.workflows_limit).toBe(80);
       expect(usage.ai_budget_cents).toBe(800000);
-      expect(usage.capacity_revision_requests?.find((r) => r.id === req.id)?.status).toBe("applied");
+      expect(usage.capacity_revision_requests?.find((r) => r.id === req.id)?.status).toBe(
+        "applied",
+      );
     });
 
     it("cold-starts cleanly via getApiClient() with empty localStorage returning non-empty domain data (PROMPT-LV-19B)", async () => {

@@ -1,4 +1,9 @@
-import type { Department, OperationalQueueItem, OperationsOverview, OverviewPeriod } from "@/types/verticeApi";
+import type {
+  Department,
+  OperationalQueueItem,
+  OperationsOverview,
+  OverviewPeriod,
+} from "@/types/verticeApi";
 import type { ScopedOrgStore } from "./mock/store";
 
 const DEPTS: { department: Department; label: string }[] = [
@@ -75,7 +80,9 @@ export function buildQueue(store: ScopedOrgStore): OperationalQueueItem[] {
       run_id: r.id,
       workflow_code: r.workflow_code,
       title: `Efeito externo incerto — ${r.reference}`,
-      detail: extOp?.failure_reason ?? "Escrita no sistema externo sem confirmação; verifique antes de repetir.",
+      detail:
+        extOp?.failure_reason ??
+        "Escrita no sistema externo sem confirmação; verifique antes de repetir.",
       mode: r.mode,
       run_status: r.status,
       amount_decimal: r.amount_decimal,
@@ -129,14 +136,19 @@ export function computeOverview(store: ScopedOrgStore, period: OverviewPeriod): 
   const sparkOf = (xs: number[]) => {
     const n = 12;
     const step = xs.length / n;
-    return xs.length <= n ? xs : Array.from({ length: n }, (_, i) => sum(xs.slice(Math.floor(i * step), Math.floor((i + 1) * step))));
+    return xs.length <= n
+      ? xs
+      : Array.from({ length: n }, (_, i) =>
+          sum(xs.slice(Math.floor(i * step), Math.floor((i + 1) * step))),
+        );
   };
 
   return {
     period,
     reference_at: store.reference_at,
     active_automations: {
-      value: store.workflows.filter((w) => w.status === "shadow" || w.status === "published").length,
+      value: store.workflows.filter((w) => w.status === "shadow" || w.status === "published")
+        .length,
       total: store.workflows.filter((w) => w.status !== "archived").length,
     },
     eligible_runs: { value: total, previous: sum(prev.map((b) => b.runs)), spark: sparkOf(runs) },

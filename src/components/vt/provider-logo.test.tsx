@@ -75,9 +75,7 @@ describe("ProviderLogo — Biblioteca oficial local de logos (PROMPT-LV-11.5)", 
 
   it("renders clean corporate typographic monograms for regional brands without public official SVGs", () => {
     for (const [slug, expectedMonogram] of Object.entries(PROVIDER_MONOGRAM_FALLBACKS)) {
-      const { container, unmount } = render(
-        <ProviderLogo brandKey={slug} name={slug} size="lg" />,
-      );
+      const { container, unmount } = render(<ProviderLogo brandKey={slug} name={slug} size="lg" />);
       const wrapper = container.firstElementChild as HTMLElement;
       expect(wrapper.getAttribute("data-logo-mode")).toBe("monogram");
       expect(container.querySelector("img")).toBeNull();
@@ -99,9 +97,7 @@ describe("ProviderLogo — Biblioteca oficial local de logos (PROMPT-LV-11.5)", 
     ];
 
     for (const key of genericKeys) {
-      const { container, unmount } = render(
-        <ProviderLogo brandKey={key} name={key} size="sm" />,
-      );
+      const { container, unmount } = render(<ProviderLogo brandKey={key} name={key} size="sm" />);
       const wrapper = container.firstElementChild as HTMLElement;
       expect(wrapper.getAttribute("data-logo-mode")).toBe("lucide");
       expect(container.querySelector("img")).toBeNull();

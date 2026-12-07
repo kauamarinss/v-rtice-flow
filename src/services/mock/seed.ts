@@ -33,7 +33,9 @@ const n = (
   y: number,
   description?: string,
   config: GraphNode["config"] = {},
-  binding?: Partial<Pick<GraphNode, "connection_id" | "connector_slug" | "capability_key" | "agent_id">>,
+  binding?: Partial<
+    Pick<GraphNode, "connection_id" | "connector_slug" | "capability_key" | "agent_id">
+  >,
 ): GraphNode => ({
   id,
   kind,
@@ -88,90 +90,193 @@ export function createActivity(
 export function buildThreeWayMatchGraph(): WorkflowGraph {
   return {
     nodes: [
-      n("src_nfe_xml", "source", "XML da NFe", 24, 24, "Captura do XML autorizado pela SEFAZ (chave de 44 dígitos).", {
-        step_key: "parse_nfe",
-        connector: "SEFAZ · DistDFe / XML NFe",
-        failure_mode: "quarantine",
-        quarantine_port: true,
-      }, {
-        connection_id: "conn_atlas_sefaz_01",
-        connector_slug: "custom-rest-api",
-        capability_key: "parse_nfe",
-      }),
-      n("src_po_erp", "source", "Pedido de Compra no ERP", 24, 152, "Leitura do pedido aprovado e condições comerciais.", {
-        step_key: "fetch_po",
-        connector: "SAP S/4HANA · MM (Pedido)",
-        failure_mode: "retry_once",
-      }, {
-        connection_id: "conn_atlas_sap_01",
-        connector_slug: "sap-s4hana",
-        capability_key: "fetch_po",
-      }),
-      n("src_dock_wms", "source", "Conferência Física na Doca/WMS", 24, 280, "Quantidades efetivamente recebidas e avarias.", {
-        step_key: "fetch_receipt",
-        connector: "WMS · Conferência de Doca",
-        failure_mode: "retry_once",
-      }, {
-        connection_id: "conn_atlas_wms_01",
-        connector_slug: "erp-wms-generico",
-        capability_key: "fetch_receipt",
-      }),
-      n("normalize", "deterministic", "Normalizar e casar itens", 300, 152, "Correlaciona NCM, SKU, quantidades e preços unitários, isolando anomalias cadastrais.", {
-        connector: "Motor Fiscal Vértice",
-        failure_mode: "quarantine",
-        quarantine_port: true,
-      }),
-      n("match_engine", "deterministic", "Motor 3-Way Match", 576, 152, "Aplica tolerâncias de preço (±0,5%) e quantidade (±1 un).", {
-        price_tolerance_bp: 50,
-        qty_tolerance_units: 1,
-        connector: "Motor 3-Way Match Vértice",
-        failure_mode: "quarantine",
-        quarantine_port: true,
-      }),
-      n("decision_match", "decision", "Houve divergência?", 852, 152, "Avalia se todos os itens estão dentro da tolerância contratual.", {
-        connector: "Regra Determinística",
-        failure_mode: "halt_run",
-      }),
-      n("ai_divergence", "ai_agent", "Analista de divergências (IA)", 1128, 224, "Classifica a divergência e sugere glosa ou liberação com evidências.", {
-        connector: "Agente Fiscal Vértice (IA)",
-        failure_mode: "escalate",
-      }, {
-        agent_id: "agt_atlas_01",
-      }),
-      n("approval_ap", "approval", "Aprovação do comprador", 1404, 224, "SLA de 24h úteis com prévia auditável por item.", {
-        sla_hours: 24,
-        approval_ceiling_cents: 5_000_000,
-        connector: "Alçada Compras / Contas a Pagar",
-        failure_mode: "escalate",
-      }),
-      n("t_clean_match", "terminal", "Match limpo — lançar no ERP", 1680, 24, "Sem divergência: lançamento automático auditado.", {
-        connector: "SAP S/4HANA · MIRO",
-        failure_mode: "halt_run",
-      }, {
-        connection_id: "conn_atlas_sap_01",
-        connector_slug: "sap-s4hana",
-        capability_key: "post_miro_invoice",
-      }),
-      n("t_release_erp", "terminal", "Liberação aprovada no ERP", 1680, 152, "Pagamento liberado após aprovação humana do lote.", {
-        connector: "SAP S/4HANA · MIRO",
-        failure_mode: "halt_run",
-      }, {
-        connection_id: "conn_atlas_sap_01",
-        connector_slug: "sap-s4hana",
-        capability_key: "post_miro_invoice",
-      }),
-      n("t_reject_glosa", "terminal", "Rejeição / glosa ao fornecedor", 1680, 280, "Divergência recusada com aviso formal de glosa.", {
-        connector: "Portal Fornecedores · Glosa",
-        failure_mode: "halt_run",
-      }),
-      n("t_sla_escalation", "terminal", "Escalonamento por SLA expirado", 1680, 408, "Prazo de 24h vencido: encaminhado à controladoria.", {
-        connector: "Slack · Alertas Controladoria",
-        failure_mode: "escalate",
-      }, {
-        connection_id: "conn_atlas_slack_01",
-        connector_slug: "slack",
-        capability_key: "slack_post_message",
-      }),
+      n(
+        "src_nfe_xml",
+        "source",
+        "XML da NFe",
+        24,
+        24,
+        "Captura do XML autorizado pela SEFAZ (chave de 44 dígitos).",
+        {
+          step_key: "parse_nfe",
+          connector: "SEFAZ · DistDFe / XML NFe",
+          failure_mode: "quarantine",
+          quarantine_port: true,
+        },
+        {
+          connection_id: "conn_atlas_sefaz_01",
+          connector_slug: "custom-rest-api",
+          capability_key: "parse_nfe",
+        },
+      ),
+      n(
+        "src_po_erp",
+        "source",
+        "Pedido de Compra no ERP",
+        24,
+        152,
+        "Leitura do pedido aprovado e condições comerciais.",
+        {
+          step_key: "fetch_po",
+          connector: "SAP S/4HANA · MM (Pedido)",
+          failure_mode: "retry_once",
+        },
+        {
+          connection_id: "conn_atlas_sap_01",
+          connector_slug: "sap-s4hana",
+          capability_key: "fetch_po",
+        },
+      ),
+      n(
+        "src_dock_wms",
+        "source",
+        "Conferência Física na Doca/WMS",
+        24,
+        280,
+        "Quantidades efetivamente recebidas e avarias.",
+        {
+          step_key: "fetch_receipt",
+          connector: "WMS · Conferência de Doca",
+          failure_mode: "retry_once",
+        },
+        {
+          connection_id: "conn_atlas_wms_01",
+          connector_slug: "erp-wms-generico",
+          capability_key: "fetch_receipt",
+        },
+      ),
+      n(
+        "normalize",
+        "deterministic",
+        "Normalizar e casar itens",
+        300,
+        152,
+        "Correlaciona NCM, SKU, quantidades e preços unitários, isolando anomalias cadastrais.",
+        {
+          connector: "Motor Fiscal Vértice",
+          failure_mode: "quarantine",
+          quarantine_port: true,
+        },
+      ),
+      n(
+        "match_engine",
+        "deterministic",
+        "Motor 3-Way Match",
+        576,
+        152,
+        "Aplica tolerâncias de preço (±0,5%) e quantidade (±1 un).",
+        {
+          price_tolerance_bp: 50,
+          qty_tolerance_units: 1,
+          connector: "Motor 3-Way Match Vértice",
+          failure_mode: "quarantine",
+          quarantine_port: true,
+        },
+      ),
+      n(
+        "decision_match",
+        "decision",
+        "Houve divergência?",
+        852,
+        152,
+        "Avalia se todos os itens estão dentro da tolerância contratual.",
+        {
+          connector: "Regra Determinística",
+          failure_mode: "halt_run",
+        },
+      ),
+      n(
+        "ai_divergence",
+        "ai_agent",
+        "Analista de divergências (IA)",
+        1128,
+        224,
+        "Classifica a divergência e sugere glosa ou liberação com evidências.",
+        {
+          connector: "Agente Fiscal Vértice (IA)",
+          failure_mode: "escalate",
+        },
+        {
+          agent_id: "agt_atlas_01",
+        },
+      ),
+      n(
+        "approval_ap",
+        "approval",
+        "Aprovação do comprador",
+        1404,
+        224,
+        "SLA de 24h úteis com prévia auditável por item.",
+        {
+          sla_hours: 24,
+          approval_ceiling_cents: 5_000_000,
+          connector: "Alçada Compras / Contas a Pagar",
+          failure_mode: "escalate",
+        },
+      ),
+      n(
+        "t_clean_match",
+        "terminal",
+        "Match limpo — lançar no ERP",
+        1680,
+        24,
+        "Sem divergência: lançamento automático auditado.",
+        {
+          connector: "SAP S/4HANA · MIRO",
+          failure_mode: "halt_run",
+        },
+        {
+          connection_id: "conn_atlas_sap_01",
+          connector_slug: "sap-s4hana",
+          capability_key: "post_miro_invoice",
+        },
+      ),
+      n(
+        "t_release_erp",
+        "terminal",
+        "Liberação aprovada no ERP",
+        1680,
+        152,
+        "Pagamento liberado após aprovação humana do lote.",
+        {
+          connector: "SAP S/4HANA · MIRO",
+          failure_mode: "halt_run",
+        },
+        {
+          connection_id: "conn_atlas_sap_01",
+          connector_slug: "sap-s4hana",
+          capability_key: "post_miro_invoice",
+        },
+      ),
+      n(
+        "t_reject_glosa",
+        "terminal",
+        "Rejeição / glosa ao fornecedor",
+        1680,
+        280,
+        "Divergência recusada com aviso formal de glosa.",
+        {
+          connector: "Portal Fornecedores · Glosa",
+          failure_mode: "halt_run",
+        },
+      ),
+      n(
+        "t_sla_escalation",
+        "terminal",
+        "Escalonamento por SLA expirado",
+        1680,
+        408,
+        "Prazo de 24h vencido: encaminhado à controladoria.",
+        {
+          connector: "Slack · Alertas Controladoria",
+          failure_mode: "escalate",
+        },
+        {
+          connection_id: "conn_atlas_slack_01",
+          connector_slug: "slack",
+          capability_key: "slack_post_message",
+        },
+      ),
     ],
     edges: [
       e("src_nfe_xml", "normalize"),
@@ -192,65 +297,149 @@ export function buildThreeWayMatchGraph(): WorkflowGraph {
 export function buildAntiRuptureCurveAGraph(): WorkflowGraph {
   return {
     nodes: [
-      n("src_stock", "source", "Posição de estoque (WMS)", 24, 72, "Saldo livre, trânsito e estoque de segurança por CD.", {
-        connector: "WMS · Posição de Estoque",
-        failure_mode: "retry_once",
-      }, {
-        connection_id: "conn_atlas_wms_01",
-        connector_slug: "erp-wms-generico",
-        capability_key: "fetch_stock_position",
-      }),
-      n("src_sales", "source", "Histórico de vendas 90 dias", 24, 200, "Consumo diário médio e sazonalidade dos últimos 90d.", {
-        connector: "SAP S/4HANA · Faturamento & Giro",
-        failure_mode: "retry_once",
-      }, {
-        connection_id: "conn_atlas_sap_01",
-        connector_slug: "sap-s4hana",
-        capability_key: "fetch_po",
-      }),
-      n("abc_filter", "deterministic", "Filtrar Curva A", 300, 136, "Seleciona SKUs Curva A e isola cadastros incompletos em quarentena.", {
-        connector: "Classificador ABC Vértice",
-        failure_mode: "quarantine",
-        quarantine_port: true,
-      }),
-      n("ai_forecast", "ai_agent", "Projeção de ruptura (IA)", 576, 136, "Estima dias de cobertura e risco de ruptura por SKU.", {
-        connector: "Agente de Demanda Vértice (IA)",
-        failure_mode: "escalate",
-      }, {
-        agent_id: "agt_atlas_02",
-      }),
-      n("build_po", "deterministic", "Montar sugestão de pedido", 852, 136, "Respeita lote mínimo, múltiplo e lead time do fornecedor.", {
-        connector: "Motor de Compras Vértice",
-        failure_mode: "quarantine",
-        quarantine_port: true,
-      }),
-      n("budget_lock", "decision", "Dentro do teto orçamentário?", 1128, 136, "Verifica se o lote sugerido respeita o teto de R$ 250.000,00.", {
-        budget_cap_cents: 25_000_000,
-        connector: "Trava Orçamentária",
-        failure_mode: "halt_run",
-      }),
-      n("approval_budget", "approval", "Aprovação da gerência", 1404, 240, "Exige alçada gerencial para compras acima do teto.", {
-        sla_hours: 12,
-        approval_ceiling_cents: 25_000_000,
-        connector: "Alçada Gerência de Compras",
-        failure_mode: "escalate",
-      }),
-      n("act_send_po", "action", "Emitir pedido no ERP", 1680, 72, "Cria ordem de compra ME21N com chave de idempotência.", {
-        connector: "SAP S/4HANA · ME21N",
-        failure_mode: "halt_run",
-      }, {
-        connection_id: "conn_atlas_sap_01",
-        connector_slug: "sap-s4hana",
-        capability_key: "create_purchase_order",
-      }),
-      n("t_done", "terminal", "Reposição emitida", 1956, 72, "Pedido confirmado e disponibilizado ao fornecedor.", {
-        connector: "SAP S/4HANA · Compras",
-        failure_mode: "halt_run",
-      }),
-      n("t_blocked", "terminal", "Bloqueado por orçamento", 1680, 296, "Solicitação retida por decisão da alçada.", {
-        connector: "Governança Orçamentária",
-        failure_mode: "halt_run",
-      }),
+      n(
+        "src_stock",
+        "source",
+        "Posição de estoque (WMS)",
+        24,
+        72,
+        "Saldo livre, trânsito e estoque de segurança por CD.",
+        {
+          connector: "WMS · Posição de Estoque",
+          failure_mode: "retry_once",
+        },
+        {
+          connection_id: "conn_atlas_wms_01",
+          connector_slug: "erp-wms-generico",
+          capability_key: "fetch_stock_position",
+        },
+      ),
+      n(
+        "src_sales",
+        "source",
+        "Histórico de vendas 90 dias",
+        24,
+        200,
+        "Consumo diário médio e sazonalidade dos últimos 90d.",
+        {
+          connector: "SAP S/4HANA · Faturamento & Giro",
+          failure_mode: "retry_once",
+        },
+        {
+          connection_id: "conn_atlas_sap_01",
+          connector_slug: "sap-s4hana",
+          capability_key: "fetch_po",
+        },
+      ),
+      n(
+        "abc_filter",
+        "deterministic",
+        "Filtrar Curva A",
+        300,
+        136,
+        "Seleciona SKUs Curva A e isola cadastros incompletos em quarentena.",
+        {
+          connector: "Classificador ABC Vértice",
+          failure_mode: "quarantine",
+          quarantine_port: true,
+        },
+      ),
+      n(
+        "ai_forecast",
+        "ai_agent",
+        "Projeção de ruptura (IA)",
+        576,
+        136,
+        "Estima dias de cobertura e risco de ruptura por SKU.",
+        {
+          connector: "Agente de Demanda Vértice (IA)",
+          failure_mode: "escalate",
+        },
+        {
+          agent_id: "agt_atlas_02",
+        },
+      ),
+      n(
+        "build_po",
+        "deterministic",
+        "Montar sugestão de pedido",
+        852,
+        136,
+        "Respeita lote mínimo, múltiplo e lead time do fornecedor.",
+        {
+          connector: "Motor de Compras Vértice",
+          failure_mode: "quarantine",
+          quarantine_port: true,
+        },
+      ),
+      n(
+        "budget_lock",
+        "decision",
+        "Dentro do teto orçamentário?",
+        1128,
+        136,
+        "Verifica se o lote sugerido respeita o teto de R$ 250.000,00.",
+        {
+          budget_cap_cents: 25_000_000,
+          connector: "Trava Orçamentária",
+          failure_mode: "halt_run",
+        },
+      ),
+      n(
+        "approval_budget",
+        "approval",
+        "Aprovação da gerência",
+        1404,
+        240,
+        "Exige alçada gerencial para compras acima do teto.",
+        {
+          sla_hours: 12,
+          approval_ceiling_cents: 25_000_000,
+          connector: "Alçada Gerência de Compras",
+          failure_mode: "escalate",
+        },
+      ),
+      n(
+        "act_send_po",
+        "action",
+        "Emitir pedido no ERP",
+        1680,
+        72,
+        "Cria ordem de compra ME21N com chave de idempotência.",
+        {
+          connector: "SAP S/4HANA · ME21N",
+          failure_mode: "halt_run",
+        },
+        {
+          connection_id: "conn_atlas_sap_01",
+          connector_slug: "sap-s4hana",
+          capability_key: "create_purchase_order",
+        },
+      ),
+      n(
+        "t_done",
+        "terminal",
+        "Reposição emitida",
+        1956,
+        72,
+        "Pedido confirmado e disponibilizado ao fornecedor.",
+        {
+          connector: "SAP S/4HANA · Compras",
+          failure_mode: "halt_run",
+        },
+      ),
+      n(
+        "t_blocked",
+        "terminal",
+        "Bloqueado por orçamento",
+        1680,
+        296,
+        "Solicitação retida por decisão da alçada.",
+        {
+          connector: "Governança Orçamentária",
+          failure_mode: "halt_run",
+        },
+      ),
     ],
     edges: [
       e("src_stock", "abc_filter"),
@@ -335,11 +524,8 @@ function buildSeedSteps(
     }
 
     const connector =
-      typeof node?.config["connector"] === "string"
-        ? node.config["connector"]
-        : "Motor Vértice";
-    const stepKey =
-      typeof node?.config["step_key"] === "string" ? node.config["step_key"] : nodeId;
+      typeof node?.config["connector"] === "string" ? node.config["connector"] : "Motor Vértice";
+    const stepKey = typeof node?.config["step_key"] === "string" ? node.config["step_key"] : nodeId;
 
     return {
       node_id: nodeId,
@@ -463,58 +649,133 @@ function createAtlasVarejoSeed(): {
     spark_7d: [41, 44, 46, 43, 49, 45, 44],
     graph: {
       nodes: [
-        n("src_cte", "source", "XML do CT-e (SEFAZ)", 24, 72, "Captura automática de CT-e autorizado na SEFAZ.", {
-          connector: "SEFAZ · DistDFe CT-e",
-          failure_mode: "quarantine",
-          quarantine_port: true,
-        }, {
-          connection_id: "conn_atlas_sefaz_01",
-          connector_slug: "custom-rest-api",
-          capability_key: "parse_nfe",
-        }),
-        n("src_tms", "source", "Tabela contratual de frete (Google Sheets)", 24, 200, "Tabela contratual de frete peso e pedágios mantida pela auditoria logística.", {
-          connector: "Google Sheets · Auditoria Fiscal",
-          failure_mode: "retry_once",
-        }, {
-          connection_id: "conn_atlas_sheets_01",
-          connector_slug: "google-sheets",
-          capability_key: "sheets_lookup_rows",
-        }),
-        n("calc_freight", "deterministic", "Conferir frete peso × cubagem", 300, 136, "Recalcula ICMS, peso cubado e taxas acessórias.", {
-          connector: "Motor Tarifário Vértice",
-          failure_mode: "quarantine",
-          quarantine_port: true,
-        }),
-        n("decision_tariff", "decision", "Dentro da tolerância tarifária?", 576, 136, "Compara valor cobrado contra tabela homologada.", {
-          connector: "Regra Determinística",
-          failure_mode: "halt_run",
-        }),
-        n("ai_occurrence", "ai_agent", "Analista de ocorrências de entrega (IA)", 852, 240, "Interpreta comprovantes de entrega e justificativas de diária.", {
-          connector: "Agente Logístico Vértice (IA)",
-          failure_mode: "escalate",
-        }),
-        n("approval_logistics", "approval", "Alçada de transportes", 1128, 240, "Aprovação de divergências tarifárias pela coordenação.", {
-          sla_hours: 16,
-          approval_ceiling_cents: 8_500_000,
-          connector: "Alçada Logística",
-          failure_mode: "escalate",
-        }),
-        n("act_post_cte", "action", "Escriturar CT-e no ERP", 1128, 56, "Registra documento fiscal para pagamento programado.", {
-          connector: "SAP S/4HANA · Fiscal/MM",
-          failure_mode: "halt_run",
-        }, {
-          connection_id: "conn_atlas_sap_01",
-          connector_slug: "sap-s4hana",
-          capability_key: "post_miro_invoice",
-        }),
-        n("t_cte_posted", "terminal", "CT-e escriturado", 1404, 56, "Fatura liberada no contas a pagar logístico.", {
-          connector: "SAP S/4HANA · FI",
-          failure_mode: "halt_run",
-        }),
-        n("t_cte_contested", "terminal", "Glosa enviada à transportadora", 1404, 240, "Contestação automática aberta com evidências.", {
-          connector: "Portal Transportadoras",
-          failure_mode: "halt_run",
-        }),
+        n(
+          "src_cte",
+          "source",
+          "XML do CT-e (SEFAZ)",
+          24,
+          72,
+          "Captura automática de CT-e autorizado na SEFAZ.",
+          {
+            connector: "SEFAZ · DistDFe CT-e",
+            failure_mode: "quarantine",
+            quarantine_port: true,
+          },
+          {
+            connection_id: "conn_atlas_sefaz_01",
+            connector_slug: "custom-rest-api",
+            capability_key: "parse_nfe",
+          },
+        ),
+        n(
+          "src_tms",
+          "source",
+          "Tabela contratual de frete (Google Sheets)",
+          24,
+          200,
+          "Tabela contratual de frete peso e pedágios mantida pela auditoria logística.",
+          {
+            connector: "Google Sheets · Auditoria Fiscal",
+            failure_mode: "retry_once",
+          },
+          {
+            connection_id: "conn_atlas_sheets_01",
+            connector_slug: "google-sheets",
+            capability_key: "sheets_lookup_rows",
+          },
+        ),
+        n(
+          "calc_freight",
+          "deterministic",
+          "Conferir frete peso × cubagem",
+          300,
+          136,
+          "Recalcula ICMS, peso cubado e taxas acessórias.",
+          {
+            connector: "Motor Tarifário Vértice",
+            failure_mode: "quarantine",
+            quarantine_port: true,
+          },
+        ),
+        n(
+          "decision_tariff",
+          "decision",
+          "Dentro da tolerância tarifária?",
+          576,
+          136,
+          "Compara valor cobrado contra tabela homologada.",
+          {
+            connector: "Regra Determinística",
+            failure_mode: "halt_run",
+          },
+        ),
+        n(
+          "ai_occurrence",
+          "ai_agent",
+          "Analista de ocorrências de entrega (IA)",
+          852,
+          240,
+          "Interpreta comprovantes de entrega e justificativas de diária.",
+          {
+            connector: "Agente Logístico Vértice (IA)",
+            failure_mode: "escalate",
+          },
+        ),
+        n(
+          "approval_logistics",
+          "approval",
+          "Alçada de transportes",
+          1128,
+          240,
+          "Aprovação de divergências tarifárias pela coordenação.",
+          {
+            sla_hours: 16,
+            approval_ceiling_cents: 8_500_000,
+            connector: "Alçada Logística",
+            failure_mode: "escalate",
+          },
+        ),
+        n(
+          "act_post_cte",
+          "action",
+          "Escriturar CT-e no ERP",
+          1128,
+          56,
+          "Registra documento fiscal para pagamento programado.",
+          {
+            connector: "SAP S/4HANA · Fiscal/MM",
+            failure_mode: "halt_run",
+          },
+          {
+            connection_id: "conn_atlas_sap_01",
+            connector_slug: "sap-s4hana",
+            capability_key: "post_miro_invoice",
+          },
+        ),
+        n(
+          "t_cte_posted",
+          "terminal",
+          "CT-e escriturado",
+          1404,
+          56,
+          "Fatura liberada no contas a pagar logístico.",
+          {
+            connector: "SAP S/4HANA · FI",
+            failure_mode: "halt_run",
+          },
+        ),
+        n(
+          "t_cte_contested",
+          "terminal",
+          "Glosa enviada à transportadora",
+          1404,
+          240,
+          "Contestação automática aberta com evidências.",
+          {
+            connector: "Portal Transportadoras",
+            failure_mode: "halt_run",
+          },
+        ),
       ],
       edges: [
         e("src_cte", "calc_freight"),
@@ -553,61 +814,137 @@ function createAtlasVarejoSeed(): {
     spark_7d: [29, 34, 31, 36, 35, 33, 30],
     graph: {
       nodes: [
-        n("src_order", "source", "Pedido de venda retido (CRM/ERP)", 24, 72, "Captura pedidos bloqueados por regra de exposição.", {
-          connector: "SAP S/4HANA · Pedidos SD",
-          failure_mode: "retry_once",
-        }, {
-          connection_id: "conn_atlas_sap_01",
-          connector_slug: "sap-s4hana",
-          capability_key: "fetch_po",
-        }),
-        n("src_ar", "source", "Exposição e títulos em aberto", 24, 200, "Consulta posição de contas a receber e pontualidade.", {
-          connector: "SAP S/4HANA · Contas a Receber",
-          failure_mode: "retry_once",
-        }, {
-          connection_id: "conn_atlas_sap_01",
-          connector_slug: "sap-s4hana",
-          capability_key: "fetch_po",
-        }),
-        n("credit_rules", "deterministic", "Calcular limite disponível", 300, 136, "Consolida limite aprovado, duplicatas abertas e cheques.", {
-          connector: "Motor de Crédito Vértice",
-          failure_mode: "quarantine",
-          quarantine_port: true,
-        }),
-        n("decision_limit", "decision", "Excede limite de crédito?", 576, 136, "Direciona para liberação automática ou comitê.", {
-          connector: "Regra Determinística",
-          failure_mode: "halt_run",
-        }),
-        n("ai_credit_memo", "ai_agent", "Parecerista de risco B2B (IA)", 852, 240, "Gera parecer resumido com histórico e garantias do cliente.", {
-          connector: "Agente de Crédito Vértice (IA)",
-          failure_mode: "escalate",
-        }),
-        n("approval_credit", "approval", "Comitê de crédito comercial", 1128, 240, "Decisão colegiada para exposição acima da política.", {
-          sla_hours: 8,
-          approval_ceiling_cents: 50_000_000,
-          connector: "Alçada Comitê de Crédito",
-          failure_mode: "escalate",
-        }),
-        n("act_release_order", "action", "Liberar faturamento no ERP", 1128, 56, "Remove bloqueio comercial e envia para separação.", {
-          connector: "SAP S/4HANA · SD",
-          failure_mode: "halt_run",
-        }, {
-          connection_id: "conn_atlas_sap_01",
-          connector_slug: "sap-s4hana",
-          capability_key: "release_sales_order",
-        }),
-        n("t_order_released", "terminal", "Pedido liberado para separação", 1404, 56, "Ordem encaminhada ao WMS.", {
-          connector: "WMS · Expedição",
-          failure_mode: "halt_run",
-        }, {
-          connection_id: "conn_atlas_wms_01",
-          connector_slug: "erp-wms-generico",
-          capability_key: "fetch_stock_position",
-        }),
-        n("t_order_held", "terminal", "Retido — solicitar garantia", 1404, 240, "Comercial notificado para renegociação ou garantia.", {
-          connector: "CRM · Notificação Comercial",
-          failure_mode: "halt_run",
-        }),
+        n(
+          "src_order",
+          "source",
+          "Pedido de venda retido (CRM/ERP)",
+          24,
+          72,
+          "Captura pedidos bloqueados por regra de exposição.",
+          {
+            connector: "SAP S/4HANA · Pedidos SD",
+            failure_mode: "retry_once",
+          },
+          {
+            connection_id: "conn_atlas_sap_01",
+            connector_slug: "sap-s4hana",
+            capability_key: "fetch_po",
+          },
+        ),
+        n(
+          "src_ar",
+          "source",
+          "Exposição e títulos em aberto",
+          24,
+          200,
+          "Consulta posição de contas a receber e pontualidade.",
+          {
+            connector: "SAP S/4HANA · Contas a Receber",
+            failure_mode: "retry_once",
+          },
+          {
+            connection_id: "conn_atlas_sap_01",
+            connector_slug: "sap-s4hana",
+            capability_key: "fetch_po",
+          },
+        ),
+        n(
+          "credit_rules",
+          "deterministic",
+          "Calcular limite disponível",
+          300,
+          136,
+          "Consolida limite aprovado, duplicatas abertas e cheques.",
+          {
+            connector: "Motor de Crédito Vértice",
+            failure_mode: "quarantine",
+            quarantine_port: true,
+          },
+        ),
+        n(
+          "decision_limit",
+          "decision",
+          "Excede limite de crédito?",
+          576,
+          136,
+          "Direciona para liberação automática ou comitê.",
+          {
+            connector: "Regra Determinística",
+            failure_mode: "halt_run",
+          },
+        ),
+        n(
+          "ai_credit_memo",
+          "ai_agent",
+          "Parecerista de risco B2B (IA)",
+          852,
+          240,
+          "Gera parecer resumido com histórico e garantias do cliente.",
+          {
+            connector: "Agente de Crédito Vértice (IA)",
+            failure_mode: "escalate",
+          },
+        ),
+        n(
+          "approval_credit",
+          "approval",
+          "Comitê de crédito comercial",
+          1128,
+          240,
+          "Decisão colegiada para exposição acima da política.",
+          {
+            sla_hours: 8,
+            approval_ceiling_cents: 50_000_000,
+            connector: "Alçada Comitê de Crédito",
+            failure_mode: "escalate",
+          },
+        ),
+        n(
+          "act_release_order",
+          "action",
+          "Liberar faturamento no ERP",
+          1128,
+          56,
+          "Remove bloqueio comercial e envia para separação.",
+          {
+            connector: "SAP S/4HANA · SD",
+            failure_mode: "halt_run",
+          },
+          {
+            connection_id: "conn_atlas_sap_01",
+            connector_slug: "sap-s4hana",
+            capability_key: "release_sales_order",
+          },
+        ),
+        n(
+          "t_order_released",
+          "terminal",
+          "Pedido liberado para separação",
+          1404,
+          56,
+          "Ordem encaminhada ao WMS.",
+          {
+            connector: "WMS · Expedição",
+            failure_mode: "halt_run",
+          },
+          {
+            connection_id: "conn_atlas_wms_01",
+            connector_slug: "erp-wms-generico",
+            capability_key: "fetch_stock_position",
+          },
+        ),
+        n(
+          "t_order_held",
+          "terminal",
+          "Retido — solicitar garantia",
+          1404,
+          240,
+          "Comercial notificado para renegociação ou garantia.",
+          {
+            connector: "CRM · Notificação Comercial",
+            failure_mode: "halt_run",
+          },
+        ),
       ],
       edges: [
         e("src_order", "credit_rules"),
@@ -642,7 +979,15 @@ function createAtlasVarejoSeed(): {
       idempotency_key: "idem_run_1043",
       steps: buildSeedSteps(
         auto02,
-        ["src_stock", "src_sales", "abc_filter", "ai_forecast", "build_po", "budget_lock", "approval_budget"],
+        [
+          "src_stock",
+          "src_sales",
+          "abc_filter",
+          "ai_forecast",
+          "build_po",
+          "budget_lock",
+          "approval_budget",
+        ],
         "2026-11-29T14:18:00Z",
         "shadow",
         "Ciclo Curva A · CD-01",
@@ -728,7 +1073,8 @@ function createAtlasVarejoSeed(): {
         "NFe 35261108…0412 · Atlas Embalagens",
         {
           src_nfe_xml: {
-            output_summary: "XML autorizado SEFAZ (chave …0412) lido com 3 itens · 0 linhas em quarentena.",
+            output_summary:
+              "XML autorizado SEFAZ (chave …0412) lido com 3 itens · 0 linhas em quarentena.",
             output_payload: {
               step_key: "parse_nfe",
               access_key: "35261108441200000192550010000804121749203814",
@@ -747,7 +1093,8 @@ function createAtlasVarejoSeed(): {
             },
           },
           src_dock_wms: {
-            output_summary: "Conferência física WMS-REC-99214 confirmou 100% das quantidades sem avarias.",
+            output_summary:
+              "Conferência física WMS-REC-99214 confirmou 100% das quantidades sem avarias.",
             output_payload: {
               step_key: "fetch_receipt",
               receipt_id: "WMS-REC-99214",
@@ -799,7 +1146,8 @@ function createAtlasVarejoSeed(): {
                 at: "2026-11-29T13:04:00Z",
                 kind: "approval",
                 actor: "Motor de Alçadas Vértice",
-                summary: "Lote apr_501 enfileirado para revisão da alçada de compras/contas a pagar.",
+                summary:
+                  "Lote apr_501 enfileirado para revisão da alçada de compras/contas a pagar.",
               },
             ],
           },
@@ -824,7 +1172,15 @@ function createAtlasVarejoSeed(): {
       idempotency_key: "idem_run_1041",
       steps: buildSeedSteps(
         auto01,
-        ["src_nfe_xml", "src_po_erp", "src_dock_wms", "normalize", "match_engine", "decision_match", "t_clean_match"],
+        [
+          "src_nfe_xml",
+          "src_po_erp",
+          "src_dock_wms",
+          "normalize",
+          "match_engine",
+          "decision_match",
+          "t_clean_match",
+        ],
         "2026-11-29T12:40:00Z",
         "shadow",
         "NFe 35261108…0398 · Embalagens Vale",
@@ -886,7 +1242,15 @@ function createAtlasVarejoSeed(): {
       idempotency_key: "idem_run_1040_sap_miro_0377",
       steps: buildSeedSteps(
         auto01,
-        ["src_nfe_xml", "src_po_erp", "src_dock_wms", "normalize", "match_engine", "decision_match", "t_clean_match"],
+        [
+          "src_nfe_xml",
+          "src_po_erp",
+          "src_dock_wms",
+          "normalize",
+          "match_engine",
+          "decision_match",
+          "t_clean_match",
+        ],
         "2026-11-29T11:15:00Z",
         "production",
         "NFe 35261108…0377 · Metalúrgica Paulista",
@@ -952,8 +1316,14 @@ function createAtlasVarejoSeed(): {
           ai_forecast: {
             status: "running",
             duration_ms: null,
-            output_summary: "Projetando dias de cobertura em massa demonstrativa (simulação local)…",
-            output_payload: { state: "running", processed_skus: 18, total_skus: 24, mock_prototype: true },
+            output_summary:
+              "Projetando dias de cobertura em massa demonstrativa (simulação local)…",
+            output_payload: {
+              state: "running",
+              processed_skus: 18,
+              total_skus: 24,
+              mock_prototype: true,
+            },
           },
         },
       ),
@@ -996,7 +1366,8 @@ function createAtlasVarejoSeed(): {
                 at: "2026-11-28T17:20:44Z",
                 kind: "system",
                 actor: "Executor Vértice",
-                summary: "Execução encerrada com falha controlada na etapa de leitura antes de qualquer efeito externo.",
+                summary:
+                  "Execução encerrada com falha controlada na etapa de leitura antes de qualquer efeito externo.",
               },
             ],
           },
@@ -1206,7 +1577,8 @@ function createAtlasVarejoSeed(): {
       run_id: "run_1043",
       workflow_code: "AUTO-02",
       title: "Reposição Curva A acima do teto orçamentário — CD-01",
-      reason: "Lote sugerido (R$ 264.500,00) excede em 5,8% a trava de R$ 250.000,00 por risco de ruptura em 4 dias.",
+      reason:
+        "Lote sugerido (R$ 264.500,00) excede em 5,8% a trava de R$ 250.000,00 por risco de ruptura em 4 dias.",
       status: "pending",
       mode: "shadow",
       target_system: "SAP S/4HANA · Compras (Pedido Automático ME21N)",
@@ -1356,7 +1728,8 @@ function createAtlasVarejoSeed(): {
       run_id: "run_1041",
       workflow_code: "AUTO-01",
       title: "Registros retidos na Quarentena — Lote NFe 0398",
-      reason: "3 de 48 linhas apresentaram anomalias cadastrais/fiscais e foram isoladas sem interromper as 45 linhas válidas.",
+      reason:
+        "3 de 48 linhas apresentaram anomalias cadastrais/fiscais e foram isoladas sem interromper as 45 linhas válidas.",
       target_system: "SAP S/4HANA · Entrada Fiscal (MIRO / J1B1N)",
       total_rows_ingested: 48,
       valid_rows_forwarded: 45,
@@ -1463,46 +1836,105 @@ function createPrismaContabilSeed(): {
     spark_7d: [8, 10, 9, 11, 10, 12, 8],
     graph: {
       nodes: [
-        n("src_sped_xml", "source", "Repositório XML NFe/NFSe dos clientes", 24, 96, "Coleta notas autorizadas da competência recebidas no Gmail fiscal.", {
-          connector: "Gmail · Fiscal Prisma",
-          failure_mode: "quarantine",
-          quarantine_port: true,
-        }, {
-          connection_id: "conn_prisma_gmail_01",
-          connector_slug: "gmail",
-          capability_key: "gmail_message_received",
-        }),
-        n("src_erp_fiscal", "source", "Livro de Entradas (Domínio Sistemas)", 24, 224, "Lê escrituração preliminar no ERP contábil.", {
-          connector: "Domínio Sistemas · Fiscal",
-          failure_mode: "retry_once",
-        }),
-        n("calc_icms_st", "deterministic", "Conferir MVA, CST e ICMS-ST", 300, 160, "Recalcula base de cálculo e compara com alíquota interna.", {
-          connector: "Motor Tributário Vértice",
-          failure_mode: "quarantine",
-          quarantine_port: true,
-        }),
-        n("decision_sped", "decision", "Divergência fiscal relevante?", 576, 160, "Separa competências limpas das que exigem revisão tributária.", {
-          connector: "Regra Determinística",
-          failure_mode: "halt_run",
-        }),
-        n("ai_cfop_analyst", "ai_agent", "Classificador de CFOP/CST (IA)", 852, 240, "Sugere enquadramento fiscal com base no histórico NCM da carteira.", {
-          connector: "Agente Tributário Vértice (IA)",
-          failure_mode: "escalate",
-        }, {
-          agent_id: "agt_prisma_01",
-        }),
-        n("act_export_sped", "action", "Gerar e arquivar pré-arquivo EFD-ICMS/IPI", 852, 64, "Monta arquivo validado e arquiva na pasta do cliente no Google Drive.", {
-          connector: "Google Drive · Pastas de Clientes",
-          failure_mode: "halt_run",
-        }, {
-          connection_id: "conn_prisma_drive_01",
-          connector_slug: "google-drive",
-          capability_key: "drive_upload_file",
-        }),
-        n("t_sped_ready", "terminal", "Apuração pronta para protocolo", 1128, 160, "Competência consolidada e enviada ao painel do cliente.", {
-          connector: "Portal do Cliente Prisma",
-          failure_mode: "halt_run",
-        }),
+        n(
+          "src_sped_xml",
+          "source",
+          "Repositório XML NFe/NFSe dos clientes",
+          24,
+          96,
+          "Coleta notas autorizadas da competência recebidas no Gmail fiscal.",
+          {
+            connector: "Gmail · Fiscal Prisma",
+            failure_mode: "quarantine",
+            quarantine_port: true,
+          },
+          {
+            connection_id: "conn_prisma_gmail_01",
+            connector_slug: "gmail",
+            capability_key: "gmail_message_received",
+          },
+        ),
+        n(
+          "src_erp_fiscal",
+          "source",
+          "Livro de Entradas (Domínio Sistemas)",
+          24,
+          224,
+          "Lê escrituração preliminar no ERP contábil.",
+          {
+            connector: "Domínio Sistemas · Fiscal",
+            failure_mode: "retry_once",
+          },
+        ),
+        n(
+          "calc_icms_st",
+          "deterministic",
+          "Conferir MVA, CST e ICMS-ST",
+          300,
+          160,
+          "Recalcula base de cálculo e compara com alíquota interna.",
+          {
+            connector: "Motor Tributário Vértice",
+            failure_mode: "quarantine",
+            quarantine_port: true,
+          },
+        ),
+        n(
+          "decision_sped",
+          "decision",
+          "Divergência fiscal relevante?",
+          576,
+          160,
+          "Separa competências limpas das que exigem revisão tributária.",
+          {
+            connector: "Regra Determinística",
+            failure_mode: "halt_run",
+          },
+        ),
+        n(
+          "ai_cfop_analyst",
+          "ai_agent",
+          "Classificador de CFOP/CST (IA)",
+          852,
+          240,
+          "Sugere enquadramento fiscal com base no histórico NCM da carteira.",
+          {
+            connector: "Agente Tributário Vértice (IA)",
+            failure_mode: "escalate",
+          },
+          {
+            agent_id: "agt_prisma_01",
+          },
+        ),
+        n(
+          "act_export_sped",
+          "action",
+          "Gerar e arquivar pré-arquivo EFD-ICMS/IPI",
+          852,
+          64,
+          "Monta arquivo validado e arquiva na pasta do cliente no Google Drive.",
+          {
+            connector: "Google Drive · Pastas de Clientes",
+            failure_mode: "halt_run",
+          },
+          {
+            connection_id: "conn_prisma_drive_01",
+            connector_slug: "google-drive",
+            capability_key: "drive_upload_file",
+          },
+        ),
+        n(
+          "t_sped_ready",
+          "terminal",
+          "Apuração pronta para protocolo",
+          1128,
+          160,
+          "Competência consolidada e enviada ao painel do cliente.",
+          {
+            connector: "Portal do Cliente Prisma",
+            failure_mode: "halt_run",
+          },
+        ),
       ],
       edges: [
         e("src_sped_xml", "calc_icms_st"),
@@ -1539,44 +1971,95 @@ function createPrismaContabilSeed(): {
     spark_7d: [5, 6, 7, 5, 6, 7, 6],
     graph: {
       nodes: [
-        n("src_ofx", "source", "Extrato Bancário OFX", 24, 140, "Ingestão diária de movimentos bancários enviados por e-mail pelo cliente.", {
-          connector: "Gmail · Fiscal Prisma",
-          failure_mode: "quarantine",
-          quarantine_port: true,
-        }, {
-          connection_id: "conn_prisma_gmail_01",
-          connector_slug: "gmail",
-          capability_key: "gmail_message_received",
-        }),
-        n("match_ledger", "deterministic", "Conciliar OFX × Razão Contábil", 300, 140, "Casa valor exato, data de liquidação e histórico bancário contra PostgreSQL.", {
-          connector: "PostgreSQL · Base Fiscal Prisma",
-          failure_mode: "quarantine",
-          quarantine_port: true,
-        }, {
-          connection_id: "conn_prisma_pg_01",
-          connector_slug: "postgresql",
-          capability_key: "pg_query_rows",
-        }),
-        n("ai_ledger_match", "ai_agent", "Reconciliador de lançamentos (IA)", 576, 140, "Identifica contrapartidas prováveis para lançamentos sem histórico padrão.", {
-          connector: "Agente Contábil Vértice (IA)",
-          failure_mode: "escalate",
-        }, {
-          agent_id: "agt_prisma_02",
-        }),
-        n("approval_accountant", "approval", "Revisão do contador sênior", 852, 140, "Aprovação em lote de reclassificações antes de escriturar.", {
-          sla_hours: 24,
-          approval_ceiling_cents: 10_000_000,
-          connector: "Alçada Contábil Prisma",
-          failure_mode: "escalate",
-        }),
-        n("t_ledger_posted", "terminal", "Lançamentos conciliados", 1128, 72, "Lote liberado para contabilização.", {
-          connector: "Domínio Sistemas · Contábil",
-          failure_mode: "halt_run",
-        }),
-        n("t_ledger_rejected", "terminal", "Devolvido ao cliente", 1128, 224, "Solicitação de comprovante encaminhada ao financeiro do cliente.", {
-          connector: "Portal do Cliente Prisma",
-          failure_mode: "halt_run",
-        }),
+        n(
+          "src_ofx",
+          "source",
+          "Extrato Bancário OFX",
+          24,
+          140,
+          "Ingestão diária de movimentos bancários enviados por e-mail pelo cliente.",
+          {
+            connector: "Gmail · Fiscal Prisma",
+            failure_mode: "quarantine",
+            quarantine_port: true,
+          },
+          {
+            connection_id: "conn_prisma_gmail_01",
+            connector_slug: "gmail",
+            capability_key: "gmail_message_received",
+          },
+        ),
+        n(
+          "match_ledger",
+          "deterministic",
+          "Conciliar OFX × Razão Contábil",
+          300,
+          140,
+          "Casa valor exato, data de liquidação e histórico bancário contra PostgreSQL.",
+          {
+            connector: "PostgreSQL · Base Fiscal Prisma",
+            failure_mode: "quarantine",
+            quarantine_port: true,
+          },
+          {
+            connection_id: "conn_prisma_pg_01",
+            connector_slug: "postgresql",
+            capability_key: "pg_query_rows",
+          },
+        ),
+        n(
+          "ai_ledger_match",
+          "ai_agent",
+          "Reconciliador de lançamentos (IA)",
+          576,
+          140,
+          "Identifica contrapartidas prováveis para lançamentos sem histórico padrão.",
+          {
+            connector: "Agente Contábil Vértice (IA)",
+            failure_mode: "escalate",
+          },
+          {
+            agent_id: "agt_prisma_02",
+          },
+        ),
+        n(
+          "approval_accountant",
+          "approval",
+          "Revisão do contador sênior",
+          852,
+          140,
+          "Aprovação em lote de reclassificações antes de escriturar.",
+          {
+            sla_hours: 24,
+            approval_ceiling_cents: 10_000_000,
+            connector: "Alçada Contábil Prisma",
+            failure_mode: "escalate",
+          },
+        ),
+        n(
+          "t_ledger_posted",
+          "terminal",
+          "Lançamentos conciliados",
+          1128,
+          72,
+          "Lote liberado para contabilização.",
+          {
+            connector: "Domínio Sistemas · Contábil",
+            failure_mode: "halt_run",
+          },
+        ),
+        n(
+          "t_ledger_rejected",
+          "terminal",
+          "Devolvido ao cliente",
+          1128,
+          224,
+          "Solicitação de comprovante encaminhada ao financeiro do cliente.",
+          {
+            connector: "Portal do Cliente Prisma",
+            failure_mode: "halt_run",
+          },
+        ),
       ],
       edges: [
         e("src_ofx", "match_ledger"),
@@ -1616,8 +2099,13 @@ function createPrismaContabilSeed(): {
             status: "waiting_approval",
             duration_ms: null,
             idempotency_key: "idem_apr_prisma_01_r1",
-            output_summary: "Aguardando aprovação do contador sênior para 2 reclassificações contábeis (apr_prisma_01).",
-            output_payload: { approval_id: "apr_prisma_01", status: "pending", shadow_write_blocked: true },
+            output_summary:
+              "Aguardando aprovação do contador sênior para 2 reclassificações contábeis (apr_prisma_01).",
+            output_payload: {
+              approval_id: "apr_prisma_01",
+              status: "pending",
+              shadow_write_blocked: true,
+            },
           },
         },
       ),
@@ -1640,7 +2128,14 @@ function createPrismaContabilSeed(): {
       idempotency_key: "idem_run_prisma_201",
       steps: buildSeedSteps(
         cont01,
-        ["src_sped_xml", "src_erp_fiscal", "calc_icms_st", "decision_sped", "act_export_sped", "t_sped_ready"],
+        [
+          "src_sped_xml",
+          "src_erp_fiscal",
+          "calc_icms_st",
+          "decision_sped",
+          "act_export_sped",
+          "t_sped_ready",
+        ],
         "2026-11-29T09:15:00Z",
         "production",
         "Competência 11/2026 · Carteira Lucro Real (14 CNPJs)",
@@ -1656,7 +2151,8 @@ function createPrismaContabilSeed(): {
       run_id: "run_prisma_202",
       workflow_code: "CONT-02",
       title: "Reclassificação de lançamentos bancários — Cliente Indústria Alfa",
-      reason: "2 tarifas e pagamentos sem histórico padronizado identificados pela conciliação OFX.",
+      reason:
+        "2 tarifas e pagamentos sem histórico padronizado identificados pela conciliação OFX.",
       status: "pending",
       mode: "shadow",
       target_system: "Domínio Sistemas · Contabilidade",
@@ -1780,47 +2276,106 @@ function createVanguardaComercialSeed(): {
     spark_7d: [6, 8, 7, 9, 8, 9, 7],
     graph: {
       nodes: [
-        n("src_crm_quote", "source", "Proposta comercial no CRM", 24, 140, "Captura cotações B2B em estágio de envio no HubSpot.", {
-          connector: "HubSpot · Pipeline B2B",
-          failure_mode: "retry_once",
-        }, {
-          connection_id: "conn_vanguarda_hubspot_01",
-          connector_slug: "hubspot",
-          capability_key: "hubspot_deal_stage_changed",
-        }),
-        n("calc_margin", "deterministic", "Calcular margem líquida e impostos", 300, 140, "Aplica tabela vigente, frete CIF/FOB e comissão.", {
-          connector: "Motor de Precificação Vértice",
-          failure_mode: "quarantine",
-          quarantine_port: true,
-        }),
-        n("decision_discount", "decision", "Margem acima do piso (22%)?", 576, 140, "Libera automaticamente propostas dentro da política comercial.", {
-          connector: "Regra Determinística",
-          failure_mode: "halt_run",
-        }),
-        n("ai_margin_brief", "ai_agent", "Analista de margem comercial (IA)", 852, 224, "Resume potencial de recorrência e mix para apoiar decisão de desconto.", {
-          connector: "Agente Comercial Vértice (IA)",
-          failure_mode: "escalate",
-        }, {
-          agent_id: "agt_vanguarda_01",
-        }),
-        n("approval_sales_dir", "approval", "Alçada diretoria comercial", 1128, 224, "Aprovação de condições especiais com SLA de 4h.", {
-          sla_hours: 4,
-          approval_ceiling_cents: 15_000_000,
-          connector: "Alçada Comercial Vanguarda",
-          failure_mode: "escalate",
-        }),
-        n("act_emit_quote", "action", "Liberar PDF e enviar aviso WhatsApp", 1128, 64, "Disponibiliza proposta aprovada ao executivo e notifica via WhatsApp Business.", {
-          connector: "WhatsApp Business · Mesa Comercial",
-          failure_mode: "halt_run",
-        }, {
-          connection_id: "conn_vanguarda_whatsapp_01",
-          connector_slug: "whatsapp-business",
-          capability_key: "whatsapp_send_template",
-        }),
-        n("t_quote_sent", "terminal", "Proposta liberada ao cliente", 1404, 140, "Cotação enviada e registrada na trilha comercial.", {
-          connector: "CRM B2B",
-          failure_mode: "halt_run",
-        }),
+        n(
+          "src_crm_quote",
+          "source",
+          "Proposta comercial no CRM",
+          24,
+          140,
+          "Captura cotações B2B em estágio de envio no HubSpot.",
+          {
+            connector: "HubSpot · Pipeline B2B",
+            failure_mode: "retry_once",
+          },
+          {
+            connection_id: "conn_vanguarda_hubspot_01",
+            connector_slug: "hubspot",
+            capability_key: "hubspot_deal_stage_changed",
+          },
+        ),
+        n(
+          "calc_margin",
+          "deterministic",
+          "Calcular margem líquida e impostos",
+          300,
+          140,
+          "Aplica tabela vigente, frete CIF/FOB e comissão.",
+          {
+            connector: "Motor de Precificação Vértice",
+            failure_mode: "quarantine",
+            quarantine_port: true,
+          },
+        ),
+        n(
+          "decision_discount",
+          "decision",
+          "Margem acima do piso (22%)?",
+          576,
+          140,
+          "Libera automaticamente propostas dentro da política comercial.",
+          {
+            connector: "Regra Determinística",
+            failure_mode: "halt_run",
+          },
+        ),
+        n(
+          "ai_margin_brief",
+          "ai_agent",
+          "Analista de margem comercial (IA)",
+          852,
+          224,
+          "Resume potencial de recorrência e mix para apoiar decisão de desconto.",
+          {
+            connector: "Agente Comercial Vértice (IA)",
+            failure_mode: "escalate",
+          },
+          {
+            agent_id: "agt_vanguarda_01",
+          },
+        ),
+        n(
+          "approval_sales_dir",
+          "approval",
+          "Alçada diretoria comercial",
+          1128,
+          224,
+          "Aprovação de condições especiais com SLA de 4h.",
+          {
+            sla_hours: 4,
+            approval_ceiling_cents: 15_000_000,
+            connector: "Alçada Comercial Vanguarda",
+            failure_mode: "escalate",
+          },
+        ),
+        n(
+          "act_emit_quote",
+          "action",
+          "Liberar PDF e enviar aviso WhatsApp",
+          1128,
+          64,
+          "Disponibiliza proposta aprovada ao executivo e notifica via WhatsApp Business.",
+          {
+            connector: "WhatsApp Business · Mesa Comercial",
+            failure_mode: "halt_run",
+          },
+          {
+            connection_id: "conn_vanguarda_whatsapp_01",
+            connector_slug: "whatsapp-business",
+            capability_key: "whatsapp_send_template",
+          },
+        ),
+        n(
+          "t_quote_sent",
+          "terminal",
+          "Proposta liberada ao cliente",
+          1404,
+          140,
+          "Cotação enviada e registrada na trilha comercial.",
+          {
+            connector: "CRM B2B",
+            failure_mode: "halt_run",
+          },
+        ),
       ],
       edges: [
         e("src_crm_quote", "calc_margin"),
@@ -1857,36 +2412,79 @@ function createVanguardaComercialSeed(): {
     spark_7d: [0, 0, 0, 0, 0, 0, 0],
     graph: {
       nodes: [
-        n("src_contracts", "source", "Base de contratos ativos", 24, 140, "Monitora janelas de renovação em 60 e 30 dias no HubSpot.", {
-          connector: "HubSpot · Pipeline B2B",
-          failure_mode: "retry_once",
-        }, {
-          connection_id: "conn_vanguarda_hubspot_01",
-          connector_slug: "hubspot",
-          capability_key: "hubspot_deal_stage_changed",
-        }),
-        n("calc_cadence", "deterministic", "Medir frequência de pedidos 90d", 300, 140, "Identifica desvio de recompra acima de 30%.", {
-          connector: "Motor Comercial Vértice",
-          failure_mode: "halt_run",
-        }),
-        n("ai_churn_radar", "ai_agent", "Detector de risco de renovação (IA)", 576, 140, "Prioriza contas em risco com sugestão de abordagem consultiva.", {
-          connector: "Agente de Retenção Vértice (IA)",
-          failure_mode: "escalate",
-        }, {
-          agent_id: "agt_vanguarda_02",
-        }),
-        n("act_crm_task", "action", "Notificar mesa comercial no Slack", 852, 140, "Registra plano de retenção e alerta o canal comercial no Slack.", {
-          connector: "Slack · Alertas Comercial",
-          failure_mode: "halt_run",
-        }, {
-          connection_id: "conn_vanguarda_slack_01",
-          connector_slug: "slack",
-          capability_key: "slack_post_message",
-        }),
-        n("t_cs_notified", "terminal", "Alerta de retenção entregue", 1128, 140, "Executivo notificado com resumo executivo.", {
-          connector: "CRM B2B",
-          failure_mode: "halt_run",
-        }),
+        n(
+          "src_contracts",
+          "source",
+          "Base de contratos ativos",
+          24,
+          140,
+          "Monitora janelas de renovação em 60 e 30 dias no HubSpot.",
+          {
+            connector: "HubSpot · Pipeline B2B",
+            failure_mode: "retry_once",
+          },
+          {
+            connection_id: "conn_vanguarda_hubspot_01",
+            connector_slug: "hubspot",
+            capability_key: "hubspot_deal_stage_changed",
+          },
+        ),
+        n(
+          "calc_cadence",
+          "deterministic",
+          "Medir frequência de pedidos 90d",
+          300,
+          140,
+          "Identifica desvio de recompra acima de 30%.",
+          {
+            connector: "Motor Comercial Vértice",
+            failure_mode: "halt_run",
+          },
+        ),
+        n(
+          "ai_churn_radar",
+          "ai_agent",
+          "Detector de risco de renovação (IA)",
+          576,
+          140,
+          "Prioriza contas em risco com sugestão de abordagem consultiva.",
+          {
+            connector: "Agente de Retenção Vértice (IA)",
+            failure_mode: "escalate",
+          },
+          {
+            agent_id: "agt_vanguarda_02",
+          },
+        ),
+        n(
+          "act_crm_task",
+          "action",
+          "Notificar mesa comercial no Slack",
+          852,
+          140,
+          "Registra plano de retenção e alerta o canal comercial no Slack.",
+          {
+            connector: "Slack · Alertas Comercial",
+            failure_mode: "halt_run",
+          },
+          {
+            connection_id: "conn_vanguarda_slack_01",
+            connector_slug: "slack",
+            capability_key: "slack_post_message",
+          },
+        ),
+        n(
+          "t_cs_notified",
+          "terminal",
+          "Alerta de retenção entregue",
+          1128,
+          140,
+          "Executivo notificado com resumo executivo.",
+          {
+            connector: "CRM B2B",
+            failure_mode: "halt_run",
+          },
+        ),
       ],
       edges: [
         e("src_contracts", "calc_cadence"),

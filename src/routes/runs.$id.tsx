@@ -34,12 +34,7 @@ import { BatchApprovalDrawer } from "@/components/vt/ops/BatchApprovalDrawer";
 import { QuarantineDrawer } from "@/components/vt/ops/QuarantineDrawer";
 import { ReconciliationModal } from "@/components/vt/ops/ReconciliationModal";
 import { buildAuditableRunExportReport } from "@/components/vt/runs/runUtils";
-import {
-  formatCentsBRL,
-  formatDateTime,
-  formatDecimalBRL,
-  formatDurationMs,
-} from "@/lib/format";
+import { formatCentsBRL, formatDateTime, formatDecimalBRL, formatDurationMs } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   VerticeApiError,
@@ -216,7 +211,10 @@ export function RunDetailPage({ runId }: { runId: string }) {
     ) {
       for (const entry of externalOp.audit_log) {
         const summary = `Reconciliação (${entry.action})`;
-        if (!hasNoteAt(entry.at, summary) && !base.some((n) => n.at === entry.at && n.kind === "reconciliation")) {
+        if (
+          !hasNoteAt(entry.at, summary) &&
+          !base.some((n) => n.at === entry.at && n.kind === "reconciliation")
+        ) {
           base.push({
             at: entry.at,
             kind: "reconciliation",
@@ -285,12 +283,7 @@ export function RunDetailPage({ runId }: { runId: string }) {
   };
 
   if (!canViewRuns) {
-    return (
-      <AccessDeniedView
-        areaLabel="Detalhe da execução"
-        requiredPermissions={["runs.view"]}
-      />
-    );
+    return <AccessDeniedView areaLabel="Detalhe da execução" requiredPermissions={["runs.view"]} />;
   }
 
   if (isLoading) {
@@ -386,7 +379,9 @@ export function RunDetailPage({ runId }: { runId: string }) {
           </div>
 
           <div className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3.5">
-            <p className="text-[11px] font-medium text-vt-muted-text">Valor operacional envolvido</p>
+            <p className="text-[11px] font-medium text-vt-muted-text">
+              Valor operacional envolvido
+            </p>
             <p className="vt-num mt-1 text-lg font-bold leading-tight text-vt-graphite">
               {formatDecimalBRL(run.amount_decimal)}
             </p>
@@ -410,9 +405,7 @@ export function RunDetailPage({ runId }: { runId: string }) {
               </span>
             </div>
             <p className="mt-0.5 text-[11px] text-vt-muted-text">
-              {isMockMode
-                ? "Estimativa simulada · sem cobrança real"
-                : "Métricas de execução"}
+              {isMockMode ? "Estimativa simulada · sem cobrança real" : "Métricas de execução"}
             </p>
           </div>
 
@@ -445,7 +438,8 @@ export function RunDetailPage({ runId }: { runId: string }) {
                   Requer reconciliação · Política Zero Retry Cego
                 </p>
                 <p className="mt-0.5 text-sm font-semibold text-vt-graphite">
-                  {externalOp?.operation_label ?? "Efeito externo em produção sem confirmação de commit"}
+                  {externalOp?.operation_label ??
+                    "Efeito externo em produção sem confirmação de commit"}
                 </p>
               </div>
             </div>
@@ -526,7 +520,8 @@ export function RunDetailPage({ runId }: { runId: string }) {
                   Porta quarantined aberta ({openQuarantine.id})
                 </span>
                 <span className="vt-num text-xs text-vt-success font-medium">
-                  {openQuarantine.valid_rows_forwarded} de {openQuarantine.total_rows_ingested} linhas válidas seguiram normalmente
+                  {openQuarantine.valid_rows_forwarded} de {openQuarantine.total_rows_ingested}{" "}
+                  linhas válidas seguiram normalmente
                 </span>
               </div>
               <p className="mt-0.5 text-sm font-semibold text-vt-graphite">
@@ -542,9 +537,7 @@ export function RunDetailPage({ runId }: { runId: string }) {
           </div>
           <VtButton
             size="sm"
-            variant={
-              requiresProductionReconciliation || pendingApproval ? "secondary" : "primary"
-            }
+            variant={requiresProductionReconciliation || pendingApproval ? "secondary" : "primary"}
             onClick={() => setQuarantineOpen(true)}
           >
             <ShieldAlert aria-hidden className="size-4" />
@@ -658,302 +651,311 @@ export function RunDetailPage({ runId }: { runId: string }) {
         maxRightSize="55%"
         stackGapClass="gap-4"
         left={
-        /* Timeline cronológica das etapas */
-        <OpaqueSurface data-testid="run-steps-timeline" className="min-w-0 p-4 sm:p-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-vt-border-subtle pb-3">
-            <div>
-              <h2 className="font-brand text-base font-bold tracking-h3 text-vt-graphite">
-                Timeline de etapas percorridas
-              </h2>
-              <p className="text-xs text-vt-muted-text">
-                Clique em qualquer etapa para inspecionar payloads de entrada, saída e trilha de auditoria.
-              </p>
+          /* Timeline cronológica das etapas */
+          <OpaqueSurface data-testid="run-steps-timeline" className="min-w-0 p-4 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-vt-border-subtle pb-3">
+              <div>
+                <h2 className="font-brand text-base font-bold tracking-h3 text-vt-graphite">
+                  Timeline de etapas percorridas
+                </h2>
+                <p className="text-xs text-vt-muted-text">
+                  Clique em qualquer etapa para inspecionar payloads de entrada, saída e trilha de
+                  auditoria.
+                </p>
+              </div>
+              <span className="vt-num rounded-pill bg-vt-surface-subtle px-2.5 py-0.5 text-xs font-semibold text-vt-muted-text">
+                {run.steps.length} etapa(s)
+              </span>
             </div>
-            <span className="vt-num rounded-pill bg-vt-surface-subtle px-2.5 py-0.5 text-xs font-semibold text-vt-muted-text">
-              {run.steps.length} etapa(s)
-            </span>
-          </div>
 
-          {run.steps.length === 0 ? (
-            <p className="py-6 text-sm text-vt-muted-text">
-              Sem etapas registradas ainda para esta execução.
-            </p>
-          ) : (
-            <ol className="relative space-y-2.5">
-              {run.steps.map((step, index) => {
-                const kind = step.node_kind ?? "deterministic";
-                const meta = STEP_KIND_META[kind];
-                const StepIcon = meta.icon;
-                const isSelected = selectedStep?.node_id === step.node_id;
-                const quarantinedCount = step.quarantined_rows_count ?? 0;
+            {run.steps.length === 0 ? (
+              <p className="py-6 text-sm text-vt-muted-text">
+                Sem etapas registradas ainda para esta execução.
+              </p>
+            ) : (
+              <ol className="relative space-y-2.5">
+                {run.steps.map((step, index) => {
+                  const kind = step.node_kind ?? "deterministic";
+                  const meta = STEP_KIND_META[kind];
+                  const StepIcon = meta.icon;
+                  const isSelected = selectedStep?.node_id === step.node_id;
+                  const quarantinedCount = step.quarantined_rows_count ?? 0;
 
-                return (
-                  <li key={`${step.node_id}-${index}`} className="relative">
-                    {index < run.steps.length - 1 && (
-                      <span
-                        aria-hidden
-                        className="pointer-events-none absolute left-[21px] top-11 bottom-[-12px] w-px bg-vt-border"
-                      />
-                    )}
-                    <button
-                      type="button"
-                      data-testid={`timeline-step-${step.node_id}`}
-                      aria-expanded={isSelected}
-                      onClick={() => setSelectedStepId(step.node_id)}
-                      className={cn(
-                        "flex w-full items-start gap-3.5 rounded-inner-card border p-3.5 text-left transition-colors",
-                        isSelected
-                          ? "border-vt-orange-deep bg-vt-orange-mist/40"
-                          : "border-vt-border-subtle bg-vt-surface hover:border-vt-border hover:bg-vt-surface-subtle/70",
+                  return (
+                    <li key={`${step.node_id}-${index}`} className="relative">
+                      {index < run.steps.length - 1 && (
+                        <span
+                          aria-hidden
+                          className="pointer-events-none absolute left-[21px] top-11 bottom-[-12px] w-px bg-vt-border"
+                        />
                       )}
-                    >
-                      <div
+                      <button
+                        type="button"
+                        data-testid={`timeline-step-${step.node_id}`}
+                        aria-expanded={isSelected}
+                        onClick={() => setSelectedStepId(step.node_id)}
                         className={cn(
-                          "relative z-10 flex size-9 shrink-0 items-center justify-center rounded-control border",
-                          meta.markerClass,
+                          "flex w-full items-start gap-3.5 rounded-inner-card border p-3.5 text-left transition-colors",
+                          isSelected
+                            ? "border-vt-orange-deep bg-vt-orange-mist/40"
+                            : "border-vt-border-subtle bg-vt-surface hover:border-vt-border hover:bg-vt-surface-subtle/70",
                         )}
                       >
-                        <StepIcon aria-hidden className="size-4" />
-                      </div>
-
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="vt-num font-mono text-[11px] font-semibold text-vt-muted-text">
-                              #{index + 1}
-                            </span>
-                            <span className="text-sm font-semibold text-vt-graphite">
-                              {step.label}
-                            </span>
-                          </div>
-                          <StatusBadge kind="run" value={step.status} />
+                        <div
+                          className={cn(
+                            "relative z-10 flex size-9 shrink-0 items-center justify-center rounded-control border",
+                            meta.markerClass,
+                          )}
+                        >
+                          <StepIcon aria-hidden className="size-4" />
                         </div>
 
-                        {/* Selos de diferenciação: Determinístico vs. Agente de IA vs. Aprovação vs. Porta quarantined */}
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={cn(
-                              "inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-[11px] font-semibold",
-                              meta.badgeClass,
-                            )}
-                          >
-                            <StepIcon aria-hidden className="size-3" />
-                            {meta.label}
-                          </span>
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="vt-num font-mono text-[11px] font-semibold text-vt-muted-text">
+                                #{index + 1}
+                              </span>
+                              <span className="text-sm font-semibold text-vt-graphite">
+                                {step.label}
+                              </span>
+                            </div>
+                            <StatusBadge kind="run" value={step.status} />
+                          </div>
 
-                          {(step.quarantine_port || quarantinedCount > 0) && (
+                          {/* Selos de diferenciação: Determinístico vs. Agente de IA vs. Aprovação vs. Porta quarantined */}
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span
                               className={cn(
-                                "vt-num inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-[11px] font-semibold",
-                                quarantinedCount > 0
-                                  ? "bg-vt-warning-bg text-vt-warning"
-                                  : "border border-vt-border-subtle bg-vt-surface-subtle text-vt-muted-text",
+                                "inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-[11px] font-semibold",
+                                meta.badgeClass,
                               )}
                             >
-                              <ShieldAlert aria-hidden className="size-3" />
-                              {quarantinedCount > 0
-                                ? `Porta quarantined · ${quarantinedCount} retida(s)`
-                                : "Porta quarantined"}
+                              <StepIcon aria-hidden className="size-3" />
+                              {meta.label}
                             </span>
+
+                            {(step.quarantine_port || quarantinedCount > 0) && (
+                              <span
+                                className={cn(
+                                  "vt-num inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-[11px] font-semibold",
+                                  quarantinedCount > 0
+                                    ? "bg-vt-warning-bg text-vt-warning"
+                                    : "border border-vt-border-subtle bg-vt-surface-subtle text-vt-muted-text",
+                                )}
+                              >
+                                <ShieldAlert aria-hidden className="size-3" />
+                                {quarantinedCount > 0
+                                  ? `Porta quarantined · ${quarantinedCount} retida(s)`
+                                  : "Porta quarantined"}
+                              </span>
+                            )}
+
+                            {step.idempotency_key && (
+                              <span className="inline-flex items-center gap-1 rounded-pill bg-vt-surface-subtle px-2 py-0.5 font-mono text-[10px] text-vt-muted-text">
+                                <KeyRound aria-hidden className="size-3" />
+                                idempotente
+                              </span>
+                            )}
+                          </div>
+
+                          {step.output_summary && (
+                            <p className="text-xs leading-relaxed text-vt-muted-text">
+                              {step.output_summary}
+                            </p>
                           )}
 
-                          {step.idempotency_key && (
-                            <span className="inline-flex items-center gap-1 rounded-pill bg-vt-surface-subtle px-2 py-0.5 font-mono text-[10px] text-vt-muted-text">
-                              <KeyRound aria-hidden className="size-3" />
-                              idempotente
+                          <div className="vt-num flex flex-wrap items-center gap-3 pt-0.5 text-[11px] text-vt-muted-text">
+                            <span className="inline-flex items-center gap-1">
+                              <Clock aria-hidden className="size-3" />
+                              {formatDateTime(step.started_at)}
                             </span>
-                          )}
+                            <span>
+                              Duração:{" "}
+                              <strong className="font-semibold text-vt-graphite">
+                                {formatDurationMs(
+                                  step.duration_ms,
+                                  step.finished_at ? "—" : "Em curso",
+                                )}
+                              </strong>
+                            </span>
+                            <span className="font-mono text-[10px]">{step.node_id}</span>
+                          </div>
                         </div>
-
-                        {step.output_summary && (
-                          <p className="text-xs leading-relaxed text-vt-muted-text">
-                            {step.output_summary}
-                          </p>
-                        )}
-
-                        <div className="vt-num flex flex-wrap items-center gap-3 pt-0.5 text-[11px] text-vt-muted-text">
-                          <span className="inline-flex items-center gap-1">
-                            <Clock aria-hidden className="size-3" />
-                            {formatDateTime(step.started_at)}
-                          </span>
-                          <span>
-                            Duração:{" "}
-                            <strong className="font-semibold text-vt-graphite">
-                              {formatDurationMs(
-                                step.duration_ms,
-                                step.finished_at ? "—" : "Em curso",
-                              )}
-                            </strong>
-                          </span>
-                          <span className="font-mono text-[10px]">{step.node_id}</span>
-                        </div>
-                      </div>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </OpaqueSurface>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </OpaqueSurface>
         }
         right={
-        /* Inspetor de Payload & Evidência (100% Opaco #FFFFFF) */
-        <OpaqueSurface
-          data-testid="step-payload-inspector"
-          className="flex min-w-0 flex-col gap-4 p-4 sm:p-6 xl:sticky xl:top-[84px] xl:self-start"
-        >
-          <div className="flex items-start justify-between gap-2 border-b border-vt-border-subtle pb-3">
-            <div>
-              <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-caps text-vt-muted-text">
-                <FileCode2 aria-hidden className="size-3.5" />
-                Inspetor de Payload & Evidência
-              </p>
-              <h2 className="mt-1 font-brand text-base font-bold tracking-h3 text-vt-graphite">
-                {selectedStep ? selectedStep.label : "Selecione uma etapa"}
-              </h2>
-            </div>
-            {selectedStep && <StatusBadge kind="run" value={selectedStep.status} />}
-          </div>
-
-          {!selectedStep ? (
-            <p className="text-xs text-vt-muted-text">
-              Clique em uma etapa da timeline para inspecionar sua entrada, saída, duração e trilha de auditoria.
-            </p>
-          ) : (
-            <div className="space-y-4">
-              {/* Metadados da etapa selecionada */}
-              <div className="grid grid-cols-1 gap-2.5 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3 text-xs sm:grid-cols-2">
-                <div>
-                  <p className="text-[11px] text-vt-muted-text">Identificador do nó</p>
-                  <p className="mt-0.5 font-mono font-semibold text-vt-graphite">
-                    {selectedStep.node_id}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-vt-muted-text">Duração</p>
-                  <p className="vt-num mt-0.5 font-semibold text-vt-graphite">
-                    {formatDurationMs(
-                      selectedStep.duration_ms,
-                      selectedStep.finished_at ? "—" : "Em curso",
-                    )}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-vt-muted-text">Início</p>
-                  <p className="vt-num mt-0.5 font-medium text-vt-graphite">
-                    {formatDateTime(selectedStep.started_at)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] text-vt-muted-text">Término</p>
-                  <p className="vt-num mt-0.5 font-medium text-vt-graphite">
-                    {selectedStep.finished_at ? formatDateTime(selectedStep.finished_at) : "Em curso"}
-                  </p>
-                </div>
-              </div>
-
-              {/* Chave de idempotência quando houver */}
-              {selectedStep.idempotency_key && (
-                <div
-                  data-testid="step-idempotency-key"
-                  className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle px-3.5 py-2.5"
-                >
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold text-vt-muted-text">
-                    <KeyRound aria-hidden className="size-3.5 text-vt-reconciliation" />
-                    Chave de idempotência da etapa
-                  </p>
-                  <code className="mt-1 block break-all font-mono text-xs font-semibold text-vt-graphite">
-                    {selectedStep.idempotency_key}
-                  </code>
-                </div>
-              )}
-
-              {/* Entrada (JetBrains Mono em bloco opaco) */}
+          /* Inspetor de Payload & Evidência (100% Opaco #FFFFFF) */
+          <OpaqueSurface
+            data-testid="step-payload-inspector"
+            className="flex min-w-0 flex-col gap-4 p-4 sm:p-6 xl:sticky xl:top-[84px] xl:self-start"
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-vt-border-subtle pb-3">
               <div>
-                <p className="mb-1.5 text-xs font-semibold text-vt-graphite">Entrada (input_payload)</p>
-                <pre
-                  data-testid="step-input-payload"
-                  className="max-h-48 overflow-auto rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3 font-mono text-[11px] leading-relaxed text-vt-graphite"
-                >
-                  {JSON.stringify(
-                    selectedStep.input_payload ?? {
-                      node_id: selectedStep.node_id,
-                      workflow_code: run.workflow_code,
-                      reference: run.reference,
-                    },
-                    null,
-                    2,
-                  )}
-                </pre>
-              </div>
-
-              {/* Saída (JetBrains Mono em bloco opaco) */}
-              <div>
-                <p className="mb-1.5 text-xs font-semibold text-vt-graphite">Saída (output_payload)</p>
-                <pre
-                  data-testid="step-output-payload"
-                  className="max-h-56 overflow-auto rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3 font-mono text-[11px] leading-relaxed text-vt-graphite"
-                >
-                  {JSON.stringify(
-                    selectedStep.output_payload ?? {
-                      status: selectedStep.status,
-                      output_summary: selectedStep.output_summary ?? null,
-                      mock_prototype: isMockMode,
-                    },
-                    null,
-                    2,
-                  )}
-                </pre>
-              </div>
-
-              {/* Trilha de auditoria da etapa */}
-              <div>
-                <p className="mb-1.5 text-xs font-semibold text-vt-graphite">
-                  Trilha de auditoria & evidências
+                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-caps text-vt-muted-text">
+                  <FileCode2 aria-hidden className="size-3.5" />
+                  Inspetor de Payload & Evidência
                 </p>
-                {selectedStepAuditNotes.length === 0 ? (
-                  <p className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3 text-xs text-vt-muted-text">
-                    Nenhuma intervenção manual ou anotação de reconciliação registrada nesta etapa.
-                  </p>
-                ) : (
-                  <ul
-                    data-testid="step-audit-notes"
-                    className="space-y-2 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3 text-xs"
-                  >
-                    {selectedStepAuditNotes.map((entry, idx) => (
-                      <li
-                        key={`${entry.at}-${idx}`}
-                        className={cn(
-                          "space-y-1",
-                          idx > 0 && "border-t border-vt-border-subtle pt-2",
-                        )}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-1">
-                          <span className="font-semibold text-vt-graphite">{entry.actor}</span>
-                          <span className="vt-num text-[11px] text-vt-muted-text">
-                            {formatDateTime(entry.at)}
-                          </span>
-                        </div>
-                        <p className="text-vt-graphite">{entry.summary}</p>
-                        {entry.remote_ref && (
-                          <p className="font-mono text-[11px] font-semibold text-vt-success">
-                            remote_ref: {entry.remote_ref}
-                          </p>
-                        )}
-                        {entry.justification && (
-                          <p className="rounded-[8px] border border-vt-border-subtle bg-vt-surface px-2.5 py-1.5 text-[11px] text-vt-muted-text">
-                            <strong className="text-vt-graphite">Nota auditada:</strong>{" "}
-                            {entry.justification}
-                          </p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <h2 className="mt-1 font-brand text-base font-bold tracking-h3 text-vt-graphite">
+                  {selectedStep ? selectedStep.label : "Selecione uma etapa"}
+                </h2>
               </div>
+              {selectedStep && <StatusBadge kind="run" value={selectedStep.status} />}
             </div>
-          )}
-        </OpaqueSurface>
+
+            {!selectedStep ? (
+              <p className="text-xs text-vt-muted-text">
+                Clique em uma etapa da timeline para inspecionar sua entrada, saída, duração e
+                trilha de auditoria.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {/* Metadados da etapa selecionada */}
+                <div className="grid grid-cols-1 gap-2.5 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3 text-xs sm:grid-cols-2">
+                  <div>
+                    <p className="text-[11px] text-vt-muted-text">Identificador do nó</p>
+                    <p className="mt-0.5 font-mono font-semibold text-vt-graphite">
+                      {selectedStep.node_id}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-vt-muted-text">Duração</p>
+                    <p className="vt-num mt-0.5 font-semibold text-vt-graphite">
+                      {formatDurationMs(
+                        selectedStep.duration_ms,
+                        selectedStep.finished_at ? "—" : "Em curso",
+                      )}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-vt-muted-text">Início</p>
+                    <p className="vt-num mt-0.5 font-medium text-vt-graphite">
+                      {formatDateTime(selectedStep.started_at)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-vt-muted-text">Término</p>
+                    <p className="vt-num mt-0.5 font-medium text-vt-graphite">
+                      {selectedStep.finished_at
+                        ? formatDateTime(selectedStep.finished_at)
+                        : "Em curso"}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Chave de idempotência quando houver */}
+                {selectedStep.idempotency_key && (
+                  <div
+                    data-testid="step-idempotency-key"
+                    className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle px-3.5 py-2.5"
+                  >
+                    <p className="flex items-center gap-1.5 text-[11px] font-semibold text-vt-muted-text">
+                      <KeyRound aria-hidden className="size-3.5 text-vt-reconciliation" />
+                      Chave de idempotência da etapa
+                    </p>
+                    <code className="mt-1 block break-all font-mono text-xs font-semibold text-vt-graphite">
+                      {selectedStep.idempotency_key}
+                    </code>
+                  </div>
+                )}
+
+                {/* Entrada (JetBrains Mono em bloco opaco) */}
+                <div>
+                  <p className="mb-1.5 text-xs font-semibold text-vt-graphite">
+                    Entrada (input_payload)
+                  </p>
+                  <pre
+                    data-testid="step-input-payload"
+                    className="max-h-48 overflow-auto rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3 font-mono text-[11px] leading-relaxed text-vt-graphite"
+                  >
+                    {JSON.stringify(
+                      selectedStep.input_payload ?? {
+                        node_id: selectedStep.node_id,
+                        workflow_code: run.workflow_code,
+                        reference: run.reference,
+                      },
+                      null,
+                      2,
+                    )}
+                  </pre>
+                </div>
+
+                {/* Saída (JetBrains Mono em bloco opaco) */}
+                <div>
+                  <p className="mb-1.5 text-xs font-semibold text-vt-graphite">
+                    Saída (output_payload)
+                  </p>
+                  <pre
+                    data-testid="step-output-payload"
+                    className="max-h-56 overflow-auto rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3 font-mono text-[11px] leading-relaxed text-vt-graphite"
+                  >
+                    {JSON.stringify(
+                      selectedStep.output_payload ?? {
+                        status: selectedStep.status,
+                        output_summary: selectedStep.output_summary ?? null,
+                        mock_prototype: isMockMode,
+                      },
+                      null,
+                      2,
+                    )}
+                  </pre>
+                </div>
+
+                {/* Trilha de auditoria da etapa */}
+                <div>
+                  <p className="mb-1.5 text-xs font-semibold text-vt-graphite">
+                    Trilha de auditoria & evidências
+                  </p>
+                  {selectedStepAuditNotes.length === 0 ? (
+                    <p className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3 text-xs text-vt-muted-text">
+                      Nenhuma intervenção manual ou anotação de reconciliação registrada nesta
+                      etapa.
+                    </p>
+                  ) : (
+                    <ul
+                      data-testid="step-audit-notes"
+                      className="space-y-2 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3 text-xs"
+                    >
+                      {selectedStepAuditNotes.map((entry, idx) => (
+                        <li
+                          key={`${entry.at}-${idx}`}
+                          className={cn(
+                            "space-y-1",
+                            idx > 0 && "border-t border-vt-border-subtle pt-2",
+                          )}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-1">
+                            <span className="font-semibold text-vt-graphite">{entry.actor}</span>
+                            <span className="vt-num text-[11px] text-vt-muted-text">
+                              {formatDateTime(entry.at)}
+                            </span>
+                          </div>
+                          <p className="text-vt-graphite">{entry.summary}</p>
+                          {entry.remote_ref && (
+                            <p className="font-mono text-[11px] font-semibold text-vt-success">
+                              remote_ref: {entry.remote_ref}
+                            </p>
+                          )}
+                          {entry.justification && (
+                            <p className="rounded-[8px] border border-vt-border-subtle bg-vt-surface px-2.5 py-1.5 text-[11px] text-vt-muted-text">
+                              <strong className="text-vt-graphite">Nota auditada:</strong>{" "}
+                              {entry.justification}
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            )}
+          </OpaqueSurface>
         }
       />
 

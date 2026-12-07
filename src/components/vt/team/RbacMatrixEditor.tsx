@@ -14,11 +14,7 @@ import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { VtButton, VtSelect } from "@/components/vt/surfaces";
 import { formatCentsBRL, formatCentsForInput, parseBrlInputToCents } from "@/lib/format";
-import {
-  DEFAULT_ROLE_PERMISSIONS,
-  PERMISSION_CATALOG,
-  PERMISSION_GROUPS,
-} from "@/lib/team";
+import { DEFAULT_ROLE_PERMISSIONS, PERMISSION_CATALOG, PERMISSION_GROUPS } from "@/lib/team";
 import { PLATFORM_ROLE_LABELS } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
@@ -51,7 +47,7 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
 
   const activeRole = isCreatingCustom
     ? null
-    : roles.find((r) => r.id === selectedRoleId) ?? roles[0] ?? null;
+    : (roles.find((r) => r.id === selectedRoleId) ?? roles[0] ?? null);
 
   useEffect(() => {
     if (isCreatingCustom) return;
@@ -63,7 +59,12 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
     setUnlimitedCeiling(activeRole.default_approval_ceiling_cents === null);
     setCeilingInput(formatCentsForInput(activeRole.default_approval_ceiling_cents));
     setFormError(null);
-  }, [activeRole?.id, activeRole?.permissions.join(","), activeRole?.default_approval_ceiling_cents, isCreatingCustom]);
+  }, [
+    activeRole?.id,
+    activeRole?.permissions.join(","),
+    activeRole?.default_approval_ceiling_cents,
+    isCreatingCustom,
+  ]);
 
   const upsertRoleMutation = useMutation({
     mutationFn: (req: UpsertRoleRequest) => getApiClient().upsertRole(req),
@@ -190,8 +191,9 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
             </div>
             <p className="text-xs leading-relaxed text-vt-muted-text">
               Quando ativado, impede visualmente que o autor da última alteração de um rascunho de
-              automação aprove a própria publicação em produção (<code className="font-mono text-[11px]">published</code>).
-              A aplicação definitiva de SoD criptográfica e auditada é homologada no servidor FastAPI.
+              automação aprove a própria publicação em produção (
+              <code className="font-mono text-[11px]">published</code>). A aplicação definitiva de
+              SoD criptográfica e auditada é homologada no servidor FastAPI.
             </p>
           </div>
         </div>
@@ -302,7 +304,10 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label htmlFor="rbac-role-name" className="block text-xs font-semibold text-vt-graphite">
+              <label
+                htmlFor="rbac-role-name"
+                className="block text-xs font-semibold text-vt-graphite"
+              >
                 Nome da função
               </label>
               <input
@@ -320,7 +325,10 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
             </div>
 
             <div>
-              <label htmlFor="rbac-base-role" className="block text-xs font-semibold text-vt-graphite">
+              <label
+                htmlFor="rbac-base-role"
+                className="block text-xs font-semibold text-vt-graphite"
+              >
                 Papel base
               </label>
               <VtSelect
@@ -417,7 +425,10 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
                             </span>
                           </span>
                           {checked && (
-                            <Check aria-hidden className="mt-0.5 size-3.5 shrink-0 text-vt-orange-deep" />
+                            <Check
+                              aria-hidden
+                              className="mt-0.5 size-3.5 shrink-0 text-vt-orange-deep"
+                            />
                           )}
                         </label>
                       );
@@ -429,7 +440,10 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
           </div>
 
           {formError && (
-            <p role="alert" className="flex items-center gap-1.5 text-xs font-semibold text-vt-danger">
+            <p
+              role="alert"
+              className="flex items-center gap-1.5 text-xs font-semibold text-vt-danger"
+            >
               <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
               {formError}
             </p>
@@ -437,11 +451,7 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
 
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-vt-border-subtle pt-4">
             {isCreatingCustom && (
-              <VtButton
-                variant="ghost"
-                size="sm"
-                onClick={() => setIsCreatingCustom(false)}
-              >
+              <VtButton variant="ghost" size="sm" onClick={() => setIsCreatingCustom(false)}>
                 Cancelar
               </VtButton>
             )}

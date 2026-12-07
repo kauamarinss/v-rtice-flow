@@ -57,11 +57,7 @@ import {
   parseBrlInputToCents,
   type FailureMode,
 } from "./graphUtils";
-import {
-  NODE_CATEGORY_META,
-  getSubtypeLabel,
-  resolveNodeCategory,
-} from "./nodeCatalog";
+import { NODE_CATEGORY_META, getSubtypeLabel, resolveNodeCategory } from "./nodeCatalog";
 import { DataMappingPicker } from "./DataMappingPicker";
 import { SchemaInputForm } from "./SchemaInputForm";
 
@@ -210,7 +206,8 @@ export function NodeInspectorPanel({
           Selecione uma etapa no grafo
         </p>
         <p className="mt-1 max-w-[260px] text-xs leading-relaxed text-vt-muted-text">
-          Clique em qualquer nó do canvas ou linha da lista acessível para editar configuração, mapear dados e testar a etapa isoladamente.
+          Clique em qualquer nó do canvas ou linha da lista acessível para editar configuração,
+          mapear dados e testar a etapa isoladamente.
         </p>
       </div>
     );
@@ -229,9 +226,7 @@ export function NodeInspectorPanel({
 
   const outgoingEdges = edges.filter((e) => e.source === node.id);
   const connectableNodes = allNodes.filter(
-    (other) =>
-      other.id !== node.id &&
-      !outgoingEdges.some((e) => e.target === other.id),
+    (other) => other.id !== node.id && !outgoingEdges.some((e) => e.target === other.id),
   );
 
   const selectedConnection = connections.find((c) => c.id === node.connection_id) ?? null;
@@ -241,17 +236,14 @@ export function NodeInspectorPanel({
   const selectableConnections = isMcpNode
     ? connections.filter((c) => c.connector_slug === MCP_CONNECTOR_SLUG)
     : connections;
-  const selectedConnectorDef = connectors.find(
-    (c) => c.slug === selectedConnectorSlug,
-  );
+  const selectedConnectorDef = connectors.find((c) => c.slug === selectedConnectorSlug);
   const rawCapabilities =
     perConnectionCapabilities && perConnectionCapabilities.length > 0
       ? perConnectionCapabilities
       : (selectedConnectorDef?.capabilities ?? []);
   const availableCapabilities = isMcpNode
     ? rawCapabilities.filter((cap) => {
-        const pol =
-          cap.mcp_policy ?? selectedConnection?.mcp_metadata?.tool_policies?.[cap.key];
+        const pol = cap.mcp_policy ?? selectedConnection?.mcp_metadata?.tool_policies?.[cap.key];
         return !pol || pol.enabled || cap.key === node.capability_key;
       })
     : rawCapabilities;
@@ -275,7 +267,7 @@ export function NodeInspectorPanel({
       )
     : [];
 
-  const selectedAgent = node.agent_id ? agents.find((a) => a.id === node.agent_id) ?? null : null;
+  const selectedAgent = node.agent_id ? (agents.find((a) => a.id === node.agent_id) ?? null) : null;
   const selectedProvider =
     aiProviders.find((p) => p.id === (node.provider_id ?? selectedAgent?.provider_id)) ??
     aiProviders.find((p) => p.is_default_provider) ??
@@ -284,7 +276,8 @@ export function NodeInspectorPanel({
   const headerBrand: { key: string; name: string } | null = selectedConnectorSlug
     ? {
         key: selectedConnectorSlug,
-        name: selectedConnectorDef?.name ?? selectedConnection?.account_label ?? selectedConnectorSlug,
+        name:
+          selectedConnectorDef?.name ?? selectedConnection?.account_label ?? selectedConnectorSlug,
       }
     : (category === "ai" || node.kind === "ai_agent") && selectedProvider
       ? { key: selectedProvider.kind, name: selectedProvider.display_name }
@@ -359,10 +352,17 @@ export function NodeInspectorPanel({
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className={cn("rounded-pill px-2 py-0.5 text-[11px] font-semibold", catMeta.pillClass)}>
+            <span
+              className={cn(
+                "rounded-pill px-2 py-0.5 text-[11px] font-semibold",
+                catMeta.pillClass,
+              )}
+            >
               {catMeta.shortLabel}
             </span>
-            <span className={cn("rounded-pill px-2 py-0.5 text-[10px] font-medium", meta.pillClass)}>
+            <span
+              className={cn("rounded-pill px-2 py-0.5 text-[10px] font-medium", meta.pillClass)}
+            >
               {subtypeLabel ?? meta.label}
             </span>
             {stepKey && (
@@ -441,7 +441,10 @@ export function NodeInspectorPanel({
           </VtButton>
 
           {testNodeMutation.isError && (
-            <p role="alert" className="rounded-inner-card bg-vt-danger-bg p-3 text-xs text-vt-danger">
+            <p
+              role="alert"
+              className="rounded-inner-card bg-vt-danger-bg p-3 text-xs text-vt-danger"
+            >
               {testNodeMutation.error instanceof Error
                 ? testNodeMutation.error.message
                 : "Falha ao simular etapa."}
@@ -511,7 +514,10 @@ export function NodeInspectorPanel({
         <div className="space-y-4">
           {/* Nome da etapa */}
           <div>
-            <label htmlFor="inspector-node-label" className="block text-xs font-semibold text-vt-graphite">
+            <label
+              htmlFor="inspector-node-label"
+              className="block text-xs font-semibold text-vt-graphite"
+            >
               Nome da etapa
             </label>
             <input
@@ -530,7 +536,10 @@ export function NodeInspectorPanel({
 
           {/* Tipo de etapa */}
           <div>
-            <label htmlFor="inspector-node-kind" className="block text-xs font-semibold text-vt-graphite">
+            <label
+              htmlFor="inspector-node-kind"
+              className="block text-xs font-semibold text-vt-graphite"
+            >
               Classificação da etapa
             </label>
             <VtSelect
@@ -556,9 +565,13 @@ export function NodeInspectorPanel({
           {category === "trigger" && (
             <div className="space-y-2.5 rounded-inner-card border border-vt-info/25 bg-vt-info-bg/35 p-3">
               <p className="text-xs font-semibold text-vt-info">Configuração do Gatilho</p>
-              {(node.subtype === "trigger_schedule" || typeof node.config["cron_expression"] === "string") && (
+              {(node.subtype === "trigger_schedule" ||
+                typeof node.config["cron_expression"] === "string") && (
                 <div>
-                  <label htmlFor="inspector-trigger-cron" className="block text-[11px] font-semibold text-vt-graphite">
+                  <label
+                    htmlFor="inspector-trigger-cron"
+                    className="block text-[11px] font-semibold text-vt-graphite"
+                  >
                     Expressão Cron / Horário
                   </label>
                   <input
@@ -577,9 +590,13 @@ export function NodeInspectorPanel({
                 </div>
               )}
 
-              {(node.subtype === "trigger_webhook" || typeof node.config["webhook_url_demo"] === "string") && (
+              {(node.subtype === "trigger_webhook" ||
+                typeof node.config["webhook_url_demo"] === "string") && (
                 <div>
-                  <label htmlFor="inspector-trigger-webhook" className="block text-[11px] font-semibold text-vt-graphite">
+                  <label
+                    htmlFor="inspector-trigger-webhook"
+                    className="block text-[11px] font-semibold text-vt-graphite"
+                  >
                     URL demonstrativa de Webhook
                   </label>
                   <input
@@ -602,7 +619,10 @@ export function NodeInspectorPanel({
 
               {node.subtype === "trigger_subworkflow" && (
                 <div>
-                  <label htmlFor="inspector-trigger-subwf" className="block text-[11px] font-semibold text-vt-graphite">
+                  <label
+                    htmlFor="inspector-trigger-subwf"
+                    className="block text-[11px] font-semibold text-vt-graphite"
+                  >
                     Código do fluxo chamador
                   </label>
                   <input
@@ -625,7 +645,10 @@ export function NodeInspectorPanel({
                 node.subtype !== "trigger_webhook" &&
                 node.subtype !== "trigger_subworkflow" && (
                   <div>
-                    <label htmlFor="inspector-trigger-event" className="block text-[11px] font-semibold text-vt-graphite">
+                    <label
+                      htmlFor="inspector-trigger-event"
+                      className="block text-[11px] font-semibold text-vt-graphite"
+                    >
                       Evento / filtro monitorado
                     </label>
                     <input
@@ -660,14 +683,21 @@ export function NodeInspectorPanel({
               {node.subtype === "logic_wait" ? (
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label htmlFor="inspector-wait-dur" className="block text-[11px] font-semibold text-vt-graphite">
+                    <label
+                      htmlFor="inspector-wait-dur"
+                      className="block text-[11px] font-semibold text-vt-graphite"
+                    >
                       Duração
                     </label>
                     <input
                       id="inspector-wait-dur"
                       type="number"
                       min={1}
-                      value={typeof node.config["wait_duration"] === "number" ? node.config["wait_duration"] : 15}
+                      value={
+                        typeof node.config["wait_duration"] === "number"
+                          ? node.config["wait_duration"]
+                          : 15
+                      }
                       onChange={(e) => {
                         const parsed = Number.parseInt(e.target.value, 10);
                         onUpdateNode(node.id, (prev) => ({
@@ -682,7 +712,10 @@ export function NodeInspectorPanel({
                     />
                   </div>
                   <div>
-                    <label htmlFor="inspector-wait-unit" className="block text-[11px] font-semibold text-vt-graphite">
+                    <label
+                      htmlFor="inspector-wait-unit"
+                      className="block text-[11px] font-semibold text-vt-graphite"
+                    >
                       Unidade
                     </label>
                     <VtSelect
@@ -706,7 +739,10 @@ export function NodeInspectorPanel({
               ) : node.subtype === "logic_loop" ? (
                 <div className="space-y-2">
                   <div>
-                    <label htmlFor="inspector-loop-expr" className="block text-[11px] font-semibold text-vt-graphite">
+                    <label
+                      htmlFor="inspector-loop-expr"
+                      className="block text-[11px] font-semibold text-vt-graphite"
+                    >
                       Lista a iterar
                     </label>
                     <input
@@ -723,7 +759,10 @@ export function NodeInspectorPanel({
                     />
                   </div>
                   <div>
-                    <label htmlFor="inspector-loop-max" className="block text-[11px] font-semibold text-vt-graphite">
+                    <label
+                      htmlFor="inspector-loop-max"
+                      className="block text-[11px] font-semibold text-vt-graphite"
+                    >
                       Limite máximo de iterações
                     </label>
                     <input
@@ -731,7 +770,11 @@ export function NodeInspectorPanel({
                       type="number"
                       min={1}
                       max={10000}
-                      value={typeof node.config["max_iterations"] === "number" ? node.config["max_iterations"] : 200}
+                      value={
+                        typeof node.config["max_iterations"] === "number"
+                          ? node.config["max_iterations"]
+                          : 200
+                      }
                       onChange={(e) => {
                         const parsed = Number.parseInt(e.target.value, 10);
                         onUpdateNode(node.id, (prev) => ({
@@ -749,7 +792,10 @@ export function NodeInspectorPanel({
               ) : node.subtype === "logic_switch" ? (
                 <div className="space-y-2">
                   <div>
-                    <label htmlFor="inspector-switch-field" className="block text-[11px] font-semibold text-vt-graphite">
+                    <label
+                      htmlFor="inspector-switch-field"
+                      className="block text-[11px] font-semibold text-vt-graphite"
+                    >
                       Campo avaliado pelo Switch
                     </label>
                     <input
@@ -802,7 +848,10 @@ export function NodeInspectorPanel({
                       onClick={() =>
                         saveSwitchCases([
                           ...switchCases,
-                          { match: `caso_${switchCases.length + 1}`, label: `Ramo ${switchCases.length + 1}` },
+                          {
+                            match: `caso_${switchCases.length + 1}`,
+                            label: `Ramo ${switchCases.length + 1}`,
+                          },
                         ])
                       }
                     >
@@ -839,7 +888,10 @@ export function NodeInspectorPanel({
                     </div>
                   </div>
                   {logicConditions.map((rule, idx) => (
-                    <div key={idx} className="grid grid-cols-[minmax(0,1fr)_72px_minmax(0,1fr)] gap-1">
+                    <div
+                      key={idx}
+                      className="grid grid-cols-[minmax(0,1fr)_72px_minmax(0,1fr)] gap-1"
+                    >
                       <input
                         type="text"
                         aria-label={`Campo da condição ${idx + 1}`}
@@ -980,11 +1032,17 @@ export function NodeInspectorPanel({
                       {selectedConnectorSlug && (
                         <ProviderLogo
                           brandKey={selectedConnectorSlug}
-                          name={selectedConnectorDef?.name ?? selectedConnection?.account_label ?? selectedConnectorSlug}
+                          name={
+                            selectedConnectorDef?.name ??
+                            selectedConnection?.account_label ??
+                            selectedConnectorSlug
+                          }
                           size="xs"
                         />
                       )}
-                      <span>{isMcpNode ? "Servidor MCP conectado" : "Conexão ativa da empresa"}</span>
+                      <span>
+                        {isMcpNode ? "Servidor MCP conectado" : "Conexão ativa da empresa"}
+                      </span>
                     </label>
                     <VtSelect
                       size="sm"
@@ -1005,11 +1063,17 @@ export function NodeInspectorPanel({
                           connector_slug: found?.connector_slug ?? prev.connector_slug ?? null,
                           capability_key: defaultCap?.key ?? null,
                           ...(defaultCap?.sample_output_fields?.length
-                            ? { output_schema: defaultCap.sample_output_fields.map((f) => ({ ...f })) }
+                            ? {
+                                output_schema: defaultCap.sample_output_fields.map((f) => ({
+                                  ...f,
+                                })),
+                              }
                             : {}),
                           config: {
                             ...prev.config,
-                            connector: found ? found.account_label : prev.config["connector"] ?? "",
+                            connector: found
+                              ? found.account_label
+                              : (prev.config["connector"] ?? ""),
                           },
                         }));
                       }}
@@ -1022,7 +1086,8 @@ export function NodeInspectorPanel({
                       </option>
                       {selectableConnections.map((conn) => (
                         <option key={conn.id} value={conn.id}>
-                          {conn.account_label} ({CONNECTION_ENVIRONMENT_LABELS[conn.environment]} · {CONNECTION_STATUS_LABELS[conn.status]})
+                          {conn.account_label} ({CONNECTION_ENVIRONMENT_LABELS[conn.environment]} ·{" "}
+                          {CONNECTION_STATUS_LABELS[conn.status]})
                         </option>
                       ))}
                     </VtSelect>
@@ -1087,7 +1152,8 @@ export function NodeInspectorPanel({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
                         <span className="font-semibold text-vt-graphite">
-                          Política MCP · {MCP_PERMISSION_MODE_LABELS[selectedMcpPolicy.permission_mode]}
+                          Política MCP ·{" "}
+                          {MCP_PERMISSION_MODE_LABELS[selectedMcpPolicy.permission_mode]}
                         </span>
                         <code className="font-mono text-[10px]">
                           {selectedMcpPolicy.approved_schema_hash}
@@ -1102,7 +1168,8 @@ export function NodeInspectorPanel({
                       </p>
                       {selectedMcpPolicy.suspension_scope !== "none" && (
                         <p className="font-semibold text-vt-danger">
-                          {MCP_SUSPENSION_SCOPE_LABELS[selectedMcpPolicy.suspension_scope]} — revise e aprove a alteração em /integrations/mcp-server.
+                          {MCP_SUSPENSION_SCOPE_LABELS[selectedMcpPolicy.suspension_scope]} — revise
+                          e aprove a alteração em /integrations/mcp-server.
                         </p>
                       )}
                     </div>
@@ -1123,8 +1190,8 @@ export function NodeInspectorPanel({
                           </p>
                           <p className="mt-0.5 text-vt-graphite">
                             A conta <strong>{selectedConnection.account_label}</strong> está no
-                            ambiente Rascunho e não pode operar em fluxos publicados. Troque para uma
-                            conexão de Produção.
+                            ambiente Rascunho e não pode operar em fluxos publicados. Troque para
+                            uma conexão de Produção.
                           </p>
                         </div>
                       </div>
@@ -1198,9 +1265,13 @@ export function NodeInspectorPanel({
                   Configuração de IA
                 </p>
                 <div className="flex items-center gap-2 text-[11px] font-semibold text-vt-ai">
-                  <Link to="/agents" className="hover:underline">/agents</Link>
+                  <Link to="/agents" className="hover:underline">
+                    /agents
+                  </Link>
                   <span>·</span>
-                  <Link to="/ai-providers" className="hover:underline">/ai-providers</Link>
+                  <Link to="/ai-providers" className="hover:underline">
+                    /ai-providers
+                  </Link>
                 </div>
               </div>
 
@@ -1262,7 +1333,7 @@ export function NodeInspectorPanel({
                           ...prev.config,
                           connector: found
                             ? `${found.code} · ${found.name}`
-                            : prev.config["connector"] ?? "Agente Vértice (IA)",
+                            : (prev.config["connector"] ?? "Agente Vértice (IA)"),
                         },
                       }));
                     }}
@@ -1271,7 +1342,8 @@ export function NodeInspectorPanel({
                     <option value="">Selecionar agente do Estúdio…</option>
                     {agents.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.code} · {a.name} ({a.role_kind === "coordinator" ? "Coordenador" : "Especialista"})
+                        {a.code} · {a.name} (
+                        {a.role_kind === "coordinator" ? "Coordenador" : "Especialista"})
                       </option>
                     ))}
                   </VtSelect>
@@ -1319,7 +1391,10 @@ export function NodeInspectorPanel({
 
                   {selectedProvider && (
                     <div>
-                      <label htmlFor="inspector-ai-model" className="block text-[11px] font-semibold text-vt-graphite">
+                      <label
+                        htmlFor="inspector-ai-model"
+                        className="block text-[11px] font-semibold text-vt-graphite"
+                      >
                         Modelo
                       </label>
                       <VtSelect
@@ -1346,7 +1421,10 @@ export function NodeInspectorPanel({
               )}
 
               <div>
-                <label htmlFor="inspector-ai-prompt" className="block text-[11px] font-semibold text-vt-graphite">
+                <label
+                  htmlFor="inspector-ai-prompt"
+                  className="block text-[11px] font-semibold text-vt-graphite"
+                >
                   Instrução / Prompt da tarefa de IA
                 </label>
                 <textarea
@@ -1368,7 +1446,10 @@ export function NodeInspectorPanel({
 
           {/* Descrição / regra */}
           <div>
-            <label htmlFor="inspector-node-desc" className="block text-xs font-semibold text-vt-graphite">
+            <label
+              htmlFor="inspector-node-desc"
+              className="block text-xs font-semibold text-vt-graphite"
+            >
               Descrição / regra de negócio
             </label>
             <textarea
@@ -1388,7 +1469,10 @@ export function NodeInspectorPanel({
 
           {/* Sistema conectado / conector */}
           <div>
-            <label htmlFor="inspector-node-connector" className="block text-xs font-semibold text-vt-graphite">
+            <label
+              htmlFor="inspector-node-connector"
+              className="block text-xs font-semibold text-vt-graphite"
+            >
               Sistema conectado / conector
             </label>
             <input
@@ -1411,7 +1495,10 @@ export function NodeInspectorPanel({
 
           {/* Política de falha / Porta de quarentena */}
           <div>
-            <label htmlFor="inspector-node-failure" className="block text-xs font-semibold text-vt-graphite">
+            <label
+              htmlFor="inspector-node-failure"
+              className="block text-xs font-semibold text-vt-graphite"
+            >
               Tratamento de falha / quarentena
             </label>
             <VtSelect
@@ -1429,7 +1516,9 @@ export function NodeInspectorPanel({
             {failureMode === "quarantine" && (
               <p className="mt-1.5 flex items-start gap-1.5 rounded-[10px] border border-dashed border-vt-reconciliation/40 bg-vt-reconciliation-bg px-2.5 py-2 text-[11px] leading-relaxed text-vt-reconciliation">
                 <ShieldAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-                Registros com erro são encaminhados à porta <code className="font-mono font-semibold">quarantined</code> sem travar os itens válidos do lote.
+                Registros com erro são encaminhados à porta{" "}
+                <code className="font-mono font-semibold">quarantined</code> sem travar os itens
+                válidos do lote.
               </p>
             )}
           </div>
@@ -1437,9 +1526,7 @@ export function NodeInspectorPanel({
           {/* Campos específicos de governança para nós de aprovação humana */}
           {node.kind === "approval" && (
             <div className="space-y-3 rounded-inner-card border border-vt-warning/30 bg-vt-warning-bg/50 p-3.5">
-              <p className="text-xs font-semibold text-vt-warning">
-                Governança de alçada humana
-              </p>
+              <p className="text-xs font-semibold text-vt-warning">Governança de alçada humana</p>
               <div>
                 <label
                   htmlFor="inspector-approval-ceiling"

@@ -48,7 +48,8 @@ export const PERMISSION_CATALOG: readonly PermissionMeta[] = [
   {
     key: "quarantine.resolve",
     label: "Resolver itens em quarentena",
-    description: "Inspecionar linhas retidas, exportar CSV e liberar ou descartar com justificativa.",
+    description:
+      "Inspecionar linhas retidas, exportar CSV e liberar ou descartar com justificativa.",
     group: "Operação & Governança",
   },
   {
@@ -141,13 +142,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<PlatformRole, readonly PermissionK
     "agents.manage",
     "billing.view",
   ],
-  operator: [
-    "inbox.view",
-    "approvals.decide",
-    "quarantine.resolve",
-    "workflows.view",
-    "runs.view",
-  ],
+  operator: ["inbox.view", "approvals.decide", "quarantine.resolve", "workflows.view", "runs.view"],
 };
 
 /**
@@ -201,9 +196,7 @@ export const DEPARTMENT_COLOR_OPTIONS: ReadonlyArray<{
 ];
 
 export function getDepartmentColorSpec(hint: DepartmentColorHint) {
-  return (
-    DEPARTMENT_COLOR_OPTIONS.find((opt) => opt.value === hint) ?? DEPARTMENT_COLOR_OPTIONS[1]!
-  );
+  return DEPARTMENT_COLOR_OPTIONS.find((opt) => opt.value === hint) ?? DEPARTMENT_COLOR_OPTIONS[1]!;
 }
 
 export const MEMBER_STATUS_LABELS: Record<OrganizationMemberStatus, string> = {
@@ -225,7 +218,8 @@ export const MFA_POLICY_LABELS: Record<MfaPolicy, { label: string; description: 
   },
   admins_only: {
     label: "Apenas administradores",
-    description: "Exigido para Admin da Empresa e Fundador & CEO · Vértice antes de alterar governança.",
+    description:
+      "Exigido para Admin da Empresa e Fundador & CEO · Vértice antes de alterar governança.",
   },
   required_all: {
     label: "Obrigatório para todos",

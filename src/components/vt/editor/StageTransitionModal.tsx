@@ -119,10 +119,7 @@ export function StageTransitionModal({
   const [remappings, setRemappings] = useState<Record<string, string>>({});
 
   const activeGraph = draftGraph ?? workflow.graph;
-  const connById = useMemo(
-    () => new Map(connections.map((c) => [c.id, c])),
-    [connections],
-  );
+  const connById = useMemo(() => new Map(connections.map((c) => [c.id, c])), [connections]);
 
   const draftConnectionViolations = useMemo(() => {
     const violations: Array<{
@@ -172,8 +169,8 @@ export function StageTransitionModal({
     perms.isSodEnforced &&
     Boolean(
       workflow.last_edited_by_email &&
-        perms.userEmail &&
-        workflow.last_edited_by_email.toLowerCase() === perms.userEmail.toLowerCase(),
+      perms.userEmail &&
+      workflow.last_edited_by_email.toLowerCase() === perms.userEmail.toLowerCase(),
     );
   const activeFreezeBlock = isPublishTarget
     ? perms.getPublishFreezeBlock(workflow.department)
@@ -223,7 +220,11 @@ export function StageTransitionModal({
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
-              <VtButton size="icon" variant="ghost" aria-label="Fechar modal de alteração de estágio">
+              <VtButton
+                size="icon"
+                variant="ghost"
+                aria-label="Fechar modal de alteração de estágio"
+              >
                 <X className="size-5" />
               </VtButton>
             </Dialog.Close>
@@ -238,7 +239,8 @@ export function StageTransitionModal({
                   Modo Protótipo (Mocks Locais) — Simulação visual de interface
                 </p>
                 <p className="mt-0.5 leading-relaxed">
-                  Esta transição é gravada no ambiente demonstrativo e não ativa agendamentos nem integrações externas reais. A homologação oficial ocorre no servidor.
+                  Esta transição é gravada no ambiente demonstrativo e não ativa agendamentos nem
+                  integrações externas reais. A homologação oficial ocorre no servidor.
                 </p>
               </div>
             )}
@@ -248,7 +250,8 @@ export function StageTransitionModal({
                 <div className="flex items-start gap-2">
                   <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
                   <p className="leading-relaxed">
-                    Há alterações não salvas no canvas. Salve o rascunho antes de alterar o estágio para garantir integridade da revisão.
+                    Há alterações não salvas no canvas. Salve o rascunho antes de alterar o estágio
+                    para garantir integridade da revisão.
                   </p>
                 </div>
                 <VtButton size="sm" variant="secondary" onClick={onSaveBeforeTransition}>
@@ -265,7 +268,9 @@ export function StageTransitionModal({
               >
                 <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
                 <div className="space-y-0.5">
-                  <p className="font-semibold">Publicação em produção bloqueada por permissão RBAC</p>
+                  <p className="font-semibold">
+                    Publicação em produção bloqueada por permissão RBAC
+                  </p>
                   <p className="leading-relaxed text-vt-graphite">
                     O papel ativo (<strong>{perms.roleName}</strong>) não possui a permissão{" "}
                     <code className="font-mono text-[11px]">workflows.publish</code>. Solicite a
@@ -287,8 +292,9 @@ export function StageTransitionModal({
                     Segregação de Funções (SoD) ativa — auto-publicação bloqueada
                   </p>
                   <p className="leading-relaxed text-vt-graphite">
-                    Você é o autor da última alteração deste rascunho ({workflow.last_edited_by_email}).
-                    Com SoD habilitado, outro aprovador autorizado deve revisar e publicar em produção.
+                    Você é o autor da última alteração deste rascunho (
+                    {workflow.last_edited_by_email}). Com SoD habilitado, outro aprovador autorizado
+                    deve revisar e publicar em produção.
                     {isMockMode && " (Demonstração visual.)"}
                   </p>
                 </div>
@@ -331,8 +337,8 @@ export function StageTransitionModal({
                     </p>
                     <p className="leading-relaxed text-vt-graphite">
                       Fluxos publicados não podem utilizar conexões de ambiente{" "}
-                      <code className="font-mono font-semibold">draft</code>. Mapeie abaixo para
-                      uma conta de <strong>Produção</strong> antes de publicar.
+                      <code className="font-mono font-semibold">draft</code>. Mapeie abaixo para uma
+                      conta de <strong>Produção</strong> antes de publicar.
                     </p>
                   </div>
                 </div>
@@ -346,7 +352,10 @@ export function StageTransitionModal({
                       <div className="min-w-0">
                         <p className="font-semibold">{v.nodeLabel}</p>
                         <p className="text-[11px] text-vt-muted-text">
-                          Atual: <span className="font-mono text-vt-danger">{v.draftConn.account_label} (draft)</span>
+                          Atual:{" "}
+                          <span className="font-mono text-vt-danger">
+                            {v.draftConn.account_label} (draft)
+                          </span>
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -440,9 +449,7 @@ export function StageTransitionModal({
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-vt-graphite">
-                          {opt.title}
-                        </span>
+                        <span className="text-sm font-semibold text-vt-graphite">{opt.title}</span>
                         {isCurrent && (
                           <span className="rounded-pill bg-vt-surface-hover px-2 py-0.5 text-[11px] font-semibold text-vt-muted-text">
                             Estágio atual
@@ -460,7 +467,10 @@ export function StageTransitionModal({
             </div>
 
             <div>
-              <label htmlFor="stage-transition-note" className="block text-xs font-semibold text-vt-graphite">
+              <label
+                htmlFor="stage-transition-note"
+                className="block text-xs font-semibold text-vt-graphite"
+              >
                 Nota de governança (opcional)
               </label>
               <input

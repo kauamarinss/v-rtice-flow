@@ -21,8 +21,7 @@ import { cn } from "@/lib/utils";
 import type { OrganizationStatus } from "@/types/verticeApi";
 
 function OrgStatusBadge({ status }: { status: OrganizationStatus }) {
-  const Icon =
-    status === "active" ? CheckCircle2 : status === "trial" ? Clock : AlertTriangle;
+  const Icon = status === "active" ? CheckCircle2 : status === "trial" ? Clock : AlertTriangle;
   const tone =
     status === "active"
       ? "bg-vt-success-bg text-vt-success"
@@ -97,7 +96,10 @@ export function OrgSwitcherPopover({ collapsed }: { collapsed: boolean }) {
               className="mx-auto flex size-10 items-center justify-center rounded-control border border-vt-border-subtle bg-vt-surface/90 text-vt-graphite shadow-vt-xs transition-colors hover:bg-vt-surface active:scale-[0.985]"
             >
               {isSwitchingOrganization ? (
-                <Loader2 aria-hidden className="size-4 animate-spin text-vt-orange-deep motion-reduce:animate-none" />
+                <Loader2
+                  aria-hidden
+                  className="size-4 animate-spin text-vt-orange-deep motion-reduce:animate-none"
+                />
               ) : (
                 <Building2 aria-hidden className="size-4 text-vt-graphite" />
               )}
@@ -111,7 +113,10 @@ export function OrgSwitcherPopover({ collapsed }: { collapsed: boolean }) {
             >
               <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-vt-surface-hover text-vt-graphite">
                 {isSwitchingOrganization ? (
-                  <Loader2 aria-hidden className="size-4 animate-spin text-vt-orange-deep motion-reduce:animate-none" />
+                  <Loader2
+                    aria-hidden
+                    className="size-4 animate-spin text-vt-orange-deep motion-reduce:animate-none"
+                  />
                 ) : (
                   <Building2 aria-hidden className="size-4" />
                 )}

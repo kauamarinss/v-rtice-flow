@@ -232,9 +232,7 @@ describe("Central de Provedores de IA (/ai-providers) e Cofre de Variáveis (/va
     fireEvent.click(screen.getByRole("tab", { name: "Modo sombra" }));
     await waitFor(() => {
       expect(screen.getByTestId("variable-row-MINHA_VAR")).toBeInTheDocument();
-      expect(
-        screen.queryByTestId("variable-row-TAXA_TOLERANCIA_PRECO_BP"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTestId("variable-row-TAXA_TOLERANCIA_PRECO_BP")).not.toBeInTheDocument();
     });
 
     // Switch back to Todos and enable "Somente segredos"

@@ -189,7 +189,8 @@ function buildDiscoveredCatalogForHost(hostname: string): {
         makeDiscoveredTool({
           key: "mcp_erp_get_supplier_balance",
           label: "Consultar saldo do fornecedor",
-          description: "Retorna títulos em aberto, retenções e bloqueios cadastrais do fornecedor por CNPJ.",
+          description:
+            "Retorna títulos em aberto, retenções e bloqueios cadastrais do fornecedor por CNPJ.",
           input_schema: {
             type: "object",
             properties: {
@@ -207,17 +208,33 @@ function buildDiscoveredCatalogForHost(hostname: string): {
             },
             required: ["supplier_cnpj"],
           },
-          risk: { reads_external: true, writes_external: false, destructive: false, idempotent: true },
+          risk: {
+            reads_external: true,
+            writes_external: false,
+            destructive: false,
+            idempotent: true,
+          },
           sample_output_fields: [
-            { key: "supplier_name", label: "Razão social", type: "string", example: "Atlas Embalagens S/A" },
-            { key: "open_balance_cents", label: "Saldo aberto (centavos)", type: "number", example: "4823075" },
+            {
+              key: "supplier_name",
+              label: "Razão social",
+              type: "string",
+              example: "Atlas Embalagens S/A",
+            },
+            {
+              key: "open_balance_cents",
+              label: "Saldo aberto (centavos)",
+              type: "number",
+              example: "4823075",
+            },
             { key: "status", label: "Situação cadastral", type: "string", example: "regular" },
           ],
         }),
         makeDiscoveredTool({
           key: "mcp_erp_register_glosa_notice",
           label: "Registrar aviso de glosa",
-          description: "Cria notificação formal de divergência fiscal vinculada à NF-e e ao pedido.",
+          description:
+            "Cria notificação formal de divergência fiscal vinculada à NF-e e ao pedido.",
           input_schema: {
             type: "object",
             properties: {
@@ -241,16 +258,27 @@ function buildDiscoveredCatalogForHost(hostname: string): {
             },
             required: ["invoice_number", "divergence_reason"],
           },
-          risk: { reads_external: true, writes_external: true, destructive: false, idempotent: true },
+          risk: {
+            reads_external: true,
+            writes_external: true,
+            destructive: false,
+            idempotent: true,
+          },
           sample_output_fields: [
-            { key: "notice_id", label: "Protocolo da glosa", type: "string", example: "GLS-2026-412" },
+            {
+              key: "notice_id",
+              label: "Protocolo da glosa",
+              type: "string",
+              example: "GLS-2026-412",
+            },
             { key: "status", label: "Status", type: "string", example: "registered" },
           ],
         }),
         makeDiscoveredTool({
           key: "mcp_erp_cancel_draft_entry",
           label: "Cancelar pré-lançamento fiscal",
-          description: "Remove definitivamente um pré-lançamento em aberto antes da contabilização.",
+          description:
+            "Remove definitivamente um pré-lançamento em aberto antes da contabilização.",
           input_schema: {
             type: "object",
             properties: {
@@ -267,7 +295,12 @@ function buildDiscoveredCatalogForHost(hostname: string): {
             },
             required: ["entry_id", "audit_reason"],
           },
-          risk: { reads_external: true, writes_external: true, destructive: true, idempotent: false },
+          risk: {
+            reads_external: true,
+            writes_external: true,
+            destructive: true,
+            idempotent: false,
+          },
           sample_output_fields: [
             { key: "cancelled", label: "Cancelado", type: "boolean", example: "true" },
             { key: "entry_id", label: "ID afetado", type: "string", example: "PRE-90211" },
@@ -286,7 +319,8 @@ function buildDiscoveredCatalogForHost(hostname: string): {
       makeDiscoveredTool({
         key: "crm_lookup_customer",
         label: "Consultar ficha do cliente",
-        description: "Busca dados cadastrais, contrato ativo, SLA e histórico recente de atendimento por CNPJ ou ID.",
+        description:
+          "Busca dados cadastrais, contrato ativo, SLA e histórico recente de atendimento por CNPJ ou ID.",
         input_schema: {
           type: "object",
           properties: {
@@ -303,17 +337,28 @@ function buildDiscoveredCatalogForHost(hostname: string): {
           },
           required: ["customer_query"],
         },
-        risk: { reads_external: true, writes_external: false, destructive: false, idempotent: true },
+        risk: {
+          reads_external: true,
+          writes_external: false,
+          destructive: false,
+          idempotent: true,
+        },
         sample_output_fields: [
           { key: "customer_id", label: "ID do cliente", type: "string", example: "CLI-00941" },
-          { key: "company_name", label: "Razão social", type: "string", example: "Distribuidora Sul Ltda." },
+          {
+            key: "company_name",
+            label: "Razão social",
+            type: "string",
+            example: "Distribuidora Sul Ltda.",
+          },
           { key: "sla_tier", label: "Camada SLA", type: "string", example: "Enterprise 4h" },
         ],
       }),
       makeDiscoveredTool({
         key: "crm_list_open_tickets",
         label: "Listar chamados em aberto",
-        description: "Lista chamados de atendimento ativos filtrados por prioridade e fila operacional.",
+        description:
+          "Lista chamados de atendimento ativos filtrados por prioridade e fila operacional.",
         input_schema: {
           type: "object",
           properties: {
@@ -331,16 +376,27 @@ function buildDiscoveredCatalogForHost(hostname: string): {
           },
           required: ["priority"],
         },
-        risk: { reads_external: true, writes_external: false, destructive: false, idempotent: true },
+        risk: {
+          reads_external: true,
+          writes_external: false,
+          destructive: false,
+          idempotent: true,
+        },
         sample_output_fields: [
           { key: "total_open", label: "Total em aberto", type: "number", example: "7" },
-          { key: "highest_priority_id", label: "Ticket prioritário", type: "string", example: "TCK-8821" },
+          {
+            key: "highest_priority_id",
+            label: "Ticket prioritário",
+            type: "string",
+            example: "TCK-8821",
+          },
         ],
       }),
       makeDiscoveredTool({
         key: "crm_create_support_ticket",
         label: "Abrir chamado no CRM",
-        description: "Cria um novo chamado vinculado ao cliente com severidade, resumo e referência do fluxo.",
+        description:
+          "Cria um novo chamado vinculado ao cliente com severidade, resumo e referência do fluxo.",
         input_schema: {
           type: "object",
           properties: {
@@ -369,10 +425,20 @@ function buildDiscoveredCatalogForHost(hostname: string): {
           },
           required: ["customer_id", "subject", "severity"],
         },
-        risk: { reads_external: true, writes_external: true, destructive: false, idempotent: false },
+        risk: {
+          reads_external: true,
+          writes_external: true,
+          destructive: false,
+          idempotent: false,
+        },
         sample_output_fields: [
           { key: "ticket_id", label: "ID do chamado criado", type: "string", example: "TCK-9104" },
-          { key: "ticket_url", label: "Link interno", type: "string", example: "https://crm.atlasvarejo.interno/tickets/TCK-9104" },
+          {
+            key: "ticket_url",
+            label: "Link interno",
+            type: "string",
+            example: "https://crm.atlasvarejo.interno/tickets/TCK-9104",
+          },
         ],
       }),
       makeDiscoveredTool({
@@ -493,10 +559,16 @@ export function buildSeedMcpConnectionAndCapabilities(): {
   return { connection, capabilities };
 }
 
-function validateToolPoliciesFailClosed(policies: readonly McpToolPolicy[]): FieldValidationError[] {
+function validateToolPoliciesFailClosed(
+  policies: readonly McpToolPolicy[],
+): FieldValidationError[] {
   const errors: FieldValidationError[] = [];
   for (const policy of policies) {
-    if (!Number.isInteger(policy.max_calls_per_run) || policy.max_calls_per_run < 1 || policy.max_calls_per_run > 500) {
+    if (
+      !Number.isInteger(policy.max_calls_per_run) ||
+      policy.max_calls_per_run < 1 ||
+      policy.max_calls_per_run > 500
+    ) {
       errors.push({
         field: `policy.${policy.tool_key}.max_calls_per_run`,
         message: `O limite max_calls_per_run de "${policy.tool_key}" deve ser um número inteiro entre 1 e 500.`,
@@ -512,11 +584,7 @@ function validateToolPoliciesFailClosed(policies: readonly McpToolPolicy[]): Fie
         code: "FAIL_CLOSED_CONFIRMATION_REQUIRED",
       });
     }
-    if (
-      policy.enabled &&
-      isWriteOrDestructive &&
-      policy.permission_mode === "read_only"
-    ) {
+    if (policy.enabled && isWriteOrDestructive && policy.permission_mode === "read_only") {
       errors.push({
         field: `policy.${policy.tool_key}.permission_mode`,
         message: `Ferramentas classificadas como escrita externa ("${policy.tool_key}") não podem usar modo "Somente leitura" quando habilitadas.`,
@@ -630,7 +698,9 @@ export function createMcpConnectionOp(
       enabled: false,
       confirmed_risk_profile: clone(tool.server_risk_hint),
       risk_confirmed_by_admin: false,
-      permission_mode: tool.server_risk_hint.writes_external ? "propose_with_approval" : "read_only",
+      permission_mode: tool.server_risk_hint.writes_external
+        ? "propose_with_approval"
+        : "read_only",
       on_input_required: "create_human_pending",
       max_calls_per_run: tool.server_risk_hint.writes_external ? 5 : 20,
       approved_schema_hash: tool.schema_hash,
@@ -774,12 +844,18 @@ export function checkMcpServerChangesOp(
   const meta = conn.mcp_metadata!;
   const caps = store.connection_capabilities[conn.id] ?? [];
   if (caps.length === 0) {
-    throw new VerticeApiError("INVALID_STATE", 422, "Este servidor MCP não possui ferramentas descobertas.");
+    throw new VerticeApiError(
+      "INVALID_STATE",
+      422,
+      "Este servidor MCP não possui ferramentas descobertas.",
+    );
   }
 
   // Escolhe a primeira ferramenta ativa sem alteração pendente (ou a primeira da lista)
   const targetCap =
-    caps.find((c) => meta.tool_policies[c.key]?.enabled && !meta.tool_policies[c.key]?.pending_change) ??
+    caps.find(
+      (c) => meta.tool_policies[c.key]?.enabled && !meta.tool_policies[c.key]?.pending_change,
+    ) ??
     caps.find((c) => meta.tool_policies[c.key]?.enabled) ??
     caps[0]!;
 
@@ -805,8 +881,7 @@ export function checkMcpServerChangesOp(
       previous_input_schema: clone(targetCap.input_schema),
       next_input_schema: clone(targetCap.input_schema),
       suspension_scope: "agents_only",
-      reason:
-        `Alteração na descrição da ferramenta detectada (${policy.approved_description_hash} → ${nextDescHash}). Ferramenta suspensa automaticamente para Agentes de IA por proteção contra tool poisoning até nova revisão.`,
+      reason: `Alteração na descrição da ferramenta detectada (${policy.approved_description_hash} → ${nextDescHash}). Ferramenta suspensa automaticamente para Agentes de IA por proteção contra tool poisoning até nova revisão.`,
     };
     policy.suspension_scope = "agents_only";
     policy.pending_change = change;
@@ -822,9 +897,15 @@ export function checkMcpServerChangesOp(
           placeholder: "{{run.idempotency_key}}",
         },
       },
-      required: Array.from(new Set([...(targetCap.input_schema.required ?? []), "audit_correlation_id"])),
+      required: Array.from(
+        new Set([...(targetCap.input_schema.required ?? []), "audit_correlation_id"]),
+      ),
     };
-    const nextSchemaHash = computeSchemaHash(targetCap.key, nextInputSchema, targetCap.output_schema);
+    const nextSchemaHash = computeSchemaHash(
+      targetCap.key,
+      nextInputSchema,
+      targetCap.output_schema,
+    );
     const change: McpToolSchemaChange = {
       tool_key: targetCap.key,
       tool_label: targetCap.label,
@@ -837,8 +918,7 @@ export function checkMcpServerChangesOp(
       previous_input_schema: clone(targetCap.input_schema),
       next_input_schema: nextInputSchema,
       suspension_scope: "flows_and_agents",
-      reason:
-        `Alteração estrutural de input_schema detectada (${policy.approved_schema_hash} → ${nextSchemaHash}). Ferramenta suspensa para Fluxos e Agentes até revisão e aprovação do novo contrato.`,
+      reason: `Alteração estrutural de input_schema detectada (${policy.approved_schema_hash} → ${nextSchemaHash}). Ferramenta suspensa para Fluxos e Agentes até revisão e aprovação do novo contrato.`,
     };
     policy.suspension_scope = "flows_and_agents";
     policy.pending_change = change;

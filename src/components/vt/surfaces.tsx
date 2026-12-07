@@ -170,7 +170,10 @@ export function SegmentedControl<T extends string>({
 }: SegmentedControlProps<T>) {
   const isMobile = useIsMobile();
   const refs = React.useRef<Array<HTMLButtonElement | null>>([]);
-  const activeIndex = Math.max(0, options.findIndex((o) => o.value === value));
+  const activeIndex = Math.max(
+    0,
+    options.findIndex((o) => o.value === value),
+  );
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     let next: number | null = null;
@@ -275,7 +278,9 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(opt.value)}
             className={cn(
               "relative z-10 inline-flex min-h-[32px] h-full min-w-0 items-center justify-center gap-1 px-2.5 py-1 text-center text-[12px] leading-tight sm:text-[13px] rounded-segment-thumb transition-colors duration-150",
-              active ? "font-semibold text-vt-graphite" : "font-medium text-vt-muted-text hover:text-vt-graphite",
+              active
+                ? "font-semibold text-vt-graphite"
+                : "font-medium text-vt-muted-text hover:text-vt-graphite",
             )}
           >
             {Icon && <Icon aria-hidden className="size-3.5 shrink-0" />}
@@ -284,7 +289,9 @@ export function SegmentedControl<T extends string>({
               <span
                 className={cn(
                   "vt-num shrink-0 px-1.5 rounded-pill text-[11px]",
-                  active ? "bg-vt-orange-mist text-vt-orange-deep" : "bg-vt-surface text-vt-muted-text",
+                  active
+                    ? "bg-vt-orange-mist text-vt-orange-deep"
+                    : "bg-vt-surface text-vt-muted-text",
                 )}
               >
                 {opt.badge}
@@ -298,8 +305,7 @@ export function SegmentedControl<T extends string>({
 }
 
 /* VtSelect — controle de seleção padronizado com tokens --vt-* e seta Lucide. */
-export interface VtSelectProps
-  extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "size"> {
+export interface VtSelectProps extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "size"> {
   size?: "sm" | "md";
   containerClassName?: string;
 }

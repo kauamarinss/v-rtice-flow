@@ -186,12 +186,7 @@ describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personifi
     expect(within(sidebar).queryByTestId("sidebar-nav-admin")).not.toBeInTheDocument();
 
     // Direct URL access to restricted areas must show clean AccessDeniedView
-    for (const restrictedPath of [
-      "/billing",
-      "/team",
-      "/ai-providers",
-      "/variables",
-    ] as const) {
+    for (const restrictedPath of ["/billing", "/team", "/ai-providers", "/variables"] as const) {
       await act(async () => {
         await router.navigate({ to: restrictedPath });
       });
@@ -229,7 +224,9 @@ describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personifi
     expect(await screen.findByTestId("team-page")).toBeInTheDocument();
 
     // Admin must NEVER see any impersonation button
-    expect(screen.queryByRole("button", { name: /entrar como|acessar conta|personificar/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /entrar como|acessar conta|personificar/i }),
+    ).not.toBeInTheDocument();
 
     // Admin can audit subordinate (Operator Lucas Ferreira, mem_atlas_003), but not equal rank (mem_atlas_001)
     expect(screen.queryByTestId("audit-member-mem_atlas_001")).not.toBeInTheDocument();
@@ -245,7 +242,9 @@ describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personifi
     expect(await within(drawer).findByTestId("member-activity-runs")).toBeInTheDocument();
     expect(within(drawer).getByTestId("member-activity-spend")).toHaveTextContent("R$");
     expect(within(drawer).getByTestId("member-activity-tokens")).toBeInTheDocument();
-    expect(within(drawer).queryByRole("button", { name: /entrar como|acessar conta/i })).not.toBeInTheDocument();
+    expect(
+      within(drawer).queryByRole("button", { name: /entrar como|acessar conta/i }),
+    ).not.toBeInTheDocument();
   }, 15_000);
 
   it("supports audited release action in QuarantineDrawer without 'porta quarantined' jargon", async () => {

@@ -34,12 +34,7 @@ export function QueryErrorState({
           <p className="text-xs leading-relaxed text-vt-muted-text">{detail}</p>
         </div>
       </div>
-      <VtButton
-        variant="primary"
-        size="sm"
-        data-testid={`${testId}-retry`}
-        onClick={onRetry}
-      >
+      <VtButton variant="primary" size="sm" data-testid={`${testId}-retry`} onClick={onRetry}>
         <RefreshCw aria-hidden className="size-3.5" />
         Tentar novamente
       </VtButton>

@@ -137,7 +137,10 @@ export function InviteAcceptPage({ token }: { token: string }) {
     if (isLoading || !invite) {
       return (
         <div className="flex items-center justify-center gap-2 py-8 text-sm text-vt-muted-text">
-          <Loader2 aria-hidden className="size-4 animate-spin text-vt-orange-deep motion-reduce:animate-none" />
+          <Loader2
+            aria-hidden
+            className="size-4 animate-spin text-vt-orange-deep motion-reduce:animate-none"
+          />
           Validando convite organizacional…
         </div>
       );
@@ -313,7 +316,9 @@ export function InviteAcceptPage({ token }: { token: string }) {
                 }}
                 aria-invalid={Boolean(errors.fullName)}
                 aria-describedby={errors.fullName ? "invite-name-error" : undefined}
-                placeholder={invite.invited_name ? `Ex.: ${invite.invited_name}` : "Ex.: Camila Nogueira"}
+                placeholder={
+                  invite.invited_name ? `Ex.: ${invite.invited_name}` : "Ex.: Camila Nogueira"
+                }
                 className={cn(
                   "h-10 w-full rounded-control border bg-vt-surface pl-10 pr-3.5 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
                   errors.fullName ? "border-vt-danger" : "border-vt-border-control",

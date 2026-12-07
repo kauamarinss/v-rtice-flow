@@ -72,8 +72,7 @@ export function LoginPage() {
       return {
         searchRedirect:
           typeof searchObj["redirect"] === "string" ? searchObj["redirect"] : undefined,
-        searchReason:
-          typeof searchObj["reason"] === "string" ? searchObj["reason"] : undefined,
+        searchReason: typeof searchObj["reason"] === "string" ? searchObj["reason"] : undefined,
       };
     },
   });

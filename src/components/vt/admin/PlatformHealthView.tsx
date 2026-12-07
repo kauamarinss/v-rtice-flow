@@ -71,11 +71,9 @@ export function PlatformHealthView({
       >
         <FlaskConical aria-hidden className="mt-0.5 size-4 shrink-0 text-vt-warning" />
         <p className="leading-relaxed">
-          <strong className="font-semibold">
-            Telemetria simulada no cliente:
-          </strong>{" "}
-          os indicadores de workers, filas e taxas de erro abaixo são derivados dos dados
-          demonstrativos locais e não representam monitoramento real de infraestrutura.
+          <strong className="font-semibold">Telemetria simulada no cliente:</strong> os indicadores
+          de workers, filas e taxas de erro abaixo são derivados dos dados demonstrativos locais e
+          não representam monitoramento real de infraestrutura.
         </p>
       </div>
 
@@ -109,9 +107,7 @@ export function PlatformHealthView({
               </div>
               <div>
                 <p className="text-[11px] text-vt-muted-text">Latência p95</p>
-                <p className="mt-0.5 font-bold text-vt-graphite">
-                  {nf.format(worker.p95Ms)} ms
-                </p>
+                <p className="mt-0.5 font-bold text-vt-graphite">{nf.format(worker.p95Ms)} ms</p>
               </div>
               <div>
                 <p className="text-[11px] text-vt-muted-text">Uso</p>
@@ -134,8 +130,8 @@ export function PlatformHealthView({
                 Reconciliações pendentes (visão cross-tenant)
               </h2>
               <p className="text-xs text-vt-muted-text">
-                Apenas execuções em produção podem gerar efeito externo incerto; reconciliação
-                exige verificação explícita (zero retry cego).
+                Apenas execuções em produção podem gerar efeito externo incerto; reconciliação exige
+                verificação explícita (zero retry cego).
               </p>
             </div>
           </div>
@@ -179,9 +175,7 @@ export function PlatformHealthView({
                         {item.failure_reason}
                       </p>
                     </td>
-                    <td className="px-3 py-3.5 text-xs text-vt-graphite">
-                      {item.target_system}
-                    </td>
+                    <td className="px-3 py-3.5 text-xs text-vt-graphite">{item.target_system}</td>
                     <td className="px-3 py-3.5 text-right font-semibold text-vt-graphite">
                       {formatCentsBRL(item.amount_cents)}
                     </td>

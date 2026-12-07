@@ -19,7 +19,14 @@ function renderEditorRoute(workflowId: string, withShell = false) {
   });
 
   const rootRoute = createRootRoute({
-    component: () => (withShell ? <AppShell><Outlet /></AppShell> : <Outlet />),
+    component: () =>
+      withShell ? (
+        <AppShell>
+          <Outlet />
+        </AppShell>
+      ) : (
+        <Outlet />
+      ),
   });
   const inboxRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -105,7 +112,9 @@ describe("Editor Visual de Fluxos Híbridos (/flows/:id) e Sidebar expandida", (
     const canvas = await screen.findByTestId("hybrid-graph-canvas");
     expect(within(canvas).getByTestId("graph-node-src_nfe_xml")).toHaveTextContent("parse_nfe");
     expect(within(canvas).getByTestId("graph-node-src_po_erp")).toHaveTextContent("fetch_po");
-    expect(within(canvas).getByTestId("graph-node-src_dock_wms")).toHaveTextContent("fetch_receipt");
+    expect(within(canvas).getByTestId("graph-node-src_dock_wms")).toHaveTextContent(
+      "fetch_receipt",
+    );
 
     expect(within(canvas).getByTestId("graph-node-t_clean_match")).toBeInTheDocument();
     expect(within(canvas).getByTestId("graph-node-t_release_erp")).toBeInTheDocument();
@@ -177,7 +186,9 @@ describe("Editor Visual de Fluxos Híbridos (/flows/:id) e Sidebar expandida", (
     expect(conflictBanner).toHaveTextContent(/409 REVISION_CONFLICT/i);
 
     // Click reload latest revision
-    fireEvent.click(within(conflictBanner).getByRole("button", { name: /Recarregar revisão mais recente/i }));
+    fireEvent.click(
+      within(conflictBanner).getByRole("button", { name: /Recarregar revisão mais recente/i }),
+    );
 
     await waitFor(() => {
       expect(screen.queryByTestId("revision-conflict-banner")).not.toBeInTheDocument();
@@ -246,12 +257,16 @@ describe("Editor Visual de Fluxos Híbridos (/flows/:id) e Sidebar expandida", (
     expect(assistantPanel).toHaveTextContent(/Cruzar boletos DDA/i);
 
     // Apply initial proposal directly onto the blank canvas
-    fireEvent.click(within(assistantPanel).getByRole("button", { name: /Aplicar sugestão no grafo/i }));
+    fireEvent.click(
+      within(assistantPanel).getByRole("button", { name: /Aplicar sugestão no grafo/i }),
+    );
 
     await waitFor(() => {
       expect(screen.getByTestId("unsaved-changes-badge")).toBeInTheDocument();
       expect(
-        within(screen.getByTestId("hybrid-graph-canvas")).getByText(/Captura de documentos \/ DDA/i),
+        within(screen.getByTestId("hybrid-graph-canvas")).getByText(
+          /Captura de documentos \/ DDA/i,
+        ),
       ).toBeInTheDocument();
     });
 

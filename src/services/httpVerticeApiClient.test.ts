@@ -77,9 +77,7 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
     const fetchMock = vi.fn<typeof fetch>();
     fetchMock
       .mockResolvedValueOnce(jsonResponse(SAMPLE_SESSION))
-      .mockResolvedValueOnce(
-        jsonResponse({ items: [], next_cursor: null, total: 0 }),
-      );
+      .mockResolvedValueOnce(jsonResponse({ items: [], next_cursor: null, total: 0 }));
 
     const client = new HttpVerticeApiClient({
       baseUrl: "https://api.vertice.ai/",
@@ -107,9 +105,9 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
   });
 
   it("sends Idempotency-Key on critical mutations and If-Match on optimistic concurrency writes", async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () =>
-      jsonResponse({ id: "ok" }),
-    );
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => jsonResponse({ id: "ok" }));
 
     const client = new HttpVerticeApiClient({
       baseUrl: "http://localhost:8000",
@@ -194,9 +192,11 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
   });
 
   it("serializes cursor pagination and domain filters cleanly in query strings", async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () =>
-      jsonResponse({ items: [], next_cursor: "cur_next_2", total: 42 }),
-    );
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () =>
+        jsonResponse({ items: [], next_cursor: "cur_next_2", total: 42 }),
+      );
 
     const client = new HttpVerticeApiClient({
       baseUrl: "http://localhost:8000",
@@ -403,7 +403,11 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
       jsonResponse(
         {
           detail: [
-            { loc: ["body", "monthly_run_limit"], msg: "Input should be greater than 0", type: "greater_than" },
+            {
+              loc: ["body", "monthly_run_limit"],
+              msg: "Input should be greater than 0",
+              type: "greater_than",
+            },
           ],
         },
         { status: 422, headers: { "X-Request-Id": "req_422_pyd" } },
@@ -447,7 +451,9 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
 
   it("normalizes network failures and timeouts into VerticeApiError", async () => {
     // 1. Network error (TypeError: Failed to fetch)
-    const networkFetch = vi.fn<typeof fetch>().mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const networkFetch = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
     const networkClient = new HttpVerticeApiClient({
       baseUrl: "http://localhost:8000",
       fetchImpl: networkFetch,
@@ -528,12 +534,14 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
     queryClient.setQueryData(["session"], SAMPLE_SESSION);
 
     // 1. Simulated 401 from mocked fetch via HttpVerticeApiClient inside QueryClient
-    const fetch401 = vi.fn<typeof fetch>().mockResolvedValueOnce(
-      jsonResponse(
-        { code: "UNAUTHORIZED", message: "Token expirado." },
-        { status: 401, headers: { "X-Request-Id": "req_401_q" } },
-      ),
-    );
+    const fetch401 = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse(
+          { code: "UNAUTHORIZED", message: "Token expirado." },
+          { status: 401, headers: { "X-Request-Id": "req_401_q" } },
+        ),
+      );
     const httpClient = new HttpVerticeApiClient({
       baseUrl: "http://localhost:8000",
       fetchImpl: fetch401,

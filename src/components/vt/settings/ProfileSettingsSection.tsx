@@ -4,11 +4,7 @@ import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { useOptionalSession } from "@/components/vt/session";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
-import {
-  formatApprovalCeiling,
-  getUserInitials,
-  PLATFORM_ROLE_LABELS,
-} from "@/lib/tenant";
+import { formatApprovalCeiling, getUserInitials, PLATFORM_ROLE_LABELS } from "@/lib/tenant";
 import { isMockMode } from "@/services/apiClient";
 
 const USER_PROFILE_PREFS_KEY = "vertice_user_profile_prefs";
@@ -97,9 +93,7 @@ export function ProfileSettingsSection() {
     setNewPassword("");
     setConfirmPassword("");
     toast.success(
-      isMockMode
-        ? "Senha atualizada na simulação visual da conta."
-        : "Senha alterada com sucesso.",
+      isMockMode ? "Senha atualizada na simulação visual da conta." : "Senha alterada com sucesso.",
     );
   };
 

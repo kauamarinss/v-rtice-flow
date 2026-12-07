@@ -47,7 +47,11 @@ export function QuarantineDrawer({
   const justificationRef = useRef<HTMLTextAreaElement | null>(null);
   const [moreActionsOpen, setMoreActionsOpen] = useState(false);
 
-  const { data: record, isLoading, error } = useQuery({
+  const {
+    data: record,
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: ["quarantine", quarantineId],
     queryFn: () => getApiClient().getQuarantine(quarantineId ?? ""),
     enabled: open && Boolean(quarantineId),
@@ -140,7 +144,9 @@ export function QuarantineDrawer({
             </div>
           ) : error || !record ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8">
-              <p className="text-sm text-vt-danger">Não foi possível carregar este lote em Quarentena.</p>
+              <p className="text-sm text-vt-danger">
+                Não foi possível carregar este lote em Quarentena.
+              </p>
               <VtButton size="sm" onClick={() => onOpenChange(false)}>
                 Fechar
               </VtButton>
@@ -172,7 +178,11 @@ export function QuarantineDrawer({
                     <p className="mt-1 text-sm text-vt-muted-text">{record.reason}</p>
                   </div>
                   <Dialog.Close asChild>
-                    <VtButton size="icon" variant="ghost" aria-label="Fechar tratamento de Quarentena">
+                    <VtButton
+                      size="icon"
+                      variant="ghost"
+                      aria-label="Fechar tratamento de Quarentena"
+                    >
                       <X className="size-5" />
                     </VtButton>
                   </Dialog.Close>
@@ -185,10 +195,13 @@ export function QuarantineDrawer({
                       <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0" />
                       <div>
                         <p className="vt-num text-sm font-semibold">
-                          {nf.format(record.valid_rows_forwarded)} de {nf.format(record.total_rows_ingested)} linhas válidas seguiram normalmente
+                          {nf.format(record.valid_rows_forwarded)} de{" "}
+                          {nf.format(record.total_rows_ingested)} linhas válidas seguiram
+                          normalmente
                         </p>
                         <p className="mt-0.5 text-xs">
-                          O isolamento seletivo na Quarentena preservou o processamento contínuo do lote válido sem interromper a execução principal.
+                          O isolamento seletivo na Quarentena preservou o processamento contínuo do
+                          lote válido sem interromper a execução principal.
                         </p>
                       </div>
                     </div>
@@ -201,9 +214,13 @@ export function QuarantineDrawer({
                       </span>
                       <span className="vt-num">{formatDateTime(record.detected_at)}</span>
                     </div>
-                    <p className="mt-1 truncate text-xs font-semibold text-vt-graphite">{record.target_system}</p>
+                    <p className="mt-1 truncate text-xs font-semibold text-vt-graphite">
+                      {record.target_system}
+                    </p>
                     <div className="mt-2 flex items-baseline justify-between border-t border-vt-border-subtle pt-2">
-                      <span className="text-xs text-vt-muted-text">Impacto retido ({record.rows.length} linhas)</span>
+                      <span className="text-xs text-vt-muted-text">
+                        Impacto retido ({record.rows.length} linhas)
+                      </span>
                       <span className="vt-num text-base font-bold text-vt-graphite">
                         {formatDecimalBRL(record.amount_decimal)}
                       </span>
@@ -274,7 +291,8 @@ export function QuarantineDrawer({
                           header: "SKU",
                           priority: 1,
                           headerClassName: "px-3",
-                          cellClassName: "px-3 py-3 align-top font-mono text-xs font-semibold text-vt-graphite",
+                          cellClassName:
+                            "px-3 py-3 align-top font-mono text-xs font-semibold text-vt-graphite",
                           renderCell: (row) => row.sku,
                         },
                         {
@@ -302,7 +320,8 @@ export function QuarantineDrawer({
                             <>
                               <p className="text-xs font-semibold text-vt-graphite">{row.reason}</p>
                               <p className="mt-0.5 text-[11px] text-vt-muted-text">
-                                <span className="font-mono">{row.error_code}</span> · {row.expected_rule}
+                                <span className="font-mono">{row.error_code}</span> ·{" "}
+                                {row.expected_rule}
                               </p>
                             </>
                           ),
@@ -313,7 +332,8 @@ export function QuarantineDrawer({
                           priority: 1,
                           align: "right",
                           headerClassName: "px-4",
-                          cellClassName: "vt-num px-4 py-3 text-right align-top font-semibold text-vt-graphite",
+                          cellClassName:
+                            "vt-num px-4 py-3 text-right align-top font-semibold text-vt-graphite",
                           renderCell: (row) => formatCentsBRL(row.amount_cents),
                         },
                       ] satisfies VtDataTableColumn<QuarantineRow>[]
@@ -359,9 +379,10 @@ export function QuarantineDrawer({
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-vt-muted-text">
-                    Escolha <strong>Liberar para reprocessamento</strong> quando o cadastro/documento
-                    já tiver sido corrigido na origem, ou <strong>Descartar linhas justificadamente</strong>{" "}
-                    para encerrar definitivamente as linhas retidas.
+                    Escolha <strong>Liberar para reprocessamento</strong> quando o
+                    cadastro/documento já tiver sido corrigido na origem, ou{" "}
+                    <strong>Descartar linhas justificadamente</strong> para encerrar definitivamente
+                    as linhas retidas.
                   </p>
                   <textarea
                     id="quarantine-justification"
@@ -377,7 +398,10 @@ export function QuarantineDrawer({
                     className="mt-2 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 py-2 text-sm text-vt-graphite placeholder:text-vt-muted-text disabled:bg-vt-disabled-bg disabled:text-vt-disabled-text"
                   />
                   {formError && (
-                    <p role="alert" className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-vt-danger">
+                    <p
+                      role="alert"
+                      className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-vt-danger"
+                    >
                       <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
                       {formError}
                     </p>
@@ -409,13 +433,19 @@ export function QuarantineDrawer({
                       </VtButton>
                     }
                   >
-                    <div role="menu" aria-label="Ações secundárias de quarentena" className="flex flex-col gap-0.5">
+                    <div
+                      role="menu"
+                      aria-label="Ações secundárias de quarentena"
+                      className="flex flex-col gap-0.5"
+                    >
                       <button
                         type="button"
                         role="menuitem"
                         data-testid="quarantine-discard-btn"
                         disabled={
-                          resolveMutation.isPending || record.status !== "open" || !canResolveQuarantine
+                          resolveMutation.isPending ||
+                          record.status !== "open" ||
+                          !canResolveQuarantine
                         }
                         onClick={() => {
                           setMoreActionsOpen(false);
@@ -457,7 +487,11 @@ export function QuarantineDrawer({
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-vt-border-subtle bg-vt-surface px-6 py-4">
-                  <VtButton variant="ghost" onClick={() => onOpenChange(false)} disabled={resolveMutation.isPending}>
+                  <VtButton
+                    variant="ghost"
+                    onClick={() => onOpenChange(false)}
+                    disabled={resolveMutation.isPending}
+                  >
                     Cancelar
                   </VtButton>
                   <div className="flex flex-wrap items-center gap-2.5">
@@ -466,7 +500,9 @@ export function QuarantineDrawer({
                       data-testid="quarantine-discard-btn"
                       className="text-vt-danger"
                       disabled={
-                        resolveMutation.isPending || record.status !== "open" || !canResolveQuarantine
+                        resolveMutation.isPending ||
+                        record.status !== "open" ||
+                        !canResolveQuarantine
                       }
                       onClick={() => handleResolve("discard")}
                     >
@@ -478,7 +514,9 @@ export function QuarantineDrawer({
                       data-testid="quarantine-release-btn"
                       title="Liberar para reprocessamento após correção na origem"
                       disabled={
-                        resolveMutation.isPending || record.status !== "open" || !canResolveQuarantine
+                        resolveMutation.isPending ||
+                        record.status !== "open" ||
+                        !canResolveQuarantine
                       }
                       onClick={() => handleResolve("release")}
                     >

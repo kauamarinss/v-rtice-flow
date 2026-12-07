@@ -39,11 +39,7 @@ import {
   formatEdgeCondition,
   hasQuarantinePort,
 } from "./graphUtils";
-import {
-  NODE_CATEGORY_META,
-  getNodeDependencyWarning,
-  resolveNodeCategory,
-} from "./nodeCatalog";
+import { NODE_CATEGORY_META, getNodeDependencyWarning, resolveNodeCategory } from "./nodeCatalog";
 
 export interface HybridGraphCanvasProps {
   graph: WorkflowGraph;
@@ -267,10 +263,7 @@ export function HybridGraphCanvas({
     nodeDragRef.current = null;
   };
 
-  const nodeMap = useMemo(
-    () => new Map(graph.nodes.map((node) => [node.id, node])),
-    [graph.nodes],
-  );
+  const nodeMap = useMemo(() => new Map(graph.nodes.map((node) => [node.id, node])), [graph.nodes]);
 
   const stageBounds = useMemo(() => {
     if (graph.nodes.length === 0) return { width: 1200, height: 600 };
@@ -440,7 +433,9 @@ export function HybridGraphCanvas({
             const iconBoxClass = node.category ? catMeta.iconBoxClass : meta.iconBoxClass;
             const pillClass = node.category ? catMeta.pillClass : meta.pillClass;
             const pillText = node.category ? catMeta.shortLabel : meta.shortLabel;
-            const accentBorderClass = node.category ? catMeta.accentBorderClass : meta.accentBorderClass;
+            const accentBorderClass = node.category
+              ? catMeta.accentBorderClass
+              : meta.accentBorderClass;
 
             const selected = node.id === selectedNodeId;
             const simOrder = simulatedIndexMap.get(node.id);
@@ -467,7 +462,8 @@ export function HybridGraphCanvas({
             const nodeBrand: { key: string; name: string } | null = resolvedConnectorSlug
               ? {
                   key: resolvedConnectorSlug,
-                  name: resolvedConnectorDef?.name ?? boundConn?.account_label ?? resolvedConnectorSlug,
+                  name:
+                    resolvedConnectorDef?.name ?? boundConn?.account_label ?? resolvedConnectorSlug,
                 }
               : resolvedProvider
                 ? { key: resolvedProvider.kind, name: resolvedProvider.display_name }
@@ -502,7 +498,10 @@ export function HybridGraphCanvas({
                       ? "border-vt-orange-deep ring-2 ring-vt-orange-deep/25 shadow-vt-md"
                       : simOrder
                         ? "border-vt-success ring-2 ring-vt-success/20 shadow-vt-sm"
-                        : cn(accentBorderClass, "hover:border-vt-border-control hover:shadow-vt-sm"),
+                        : cn(
+                            accentBorderClass,
+                            "hover:border-vt-border-control hover:shadow-vt-sm",
+                          ),
                   )}
                 >
                   {/* Conector de entrada/saída visual */}
@@ -565,11 +564,7 @@ export function HybridGraphCanvas({
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-1">
                         {nodeBrand && (
-                          <ProviderLogo
-                            brandKey={nodeBrand.key}
-                            name={nodeBrand.name}
-                            size="xs"
-                          />
+                          <ProviderLogo brandKey={nodeBrand.key} name={nodeBrand.name} size="xs" />
                         )}
                         <span
                           className={cn(
@@ -642,7 +637,12 @@ export function HybridGraphCanvas({
               <Plus aria-hidden className="size-3.5" />
               <span>Etapa</span>
             </DockButton>
-            <DockButton onClick={fitView} ariaLabel="Centralizar" title="Centralizar grafo (Fit)" compact>
+            <DockButton
+              onClick={fitView}
+              ariaLabel="Centralizar"
+              title="Centralizar grafo (Fit)"
+              compact
+            >
               <Maximize2 aria-hidden className="size-3.5" />
               <span className="sr-only">Centralizar</span>
             </DockButton>

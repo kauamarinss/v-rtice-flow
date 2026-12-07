@@ -264,8 +264,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                     Modo Suporte Executivo
                   </strong>{" "}
                   · <strong className="font-semibold">{supportSession.actor_name}</strong> atuando
-                  em{" "}
-                  <strong className="font-semibold">{supportSession.organization_name}</strong> ·{" "}
+                  em <strong className="font-semibold">{supportSession.organization_name}</strong> ·{" "}
                   <span className="text-vt-muted-text">Motivo:</span>{" "}
                   <span className="font-medium text-vt-graphite">{supportSession.reason}</span>
                 </p>
@@ -298,7 +297,10 @@ function ShellInner({ children }: { children: ReactNode }) {
               data-testid="org-switching-banner"
               className="mb-3 flex shrink-0 items-center gap-2 rounded-control border border-vt-border-subtle bg-vt-surface px-4 py-2.5 text-xs font-medium text-vt-muted-text shadow-vt-xs"
             >
-              <Loader2 aria-hidden className="size-3.5 animate-spin text-vt-orange-deep motion-reduce:animate-none" />
+              <Loader2
+                aria-hidden
+                className="size-3.5 animate-spin text-vt-orange-deep motion-reduce:animate-none"
+              />
               Sincronizando dados da organização selecionada…
             </div>
           )}
@@ -317,9 +319,9 @@ function ShellInner({ children }: { children: ReactNode }) {
                   Organização suspensa — {activeOrganization.name}
                 </p>
                 <p className="mt-0.5 text-xs leading-relaxed text-vt-graphite">
-                  As execuções em produção e novos disparos externos encontram-se suspensos para esta
-                  organização. Entre em contato com a administração da plataforma ou alterne para
-                  outra empresa ativa no seletor lateral.
+                  As execuções em produção e novos disparos externos encontram-se suspensos para
+                  esta organização. Entre em contato com a administração da plataforma ou alterne
+                  para outra empresa ativa no seletor lateral.
                   {isMockMode && " (Estado demonstrativo — Modo Protótipo / Mocks Locais.)"}
                 </p>
               </div>
@@ -477,7 +479,9 @@ function FloatingSidebar({
                     if (isOverlayMode) onCloseOverlay();
                   }}
                   data-testid={`sidebar-nav-${item.to.slice(1)}`}
-                  title={c ? (badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label) : undefined}
+                  title={
+                    c ? (badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label) : undefined
+                  }
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "relative flex h-10 items-center rounded-control text-sm font-medium transition-colors duration-150 active:scale-[0.985]",
@@ -537,7 +541,11 @@ function FloatingSidebar({
               c ? "justify-center" : "px-3",
             )}
           >
-            {c ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
+            {c ? (
+              <PanelLeftOpen className="size-[18px]" />
+            ) : (
+              <PanelLeftClose className="size-[18px]" />
+            )}
             {!c && "Recolher"}
           </button>
         </div>
@@ -627,10 +635,7 @@ function FloatingHeader({
 
     const runMatch = path.match(/^\/runs\/([^/]+)$/);
     if (runMatch && runMatch[1]) {
-      return [
-        { label: "Execuções", to: "/runs" },
-        { label: decodeURIComponent(runMatch[1]) },
-      ];
+      return [{ label: "Execuções", to: "/runs" }, { label: decodeURIComponent(runMatch[1]) }];
     }
 
     if (agentDetailId) {
@@ -644,8 +649,7 @@ function FloatingHeader({
     if (integrationSlug) {
       const cachedList = qc.getQueryData<ConnectorDefinition[]>(["connectors"]);
       const fromList = cachedList?.find((c) => c.slug === integrationSlug);
-      const label =
-        connectorDetail?.name ?? fromList?.name ?? formatSlugLabel(integrationSlug);
+      const label = connectorDetail?.name ?? fromList?.name ?? formatSlugLabel(integrationSlug);
       return [{ label: "Integrações", to: "/integrations" }, { label }];
     }
 

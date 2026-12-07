@@ -135,15 +135,13 @@ describe("PROMPT-LV-25 — Micro-polimento Global da Faixa de Sub-header (PageHe
 
   it("supports hideSubtitleIcon prop on compact PageHeader when opted out", () => {
     render(
-      <PageHeader
-        title="Execuções"
-        description="Resumo compacto sem ícone."
-        hideSubtitleIcon
-      />,
+      <PageHeader title="Execuções" description="Resumo compacto sem ícone." hideSubtitleIcon />,
     );
 
     const compactHeader = screen.getByTestId("page-header-compact");
-    expect(within(compactHeader).queryByTestId("page-header-subtitle-icon")).not.toBeInTheDocument();
+    expect(
+      within(compactHeader).queryByTestId("page-header-subtitle-icon"),
+    ).not.toBeInTheDocument();
     expect(compactHeader).toHaveTextContent("Resumo compacto sem ícone.");
   });
 

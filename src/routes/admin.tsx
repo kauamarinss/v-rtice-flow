@@ -118,9 +118,7 @@ export function SuperAdminPage() {
 
   /* ── Guarda visual de acesso exclusivo ao Fundador & CEO · Vértice ───────── */
   if (!isExecutiveCeo) {
-    const currentRoleLabel = user
-      ? PLATFORM_ROLE_LABELS[user.platform_role]
-      : "Admin da Empresa";
+    const currentRoleLabel = user ? PLATFORM_ROLE_LABELS[user.platform_role] : "Admin da Empresa";
 
     return (
       <div data-testid="admin-access-restricted" className="mx-auto max-w-[680px] py-4">
@@ -253,9 +251,7 @@ export function SuperAdminPage() {
             Consumo IA global estimado
           </span>
           <p className="vt-num mt-2 text-[28px] font-bold leading-none text-vt-graphite">
-            {loadingOverview || !overview
-              ? "—"
-              : formatCentsBRL(overview.total_ai_spend_cents)}
+            {loadingOverview || !overview ? "—" : formatCentsBRL(overview.total_ai_spend_cents)}
           </p>
           <p className="mt-1 text-xs text-vt-muted-text">
             Soma exata em centavos inteiros (ciclo 30d)
@@ -343,17 +339,11 @@ export function SuperAdminPage() {
       )}
 
       {activeTab === "support" && (
-        <SupportTicketsView
-          tickets={tickets}
-          auditLogs={details?.audit_logs ?? []}
-        />
+        <SupportTicketsView tickets={tickets} auditLogs={details?.audit_logs ?? []} />
       )}
 
       {/* Modais opacos */}
-      <CreateOrganizationModal
-        open={createModalOpen}
-        onOpenChange={setCreateModalOpen}
-      />
+      <CreateOrganizationModal open={createModalOpen} onOpenChange={setCreateModalOpen} />
 
       <EditOrgLimitsModal
         organization={editingOrg}

@@ -45,8 +45,7 @@ export interface ResizableDrawerState {
 }
 
 function computeEffectiveMax(minWidth: number, maxWidth: number, viewportPadding: number): number {
-  const vw =
-    typeof window !== "undefined" && window.innerWidth > 0 ? window.innerWidth : 1440;
+  const vw = typeof window !== "undefined" && window.innerWidth > 0 ? window.innerWidth : 1440;
   const vwCap = Math.floor(vw * 0.92);
   const paddedCap = viewportPadding > 0 ? vw - viewportPadding : vwCap;
   const cap = Math.min(maxWidth, vwCap, paddedCap);
@@ -179,10 +178,7 @@ export function useResizableDrawer({
   const drawerStyle: React.CSSProperties | undefined = canResize
     ? {
         width: `${width}px`,
-        maxWidth:
-          viewportPadding > 0
-            ? `min(92vw, calc(100vw - ${viewportPadding}px))`
-            : "92vw",
+        maxWidth: viewportPadding > 0 ? `min(92vw, calc(100vw - ${viewportPadding}px))` : "92vw",
       }
     : undefined;
 

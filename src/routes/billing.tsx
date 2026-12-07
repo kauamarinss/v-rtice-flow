@@ -31,21 +31,11 @@ import {
   getBudgetThresholdTone,
   type BudgetThresholdTone,
 } from "@/lib/ai";
-import {
-  formatCentsBRL,
-  formatDateTime,
-  largestRemainderPercentages,
-} from "@/lib/format";
-import {
-  AI_BILLING_MODE_LABELS,
-  ENABLED_MODULE_LABELS,
-} from "@/lib/tenant";
+import { formatCentsBRL, formatDateTime, largestRemainderPercentages } from "@/lib/format";
+import { AI_BILLING_MODE_LABELS, ENABLED_MODULE_LABELS } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
-import type {
-  CapacityRevisionRequestStatus,
-  OrganizationEntitlements,
-} from "@/types/verticeApi";
+import type { CapacityRevisionRequestStatus, OrganizationEntitlements } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/billing")({
   head: () => ({
@@ -223,12 +213,7 @@ export function BillingPage() {
   const capacityRequests = usage?.capacity_revision_requests ?? [];
 
   if (!canViewBilling) {
-    return (
-      <AccessDeniedView
-        areaLabel="Uso e cotas"
-        requiredPermissions={["billing.view"]}
-      />
-    );
+    return <AccessDeniedView areaLabel="Uso e cotas" requiredPermissions={["billing.view"]} />;
   }
 
   return (
@@ -251,10 +236,7 @@ export function BillingPage() {
       ) : (
         <>
           {/* Bloco 1 — Resumo do Contrato Ativo (Somente Leitura) + Único CTA Primário */}
-          <OpaqueSurface
-            data-testid="billing-contract-summary"
-            className="space-y-4"
-          >
+          <OpaqueSurface data-testid="billing-contract-summary" className="space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">

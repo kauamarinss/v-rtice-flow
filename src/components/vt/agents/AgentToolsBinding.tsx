@@ -16,10 +16,7 @@ import { EmptyState } from "@/components/vt/EmptyState";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { VtButton } from "@/components/vt/surfaces";
-import {
-  AGENT_TOOL_PERMISSION_LABELS,
-  AGENT_TOOL_PERMISSION_ORDER,
-} from "@/lib/ai";
+import { AGENT_TOOL_PERMISSION_LABELS, AGENT_TOOL_PERMISSION_ORDER } from "@/lib/ai";
 import {
   MCP_CONNECTOR_SLUG,
   MCP_PERMISSION_MODE_LABELS,
@@ -59,14 +56,8 @@ export function AgentToolsBinding({
   delegatedAgentIds,
   onChangeDelegatedAgentIds,
 }: AgentToolsBindingProps) {
-  const connectorBySlug = useMemo(
-    () => new Map(connectors.map((c) => [c.slug, c])),
-    [connectors],
-  );
-  const connectionById = useMemo(
-    () => new Map(connections.map((c) => [c.id, c])),
-    [connections],
-  );
+  const connectorBySlug = useMemo(() => new Map(connectors.map((c) => [c.slug, c])), [connectors]);
+  const connectionById = useMemo(() => new Map(connections.map((c) => [c.id, c])), [connections]);
 
   const activeConnections = useMemo(
     () => connections.filter((c) => c.status !== "disabled"),
@@ -95,7 +86,7 @@ export function AgentToolsBinding({
 
   const selectedConnectorDef = useMemo(
     () =>
-      selectedConnection ? connectorBySlug.get(selectedConnection.connector_slug) ?? null : null,
+      selectedConnection ? (connectorBySlug.get(selectedConnection.connector_slug) ?? null) : null,
     [selectedConnection, connectorBySlug],
   );
 
@@ -139,8 +130,7 @@ export function AgentToolsBinding({
     if (!isSelectedConnMcp) return raw;
     // Respeita a política MCP aprovada: exibe somente ferramentas habilitadas e não suspensas para agentes
     return raw.filter((cap) => {
-      const pol =
-        cap.mcp_policy ?? selectedConnection?.mcp_metadata?.tool_policies?.[cap.key];
+      const pol = cap.mcp_policy ?? selectedConnection?.mcp_metadata?.tool_policies?.[cap.key];
       if (!pol) return true;
       return pol.enabled && pol.suspension_scope === "none";
     });
@@ -208,9 +198,7 @@ export function AgentToolsBinding({
 
   const handleRemoveTool = (connId: string, capKey: string) => {
     onChangeToolBindings(
-      toolBindings.filter(
-        (b) => !(b.connection_id === connId && b.capability_key === capKey),
-      ),
+      toolBindings.filter((b) => !(b.connection_id === connId && b.capability_key === capKey)),
     );
   };
 
@@ -233,7 +221,8 @@ export function AgentToolsBinding({
               Ferramentas &amp; Integrações autorizadas
             </h2>
             <p className="mt-0.5 text-xs text-vt-muted-text">
-              Vincule capacidades das conexões reais cadastradas para a organização ativa e defina o nível de permissão de cada ferramenta.
+              Vincule capacidades das conexões reais cadastradas para a organização ativa e defina o
+              nível de permissão de cada ferramenta.
             </p>
           </div>
           <Link
@@ -398,8 +387,7 @@ export function AgentToolsBinding({
               const cap =
                 dynamicCaps.find((c) => c.key === binding.capability_key) ??
                 def?.capabilities.find((c) => c.key === binding.capability_key);
-              const isMcp =
-                binding.connector_slug === MCP_CONNECTOR_SLUG || cap?.source === "mcp";
+              const isMcp = binding.connector_slug === MCP_CONNECTOR_SLUG || cap?.source === "mcp";
               const mcpPolicy =
                 conn?.mcp_metadata?.tool_policies?.[binding.capability_key] ?? cap?.mcp_policy;
               const isSuspendedForAgents =
@@ -516,7 +504,8 @@ export function AgentToolsBinding({
                 Orquestração de Sub-Agentes
               </h3>
               <p className="mt-0.5 text-xs text-vt-muted-text">
-                Selecione agentes especialistas da mesma organização que este coordenador pode acionar e consolidar.
+                Selecione agentes especialistas da mesma organização que este coordenador pode
+                acionar e consolidar.
               </p>
             </div>
           </div>
@@ -586,7 +575,8 @@ export function AgentToolsBinding({
           <div className="flex items-start gap-2 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle px-3.5 py-2.5 text-[11px] text-vt-muted-text">
             <ShieldAlert aria-hidden className="mt-0.5 size-3.5 shrink-0 text-vt-ai" />
             <span>
-              Cada sub-agente preserva suas próprias travas de permissão e teto de custo; o coordenador nunca contorna aprovações humanas configuradas nos especialistas.
+              Cada sub-agente preserva suas próprias travas de permissão e teto de custo; o
+              coordenador nunca contorna aprovações humanas configuradas nos especialistas.
             </span>
           </div>
         </section>

@@ -135,11 +135,7 @@ const NAV_SUBTITLES: Record<(typeof NAV_ITEMS)[number]["to"], string> = {
   "/admin": "Painel Executivo Vértice — empresas clientes, cotas, conectores e suporte",
 };
 
-export function CommandPalette({
-  open,
-  onOpenChange,
-  onOpenCreateWorkflow,
-}: CommandPaletteProps) {
+export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: CommandPaletteProps) {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { reduceTransparency, setReduceTransparency } = usePreferences();
@@ -237,8 +233,8 @@ export function CommandPalette({
     };
 
     const visibleNavItems = getVisibleNavItems(session?.user?.platform_role, perms.permissions);
-    const navItems: PaletteItem[] = visibleNavItems.map(
-      (item): PaletteItem => ({
+    const navItems: PaletteItem[] = visibleNavItems
+      .map((item): PaletteItem => ({
         id: `nav-${item.to}`,
         group: "navigation",
         title: item.label,
@@ -247,8 +243,8 @@ export function CommandPalette({
         icon: item.icon,
         keywords: `${item.label} ${item.to} ${NAV_SUBTITLES[item.to]}`,
         onSelect: () => runAction(() => void navigate({ to: item.to })),
-      }),
-    ).filter((it) => matchesTokens(it.keywords, tokens));
+      }))
+      .filter((it) => matchesTokens(it.keywords, tokens));
 
     const workflowItems: PaletteItem[] = workflows
       .map((wf): PaletteItem => {
@@ -279,8 +275,7 @@ export function CommandPalette({
         runStatus: run.status,
         icon: Activity,
         keywords: `${run.id} ${run.workflow_code} ${run.workflow_name} ${run.reference} ${run.pending_summary ?? ""}`,
-        onSelect: () =>
-          runAction(() => void navigate({ to: "/runs/$id", params: { id: run.id } })),
+        onSelect: () => runAction(() => void navigate({ to: "/runs/$id", params: { id: run.id } })),
       }))
       .filter((it) => matchesTokens(it.keywords, tokens));
 
@@ -390,7 +385,9 @@ export function CommandPalette({
       .map((connector): PaletteItem => {
         const catLabel = CONNECTOR_CATEGORY_LABELS[connector.category];
         const availLabel = CONNECTOR_AVAILABILITY_LABELS[connector.availability];
-        const capKeywords = connector.capabilities.map((cap) => `${cap.label} ${cap.key}`).join(" ");
+        const capKeywords = connector.capabilities
+          .map((cap) => `${cap.label} ${cap.key}`)
+          .join(" ");
         return {
           id: `connector-${connector.slug}`,
           group: "connectors",
@@ -439,7 +436,9 @@ export function CommandPalette({
           id: `variable-${variable.id}`,
           group: "variables",
           title: variable.key,
-          subtitle: variable.description || `${variable.is_secret ? "Segredo protegido" : variable.value_preview} · ${envLabel}`,
+          subtitle:
+            variable.description ||
+            `${variable.is_secret ? "Segredo protegido" : variable.value_preview} · ${envLabel}`,
           monoCode: `{{env.${variable.key}}}`,
           variableEnvironment: variable.environment,
           ...(variable.is_secret ? { actionBadge: "Segredo" } : {}),
@@ -664,7 +663,8 @@ export function CommandPalette({
         >
           <Dialog.Title className="sr-only">Busca rápida global</Dialog.Title>
           <Dialog.Description id="vt-command-palette-desc" className="sr-only">
-            Navegue por telas, filtre automações por código, nome ou departamento, encontre execuções ou execute ações rápidas.
+            Navegue por telas, filtre automações por código, nome ou departamento, encontre
+            execuções ou execute ações rápidas.
           </Dialog.Description>
 
           {/* Barra de busca */}
@@ -714,7 +714,8 @@ export function CommandPalette({
               <div className="px-4 py-10 text-center">
                 <p className="text-sm font-medium text-vt-graphite">Nenhum resultado encontrado</p>
                 <p className="mt-1 text-xs text-vt-muted-text">
-                  Tente buscar por código (ex.: AUTO-01), execução (run_1040), departamento ou fornecedor.
+                  Tente buscar por código (ex.: AUTO-01), execução (run_1040), departamento ou
+                  fornecedor.
                 </p>
               </div>
             ) : (
@@ -884,7 +885,10 @@ export function CommandPalette({
                                   </span>
                                 )}
                                 {isActive && (
-                                  <ArrowRight aria-hidden className="size-3.5 shrink-0 text-vt-orange-deep" />
+                                  <ArrowRight
+                                    aria-hidden
+                                    className="size-3.5 shrink-0 text-vt-orange-deep"
+                                  />
                                 )}
                               </div>
                             </button>
@@ -922,9 +926,7 @@ export function CommandPalette({
             </div>
 
             <div className="flex items-center gap-2">
-              {(isLoadingWorkflows || isLoadingRuns) && (
-                <span>Sincronizando…</span>
-              )}
+              {(isLoadingWorkflows || isLoadingRuns) && <span>Sincronizando…</span>}
               <span className="vt-num font-medium">
                 {flatItems.length} {flatItems.length === 1 ? "item" : "itens"}
               </span>

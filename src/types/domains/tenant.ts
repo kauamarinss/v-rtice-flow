@@ -73,12 +73,7 @@ export interface UpdateOrganizationEntitlementsRequest {
   enabled_modules?: EnabledPlatformModule[];
 }
 
-export type OrganizationSegment =
-  | "varejo"
-  | "contabil"
-  | "comercial"
-  | "financeiro"
-  | "servicos";
+export type OrganizationSegment = "varejo" | "contabil" | "comercial" | "financeiro" | "servicos";
 
 export interface OrganizationSummary {
   id: string;
@@ -219,10 +214,7 @@ export interface OrganizationMember {
   invite_token?: string | null;
 }
 
-export type FreezeWindowScope =
-  | "all_production"
-  | "financial_only"
-  | "selected_departments";
+export type FreezeWindowScope = "all_production" | "financial_only" | "selected_departments";
 
 export interface FreezeWindowEntity {
   id: string;
@@ -239,11 +231,7 @@ export interface FreezeWindowEntity {
 
 export type MfaPolicy = "optional" | "admins_only" | "required_all";
 
-export type SsoProvider =
-  | "none"
-  | "okta"
-  | "microsoft_entra"
-  | "google_workspace_saml";
+export type SsoProvider = "none" | "okta" | "microsoft_entra" | "google_workspace_saml";
 
 export interface OrgSecuritySettings {
   organization_id: string;
@@ -325,11 +313,7 @@ export interface SaveOrgSecuritySettingsRequest {
 export type NotificationSeverity = "critical" | "warning" | "info";
 
 export type NotificationKind =
-  | "reconciliation"
-  | "approval_sla"
-  | "quarantine"
-  | "quota_alert"
-  | "system";
+  "reconciliation" | "approval_sla" | "quarantine" | "quota_alert" | "system";
 
 export interface NotificationItem {
   id: string;

@@ -286,8 +286,8 @@ export function AssistantPanel({
                     {msg.proposal.nodes.map((node) => {
                       const meta = NODE_KIND_META[node.kind];
                       const Icon = meta.icon;
-                      const branchConds = msg.proposal!.edges
-                        .filter((ed) => ed.source === node.id && ed.condition)
+                      const branchConds = msg
+                        .proposal!.edges.filter((ed) => ed.source === node.id && ed.condition)
                         .map((ed) => formatEdgeCondition(ed.condition))
                         .filter(Boolean);
                       return (

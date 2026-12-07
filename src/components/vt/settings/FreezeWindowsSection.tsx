@@ -1,12 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import {
-  AlertTriangle,
-  CalendarClock,
-  Plus,
-  Snowflake,
-  Trash2,
-} from "lucide-react";
+import { AlertTriangle, CalendarClock, Plus, Snowflake, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
@@ -144,10 +138,7 @@ export function FreezeWindowsSection({ activeOrgId }: FreezeWindowsSectionProps)
   };
 
   return (
-    <OpaqueSurface
-      data-testid="settings-section-freeze-windows"
-      className="space-y-5"
-    >
+    <OpaqueSurface data-testid="settings-section-freeze-windows" className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-vt-info-bg text-vt-info">
@@ -158,7 +149,8 @@ export function FreezeWindowsSection({ activeOrgId }: FreezeWindowsSectionProps)
               Janelas de Congelamento
             </h2>
             <p className="mt-0.5 text-sm text-vt-muted-text">
-              Agende períodos de bloqueio de publicações em produção durante fechamentos contábeis, inventários ou datas críticas.
+              Agende períodos de bloqueio de publicações em produção durante fechamentos contábeis,
+              inventários ou datas críticas.
             </p>
           </div>
         </div>
@@ -208,7 +200,10 @@ export function FreezeWindowsSection({ activeOrgId }: FreezeWindowsSectionProps)
           </div>
 
           <div>
-            <label htmlFor="freeze-starts-at" className="block text-xs font-semibold text-vt-graphite">
+            <label
+              htmlFor="freeze-starts-at"
+              className="block text-xs font-semibold text-vt-graphite"
+            >
               Início
             </label>
             <input
@@ -221,7 +216,10 @@ export function FreezeWindowsSection({ activeOrgId }: FreezeWindowsSectionProps)
           </div>
 
           <div>
-            <label htmlFor="freeze-ends-at" className="block text-xs font-semibold text-vt-graphite">
+            <label
+              htmlFor="freeze-ends-at"
+              className="block text-xs font-semibold text-vt-graphite"
+            >
               Término
             </label>
             <input
@@ -276,7 +274,10 @@ export function FreezeWindowsSection({ activeOrgId }: FreezeWindowsSectionProps)
         </div>
 
         {formError && (
-          <p role="alert" className="flex items-center gap-1.5 text-xs font-semibold text-vt-danger">
+          <p
+            role="alert"
+            className="flex items-center gap-1.5 text-xs font-semibold text-vt-danger"
+          >
             <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
             {formError}
           </p>

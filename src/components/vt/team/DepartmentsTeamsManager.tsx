@@ -1,21 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import {
-  AlertTriangle,
-  Building2,
-  PencilLine,
-  Plus,
-  Trash2,
-  Users,
-  X,
-} from "lucide-react";
+import { AlertTriangle, Building2, PencilLine, Plus, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { VtButton } from "@/components/vt/surfaces";
-import {
-  DEPARTMENT_COLOR_OPTIONS,
-  getDepartmentColorSpec,
-  slugifyDepartment,
-} from "@/lib/team";
+import { DEPARTMENT_COLOR_OPTIONS, getDepartmentColorSpec, slugifyDepartment } from "@/lib/team";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import type {
@@ -185,7 +173,8 @@ export function DepartmentsTeamsManager({
           </h2>
           <p className="mt-0.5 text-xs text-vt-muted-text">
             Departamentos criados aqui alimentam automaticamente o filtro de{" "}
-            <span className="font-semibold text-vt-graphite">/flows</span> e o modal de nova automação.
+            <span className="font-semibold text-vt-graphite">/flows</span> e o modal de nova
+            automação.
           </p>
         </div>
 
@@ -212,7 +201,10 @@ export function DepartmentsTeamsManager({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="dept-name-input" className="block text-xs font-semibold text-vt-graphite">
+              <label
+                htmlFor="dept-name-input"
+                className="block text-xs font-semibold text-vt-graphite"
+              >
                 Nome do departamento
               </label>
               <input
@@ -231,7 +223,10 @@ export function DepartmentsTeamsManager({
             </div>
 
             <div>
-              <label htmlFor="dept-manager-select" className="block text-xs font-semibold text-vt-graphite">
+              <label
+                htmlFor="dept-manager-select"
+                className="block text-xs font-semibold text-vt-graphite"
+              >
                 Gestor responsável (opcional)
               </label>
               <select
@@ -276,7 +271,10 @@ export function DepartmentsTeamsManager({
           </div>
 
           {deptError && (
-            <p role="alert" className="flex items-center gap-1.5 text-xs font-semibold text-vt-danger">
+            <p
+              role="alert"
+              className="flex items-center gap-1.5 text-xs font-semibold text-vt-danger"
+            >
               <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
               {deptError}
             </p>
@@ -326,11 +324,13 @@ export function DepartmentsTeamsManager({
                     <code className="font-mono text-[11px] text-vt-muted-text">{dept.slug}</code>
                   </div>
                   <p className="vt-num mt-1 text-xs text-vt-muted-text">
-                    Gestor: <span className="font-medium text-vt-graphite">{manager?.name ?? "—"}</span>
+                    Gestor:{" "}
+                    <span className="font-medium text-vt-graphite">{manager?.name ?? "—"}</span>
                     {" · "}
                     {linkedTeamsCount} {linkedTeamsCount === 1 ? "equipe" : "equipes"}
                     {" · "}
-                    {linkedMembersCount} {linkedMembersCount === 1 ? "colaborador" : "colaboradores"}
+                    {linkedMembersCount}{" "}
+                    {linkedMembersCount === 1 ? "colaborador" : "colaboradores"}
                   </p>
                 </div>
 
@@ -363,9 +363,7 @@ export function DepartmentsTeamsManager({
       {/* Coluna 2 — Equipes vinculadas aos departamentos */}
       <div className="space-y-4 lg:col-span-6">
         <div>
-          <h2 className="font-brand text-base font-bold text-vt-graphite">
-            Equipes operacionais
-          </h2>
+          <h2 className="font-brand text-base font-bold text-vt-graphite">Equipes operacionais</h2>
           <p className="mt-0.5 text-xs text-vt-muted-text">
             Agrupe colaboradores por frente de atuação dentro de cada departamento.
           </p>
@@ -394,7 +392,10 @@ export function DepartmentsTeamsManager({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="team-name-input" className="block text-xs font-semibold text-vt-graphite">
+              <label
+                htmlFor="team-name-input"
+                className="block text-xs font-semibold text-vt-graphite"
+              >
                 Nome da equipe
               </label>
               <input
@@ -408,7 +409,10 @@ export function DepartmentsTeamsManager({
             </div>
 
             <div>
-              <label htmlFor="team-dept-select" className="block text-xs font-semibold text-vt-graphite">
+              <label
+                htmlFor="team-dept-select"
+                className="block text-xs font-semibold text-vt-graphite"
+              >
                 Departamento
               </label>
               <select
@@ -454,7 +458,10 @@ export function DepartmentsTeamsManager({
           </div>
 
           {teamError && (
-            <p role="alert" className="flex items-center gap-1.5 text-xs font-semibold text-vt-danger">
+            <p
+              role="alert"
+              className="flex items-center gap-1.5 text-xs font-semibold text-vt-danger"
+            >
               <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
               {teamError}
             </p>

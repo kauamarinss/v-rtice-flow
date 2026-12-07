@@ -205,14 +205,13 @@ export function resolveSessionState(
   const available = organizations.filter((org) => session.user.organization_ids.includes(org.id));
   const fallbackList = available.length > 0 ? available : organizations;
   const active =
-    fallbackList.find((org) => org.id === session.user.active_organization_id) ??
-    fallbackList[0]!;
+    fallbackList.find((org) => org.id === session.user.active_organization_id) ?? fallbackList[0]!;
 
   return cloneValue({
     authenticated: session.authenticated,
     ceo_session_unlocked: Boolean(
       session.authenticated &&
-        (session.ceo_session_unlocked || session.user.platform_role === "super_admin"),
+      (session.ceo_session_unlocked || session.user.platform_role === "super_admin"),
     ),
     support_session:
       session.authenticated && session.support_session?.active ? session.support_session : null,
@@ -347,7 +346,8 @@ export function enterCeoSupportModeOp(
   rawReason: string,
 ): SessionState {
   const isCeo =
-    store.session.user.platform_role === "super_admin" || Boolean(store.session.ceo_session_unlocked);
+    store.session.user.platform_role === "super_admin" ||
+    Boolean(store.session.ceo_session_unlocked);
   if (!isCeo) {
     throw new VerticeApiError(
       "INVALID_STATE",
@@ -465,7 +465,9 @@ export function resolveInviteTokenOp(store: MockStore, rawToken: string): Invite
       return {
         status: "used",
         token,
-        ...(org ? { organization_id: org.id, organization_name: org.name, segment: org.segment } : {}),
+        ...(org
+          ? { organization_id: org.id, organization_name: org.name, segment: org.segment }
+          : {}),
         invited_email: matchedMember.email,
       };
     }
@@ -473,7 +475,9 @@ export function resolveInviteTokenOp(store: MockStore, rawToken: string): Invite
       return {
         status: "expired",
         token,
-        ...(org ? { organization_id: org.id, organization_name: org.name, segment: org.segment } : {}),
+        ...(org
+          ? { organization_id: org.id, organization_name: org.name, segment: org.segment }
+          : {}),
         invited_email: matchedMember.email,
       };
     }
@@ -559,7 +563,11 @@ export function acceptInviteDemoOp(
   const trimmedName = req.name.trim();
   const trimmedEmail = req.email.trim().toLowerCase();
   if (trimmedName.length < 3) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, "Informe seu nome completo (mínimo 3 caracteres).");
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      "Informe seu nome completo (mínimo 3 caracteres).",
+    );
   }
   if (!EMAIL_RE.test(trimmedEmail)) {
     throw new VerticeApiError("VALIDATION_FAILED", 422, "Informe um e-mail corporativo válido.");
@@ -670,7 +678,8 @@ export function buildSeedAdminAuditLogs(): AdminAuditLogEntry[] {
       actor: CEO_DEMO_NAME,
       action_kind: "org_updated",
       target_label: "Grupo Atlas Varejo",
-      summary: "Orçamento de IA validado em R$ 15.000,00/mês e limite de 25.000 execuções (Enterprise).",
+      summary:
+        "Orçamento de IA validado em R$ 15.000,00/mês e limite de 25.000 execuções (Enterprise).",
     },
     {
       id: "aud_seed_002",
@@ -686,7 +695,8 @@ export function buildSeedAdminAuditLogs(): AdminAuditLogEntry[] {
       actor: CEO_DEMO_NAME,
       action_kind: "ticket_resolved",
       target_label: "tkt_904 · Grupo Atlas Varejo",
-      summary: "Chamado de revisão de cota concluído com orientação sobre alertas preventivos em 80%.",
+      summary:
+        "Chamado de revisão de cota concluído com orientação sobre alertas preventivos em 80%.",
     },
   ];
 }
@@ -750,7 +760,8 @@ export function getPlatformAdminDetailsOp(store: MockStore): PlatformAdminDetail
     const totals = computeQuotaTotalsForOrg(store, org.id);
     const orgRuns = store.runs.filter((r) => (r.organization_id ?? DEFAULT_ORG_ID) === org.id);
     const failedRuns = orgRuns.filter(
-      (r) => r.status === "failed" || r.status === "expired" || r.status === "requires_reconciliation",
+      (r) =>
+        r.status === "failed" || r.status === "expired" || r.status === "requires_reconciliation",
     ).length;
     const totalRuns = orgRuns.length;
     const errorRateTenths =
@@ -814,9 +825,7 @@ export function getPlatformAdminDetailsOp(store: MockStore): PlatformAdminDetail
     })
     .sort((a, b) => Date.parse(b.dispatched_at) - Date.parse(a.dispatched_at));
 
-  const auditLogs = [...store.admin_audit_logs].sort(
-    (a, b) => Date.parse(b.at) - Date.parse(a.at),
-  );
+  const auditLogs = [...store.admin_audit_logs].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 
   return cloneValue({
     org_usage: orgUsage,
@@ -856,7 +865,11 @@ export function createOrganizationOp(
   }
 
   if (!VALID_SEGMENTS.has(req.segment)) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, `Segmento inválido: "${String(req.segment)}".`);
+    throw new VerticeApiError(
+      "VALIDATION_FAILED",
+      422,
+      `Segmento inválido: "${String(req.segment)}".`,
+    );
   }
 
   const formattedCnpj = normalizeCnpj(req.cnpj);
@@ -1018,11 +1031,7 @@ export function updateOrganizationAdminOp(
     );
   }
   if (req.plan !== undefined && !VALID_PLANS.has(req.plan)) {
-    throw new VerticeApiError(
-      "VALIDATION_FAILED",
-      422,
-      `Plano inválido: "${String(req.plan)}".`,
-    );
+    throw new VerticeApiError("VALIDATION_FAILED", 422, `Plano inválido: "${String(req.plan)}".`);
   }
   if (
     req.monthly_run_limit !== undefined &&
@@ -1206,12 +1215,7 @@ export function requestCapacityRevisionOp(
     }
   }
   if (fieldErrors.length > 0) {
-    throw new VerticeApiError(
-      "VALIDATION_FAILED",
-      422,
-      fieldErrors[0]!.message,
-      fieldErrors,
-    );
+    throw new VerticeApiError("VALIDATION_FAILED", 422, fieldErrors[0]!.message, fieldErrors);
   }
 
   const activeOrgId = store.session.user.active_organization_id || DEFAULT_ORG_ID;

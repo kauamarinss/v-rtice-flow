@@ -143,7 +143,8 @@ export function AgentPlaygroundPanel({
 
       {hasUnsavedChanges && (
         <div className="rounded-[10px] border border-vt-info/30 bg-vt-info-bg/70 px-3 py-2 text-[11px] text-vt-info">
-          Há alterações não salvas na configuração. Salve a versão antes de testar para refletir novas ferramentas ou instruções no trace simulado.
+          Há alterações não salvas na configuração. Salve a versão antes de testar para refletir
+          novas ferramentas ou instruções no trace simulado.
         </div>
       )}
 
@@ -263,7 +264,8 @@ export function AgentPlaygroundPanel({
                 >
                   <ShieldAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
                   <span>
-                    Pausaria na fila de <strong>Aprovação humana</strong> antes de efetivar escritas externas.
+                    Pausaria na fila de <strong>Aprovação humana</strong> antes de efetivar escritas
+                    externas.
                   </span>
                 </div>
               )}
@@ -275,7 +277,10 @@ export function AgentPlaygroundPanel({
                   className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-vt-border-subtle pt-2 text-[11px] text-vt-muted-text"
                 >
                   <span className="vt-num">
-                    Tokens estimados: <strong className="text-vt-graphite">{formatTokensExact(msg.estimated_tokens)}</strong>
+                    Tokens estimados:{" "}
+                    <strong className="text-vt-graphite">
+                      {formatTokensExact(msg.estimated_tokens)}
+                    </strong>
                   </span>
                   <span className="vt-num">
                     Custo estimado:{" "}

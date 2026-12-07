@@ -116,12 +116,7 @@ const MAX_HISTORY_ENTRIES = 50;
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
-  return (
-    tag === "INPUT" ||
-    tag === "TEXTAREA" ||
-    tag === "SELECT" ||
-    target.isContentEditable
-  );
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
 }
 
 export function FlowEditorPage({ workflowId }: { workflowId: string }) {
@@ -136,7 +131,9 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   // Fallback local quando renderizado isoladamente fora de PreferencesProvider (testes unitários)
   const [localDevMode, setLocalDevMode] = useState<boolean>(() => {
     try {
-      return typeof window !== "undefined" && window.localStorage.getItem(FLOW_DEV_MODE_KEY) === "1";
+      return (
+        typeof window !== "undefined" && window.localStorage.getItem(FLOW_DEV_MODE_KEY) === "1"
+      );
     } catch {
       return false;
     }
@@ -344,7 +341,14 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   // Atalhos globais do editor: Shift+D (Modo Desenvolvedor), Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z e Esc (drawer)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isBelowEditorSplit && sideDrawerOpen && !catalogOpen && !versionsModalOpen && !stageModalOpen) {
+      if (
+        e.key === "Escape" &&
+        isBelowEditorSplit &&
+        sideDrawerOpen &&
+        !catalogOpen &&
+        !versionsModalOpen &&
+        !stageModalOpen
+      ) {
         setSideDrawerOpen(false);
         return;
       }
@@ -696,10 +700,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
 
   if (!canViewWorkflows) {
     return (
-      <AccessDeniedView
-        areaLabel="Editor de automação"
-        requiredPermissions={["workflows.view"]}
-      />
+      <AccessDeniedView areaLabel="Editor de automação" requiredPermissions={["workflows.view"]} />
     );
   }
 
@@ -874,8 +875,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-vt-muted-text">
                   Percurso destacado em verde no canvas ({simulatedRun.steps.length} etapas
-                  percorridas ·{" "}
-                  {isMockMode ? "Simulação visual de interface" : "Modo simulação"}).
+                  percorridas · {isMockMode ? "Simulação visual de interface" : "Modo simulação"}).
                 </p>
               </div>
             </div>
@@ -897,10 +897,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
               Abrir execução
               <ExternalLink aria-hidden className="size-3" />
             </Link>
-            <Link
-              to="/runs"
-              className="text-xs font-semibold text-vt-orange-deep hover:underline"
-            >
+            <Link to="/runs" className="text-xs font-semibold text-vt-orange-deep hover:underline">
               Ver em /runs
             </Link>
           </div>
@@ -1366,7 +1363,9 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
         >
           <Lock aria-hidden className="size-3.5 shrink-0 text-vt-warning" />
           <span>
-            <strong className="font-semibold text-vt-graphite">Modo leitura ({perms.roleName}):</strong>{" "}
+            <strong className="font-semibold text-vt-graphite">
+              Modo leitura ({perms.roleName}):
+            </strong>{" "}
             você pode inspecionar etapas e simular execuções, mas salvar rascunhos e publicar exigem{" "}
             <code className="font-mono text-[11px]">workflows.edit</code> /{" "}
             <code className="font-mono text-[11px]">workflows.publish</code>.
@@ -1441,7 +1440,11 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
                   }}
                 />
               </Panel>
-              <VtResizeSeparator id="dev-sep-left" ariaLabel="Redimensionar paleta rápida" className="my-1" />
+              <VtResizeSeparator
+                id="dev-sep-left"
+                ariaLabel="Redimensionar paleta rápida"
+                className="my-1"
+              />
               <Panel
                 id="dev-canvas"
                 defaultSize="54%"
@@ -1451,7 +1454,11 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
               >
                 {canvasOrListPane}
               </Panel>
-              <VtResizeSeparator id="dev-sep-right" ariaLabel="Redimensionar painel lateral" className="my-1" />
+              <VtResizeSeparator
+                id="dev-sep-right"
+                ariaLabel="Redimensionar painel lateral"
+                className="my-1"
+              />
               <Panel
                 id="dev-side"
                 defaultSize="28%"
@@ -1466,9 +1473,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
           ) : (
             <VtResizableSplit
               storageId={
-                isDevMode
-                  ? "vertice_layout_flow_dev_2pane_v1"
-                  : "vertice_layout_flow_editor_v1"
+                isDevMode ? "vertice_layout_flow_dev_2pane_v1" : "vertice_layout_flow_editor_v1"
               }
               fullHeight
               leftId="editor-canvas"
@@ -1502,9 +1507,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
                   style={inspectorDrawerResizable.drawerStyle}
                   className={cn(
                     "fixed right-0 z-50 flex flex-col overflow-hidden",
-                    inspectorDrawerResizable.canResize
-                      ? "bottom-3 top-3"
-                      : "inset-y-0 w-full",
+                    inspectorDrawerResizable.canResize ? "bottom-3 top-3" : "inset-y-0 w-full",
                   )}
                 >
                   {inspectorDrawerResizable.canResize && (

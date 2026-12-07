@@ -207,7 +207,10 @@ export function exceedsAllowanceCeiling(approvedQty: number, suggestedQty: numbe
 }
 
 /** Verifica se uma string decimal exata ultrapassa o teto de alçada (+20%) sem float. */
-export function exceedsAllowanceCeilingDecimal(approvedDecimal: string, suggestedQty: number): boolean {
+export function exceedsAllowanceCeilingDecimal(
+  approvedDecimal: string,
+  suggestedQty: number,
+): boolean {
   const approvedScaled = parseCanonicalDecimalScaled(approvedDecimal);
   if (approvedScaled === null) return true;
   const suggestedScaled = BigInt(Math.trunc(suggestedQty)) * QTY_SCALE;
@@ -341,7 +344,11 @@ export function largestRemainderPercentages(counts: readonly number[]): number[]
   return result;
 }
 
-const dt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
+const dt = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "America/Sao_Paulo",
+});
 export function formatDateTime(iso: string | null): string {
   return iso ? dt.format(new Date(iso)) : "—";
 }
@@ -355,8 +362,16 @@ export function computeCompletionRateTenths(succeeded: number, total: number): n
 }
 
 /** Formata duração em milissegundos inteiros em pt-BR sem aritmética de float. */
-export function formatDurationMs(durationMs: number | null | undefined, fallback = "Em curso"): string {
-  if (durationMs === null || durationMs === undefined || !Number.isFinite(durationMs) || durationMs < 0) {
+export function formatDurationMs(
+  durationMs: number | null | undefined,
+  fallback = "Em curso",
+): string {
+  if (
+    durationMs === null ||
+    durationMs === undefined ||
+    !Number.isFinite(durationMs) ||
+    durationMs < 0
+  ) {
     return fallback;
   }
   const ms = Math.trunc(durationMs);

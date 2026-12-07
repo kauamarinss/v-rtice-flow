@@ -1,10 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { getApiClient, getPrototypeTools } from "@/services/apiClient";
@@ -41,7 +35,10 @@ export interface SessionContextValue {
 }
 
 const SESSION_CTX_KEY = Symbol.for("vertice.SessionCtx");
-const globalWithSessionCtx = globalThis as Record<symbol, ReturnType<typeof createContext<SessionContextValue | null>> | undefined>;
+const globalWithSessionCtx = globalThis as Record<
+  symbol,
+  ReturnType<typeof createContext<SessionContextValue | null>> | undefined
+>;
 const SessionCtx =
   globalWithSessionCtx[SESSION_CTX_KEY] ??
   (globalWithSessionCtx[SESSION_CTX_KEY] = createContext<SessionContextValue | null>(null));
@@ -143,9 +140,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     (email: string, password?: string) =>
-      loginMutation.mutateAsync(
-        password !== undefined ? { email, password } : { email },
-      ),
+      loginMutation.mutateAsync(password !== undefined ? { email, password } : { email }),
     [loginMutation],
   );
 
@@ -160,8 +155,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const authenticated = session !== null ? session.authenticated : false;
     const ceoUnlocked = Boolean(
       session &&
-        session.authenticated &&
-        (session.ceo_session_unlocked || session.user.platform_role === "super_admin"),
+      session.authenticated &&
+      (session.ceo_session_unlocked || session.user.platform_role === "super_admin"),
     );
 
     const supportSession =

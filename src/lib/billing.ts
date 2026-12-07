@@ -15,11 +15,7 @@ export interface PlanTierSpec {
   features: readonly string[];
 }
 
-export const PLAN_TIER_ORDER: readonly OrganizationPlan[] = [
-  "starter",
-  "growth",
-  "enterprise",
-];
+export const PLAN_TIER_ORDER: readonly OrganizationPlan[] = ["starter", "growth", "enterprise"];
 
 export const PLAN_TIER_SPECS: Record<OrganizationPlan, PlanTierSpec> = {
   starter: {
@@ -58,7 +54,8 @@ export const PLAN_TIER_SPECS: Record<OrganizationPlan, PlanTierSpec> = {
   enterprise: {
     plan: "enterprise",
     name: "Enterprise",
-    tagline: "Governança corporativa avançada com SoD, SSO SAML, janelas de congelamento e alta volumetria.",
+    tagline:
+      "Governança corporativa avançada com SoD, SSO SAML, janelas de congelamento e alta volumetria.",
     monthlyPriceCents: 899_000,
     monthlyRunLimit: 25_000,
     monthlyAiBudgetCents: 1_500_000,

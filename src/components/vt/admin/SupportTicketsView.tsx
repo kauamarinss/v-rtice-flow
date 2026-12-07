@@ -23,10 +23,7 @@ export function SupportTicketsView({ tickets, auditLogs }: SupportTicketsViewPro
   const [mutatingTicketId, setMutatingTicketId] = useState<string | null>(null);
 
   const filteredTickets = useMemo(
-    () =>
-      statusFilter === "all"
-        ? tickets
-        : tickets.filter((t) => t.status === statusFilter),
+    () => (statusFilter === "all" ? tickets : tickets.filter((t) => t.status === statusFilter)),
     [tickets, statusFilter],
   );
 
@@ -183,7 +180,10 @@ export function SupportTicketsView({ tickets, auditLogs }: SupportTicketsViewPro
       </OpaqueSurface>
 
       {/* Trilha de ações administrativas recentes no /admin */}
-      <OpaqueSurface className="col-span-12 space-y-4 xl:col-span-5" data-testid="admin-audit-trail">
+      <OpaqueSurface
+        className="col-span-12 space-y-4 xl:col-span-5"
+        data-testid="admin-audit-trail"
+      >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ClipboardList aria-hidden className="size-4 text-vt-muted-text" />
@@ -203,9 +203,7 @@ export function SupportTicketsView({ tickets, auditLogs }: SupportTicketsViewPro
               className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="text-xs font-semibold text-vt-graphite">
-                  {entry.target_label}
-                </span>
+                <span className="text-xs font-semibold text-vt-graphite">{entry.target_label}</span>
                 <span className="vt-num text-[11px] text-vt-muted-text">
                   {formatDateTime(entry.at)}
                 </span>

@@ -173,9 +173,7 @@ export function CreateOrganizationModal({
         qc.invalidateQueries({ queryKey: ["admin-details"] }),
         qc.invalidateQueries({ queryKey: ["admin-organizations"] }),
       ]);
-      toast.success(
-        `Empresa "${created.name}" cadastrada com cotas e módulos habilitados.`,
-      );
+      toast.success(`Empresa "${created.name}" cadastrada com cotas e módulos habilitados.`);
       onOpenChange(false);
       onCreated?.(created);
     },
@@ -208,9 +206,7 @@ export function CreateOrganizationModal({
 
     const parsedBudgetCents = parseBrlInputToCents(aiBudgetInput);
     if (parsedBudgetCents === null) {
-      setErrorMessage(
-        "Informe um teto mensal de alerta de IA válido em reais (ex.: 6.000,00).",
-      );
+      setErrorMessage("Informe um teto mensal de alerta de IA válido em reais (ex.: 6.000,00).");
       return;
     }
 
@@ -389,7 +385,8 @@ export function CreateOrganizationModal({
               <div className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle px-4 py-3">
                 <div className="flex items-center gap-2 text-xs font-semibold text-vt-graphite">
                   <Building2 aria-hidden className="size-3.5 text-vt-orange-deep" />
-                  Departamentos inicializados automaticamente ({ORGANIZATION_SEGMENT_LABELS[segment]})
+                  Departamentos inicializados automaticamente (
+                  {ORGANIZATION_SEGMENT_LABELS[segment]})
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {defaultDepts.map((dept) => (

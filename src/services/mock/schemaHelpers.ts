@@ -27,7 +27,11 @@ export function computeSchemaHash(
   inputSchema: VerticeSchema,
   outputSchema?: VerticeSchema,
 ): string {
-  const payload = JSON.stringify({ key: capabilityKey, input: inputSchema, output: outputSchema ?? null });
+  const payload = JSON.stringify({
+    key: capabilityKey,
+    input: inputSchema,
+    output: outputSchema ?? null,
+  });
   let hash = 0x811c9dc5;
   for (let i = 0; i < payload.length; i++) {
     hash ^= payload.charCodeAt(i);
@@ -486,8 +490,10 @@ function inferMonetaryField(
 }
 
 export function enrichCatalogCapability(cap: RawCatalogCapability): ConnectorCapability {
-  const input_schema = cap.input_schema ?? KNOWN_CAPABILITY_INPUT_SCHEMAS[cap.key] ?? buildFallbackInputSchema(cap);
-  const output_schema = cap.output_schema ?? buildOutputSchemaFromSampleFields(cap.sample_output_fields);
+  const input_schema =
+    cap.input_schema ?? KNOWN_CAPABILITY_INPUT_SCHEMAS[cap.key] ?? buildFallbackInputSchema(cap);
+  const output_schema =
+    cap.output_schema ?? buildOutputSchemaFromSampleFields(cap.sample_output_fields);
   const risk_profile = cap.risk_profile ?? inferRiskProfile(cap);
   const schema_hash = computeSchemaHash(cap.key, input_schema, output_schema);
   const monetary_amount_field =
@@ -503,9 +509,7 @@ export function enrichCatalogCapability(cap: RawCatalogCapability): ConnectorCap
     output_schema,
     risk_profile,
     schema_hash,
-    ...(cap.kind === "trigger"
-      ? { trigger_delivery: cap.trigger_delivery ?? "webhook" }
-      : {}),
+    ...(cap.kind === "trigger" ? { trigger_delivery: cap.trigger_delivery ?? "webhook" } : {}),
     ...(monetary_amount_field ? { monetary_amount_field } : {}),
     ...(cap.deprecated ? { deprecated: true } : {}),
     sample_output_fields: cap.sample_output_fields,

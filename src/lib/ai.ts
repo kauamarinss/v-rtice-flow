@@ -36,7 +36,8 @@ export const AI_PROVIDER_KIND_SUBTITLES: Record<AiProviderKind, string> = {
   google_gemini: "Família Gemini 2.5 Pro e Flash com janela longa de 1M tokens.",
   deepseek: "Modelos DeepSeek Chat e Reasoner com alto custo-benefício operacional.",
   openrouter: "Gateway unificado multi-provedor compatível com endpoint OpenAI.",
-  local_self_hosted: "Execução privada em vLLM ou Ollama na infraestrutura do cliente (Suporte planejado).",
+  local_self_hosted:
+    "Execução privada em vLLM ou Ollama na infraestrutura do cliente (Suporte planejado).",
 };
 
 export const AI_PROVIDER_STATUS_LABELS: Record<AiProviderStatus, string> = {
@@ -124,7 +125,10 @@ export function getBudgetThresholdTone(used: number, limit: number): BudgetThres
  * exatos usando exclusivamente parsing de string + BigInt (zero float).
  */
 export function parseBrlToCents(raw: string): number | null {
-  const cleaned = raw.trim().replace(/^R\$\s*/i, "").replace(/\s+/g, "");
+  const cleaned = raw
+    .trim()
+    .replace(/^R\$\s*/i, "")
+    .replace(/\s+/g, "");
   if (!cleaned) return null;
   if (cleaned.startsWith("-")) return null;
 
@@ -204,8 +208,10 @@ export const AGENT_TONE_LABELS: Record<AgentTone, string> = {
 };
 
 export const AGENT_TONE_DESCRIPTIONS: Record<AgentTone, string> = {
-  formal_audit: "Linguagem técnica de controladoria, rastreável por chave fiscal, cláusula e evidência.",
-  analytical_direct: "Respostas objetivas centradas em desvios numéricos, causas-raiz e prioridade.",
+  formal_audit:
+    "Linguagem técnica de controladoria, rastreável por chave fiscal, cláusula e evidência.",
+  analytical_direct:
+    "Respostas objetivas centradas em desvios numéricos, causas-raiz e prioridade.",
   consultative: "Síntese executiva com recomendações graduadas, riscos e opções de decisão.",
   operational_concise: "Instruções curtas orientadas a fila operacional e checklists imediatos.",
 };

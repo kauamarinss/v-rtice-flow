@@ -20,7 +20,14 @@ function renderRunsApp(initialPath = "/runs", withShell = false) {
   });
 
   const rootRoute = createRootRoute({
-    component: () => (withShell ? <AppShell><Outlet /></AppShell> : <Outlet />),
+    component: () =>
+      withShell ? (
+        <AppShell>
+          <Outlet />
+        </AppShell>
+      ) : (
+        <Outlet />
+      ),
   });
   const inboxRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -230,7 +237,9 @@ describe("Rotas /runs e /runs/:id — Histórico, Monitoramento e Trilha Auditá
 
       const inspector = screen.getByTestId("step-payload-inspector");
       expect(inspector).toHaveTextContent("Analista de divergências (IA)");
-      expect(screen.getByTestId("step-output-payload")).toHaveTextContent("vertice-mock-fiscal-analyst");
+      expect(screen.getByTestId("step-output-payload")).toHaveTextContent(
+        "vertice-mock-fiscal-analyst",
+      );
 
       // Click approval step -> shows idempotency key and approval badge
       const approvalStepBtn = screen.getByTestId("timeline-step-approval_ap");

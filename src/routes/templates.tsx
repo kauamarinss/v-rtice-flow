@@ -167,7 +167,12 @@ export function TemplatesPage() {
             onChange={setKindFilter}
             options={[
               { value: "all", label: "Todos", badge: countsByKind.all },
-              { value: "workflow", label: "Workflows", badge: countsByKind.workflow, icon: Workflow },
+              {
+                value: "workflow",
+                label: "Workflows",
+                badge: countsByKind.workflow,
+                icon: Workflow,
+              },
               { value: "agent", label: "Agentes", badge: countsByKind.agent, icon: Bot },
             ]}
           />

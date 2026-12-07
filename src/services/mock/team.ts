@@ -384,7 +384,8 @@ export function buildSeedTeamData(): {
       id: "frz_001",
       organization_id: DEFAULT_ORG_ID,
       title: "Fechamento Contábil Mensal",
-      reason: "Congela publicações e alterações em fluxos financeiros durante apuração de balancete.",
+      reason:
+        "Congela publicações e alterações em fluxos financeiros durante apuração de balancete.",
       starts_at: "2026-12-28T00:00:00Z",
       ends_at: "2026-12-31T23:59:00Z",
       scope: "financial_only",
@@ -482,7 +483,9 @@ export function upsertDepartmentOp(
     }
     const nextSlug = req.slug?.trim() ? slugifyDepartment(req.slug) : existing.slug;
     const duplicate = orgDepts.find(
-      (d) => d.id !== existing.id && (d.slug === nextSlug || d.name.toLowerCase() === name.toLowerCase()),
+      (d) =>
+        d.id !== existing.id &&
+        (d.slug === nextSlug || d.name.toLowerCase() === name.toLowerCase()),
     );
     if (duplicate) {
       throw new VerticeApiError(
@@ -547,9 +550,7 @@ export function deleteDepartmentOp(store: MockStore, id: string): void {
     );
   }
   store.departments.splice(idx, 1);
-  store.teams = store.teams.filter(
-    (t) => !(t.organization_id === orgId && t.department_id === id),
-  );
+  store.teams = store.teams.filter((t) => !(t.organization_id === orgId && t.department_id === id));
   for (const m of store.members) {
     if (m.organization_id === orgId) {
       m.department_ids = m.department_ids.filter((depId) => depId !== id);
@@ -962,9 +963,7 @@ export function upsertFreezeWindowOp(
 
 export function deleteFreezeWindowOp(store: MockStore, id: string): void {
   const orgId = getActiveOrgId(store);
-  const idx = store.freeze_windows.findIndex(
-    (fw) => fw.id === id && fw.organization_id === orgId,
-  );
+  const idx = store.freeze_windows.findIndex((fw) => fw.id === id && fw.organization_id === orgId);
   if (idx === -1) {
     throw new VerticeApiError("NOT_FOUND", 404, `Janela de Congelamento ${id} não encontrada.`);
   }
@@ -1062,7 +1061,8 @@ export function getMemberActivitySummaryOp(
   const aiTokensUsed =
     usage.ai_spend_cents > 0
       ? Number(
-          (BigInt(usage.ai_tokens_used) * BigInt(aiSpendCents) + BigInt(usage.ai_spend_cents) / 2n) /
+          (BigInt(usage.ai_tokens_used) * BigInt(aiSpendCents) +
+            BigInt(usage.ai_spend_cents) / 2n) /
             BigInt(usage.ai_spend_cents),
         )
       : 0;
@@ -1109,9 +1109,7 @@ export function getMemberActivitySummaryOp(
   const orgRuns = scoped.runs.slice(0, 6);
   const memberIndex = Math.max(
     0,
-    store.members
-      .filter((m) => m.organization_id === orgId)
-      .findIndex((m) => m.id === member.id),
+    store.members.filter((m) => m.organization_id === orgId).findIndex((m) => m.id === member.id),
   );
 
   if (member.status === "active" && orgRuns.length > 0) {
@@ -1143,7 +1141,9 @@ export function getMemberActivitySummaryOp(
         detail: `${secondaryRun.reference} · trilha auditável vinculada à organização`,
         run_id: secondaryRun.id,
         workflow_code: secondaryRun.workflow_code,
-        amount_cents: secondaryRun.amount_decimal ? decimalToCents(secondaryRun.amount_decimal) : null,
+        amount_cents: secondaryRun.amount_decimal
+          ? decimalToCents(secondaryRun.amount_decimal)
+          : null,
       });
     }
 
@@ -1167,7 +1167,8 @@ export function getMemberActivitySummaryOp(
   events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 
   const quarantinesResolved =
-    realQuarantines + (member.status === "active" ? Math.max(1, Math.trunc(runsTriggered / 1200)) : 0);
+    realQuarantines +
+    (member.status === "active" ? Math.max(1, Math.trunc(runsTriggered / 1200)) : 0);
   const reconciliationsExecuted =
     realReconciliations +
     (member.status === "active" && member.platform_role !== "operator" ? 1 : 0);
