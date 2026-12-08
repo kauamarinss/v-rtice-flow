@@ -28,8 +28,8 @@ import type {
   WorkflowDetail,
 } from "@/types/verticeApi";
 import { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY } from "@/lib/storage";
-import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { createSeedStore } from "./seed";
+import { DEFAULT_ORG_ID } from "./tenantIds";
 import { buildDefaultEntitlementsForOrg, resolveRoleIdForOrg, type StoredSession } from "./tenants";
 
 export { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY };

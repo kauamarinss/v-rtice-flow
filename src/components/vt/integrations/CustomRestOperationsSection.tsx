@@ -2,10 +2,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Code2, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { inferOutputSchemaFromJsonSample } from "@/lib/integrations";
-import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type {
@@ -33,8 +32,7 @@ export function CustomRestOperationsSection({
   onOperationSaved,
 }: CustomRestOperationsSectionProps) {
   const qc = useQueryClient();
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
   const [selectedConnectionId, setSelectedConnectionId] = useState<string>(
     connections[0]?.id ?? "",
   );

@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { getApiClient, getPrototypeTools } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import type {
@@ -18,7 +17,7 @@ export interface SessionContextValue {
   user: SessionUser | null;
   activeOrganization: OrganizationSummary | null;
   availableOrganizations: OrganizationSummary[];
-  activeOrgId: string;
+  activeOrgId: string | null;
   authenticated: boolean;
   ceoUnlocked: boolean;
   supportSession: SupportSessionState | null;
@@ -114,8 +113,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const logoutMutation = useMutation({
     mutationFn: () => getApiClient().logout(),
-    onSuccess: (nextSession) => {
-      qc.setQueryData(SESSION_QUERY_KEY, nextSession);
+    onSuccess: async () => {
+      await qc.cancelQueries();
+      qc.clear();
+      qc.setQueryData<SessionState>(queryKeys.session.all(), { authenticated: false });
     },
   });
 
@@ -174,7 +175,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       user: authenticated ? session.user : null,
       activeOrganization: authenticated ? session.active_organization : null,
       availableOrganizations: authenticated ? session.available_organizations : [],
-      activeOrgId: authenticated ? session.active_organization.id : DEFAULT_ORG_ID,
+      activeOrgId: authenticated ? session.active_organization.id : null,
       authenticated,
       ceoUnlocked,
       supportSession,
@@ -237,4 +238,14 @@ export function useSession(): SessionContextValue {
 
 export function useOptionalSession(): SessionContextValue | null {
   return useContext(SessionCtx);
+}
+
+/**
+ * Retorna o ID da organização ativa exclusivamente quando há sessão autenticada,
+ * ou `null` caso contrário (sem fallback fixo para organização seed).
+ */
+export function useActiveOrgId(): string | null {
+  const ctx = useContext(SessionCtx);
+  const session = ctx?.session ?? null;
+  return session?.authenticated ? session.active_organization.id : null;
 }

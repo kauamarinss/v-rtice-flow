@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import {
   AlertCircle,
@@ -15,15 +16,10 @@ import { CeoAccessModal } from "@/components/vt/CeoAccessModal";
 import { VtButton } from "@/components/vt/surfaces";
 import { useOptionalSession } from "@/components/vt/session";
 import { extractFieldErrors } from "@/lib/apiErrorHandler";
-import {
-  CEO_DEMO_EMAIL,
-  CEO_DEMO_NAME,
-  CEO_DEMO_PASSCODE,
-  ROLE_DEMO_META,
-  formatApprovalCeiling,
-} from "@/lib/tenant";
+import { ROLE_DEMO_META, formatApprovalCeiling } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, getPrototypeTools, isMockMode } from "@/services/apiClient";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import type { PlatformRole } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/login")({
@@ -86,25 +82,40 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [ceoModalOpen, setCeoModalOpen] = useState(false);
 
+  const demoHintsQuery = useQuery({
+    queryKey: queryKeys.prototype.demoHints(),
+    queryFn: () => getPrototypeTools().getDemoAccessHints(),
+    enabled: isMockMode,
+    staleTime: STALE_TIMES.CATALOG,
+  });
+  const ceoHints = demoHintsQuery.data;
+
   const destination = resolveSafeRedirect(searchRedirect);
 
   const performLogin = async (targetEmail: string, targetPassword: string) => {
     setSubmitting(true);
     try {
       const normalized = targetEmail.trim().toLowerCase();
-      if (isMockMode && normalized === CEO_DEMO_EMAIL.toLowerCase()) {
-        if (targetPassword.trim() !== CEO_DEMO_PASSCODE) {
+      const hints = isMockMode
+        ? (ceoHints ?? (await getPrototypeTools().getDemoAccessHints()))
+        : null;
+      if (isMockMode && hints && normalized === hints.ceoEmail.toLowerCase()) {
+        try {
+          if (session) {
+            await session.unlockCeoTestMode(targetPassword.trim());
+          } else {
+            await getPrototypeTools().unlockCeoTestMode(targetPassword.trim());
+          }
+        } catch (err) {
           setErrors({
-            password: `Senha demonstrativa do CEO inválida. Utilize "${CEO_DEMO_PASSCODE}" no ambiente de teste.`,
+            password:
+              err instanceof Error
+                ? err.message
+                : "Senha demonstrativa do CEO inválida no ambiente de teste.",
           });
           return;
         }
-        if (session) {
-          await session.unlockCeoTestMode(targetPassword.trim());
-        } else {
-          await getPrototypeTools().unlockCeoTestMode(targetPassword.trim());
-        }
-        toast.success(`Bem-vindo, ${CEO_DEMO_NAME} — Fundador & CEO · Vértice.`);
+        toast.success(`Bem-vindo, ${hints.ceoName} — Fundador & CEO · Vértice.`);
         void navigate({ to: destination === "/inbox" ? "/admin" : destination });
         return;
       }
@@ -306,15 +317,22 @@ export function LoginPage() {
                 <div>
                   <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-vt-graphite">
                     <ShieldCheck aria-hidden className="size-3.5 text-vt-orange-deep" />
-                    {CEO_DEMO_NAME} · Fundador &amp; CEO · Vértice
+                    {ceoHints?.ceoName ?? "Fundador & CEO"} · Fundador &amp; CEO · Vértice
                   </p>
                   <p className="mt-1 text-[11px] leading-relaxed text-vt-muted-text">
                     Para acessar o Painel Executivo Vértice e o modo de avaliação multi-perfil,
-                    autentique-se com a senha demonstrativa de CEO (
-                    <code className="rounded bg-vt-surface px-1 py-0.5 font-mono font-semibold text-vt-graphite">
-                      {CEO_DEMO_PASSCODE}
-                    </code>
-                    ).
+                    autentique-se com a senha demonstrativa de CEO
+                    {ceoHints ? (
+                      <>
+                        {" "}
+                        (
+                        <code className="rounded bg-vt-surface px-1 py-0.5 font-mono font-semibold text-vt-graphite">
+                          {ceoHints.ceoPasscode}
+                        </code>
+                        )
+                      </>
+                    ) : null}
+                    .
                   </p>
                 </div>
               </div>

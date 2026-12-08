@@ -22,7 +22,7 @@ import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { VtDataTable, type VtDataTableColumn } from "@/components/vt/VtDataTable";
 import {
@@ -129,12 +129,11 @@ function slaSortKey(item: OperationalQueueItem): number {
 }
 
 export function OperationsPage() {
-  const session = useOptionalSession();
   const perms = usePermissions();
   const isMobile = useIsMobile();
   const canViewInbox = perms.can("inbox.view");
   const canViewBilling = perms.can("billing.view");
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
 
   const [dateRange, setDateRange] = useState<VtDateRangeValue>(() => createPresetDateRange("7d"));
   const apiPeriod = mapDateRangeToOverviewPeriod(dateRange);
@@ -159,7 +158,7 @@ export function OperationsPage() {
     }),
     queryFn: () => getApiClient().getOperationsOverview(apiPeriod),
     staleTime: STALE_TIMES.OPERATIONAL,
-    enabled: canViewInbox,
+    enabled: activeOrgId !== null && canViewInbox,
     placeholderData: (prev) => prev,
   });
 

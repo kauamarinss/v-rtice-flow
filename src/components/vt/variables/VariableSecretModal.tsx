@@ -4,10 +4,9 @@ import { useEffect, useState } from "react";
 import { Braces, FlaskConical, Lock, ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { VtButton, VtSelect } from "@/components/vt/surfaces";
 import { ENV_VAR_KEY_REGEX, VARIABLE_ENVIRONMENT_LABELS } from "@/lib/ai";
-import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type { EnvironmentVariable, VariableEnvironment } from "@/types/verticeApi";
@@ -30,8 +29,7 @@ export interface VariableSecretModalProps {
 
 export function VariableSecretModal({ open, onOpenChange, editing }: VariableSecretModalProps) {
   const qc = useQueryClient();
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
 
   const [keyName, setKeyName] = useState("");
   const [valueInput, setValueInput] = useState("");

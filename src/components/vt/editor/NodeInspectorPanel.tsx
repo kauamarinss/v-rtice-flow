@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { SegmentedControl, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { formatCentsBRL } from "@/lib/format";
 import {
   CONNECTION_ENVIRONMENT_LABELS,
@@ -30,7 +30,6 @@ import {
   MCP_PERMISSION_MODE_LABELS,
   MCP_SUSPENSION_SCOPE_LABELS,
 } from "@/lib/integrations";
-import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
@@ -161,13 +160,12 @@ export function NodeInspectorPanel({
   const [aiMode, setAiMode] = useState<"agent" | "direct">("agent");
   const [lastTestResult, setLastTestResult] = useState<NodeTestResult | null>(null);
 
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
   const selectedConnIdForQuery = node?.connection_id ?? null;
   const { data: perConnectionCapabilities } = useQuery({
     queryKey: queryKeys.integrations.capabilities(activeOrgId, selectedConnIdForQuery),
     queryFn: () => getApiClient().listConnectionCapabilities(selectedConnIdForQuery!),
-    enabled: Boolean(selectedConnIdForQuery),
+    enabled: activeOrgId !== null && Boolean(selectedConnIdForQuery),
   });
 
   useEffect(() => {

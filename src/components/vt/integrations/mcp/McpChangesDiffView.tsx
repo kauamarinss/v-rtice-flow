@@ -9,11 +9,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/vt/EmptyState";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { formatDateTime } from "@/lib/format";
 import { MCP_SUSPENSION_SCOPE_LABELS } from "@/lib/integrations";
-import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type {
@@ -28,8 +27,7 @@ export interface McpChangesDiffViewProps {
 
 export function McpChangesDiffView({ connection }: McpChangesDiffViewProps) {
   const qc = useQueryClient();
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
 
   const pendingChanges: McpToolSchemaChange[] = Object.values(
     connection.mcp_metadata?.tool_policies ?? {},

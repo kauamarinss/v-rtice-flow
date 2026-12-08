@@ -35,7 +35,7 @@ import { NotificationCenterPopover } from "./NotificationCenterPopover";
 import { OrgSwitcherPopover } from "./OrgSwitcherPopover";
 import { usePermissions } from "./permissions";
 import { EnsurePreferencesProvider, usePreferences } from "./preferences";
-import { EnsureSessionProvider, useSession } from "./session";
+import { EnsureSessionProvider, useActiveOrgId, useSession } from "./session";
 import { AppShellContext } from "./shellContext";
 import { UserSessionPopover } from "./UserSessionPopover";
 
@@ -371,7 +371,8 @@ function FloatingSidebar({
   onToggleCollapse,
   onOverlayHoverChange,
 }: FloatingSidebarProps) {
-  const { activeOrgId, user } = useSession();
+  const { user } = useSession();
+  const activeOrgId = useActiveOrgId();
   const perms = usePermissions();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const visibleSections = getVisibleNavSections(user?.platform_role, perms.permissions);
@@ -380,12 +381,14 @@ function FloatingSidebar({
     queryKey: queryKeys.inbox.overview(activeOrgId, { period: "7d" }),
     queryFn: () => getApiClient().getOperationsOverview("7d"),
     staleTime: STALE_TIMES.OPERATIONAL,
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
   const { data: runsPage } = useQuery({
     queryKey: queryKeys.runs.list(activeOrgId, { limit: 100 }),
     queryFn: () => getApiClient().listRuns({ limit: 100 }),
     staleTime: STALE_TIMES.OPERATIONAL,
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
   const runs = runsPage?.items ?? [];
@@ -582,7 +585,7 @@ function FloatingHeader({
   sticky?: boolean;
 }) {
   const qc = useQueryClient();
-  const { activeOrgId } = useSession();
+  const activeOrgId = useActiveOrgId();
   const rawPath = useRouterState({ select: (s) => s.location.pathname });
   const path = normalizePathname(rawPath);
 
@@ -596,14 +599,14 @@ function FloatingHeader({
   const { data: workflowDetail } = useQuery({
     queryKey: queryKeys.workflows.detail(activeOrgId, flowDetailId),
     queryFn: () => getApiClient().getWorkflow(flowDetailId!),
-    enabled: Boolean(flowDetailId),
+    enabled: activeOrgId !== null && Boolean(flowDetailId),
     retry: false,
   });
 
   const { data: agentDetail } = useQuery({
     queryKey: queryKeys.agents.detail(activeOrgId, agentDetailId),
     queryFn: () => getApiClient().getAgent(agentDetailId!),
-    enabled: Boolean(agentDetailId),
+    enabled: activeOrgId !== null && Boolean(agentDetailId),
     retry: false,
   });
 

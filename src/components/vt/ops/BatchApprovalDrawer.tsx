@@ -21,7 +21,7 @@ import { StatusBadge } from "@/components/vt/StatusBadge";
 import { DrawerResizeHandle, GlassPopover, VtButton } from "@/components/vt/surfaces";
 import { VtDataTable, type VtDataTableColumn } from "@/components/vt/VtDataTable";
 import { usePermissions } from "@/components/vt/permissions";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { useIsCompactFooter } from "@/hooks/use-mobile";
 import { useResizableDrawer } from "@/hooks/useResizableDrawer";
 import { GroundedEvidenceBox } from "./GroundedEvidenceBox";
@@ -36,7 +36,6 @@ import {
   normalizeDecimalQuantityInput,
   parseCanonicalDecimalScaled,
 } from "@/lib/format";
-import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
@@ -58,8 +57,7 @@ export function BatchApprovalDrawer({
   onResolved,
 }: BatchApprovalDrawerProps) {
   const qc = useQueryClient();
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
   const perms = usePermissions();
   const isCompactFooter = useIsCompactFooter();
   const resizable = useResizableDrawer({ defaultWidth: 960, minWidth: 480, maxWidth: 1280 });
@@ -74,7 +72,7 @@ export function BatchApprovalDrawer({
     queryKey: queryKeys.runs.approval(activeOrgId, approvalId),
     queryFn: () => getApiClient().getApproval(approvalId ?? ""),
     staleTime: STALE_TIMES.OPERATIONAL,
-    enabled: open && Boolean(approvalId),
+    enabled: open && activeOrgId !== null && Boolean(approvalId),
   });
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());

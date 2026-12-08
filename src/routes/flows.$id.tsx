@@ -34,7 +34,7 @@ import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { usePermissions } from "@/components/vt/permissions";
 import { FLOW_DEV_MODE_KEY, useOptionalPreferences } from "@/components/vt/preferences";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import {
   DrawerResizeHandle,
   OpaqueSurface,
@@ -50,7 +50,6 @@ import {
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { UnsavedChangesDialog } from "@/components/vt/UnsavedChangesDialog";
 import { formatCentsBRL, resolveDepartmentLabel } from "@/lib/format";
-import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import {
   VerticeApiError,
@@ -124,8 +123,7 @@ function isEditableElement(target: EventTarget | null): boolean {
 
 export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   const qc = useQueryClient();
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
   const prefs = useOptionalPreferences();
   const perms = usePermissions();
   const canViewWorkflows = perms.can("workflows.view");
@@ -171,6 +169,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   } = useQuery({
     queryKey: queryKeys.workflows.detail(activeOrgId, workflowId),
     queryFn: () => getApiClient().getWorkflow(workflowId),
+    enabled: activeOrgId !== null,
   });
 
   const { data: connectors = [] } = useQuery({
@@ -182,26 +181,31 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   const { data: connections = [] } = useQuery({
     queryKey: queryKeys.integrations.connections(activeOrgId),
     queryFn: () => getApiClient().listConnections(),
+    enabled: activeOrgId !== null,
   });
 
   const { data: agents = [] } = useQuery({
     queryKey: queryKeys.agents.list(activeOrgId),
     queryFn: () => getApiClient().listAgents(),
+    enabled: activeOrgId !== null,
   });
 
   const { data: aiProviders = [] } = useQuery({
     queryKey: queryKeys.aiProviders.list(activeOrgId),
     queryFn: () => getApiClient().listAiProviders(),
+    enabled: activeOrgId !== null,
   });
 
   const { data: variables = [] } = useQuery({
     queryKey: queryKeys.variables.list(activeOrgId),
     queryFn: () => getApiClient().listVariables(),
+    enabled: activeOrgId !== null,
   });
 
   const { data: orgDepartments = [] } = useQuery({
     queryKey: queryKeys.team.departments(activeOrgId),
     queryFn: () => getApiClient().listDepartments(),
+    enabled: activeOrgId !== null,
   });
 
   const [savedSnapshot, setSavedSnapshot] = useState<WorkflowDetail | null>(null);

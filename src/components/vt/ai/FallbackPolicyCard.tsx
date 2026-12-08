@@ -4,10 +4,9 @@ import { ArrowDown, ArrowUp, GitBranch, Plus, Save, Trash2 } from "lucide-react"
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { AI_FALLBACK_TRIGGER_DESCRIPTIONS, AI_FALLBACK_TRIGGER_LABELS } from "@/lib/ai";
-import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
@@ -29,8 +28,7 @@ const POSITION_LABELS = ["1º Primário", "2º Secundário", "3º Terciário", "
 
 export function FallbackPolicyCard({ providers, policy }: FallbackPolicyCardProps) {
   const qc = useQueryClient();
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
   const eligibleProviders = useMemo(
     () => providers.filter((p) => p.status !== "planned_local"),
     [providers],

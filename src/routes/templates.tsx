@@ -18,7 +18,7 @@ import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import {
@@ -76,10 +76,9 @@ function normalizeText(value: string): string {
 
 export function TemplatesPage() {
   const navigate = useNavigate();
-  const session = useOptionalSession();
   const perms = usePermissions();
   const canAccessTemplates = perms.canAny(["workflows.edit", "agents.manage"]);
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
 
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
   const [segmentFilter, setSegmentFilter] = useState<SegmentFilter>("all");
@@ -90,6 +89,7 @@ export function TemplatesPage() {
     queryKey: queryKeys.templates.list(activeOrgId),
     queryFn: () => getApiClient().listTemplates(),
     staleTime: STALE_TIMES.CATALOG,
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
 
@@ -103,6 +103,7 @@ export function TemplatesPage() {
   const { data: connections = [] } = useQuery({
     queryKey: queryKeys.integrations.connections(activeOrgId),
     queryFn: () => getApiClient().listConnections(),
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
 

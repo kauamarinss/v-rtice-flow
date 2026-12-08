@@ -26,7 +26,7 @@ import { usePermissions } from "@/components/vt/permissions";
 import { VtTableSkeleton } from "@/components/vt/Skeletons";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId, useOptionalSession } from "@/components/vt/session";
 import { VariableSecretModal } from "@/components/vt/variables/VariableSecretModal";
 import { formatDateTime } from "@/lib/format";
 import { getApiClient } from "@/services/apiClient";
@@ -67,7 +67,7 @@ export function VariablesPage() {
   const session = useOptionalSession();
   const perms = usePermissions();
   const canAccessVariables = perms.canAny(["settings.manage", "integrations.manage"]);
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
 
   const [envFilter, setEnvFilter] = useState<VariableEnvironment>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -84,12 +84,14 @@ export function VariablesPage() {
       envFilter === "all" ? undefined : { environment: envFilter },
     ),
     queryFn: () => getApiClient().listVariables(envFilter === "all" ? undefined : envFilter),
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
 
   const { data: workflowsPage } = useQuery({
     queryKey: queryKeys.workflows.list(activeOrgId, { limit: 200 }),
     queryFn: () => getApiClient().listWorkflows({ limit: 200 }),
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
   const workflows = workflowsPage?.items ?? [];
@@ -97,6 +99,7 @@ export function VariablesPage() {
   const { data: connections = [] } = useQuery({
     queryKey: queryKeys.integrations.connections(activeOrgId),
     queryFn: () => getApiClient().listConnections(),
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
 

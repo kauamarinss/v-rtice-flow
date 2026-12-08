@@ -17,14 +17,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { VtButton } from "@/components/vt/surfaces";
 import {
   TEMPLATE_KIND_LABELS,
   TEMPLATE_SEGMENT_BADGE_CLASSES,
   TEMPLATE_SEGMENT_LABELS,
 } from "@/lib/templates";
-import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
@@ -105,8 +104,7 @@ export function TemplatePreviewModal({
   onInstalled,
 }: TemplatePreviewModalProps) {
   const qc = useQueryClient();
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
 
   const installMutation = useMutation({
     mutationFn: (templateId: string) => getApiClient().installTemplate(templateId),

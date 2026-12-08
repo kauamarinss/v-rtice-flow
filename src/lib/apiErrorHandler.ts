@@ -235,12 +235,14 @@ export function handleGlobalApiError(
   const isBrowser = typeof window !== "undefined";
   const notifier = options.notify ?? (isBrowser ? toast : undefined);
 
-  // 1. 401 UNAUTHORIZED — limpa sessão e redireciona com motivo de sessão expirada
+  // 1. 401 UNAUTHORIZED — limpa cache multi-tenant, invalida sessão e redireciona
   if (isUnauthorizedError(error)) {
+    void options.queryClient.cancelQueries();
+    options.queryClient.removeQueries({
+      predicate: (q) => q.queryKey[0] !== "session",
+    });
     const anonymousSession: SessionState = { authenticated: false };
     options.queryClient.setQueryData<SessionState>(SESSION_KEY, anonymousSession);
-
-    void options.queryClient.cancelQueries();
 
     const now = Date.now();
     const lastHandled = unauthorizedTimestampByClient.get(options.queryClient) ?? 0;

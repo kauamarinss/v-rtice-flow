@@ -22,7 +22,7 @@ import { EmptyState } from "@/components/vt/EmptyState";
 import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId, useOptionalSession } from "@/components/vt/session";
 import { VtCardsSkeleton, VtTableSkeleton } from "@/components/vt/Skeletons";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import {
@@ -181,13 +181,13 @@ export function BillingPage() {
   const session = useOptionalSession();
   const perms = usePermissions();
   const canViewBilling = perms.can("billing.view");
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
   const [revisionModalOpen, setRevisionModalOpen] = useState(false);
 
   const { data: usage, isLoading } = useQuery({
     queryKey: queryKeys.billing.usage(activeOrgId),
     queryFn: () => getApiClient().getOrganizationUsage(),
-    enabled: canViewBilling,
+    enabled: activeOrgId !== null && canViewBilling,
     placeholderData: (prev) => prev,
   });
 

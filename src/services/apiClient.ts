@@ -182,6 +182,7 @@ function createLazyPrototypeTools(): IPrototypeTools {
   return {
     switchDemoRole: forwardPrototype("switchDemoRole"),
     unlockCeoTestMode: forwardPrototype("unlockCeoTestMode"),
+    getDemoAccessHints: forwardPrototype("getDemoAccessHints"),
     exportPrototypeSnapshot: forwardPrototype("exportPrototypeSnapshot"),
     resetPrototypeStore: forwardPrototype("resetPrototypeStore"),
     requestPlanChangeDemo: forwardPrototype("requestPlanChangeDemo"),

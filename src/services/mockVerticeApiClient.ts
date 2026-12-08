@@ -23,6 +23,7 @@ import type {
   CreateWorkflowRequest,
   CustomRoleEntity,
   DecideApprovalRequest,
+  DemoAccessHints,
   DepartmentEntity,
   DiscoverMcpServerRequest,
   EnvironmentVariable,
@@ -94,6 +95,7 @@ import type {
   WorkflowSummary,
 } from "@/types/verticeApi";
 import { computeOverview } from "./mockOverview";
+import { getDemoAccessHintsOp } from "./mock/demoCredentials";
 import {
   LEGACY_MOCK_STORE_KEY,
   MOCK_STORE_KEY,
@@ -1052,6 +1054,10 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     const next = unlockCeoTestModeOp(store.organizations, store.session, passcode);
     this.repo.save(store);
     return next;
+  }
+
+  async getDemoAccessHints(): Promise<DemoAccessHints> {
+    return getDemoAccessHintsOp();
   }
 
   async requestPlanChangeDemo(newPlan: OrganizationPlan): Promise<OrganizationSummary> {

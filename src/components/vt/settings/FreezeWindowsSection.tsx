@@ -16,7 +16,7 @@ import type {
 } from "@/types/verticeApi";
 
 export interface FreezeWindowsSectionProps {
-  activeOrgId: string;
+  activeOrgId: string | null;
 }
 
 const SCOPE_OPTIONS: readonly FreezeWindowScope[] = [
@@ -39,12 +39,14 @@ export function FreezeWindowsSection({ activeOrgId }: FreezeWindowsSectionProps)
   const { data: freezeWindows = [] } = useQuery({
     queryKey: queryKeys.settings.freezeWindows(activeOrgId),
     queryFn: () => getApiClient().listFreezeWindows(),
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
 
   const { data: departments = [] } = useQuery({
     queryKey: queryKeys.team.departments(activeOrgId),
     queryFn: () => getApiClient().listDepartments(),
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
 

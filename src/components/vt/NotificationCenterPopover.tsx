@@ -12,7 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { EmptyState } from "@/components/vt/EmptyState";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { GlassPopover, SegmentedControl } from "@/components/vt/surfaces";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -45,8 +45,7 @@ const SEVERITY_LABEL: Record<NotificationSeverity, string> = {
 export function NotificationCenterPopover() {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
 
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<NotificationFilter>("all");
@@ -54,6 +53,7 @@ export function NotificationCenterPopover() {
   const { data: notificationsPage } = useQuery({
     queryKey: queryKeys.settings.notifications(activeOrgId),
     queryFn: () => getApiClient().listNotifications({ limit: 50 }),
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
   const notifications = notificationsPage?.items ?? [];

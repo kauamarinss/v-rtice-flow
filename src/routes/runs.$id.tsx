@@ -27,7 +27,7 @@ import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { VtResponsiveSplit } from "@/components/vt/VtResizableSplit";
@@ -37,7 +37,6 @@ import { QuarantineDrawer } from "@/components/vt/ops/QuarantineDrawer";
 import { ReconciliationModal } from "@/components/vt/ops/ReconciliationModal";
 import { buildAuditableRunExportReport } from "@/components/vt/runs/runUtils";
 import { formatCentsBRL, formatDateTime, formatDecimalBRL, formatDurationMs } from "@/lib/format";
-import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import {
   VerticeApiError,
@@ -135,8 +134,7 @@ function pickInitialStepId(steps: readonly RunStep[]): string | null {
 }
 
 export function RunDetailPage({ runId }: { runId: string }) {
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
   const perms = usePermissions();
   const canViewRuns = perms.can("runs.view");
   const [approvalOpen, setApprovalOpen] = useState(false);
@@ -152,6 +150,7 @@ export function RunDetailPage({ runId }: { runId: string }) {
     queryKey: queryKeys.runs.detail(activeOrgId, runId),
     queryFn: () => getApiClient().getRun(runId),
     staleTime: STALE_TIMES.OPERATIONAL,
+    enabled: activeOrgId !== null,
   });
 
   const { data: externalOp = null } = useQuery({
@@ -165,18 +164,21 @@ export function RunDetailPage({ runId }: { runId: string }) {
       }
     },
     staleTime: STALE_TIMES.OPERATIONAL,
+    enabled: activeOrgId !== null,
   });
 
   const { data: allApprovals = [] } = useQuery({
     queryKey: queryKeys.runs.approvals(activeOrgId),
     queryFn: () => getApiClient().listApprovals(),
     staleTime: STALE_TIMES.OPERATIONAL,
+    enabled: activeOrgId !== null,
   });
 
   const { data: runQuarantines = [] } = useQuery({
     queryKey: queryKeys.runs.quarantines(activeOrgId, runId),
     queryFn: () => getApiClient().listQuarantines(runId),
     staleTime: STALE_TIMES.OPERATIONAL,
+    enabled: activeOrgId !== null,
   });
 
   const runApprovals = useMemo(

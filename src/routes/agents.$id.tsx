@@ -29,7 +29,7 @@ import { EmptyState } from "@/components/vt/EmptyState";
 import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { VtResponsiveSplit } from "@/components/vt/VtResizableSplit";
@@ -109,10 +109,9 @@ const STUDIO_TABS: ReadonlyArray<{
 export function AgentStudioPage({ agentId }: { agentId: string }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const session = useOptionalSession();
   const perms = usePermissions();
   const canManageAgents = perms.can("agents.manage");
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
 
   const {
     data: fetchedAgent,
@@ -121,26 +120,31 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
   } = useQuery({
     queryKey: queryKeys.agents.detail(activeOrgId, agentId),
     queryFn: () => getApiClient().getAgent(agentId),
+    enabled: activeOrgId !== null,
   });
 
   const { data: allOrgAgents = [] } = useQuery({
     queryKey: queryKeys.agents.list(activeOrgId),
     queryFn: () => getApiClient().listAgents(),
+    enabled: activeOrgId !== null,
   });
 
   const { data: aiProviders = [] } = useQuery({
     queryKey: queryKeys.aiProviders.list(activeOrgId),
     queryFn: () => getApiClient().listAiProviders(),
+    enabled: activeOrgId !== null,
   });
 
   const { data: fallbackPolicy } = useQuery({
     queryKey: queryKeys.aiProviders.fallbackPolicy(activeOrgId),
     queryFn: () => getApiClient().getAiFallbackPolicy(),
+    enabled: activeOrgId !== null,
   });
 
   const { data: connections = [] } = useQuery({
     queryKey: queryKeys.integrations.connections(activeOrgId),
     queryFn: () => getApiClient().listConnections(),
+    enabled: activeOrgId !== null,
   });
 
   const { data: connectors = [] } = useQuery({
@@ -152,6 +156,7 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
   const { data: workflowsPage } = useQuery({
     queryKey: queryKeys.workflows.list(activeOrgId, { limit: 100 }),
     queryFn: () => getApiClient().listWorkflows({ limit: 100 }),
+    enabled: activeOrgId !== null,
   });
   const workflows = workflowsPage?.items ?? [];
 

@@ -22,7 +22,7 @@ import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId, useOptionalSession } from "@/components/vt/session";
 import { AddProviderModal } from "@/components/vt/ai/AddProviderModal";
 import { FallbackPolicyCard } from "@/components/vt/ai/FallbackPolicyCard";
 import { ProviderConfigDrawer } from "@/components/vt/ai/ProviderConfigDrawer";
@@ -65,7 +65,7 @@ export function AiProvidersPage() {
   const session = useOptionalSession();
   const perms = usePermissions();
   const canManageAiProviders = perms.can("ai_providers.manage");
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
 
   const [selectedProviderId, setSelectedProviderId] = useState<string | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -73,21 +73,21 @@ export function AiProvidersPage() {
   const { data: providers = [], isLoading: loadingProviders } = useQuery({
     queryKey: queryKeys.aiProviders.list(activeOrgId),
     queryFn: () => getApiClient().listAiProviders(),
-    enabled: canManageAiProviders,
+    enabled: activeOrgId !== null && canManageAiProviders,
     placeholderData: (prev) => prev,
   });
 
   const { data: fallbackPolicy, isLoading: loadingPolicy } = useQuery({
     queryKey: queryKeys.aiProviders.fallbackPolicy(activeOrgId),
     queryFn: () => getApiClient().getAiFallbackPolicy(),
-    enabled: canManageAiProviders,
+    enabled: activeOrgId !== null && canManageAiProviders,
     placeholderData: (prev) => prev,
   });
 
   const { data: orgUsage } = useQuery({
     queryKey: queryKeys.billing.usage(activeOrgId),
     queryFn: () => getApiClient().getOrganizationUsage(),
-    enabled: canManageAiProviders,
+    enabled: activeOrgId !== null && canManageAiProviders,
     placeholderData: (prev) => prev,
   });
 

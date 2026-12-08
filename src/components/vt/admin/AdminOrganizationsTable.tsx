@@ -32,7 +32,7 @@ import type {
 export interface AdminOrganizationsTableProps {
   organizations: readonly OrganizationSummary[];
   usageRows: readonly OrganizationAdminUsageRow[];
-  activeOrgId: string;
+  activeOrgId: string | null;
   onAccessEnvironment: (org: OrganizationSummary, reason: string) => Promise<void>;
   onEditLimits: (org: OrganizationSummary) => void;
 }

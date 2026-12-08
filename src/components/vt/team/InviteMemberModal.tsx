@@ -4,10 +4,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, FlaskConical, Mail, ShieldCheck, UserPlus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { VtButton, VtSelect } from "@/components/vt/surfaces";
 import { formatCentsBRL, formatCentsForInput, parseBrlInputToCents } from "@/lib/format";
-import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
@@ -45,8 +44,7 @@ export function InviteMemberModal({
   onSaved,
 }: InviteMemberModalProps) {
   const qc = useQueryClient();
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
   const isEditing = Boolean(editingMember);
 
   const [name, setName] = useState("");

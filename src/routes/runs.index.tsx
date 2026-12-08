@@ -42,7 +42,7 @@ import {
   type VtDateRangeValue,
 } from "@/components/vt/VtDateRangePicker";
 import { usePermissions } from "@/components/vt/permissions";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { formatDateTime, formatDecimalBRL, formatDurationMs, formatTenths } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -81,10 +81,9 @@ const RUN_MODE_ORDER: readonly RunMode[] = ["production", "shadow", "simulation"
 
 export function RunsPage() {
   const navigate = useNavigate();
-  const session = useOptionalSession();
   const perms = usePermissions();
   const canViewRuns = perms.can("runs.view");
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<RunStatusFilter>("all");
@@ -106,7 +105,7 @@ export function RunsPage() {
         ...(currentCursor ? { cursor: currentCursor } : {}),
       }),
     staleTime: STALE_TIMES.OPERATIONAL,
-    enabled: canViewRuns,
+    enabled: activeOrgId !== null && canViewRuns,
     placeholderData: (prev) => prev,
   });
   const runs = runsPage?.items ?? [];

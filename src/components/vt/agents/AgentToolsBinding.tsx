@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { VtButton } from "@/components/vt/surfaces";
 import { AGENT_TOOL_PERMISSION_LABELS, AGENT_TOOL_PERMISSION_ORDER } from "@/lib/ai";
@@ -24,7 +24,6 @@ import {
   MCP_SUSPENSION_SCOPE_LABELS,
   getConnectorIcon,
 } from "@/lib/integrations";
-import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
@@ -59,8 +58,7 @@ export function AgentToolsBinding({
   delegatedAgentIds,
   onChangeDelegatedAgentIds,
 }: AgentToolsBindingProps) {
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
   const connectorBySlug = useMemo(() => new Map(connectors.map((c) => [c.slug, c])), [connectors]);
   const connectionById = useMemo(() => new Map(connections.map((c) => [c.id, c])), [connections]);
 
@@ -98,7 +96,7 @@ export function AgentToolsBinding({
   const { data: connectionCapabilities } = useQuery({
     queryKey: queryKeys.integrations.capabilities(activeOrgId, selectedConnId || null),
     queryFn: () => getApiClient().listConnectionCapabilities(selectedConnId),
-    enabled: Boolean(selectedConnId),
+    enabled: activeOrgId !== null && Boolean(selectedConnId),
   });
 
   // Carrega capacidades dinâmicas (MCP / REST nomeadas) das conexões já vinculadas ao agente
@@ -122,7 +120,7 @@ export function AgentToolsBinding({
       );
       return Object.fromEntries(entries);
     },
-    enabled: boundConnectionIds.length > 0,
+    enabled: activeOrgId !== null && boundConnectionIds.length > 0,
   });
 
   const isSelectedConnMcp = selectedConnection?.connector_slug === MCP_CONNECTOR_SLUG;

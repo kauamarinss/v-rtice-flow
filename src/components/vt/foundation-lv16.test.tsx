@@ -15,15 +15,9 @@ import { SessionProvider } from "@/components/vt/session";
 import { renderErrorPage } from "@/lib/error-page";
 import { MOCK_STORE_KEY } from "@/lib/storage";
 import { DEFAULT_RBAC_CEILING_CENTS } from "@/lib/team";
-import {
-  CEO_DEMO_EMAIL,
-  CEO_DEMO_NAME,
-  CEO_DEMO_PASSCODE,
-  DEFAULT_ORG_ID,
-  PRISMA_ORG_ID,
-  ROLE_DEMO_META,
-  VANGUARDA_ORG_ID,
-} from "@/lib/tenant";
+import { ROLE_DEMO_META } from "@/lib/tenant";
+import { CEO_DEMO_EMAIL, CEO_DEMO_NAME, CEO_DEMO_PASSCODE } from "@/services/mock/demoCredentials";
+import { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID } from "@/services/mock/tenants";
 import { NotFoundComponent } from "@/routes/__root";
 import { AiProvidersPage } from "@/routes/ai-providers";
 import { BillingPage } from "@/routes/billing";

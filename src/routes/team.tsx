@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
 import { VtTableSkeleton } from "@/components/vt/Skeletons";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { DepartmentsTeamsManager } from "@/components/vt/team/DepartmentsTeamsManager";
 import { InviteMemberModal } from "@/components/vt/team/InviteMemberModal";
 import { MemberActivityDrawer } from "@/components/vt/team/MemberActivityDrawer";
@@ -45,10 +45,9 @@ type TeamTab = "members" | "departments" | "rbac";
 const nf = new Intl.NumberFormat("pt-BR");
 
 export function TeamPage() {
-  const session = useOptionalSession();
   const perms = usePermissions();
   const canManageTeam = perms.can("team.manage");
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
 
   const [activeTab, setActiveTab] = useState<TeamTab>("members");
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
@@ -67,7 +66,7 @@ export function TeamPage() {
         limit: 25,
         ...(currentMemberCursor ? { cursor: currentMemberCursor } : {}),
       }),
-    enabled: canManageTeam,
+    enabled: activeOrgId !== null && canManageTeam,
     placeholderData: (prev) => prev,
   });
   const members = membersPage?.items ?? [];
@@ -77,28 +76,28 @@ export function TeamPage() {
   const { data: departments = [] } = useQuery({
     queryKey: queryKeys.team.departments(activeOrgId),
     queryFn: () => getApiClient().listDepartments(),
-    enabled: canManageTeam,
+    enabled: activeOrgId !== null && canManageTeam,
     placeholderData: (prev) => prev,
   });
 
   const { data: teams = [] } = useQuery({
     queryKey: queryKeys.team.teams(activeOrgId),
     queryFn: () => getApiClient().listTeams(),
-    enabled: canManageTeam,
+    enabled: activeOrgId !== null && canManageTeam,
     placeholderData: (prev) => prev,
   });
 
   const { data: roles = [] } = useQuery({
     queryKey: queryKeys.team.roles(activeOrgId),
     queryFn: () => getApiClient().listRoles(),
-    enabled: canManageTeam,
+    enabled: activeOrgId !== null && canManageTeam,
     placeholderData: (prev) => prev,
   });
 
   const { data: securitySettings = null } = useQuery({
     queryKey: queryKeys.settings.security(activeOrgId),
     queryFn: () => getApiClient().getOrgSecuritySettings(),
-    enabled: canManageTeam,
+    enabled: activeOrgId !== null && canManageTeam,
     placeholderData: (prev) => prev,
   });
 

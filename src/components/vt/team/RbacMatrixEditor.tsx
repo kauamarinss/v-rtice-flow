@@ -12,11 +12,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { VtButton, VtSelect } from "@/components/vt/surfaces";
 import { formatCentsBRL, formatCentsForInput, parseBrlInputToCents } from "@/lib/format";
 import { DEFAULT_ROLE_PERMISSIONS, PERMISSION_CATALOG, PERMISSION_GROUPS } from "@/lib/team";
-import { DEFAULT_ORG_ID, PLATFORM_ROLE_LABELS } from "@/lib/tenant";
+import { PLATFORM_ROLE_LABELS } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
@@ -36,8 +36,7 @@ export interface RbacMatrixEditorProps {
 
 export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorProps) {
   const qc = useQueryClient();
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
 
   const [selectedRoleId, setSelectedRoleId] = useState<string>(roles[0]?.id ?? "");
   const [isCreatingCustom, setIsCreatingCustom] = useState(false);

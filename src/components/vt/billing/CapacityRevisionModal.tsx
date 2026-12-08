@@ -3,9 +3,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, ArrowUpRight, Check, Loader2, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { VtButton } from "@/components/vt/surfaces";
-import { DEFAULT_ORG_ID, ENABLED_MODULE_LABELS, ENABLED_MODULE_ORDER } from "@/lib/tenant";
+import { ENABLED_MODULE_LABELS, ENABLED_MODULE_ORDER } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
@@ -32,8 +32,7 @@ export function CapacityRevisionModal({
   onCreated,
 }: CapacityRevisionModalProps) {
   const qc = useQueryClient();
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
 
   const [runsInput, setRunsInput] = useState("");
   const [agentsInput, setAgentsInput] = useState("");

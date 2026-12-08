@@ -29,7 +29,7 @@ import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import { ConnectAccountModal } from "@/components/vt/integrations/ConnectAccountModal";
 import { ConnectionActionsBar } from "@/components/vt/integrations/ConnectionActionsBar";
@@ -92,10 +92,9 @@ const nf = new Intl.NumberFormat("pt-BR");
 
 export function IntegrationDetailPage({ slug }: { slug: string }) {
   const qc = useQueryClient();
-  const session = useOptionalSession();
   const perms = usePermissions();
   const canManageIntegrations = perms.can("integrations.manage");
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
   const isMcpConnector = slug === MCP_CONNECTOR_SLUG;
 
   const [activeTab, setActiveTab] = useState<DetailTab>("connections");
@@ -120,7 +119,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
   const { data: connections = [], isLoading: loadingConnections } = useQuery({
     queryKey: queryKeys.integrations.connections(activeOrgId, slug),
     queryFn: () => getApiClient().listConnections(slug),
-    enabled: Boolean(connector),
+    enabled: activeOrgId !== null && Boolean(connector),
     placeholderData: (prev) => prev,
   });
 
@@ -137,7 +136,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
         .flatMap((p) => p.items)
         .sort((a, b) => Date.parse(b.last_used_at) - Date.parse(a.last_used_at));
     },
-    enabled: connections.length > 0,
+    enabled: activeOrgId !== null && connections.length > 0,
   });
 
   const { data: dynamicCapabilities = [] } = useQuery({
@@ -155,7 +154,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
       }
       return [...merged.values()];
     },
-    enabled: Boolean(connector),
+    enabled: activeOrgId !== null && Boolean(connector),
   });
 
   const testMutation = useMutation({
@@ -204,7 +203,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
   const { data: activeMcpCaps = [] } = useQuery({
     queryKey: queryKeys.integrations.capabilities(activeOrgId, activeMcpConnection?.id ?? null),
     queryFn: () => getApiClient().listConnectionCapabilities(activeMcpConnection!.id),
-    enabled: Boolean(isMcpConnector && activeMcpConnection?.id),
+    enabled: activeOrgId !== null && Boolean(isMcpConnector && activeMcpConnection?.id),
   });
 
   useEffect(() => {

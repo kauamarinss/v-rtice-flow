@@ -29,7 +29,7 @@ import { PageHeader } from "@/components/vt/PageHeader";
 import { CursorPaginationBar } from "@/components/vt/PaginationBar";
 import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { Sparkline } from "@/components/vt/ops/charts";
 import { CreateWorkflowModal } from "@/components/vt/flows/CreateWorkflowModal";
 import {
@@ -88,11 +88,10 @@ function matchesSearch(
 export function FlowsPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const session = useOptionalSession();
   const perms = usePermissions();
   const canViewWorkflows = perms.can("workflows.view");
   const canEditWorkflows = perms.can("workflows.edit");
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -119,6 +118,7 @@ export function FlowsPage() {
         limit: 24,
         ...(currentCursor ? { cursor: currentCursor } : {}),
       }),
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
   const workflows = workflowsPage?.items ?? [];
@@ -128,6 +128,7 @@ export function FlowsPage() {
   const { data: orgDepartments = [] } = useQuery({
     queryKey: queryKeys.team.departments(activeOrgId),
     queryFn: () => getApiClient().listDepartments(),
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
 

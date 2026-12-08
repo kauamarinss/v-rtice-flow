@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { VtButton } from "@/components/vt/surfaces";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { DEPARTMENT_LABELS, DEPARTMENT_ORDER, formatCentsBRL } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
@@ -134,8 +134,7 @@ const ASSISTANT_SUGGESTIONS: ReadonlyArray<{
 export function CreateWorkflowModal({ open, onOpenChange, onCreated }: CreateWorkflowModalProps) {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
   const [origin, setOrigin] = useState<WorkflowCreationOrigin>("blank_assistant");
   const [customName, setCustomName] = useState("");
   const [department, setDepartment] = useState<Department>("financeiro_fiscal");
@@ -144,7 +143,7 @@ export function CreateWorkflowModal({ open, onOpenChange, onCreated }: CreateWor
   const { data: orgDepartments = [] } = useQuery({
     queryKey: queryKeys.team.departments(activeOrgId),
     queryFn: () => getApiClient().listDepartments(),
-    enabled: open,
+    enabled: open && activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
 

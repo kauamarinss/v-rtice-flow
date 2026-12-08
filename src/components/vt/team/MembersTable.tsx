@@ -18,10 +18,10 @@ import {
 import { toast } from "sonner";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { CursorPaginationBar } from "@/components/vt/PaginationBar";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { formatDateTime } from "@/lib/format";
-import { DEFAULT_ORG_ID, formatApprovalCeiling, getUserInitials } from "@/lib/tenant";
+import { formatApprovalCeiling, getUserInitials } from "@/lib/tenant";
 import { MEMBER_STATUS_LABELS } from "@/lib/team";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
@@ -77,8 +77,7 @@ export function MembersTable({
   onInviteClick,
 }: MembersTableProps) {
   const qc = useQueryClient();
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [departmentFilter, setDepartmentFilter] = useState<string>("all");

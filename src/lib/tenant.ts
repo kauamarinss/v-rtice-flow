@@ -9,15 +9,6 @@ import type {
 } from "@/types/verticeApi";
 import { formatCentsBRL } from "./format";
 
-export const DEFAULT_ORG_ID = "org_atlas_varejo";
-export const PRISMA_ORG_ID = "org_prisma_contabil";
-export const VANGUARDA_ORG_ID = "org_vanguarda_comercial";
-
-export const CEO_DEMO_NAME = "Kauã Marins";
-export const CEO_DEMO_EMAIL = "kaua.marins@vertice.ai";
-/** Senha demonstrativa de ambiente de teste para desbloquear o modo multi-perfil do CEO (UI-HONESTY-01). */
-export const CEO_DEMO_PASSCODE = "vertice-ceo";
-
 export interface DefaultDepartmentTemplate {
   slug: string;
   name: string;
@@ -88,8 +79,8 @@ export const ROLE_DEMO_META: Record<PlatformRole, RoleDemoMeta> = {
     description:
       "Painel executivo global da Vértice, gestão de todas as empresas clientes e avaliação multi-perfil com alçada ilimitada.",
     approvalCeilingCents: null,
-    demoEmail: CEO_DEMO_EMAIL,
-    demoName: CEO_DEMO_NAME,
+    demoEmail: "kaua.marins@vertice.ai",
+    demoName: "Kauã Marins",
   },
   org_admin: {
     role: "org_admin",

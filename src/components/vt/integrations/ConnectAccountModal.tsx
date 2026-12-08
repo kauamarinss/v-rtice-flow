@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import {
@@ -27,7 +27,6 @@ import {
   connectionNeedsReauth,
   getConnectorIcon,
 } from "@/lib/integrations";
-import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
@@ -68,8 +67,7 @@ export function ConnectAccountModal({
   onSaved,
 }: ConnectAccountModalProps) {
   const qc = useQueryClient();
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
   const isEditing = Boolean(initialConnection);
   const Icon = getConnectorIcon(connector.icon_key);
 
@@ -94,7 +92,7 @@ export function ConnectAccountModal({
   const { data: variables = [] } = useQuery({
     queryKey: queryKeys.variables.list(activeOrgId),
     queryFn: () => getApiClient().listVariables(),
-    enabled: open && hasSecretRefField,
+    enabled: open && activeOrgId !== null && hasSecretRefField,
   });
 
   useEffect(() => {

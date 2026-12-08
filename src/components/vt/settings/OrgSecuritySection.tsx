@@ -11,7 +11,7 @@ import { queryKeys } from "@/services/queryKeys";
 import type { MfaPolicy, SaveOrgSecuritySettingsRequest, SsoProvider } from "@/types/verticeApi";
 
 export interface OrgSecuritySectionProps {
-  activeOrgId: string;
+  activeOrgId: string | null;
 }
 
 const MFA_OPTIONS: readonly MfaPolicy[] = ["optional", "admins_only", "required_all"];
@@ -28,6 +28,7 @@ export function OrgSecuritySection({ activeOrgId }: OrgSecuritySectionProps) {
   const { data: settings } = useQuery({
     queryKey: queryKeys.settings.security(activeOrgId),
     queryFn: () => getApiClient().getOrgSecuritySettings(),
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
 

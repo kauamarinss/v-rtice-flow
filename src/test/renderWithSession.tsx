@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, type RenderOptions, type RenderResult } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { SESSION_QUERY_KEY, SessionProvider } from "@/components/vt/session";
-import { DEFAULT_ORG_ID, ROLE_DEMO_META } from "@/lib/tenant";
+import { ROLE_DEMO_META } from "@/lib/tenant";
+import { DEFAULT_ORG_ID } from "@/services/mock/tenants";
 import type { AuthenticatedSession, PlatformRole, SessionState } from "@/types/verticeApi";
 
 export function buildTestSession(role: PlatformRole = "org_admin"): AuthenticatedSession {

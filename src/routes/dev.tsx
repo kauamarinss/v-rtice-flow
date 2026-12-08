@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/vt/PageHeader";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId, useOptionalSession } from "@/components/vt/session";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { MOCK_STORE_KEY } from "@/lib/storage";
 import { PLATFORM_ROLE_LABELS } from "@/lib/tenant";
@@ -184,14 +184,14 @@ export function DevToolsPage() {
   const [resetModalOpen, setResetModalOpen] = useState(false);
 
   const user = session?.user;
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
   const isExecutiveCeo = user?.platform_role === "super_admin";
   const canAccessDevTools = isExecutiveCeo && isMockMode;
 
   const { data: snapshot, isLoading: isLoadingSnapshot } = useQuery({
     queryKey: queryKeys.prototype.snapshot(activeOrgId),
     queryFn: () => getPrototypeTools().exportPrototypeSnapshot(),
-    enabled: canAccessDevTools,
+    enabled: activeOrgId !== null && canAccessDevTools,
     placeholderData: (prev) => prev,
   });
 

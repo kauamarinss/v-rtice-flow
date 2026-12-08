@@ -17,7 +17,6 @@ import { usePermissions } from "@/components/vt/permissions";
 import { useSession } from "@/components/vt/session";
 import { DEFAULT_RBAC_CEILING_CENTS } from "@/lib/team";
 import {
-  CEO_DEMO_NAME,
   PLATFORM_ROLE_LABELS,
   PLATFORM_ROLE_ORDER,
   ROLE_DEMO_META,
@@ -233,7 +232,7 @@ export function UserSessionPopover({
                   </button>
 
                   <p className="px-2.5 pb-0.5 pt-1 text-[10px] font-semibold uppercase tracking-caps text-vt-muted-text">
-                    Avaliação multi-perfil · {CEO_DEMO_NAME}
+                    Avaliação multi-perfil · {ROLE_DEMO_META.super_admin.demoName}
                   </p>
                   <div
                     role="menu"

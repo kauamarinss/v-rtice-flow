@@ -13,17 +13,12 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { DrawerResizeHandle, VtButton } from "@/components/vt/surfaces";
 import { useResizableDrawer } from "@/hooks/useResizableDrawer";
 import { formatTokensCompact, formatTokensExact } from "@/lib/ai";
 import { formatCentsBRL, formatDateTime } from "@/lib/format";
-import {
-  DEFAULT_ORG_ID,
-  formatApprovalCeiling,
-  getUserInitials,
-  PLATFORM_ROLE_LABELS,
-} from "@/lib/tenant";
+import { formatApprovalCeiling, getUserInitials, PLATFORM_ROLE_LABELS } from "@/lib/tenant";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type { MemberActivityEvent, OrganizationMember } from "@/types/verticeApi";
@@ -68,8 +63,7 @@ const EVENT_KIND_META: Record<
 };
 
 export function MemberActivityDrawer({ member, open, onOpenChange }: MemberActivityDrawerProps) {
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
   const resizable = useResizableDrawer({ defaultWidth: 720, minWidth: 420, maxWidth: 1280 });
   const {
     data: summary,
@@ -78,7 +72,7 @@ export function MemberActivityDrawer({ member, open, onOpenChange }: MemberActiv
   } = useQuery({
     queryKey: queryKeys.team.activity(activeOrgId, member?.id ?? null),
     queryFn: () => getApiClient().getMemberActivitySummary(member?.id ?? ""),
-    enabled: open && Boolean(member?.id),
+    enabled: open && activeOrgId !== null && Boolean(member?.id),
   });
 
   return (

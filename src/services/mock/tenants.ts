@@ -32,22 +32,18 @@ import {
 } from "@/types/verticeApi";
 import { formatCentsBRL } from "@/lib/format";
 import {
-  CEO_DEMO_EMAIL,
-  CEO_DEMO_NAME,
-  CEO_DEMO_PASSCODE,
-  DEFAULT_ORG_ID,
   ORGANIZATION_PLAN_LABELS,
   ORGANIZATION_STATUS_LABELS,
   PLATFORM_ROLE_LABELS,
-  PRISMA_ORG_ID,
   ROLE_DEMO_META,
   SEGMENT_DEFAULT_DEPARTMENTS,
-  VANGUARDA_ORG_ID,
 } from "@/lib/tenant";
 import { buildDefaultAiDataForNewOrg } from "./ai";
+import { CEO_DEMO_EMAIL, CEO_DEMO_NAME, CEO_DEMO_PASSCODE } from "./demoCredentials";
 import { computeQuotaTotalsForOrg } from "./notificationsAndBilling";
 import type { MockStore } from "./store";
 import { buildSystemRolesForOrg } from "./team";
+import { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID } from "./tenantIds";
 
 export { DEFAULT_ORG_ID, PRISMA_ORG_ID, SEGMENT_DEFAULT_DEPARTMENTS, VANGUARDA_ORG_ID };
 

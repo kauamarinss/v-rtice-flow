@@ -1,12 +1,13 @@
 import * as Dialog from "@radix-ui/react-dialog";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertCircle, FlaskConical, KeyRound, ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { VtButton } from "@/components/vt/surfaces";
 import { useOptionalSession } from "@/components/vt/session";
-import { CEO_DEMO_EMAIL, CEO_DEMO_NAME, CEO_DEMO_PASSCODE } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
-import { getPrototypeTools } from "@/services/apiClient";
+import { getPrototypeTools, isMockMode } from "@/services/apiClient";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 
 export interface CeoAccessModalProps {
   open: boolean;
@@ -23,6 +24,15 @@ export function CeoAccessModal({ open, onOpenChange, onUnlocked }: CeoAccessModa
   const [passcode, setPasscode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const demoHintsQuery = useQuery({
+    queryKey: queryKeys.prototype.demoHints(),
+    queryFn: () => getPrototypeTools().getDemoAccessHints(),
+    enabled: isMockMode && open,
+    staleTime: STALE_TIMES.CATALOG,
+  });
+  const ceoHints = demoHintsQuery.data;
+  const ceoDisplayName = ceoHints?.ceoName ?? "Fundador & CEO";
 
   useEffect(() => {
     if (!open) return;
@@ -42,12 +52,11 @@ export function CeoAccessModal({ open, onOpenChange, onUnlocked }: CeoAccessModa
     setError(null);
     setSubmitting(true);
     try {
-      if (session) {
-        await session.unlockCeoTestMode(trimmed);
-      } else {
-        await getPrototypeTools().unlockCeoTestMode(trimmed);
-      }
-      toast.success(`Acesso executivo liberado — ${CEO_DEMO_NAME} (Fundador & CEO · Vértice).`);
+      const nextSession = session
+        ? await session.unlockCeoTestMode(trimmed)
+        : await getPrototypeTools().unlockCeoTestMode(trimmed);
+      const unlockedName = nextSession.authenticated ? nextSession.user.name : ceoDisplayName;
+      toast.success(`Acesso executivo liberado — ${unlockedName} (Fundador & CEO · Vértice).`);
       onOpenChange(false);
       onUnlocked?.();
     } catch (err) {
@@ -87,7 +96,7 @@ export function CeoAccessModal({ open, onOpenChange, onUnlocked }: CeoAccessModa
                   className="mt-1 text-xs leading-relaxed text-vt-muted-text"
                 >
                   A troca entre perfis e o Painel Executivo Vértice são exclusivos de{" "}
-                  <strong className="font-semibold text-vt-graphite">{CEO_DEMO_NAME}</strong>{" "}
+                  <strong className="font-semibold text-vt-graphite">{ceoDisplayName}</strong>{" "}
                   (Fundador &amp; CEO · Vértice).
                 </Dialog.Description>
               </div>
@@ -104,12 +113,16 @@ export function CeoAccessModal({ open, onOpenChange, onUnlocked }: CeoAccessModa
               {/* Identidade executiva */}
               <div className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle px-3.5 py-2.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-vt-graphite">{CEO_DEMO_NAME}</span>
+                  <span className="font-semibold text-vt-graphite">{ceoDisplayName}</span>
                   <span className="rounded-pill bg-vt-orange-mist px-2 py-0.5 text-[10px] font-bold text-vt-orange-deep">
                     CEO · Vértice
                   </span>
                 </div>
-                <p className="mt-0.5 font-mono text-[11px] text-vt-muted-text">{CEO_DEMO_EMAIL}</p>
+                {ceoHints?.ceoEmail && (
+                  <p className="mt-0.5 font-mono text-[11px] text-vt-muted-text">
+                    {ceoHints.ceoEmail}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -157,22 +170,29 @@ export function CeoAccessModal({ open, onOpenChange, onUnlocked }: CeoAccessModa
               </div>
 
               {/* Dica explícita de ambiente de teste (UI-HONESTY-01) */}
-              <div
-                id="ceo-passcode-hint"
-                role="note"
-                className="flex items-start gap-2 rounded-inner-card border border-dashed border-vt-warning bg-vt-warning-bg/70 px-3.5 py-2.5 text-[11px] leading-relaxed text-vt-graphite"
-              >
-                <FlaskConical aria-hidden className="mt-0.5 size-3.5 shrink-0 text-vt-warning" />
-                <p>
-                  <strong className="font-semibold">Ambiente de teste (Mocks Locais):</strong>{" "}
-                  utilize a senha demonstrativa{" "}
-                  <code className="rounded bg-vt-surface px-1.5 py-0.5 font-mono font-semibold text-vt-graphite">
-                    {CEO_DEMO_PASSCODE}
-                  </code>{" "}
-                  para destravar a avaliação multi-perfil. Em produção, o acesso é validado no
-                  backend FastAPI com MFA obrigatório.
-                </p>
-              </div>
+              {isMockMode && (
+                <div
+                  id="ceo-passcode-hint"
+                  role="note"
+                  className="flex items-start gap-2 rounded-inner-card border border-dashed border-vt-warning bg-vt-warning-bg/70 px-3.5 py-2.5 text-[11px] leading-relaxed text-vt-graphite"
+                >
+                  <FlaskConical aria-hidden className="mt-0.5 size-3.5 shrink-0 text-vt-warning" />
+                  <p>
+                    <strong className="font-semibold">Ambiente de teste (Mocks Locais):</strong>{" "}
+                    utilize a senha demonstrativa
+                    {ceoHints ? (
+                      <>
+                        {" "}
+                        <code className="rounded bg-vt-surface px-1.5 py-0.5 font-mono font-semibold text-vt-graphite">
+                          {ceoHints.ceoPasscode}
+                        </code>
+                      </>
+                    ) : null}{" "}
+                    para destravar a avaliação multi-perfil. Em produção, o acesso é validado no
+                    backend FastAPI com MFA obrigatório.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-2 border-t border-vt-border-subtle bg-vt-surface px-6 py-4">

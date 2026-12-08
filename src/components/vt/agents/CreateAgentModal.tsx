@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Bot, Cpu, FlaskConical, Network, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import {
   AGENT_ROLE_KIND_DESCRIPTIONS,
   AGENT_ROLE_KIND_LABELS,
@@ -62,8 +62,7 @@ const NL_SUGGESTIONS: ReadonlyArray<{
 
 export function CreateAgentModal({ open, onOpenChange, onCreated }: CreateAgentModalProps) {
   const qc = useQueryClient();
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
 
   const [mode, setMode] = useState<CreationMode>("natural_language");
   const [nlPrompt, setNlPrompt] = useState("");
@@ -76,7 +75,7 @@ export function CreateAgentModal({ open, onOpenChange, onCreated }: CreateAgentM
   const { data: providers = [] } = useQuery({
     queryKey: queryKeys.aiProviders.list(activeOrgId),
     queryFn: () => getApiClient().listAiProviders(),
-    enabled: open,
+    enabled: open && activeOrgId !== null,
   });
 
   const selectableProviders = useMemo(

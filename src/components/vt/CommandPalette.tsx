@@ -47,7 +47,7 @@ import { cn } from "@/lib/utils";
 import { NAV_ITEMS, getVisibleNavItems } from "./nav";
 import { usePermissions } from "./permissions";
 import { usePreferences } from "./preferences";
-import { useOptionalSession } from "./session";
+import { useActiveOrgId, useOptionalSession } from "./session";
 import type {
   AgentStatus,
   AiProviderStatus,
@@ -142,7 +142,7 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
   const { reduceTransparency, setReduceTransparency } = usePreferences();
   const session = useOptionalSession();
   const perms = usePermissions();
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
   const availableOrganizations = session?.availableOrganizations ?? [];
 
   const [query, setQuery] = useState("");
@@ -153,7 +153,7 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
   const { data: workflowsPage, isLoading: isLoadingWorkflows } = useQuery({
     queryKey: queryKeys.workflows.list(activeOrgId, { limit: 100 }),
     queryFn: () => getApiClient().listWorkflows({ limit: 100 }),
-    enabled: open,
+    enabled: open && activeOrgId !== null,
   });
   const workflows = workflowsPage?.items ?? [];
 
@@ -161,7 +161,7 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
     queryKey: queryKeys.runs.list(activeOrgId, { limit: 100 }),
     queryFn: () => getApiClient().listRuns({ limit: 100 }),
     staleTime: STALE_TIMES.OPERATIONAL,
-    enabled: open,
+    enabled: open && activeOrgId !== null,
   });
   const runs = runsPage?.items ?? [];
 
@@ -175,45 +175,45 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
   const { data: connections = [] } = useQuery({
     queryKey: queryKeys.integrations.connections(activeOrgId),
     queryFn: () => getApiClient().listConnections(),
-    enabled: open,
+    enabled: open && activeOrgId !== null,
   });
 
   const { data: aiProviders = [] } = useQuery({
     queryKey: queryKeys.aiProviders.list(activeOrgId),
     queryFn: () => getApiClient().listAiProviders(),
-    enabled: open,
+    enabled: open && activeOrgId !== null,
   });
 
   const { data: variables = [] } = useQuery({
     queryKey: queryKeys.variables.list(activeOrgId),
     queryFn: () => getApiClient().listVariables(),
-    enabled: open,
+    enabled: open && activeOrgId !== null,
   });
 
   const { data: agents = [] } = useQuery({
     queryKey: queryKeys.agents.list(activeOrgId),
     queryFn: () => getApiClient().listAgents(),
-    enabled: open,
+    enabled: open && activeOrgId !== null,
   });
 
   const { data: membersPage } = useQuery({
     queryKey: queryKeys.team.members(activeOrgId, { limit: 100 }),
     queryFn: () => getApiClient().listMembers({ limit: 100 }),
-    enabled: open,
+    enabled: open && activeOrgId !== null,
   });
   const members = membersPage?.items ?? [];
 
   const { data: departments = [] } = useQuery({
     queryKey: queryKeys.team.departments(activeOrgId),
     queryFn: () => getApiClient().listDepartments(),
-    enabled: open,
+    enabled: open && activeOrgId !== null,
   });
 
   const { data: templates = [] } = useQuery({
     queryKey: queryKeys.templates.list(activeOrgId),
     queryFn: () => getApiClient().listTemplates(),
     staleTime: STALE_TIMES.CATALOG,
-    enabled: open,
+    enabled: open && activeOrgId !== null,
   });
 
   useEffect(() => {

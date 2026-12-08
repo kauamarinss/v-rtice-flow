@@ -17,9 +17,8 @@ import {
 import { toast } from "sonner";
 import { VtButton } from "@/components/vt/surfaces";
 import { usePermissions } from "@/components/vt/permissions";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { formatCentsBRL, formatDateTime } from "@/lib/format";
-import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
@@ -91,8 +90,7 @@ export function ReconciliationModal({
   onResolved,
 }: ReconciliationModalProps) {
   const qc = useQueryClient();
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
   const perms = usePermissions();
   const canExecuteReconciliation = perms.can("reconciliation.execute");
   const remoteRefInputRef = useRef<HTMLInputElement | null>(null);
@@ -106,7 +104,7 @@ export function ReconciliationModal({
     queryKey: queryKeys.runs.externalOp(activeOrgId, externalOpOrRunId),
     queryFn: () => getApiClient().getExternalOp(externalOpOrRunId ?? ""),
     staleTime: STALE_TIMES.OPERATIONAL,
-    enabled: open && Boolean(externalOpOrRunId),
+    enabled: open && activeOrgId !== null && Boolean(externalOpOrRunId),
   });
 
   const [selectedAction, setSelectedAction] = useState<ReconcileAction>("verify_remote");

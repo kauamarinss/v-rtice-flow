@@ -4,7 +4,8 @@ import {
   DEFAULT_RBAC_CEILING_CENTS,
   DEFAULT_ROLE_PERMISSIONS,
 } from "@/lib/team";
-import { DEFAULT_ORG_ID, PLATFORM_ROLE_LABELS } from "@/lib/tenant";
+import { PLATFORM_ROLE_LABELS } from "@/lib/tenant";
+import { DEFAULT_ORG_ID } from "@/services/mock/tenants";
 import type {
   AnonymousSession,
   AuthenticatedSession,

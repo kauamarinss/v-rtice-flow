@@ -4,7 +4,7 @@ import { Bell, Lock, ShieldEllipsis, Snowflake, User, type LucideIcon } from "lu
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId, useOptionalSession } from "@/components/vt/session";
 import { FreezeWindowsSection } from "@/components/vt/settings/FreezeWindowsSection";
 import { NotificationsPreferencesSection } from "@/components/vt/settings/NotificationsPreferencesSection";
 import { OrgSecuritySection } from "@/components/vt/settings/OrgSecuritySection";
@@ -77,7 +77,7 @@ export function SettingsPage() {
   const session = useOptionalSession();
   const perms = usePermissions();
   const canManageSettings = perms.can("settings.manage");
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
   const [activeSection, setActiveSection] = useState<SettingsSectionId>("profile");
 
   return (

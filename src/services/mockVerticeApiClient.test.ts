@@ -1854,6 +1854,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
       expect(protoKeys).toEqual(
         [
           "exportPrototypeSnapshot",
+          "getDemoAccessHints",
           "requestPlanChangeDemo",
           "resetPrototypeStore",
           "switchDemoRole",

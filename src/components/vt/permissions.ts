@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { resolveEffectivePermissions } from "@/domain/permissions";
 import { formatCentsBRL } from "@/lib/format";
-import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type {
@@ -11,7 +10,7 @@ import type {
   PermissionKey,
   PlatformRole,
 } from "@/types/verticeApi";
-import { useOptionalSession } from "./session";
+import { useActiveOrgId, useOptionalSession } from "./session";
 
 export interface ApprovalRestrictionResult {
   allowed: boolean;
@@ -55,27 +54,27 @@ export function usePermissions(): PermissionsContextValue {
   const sessionCtx = useOptionalSession();
   const session = sessionCtx?.session ?? null;
   const isAuthenticated = session?.authenticated === true;
-  const activeOrgId = isAuthenticated ? session.active_organization.id : DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
   const userEmail = isAuthenticated ? session.user.email : null;
 
   const rolesQuery = useQuery({
     queryKey: queryKeys.team.roles(activeOrgId),
     queryFn: () => getApiClient().listRoles(),
-    enabled: isAuthenticated,
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
 
   const securityQuery = useQuery({
     queryKey: queryKeys.settings.security(activeOrgId),
     queryFn: () => getApiClient().getOrgSecuritySettings(),
-    enabled: isAuthenticated,
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
 
   const freezeQuery = useQuery({
     queryKey: queryKeys.settings.freezeWindows(activeOrgId),
     queryFn: () => getApiClient().listFreezeWindows(),
-    enabled: isAuthenticated,
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
 

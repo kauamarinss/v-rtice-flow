@@ -26,8 +26,8 @@ import {
   getCredentialDaysRemaining,
   inferOutputSchemaFromJsonSample,
 } from "@/lib/integrationsDomain";
-import { CEO_DEMO_NAME } from "@/lib/tenant";
 import { CONNECTOR_CATALOG } from "./connectorsCatalog";
+import { CEO_DEMO_NAME } from "./demoCredentials";
 import { buildSeedMcpConnectionAndCapabilities } from "./mcp";
 import { paginateItems } from "./pagination";
 import { computeSchemaHash } from "./schemaHelpers";

@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import {
   CONNECTION_ENVIRONMENT_LABELS,
@@ -25,7 +25,6 @@ import {
   MCP_DATA_CLASSIFICATION_LABELS,
   MCP_TRANSPORT_LABELS,
 } from "@/lib/integrations";
-import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
@@ -74,8 +73,7 @@ function detectAuthHintFromUrl(url: string): McpAuthMethod {
 
 export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModalProps) {
   const qc = useQueryClient();
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
+  const activeOrgId = useActiveOrgId();
 
   const [step, setStep] = useState<WizardStep>(1);
   // Passo 1
@@ -101,7 +99,7 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
   const { data: variables = [] } = useQuery({
     queryKey: queryKeys.variables.list(activeOrgId),
     queryFn: () => getApiClient().listVariables(),
-    enabled: open,
+    enabled: open && activeOrgId !== null,
   });
 
   useEffect(() => {

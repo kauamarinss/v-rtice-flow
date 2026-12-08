@@ -25,7 +25,7 @@ import { PageHeader } from "@/components/vt/PageHeader";
 import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
@@ -107,10 +107,9 @@ function resolveAgentModelLabel(
 export function AgentsPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const session = useOptionalSession();
   const perms = usePermissions();
   const canManageAgents = perms.can("agents.manage");
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<AgentFilter>("all");
@@ -126,12 +125,14 @@ export function AgentsPage() {
   } = useQuery({
     queryKey: queryKeys.agents.list(activeOrgId),
     queryFn: () => getApiClient().listAgents(),
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
 
   const { data: aiProviders = [] } = useQuery({
     queryKey: queryKeys.aiProviders.list(activeOrgId),
     queryFn: () => getApiClient().listAiProviders(),
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
 

@@ -1066,6 +1066,12 @@ export interface IVerticeApiClient {
   ): Promise<SupportTicket>;
 }
 
+export interface DemoAccessHints {
+  ceoName: string;
+  ceoEmail: string;
+  ceoPasscode: string;
+}
+
 /**
  * Ferramentas exclusivas do ambiente local de demonstração/protótipo (`VITE_USE_MOCK_API=true`).
  * Nunca expostas no contrato de produção FastAPI (`IVerticeApiClient`).
@@ -1073,6 +1079,7 @@ export interface IVerticeApiClient {
 export interface IPrototypeTools {
   switchDemoRole(role: PlatformRole): Promise<SessionState>;
   unlockCeoTestMode(passcode: string): Promise<SessionState>;
+  getDemoAccessHints(): Promise<DemoAccessHints>;
   exportPrototypeSnapshot(): Promise<PrototypeSnapshot>;
   resetPrototypeStore(): Promise<void>;
   /** Atalho demonstrativo legado para alternar perfil de cotas de referência no protótipo. */

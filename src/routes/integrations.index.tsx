@@ -27,7 +27,7 @@ import { PageHeader } from "@/components/vt/PageHeader";
 import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
-import { useOptionalSession } from "@/components/vt/session";
+import { useActiveOrgId, useOptionalSession } from "@/components/vt/session";
 import { VtCardsSkeleton, VtTableSkeleton } from "@/components/vt/Skeletons";
 import { ConnectorCard } from "@/components/vt/integrations/ConnectorCard";
 import { ConnectionActionsBar } from "@/components/vt/integrations/ConnectionActionsBar";
@@ -115,7 +115,7 @@ export function IntegrationsPage() {
   const session = useOptionalSession();
   const perms = usePermissions();
   const canManageIntegrations = perms.can("integrations.manage");
-  const activeOrgId = session?.activeOrgId ?? "org_atlas_varejo";
+  const activeOrgId = useActiveOrgId();
 
   const [mainTab, setMainTab] = useState<MainTab>("catalog");
   const [searchQuery, setSearchQuery] = useState("");
@@ -149,6 +149,7 @@ export function IntegrationsPage() {
   } = useQuery({
     queryKey: queryKeys.integrations.connections(activeOrgId),
     queryFn: () => getApiClient().listConnections(),
+    enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
 

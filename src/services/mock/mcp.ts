@@ -18,7 +18,7 @@ import {
   type VerticeSchema,
 } from "@/types/verticeApi";
 import { MCP_AUTH_METHOD_LABELS, MCP_CONNECTOR_SLUG } from "@/lib/integrationsDomain";
-import { CEO_DEMO_NAME } from "@/lib/tenant";
+import { CEO_DEMO_NAME } from "./demoCredentials";
 import { buildOutputSchemaFromSampleFields, computeSchemaHash } from "./schemaHelpers";
 import { clone, getActiveOrgId, type MockStore } from "./store";
 import { DEFAULT_ORG_ID } from "./tenants";
