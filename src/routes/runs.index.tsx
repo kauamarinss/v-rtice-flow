@@ -43,18 +43,21 @@ import {
 } from "@/components/vt/VtDateRangePicker";
 import { usePermissions } from "@/components/vt/permissions";
 import { useActiveOrgId } from "@/components/vt/session";
-import { formatDateTime, formatDecimalBRL, formatDurationMs, formatTenths } from "@/lib/format";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import {
+  computeCompletionRateTenths,
+  formatDateTime,
+  formatDecimalBRL,
+  formatDurationMs,
+  formatTenths,
+} from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   RUN_MODE_FILTER_LABELS,
-  computeRunsMetrics,
-  matchesRunDateRange,
-  matchesRunSearch,
-  matchesRunStatusFilter,
   type RunModeFilter,
   type RunStatusFilter,
 } from "@/components/vt/runs/runUtils";
-import type { RunMode, RunSummary } from "@/types/verticeApi";
+import type { RunFilter, RunMode, RunSummary } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/runs/")({
   head: () => ({
@@ -83,34 +86,60 @@ export function RunsPage() {
   const navigate = useNavigate();
   const perms = usePermissions();
   const canViewRuns = perms.can("runs.view");
+  const canViewWorkflows = perms.can("workflows.view");
   const activeOrgId = useActiveOrgId();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebouncedValue(searchQuery, 300).trim();
   const [statusFilter, setStatusFilter] = useState<RunStatusFilter>("all");
   const [modeFilter, setModeFilter] = useState<RunModeFilter>("all");
   const [workflowFilter, setWorkflowFilter] = useState<string>("all");
   const [dateRange, setDateRange] = useState<VtDateRangeValue>(() => createPresetDateRange("all"));
   const [modePopoverOpen, setModePopoverOpen] = useState(false);
-  const [cursorHistory, setCursorHistory] = useState<Array<string | undefined>>([undefined]);
+
+  const fromDate =
+    dateRange.preset !== "all" && dateRange.startDate ? dateRange.startDate : undefined;
+  const toDate = dateRange.preset !== "all" && dateRange.endDate ? dateRange.endDate : undefined;
+  const filterSignature = `${activeOrgId ?? ""}|${debouncedSearch}|${statusFilter}|${modeFilter}|${workflowFilter}|${fromDate ?? ""}|${toDate ?? ""}`;
+  const [paginationState, setPaginationState] = useState<{
+    signature: string;
+    history: Array<string | undefined>;
+  }>({ signature: filterSignature, history: [undefined] });
+  const cursorHistory =
+    paginationState.signature === filterSignature ? paginationState.history : [undefined];
   const currentCursor = cursorHistory[cursorHistory.length - 1];
 
-  const { data: runsPage, isLoading } = useQuery({
-    queryKey: queryKeys.runs.list(activeOrgId, {
+  const apiFilter = useMemo<RunFilter>(
+    () => ({
       limit: 25,
       ...(currentCursor ? { cursor: currentCursor } : {}),
+      ...(debouncedSearch ? { search: debouncedSearch } : {}),
+      ...(statusFilter !== "all" ? { status: statusFilter } : {}),
+      ...(modeFilter !== "all" ? { mode: modeFilter } : {}),
+      ...(workflowFilter !== "all" ? { workflow_id: workflowFilter } : {}),
+      ...(fromDate ? { from: fromDate } : {}),
+      ...(toDate ? { to: toDate } : {}),
     }),
-    queryFn: () =>
-      getApiClient().listRuns({
-        limit: 25,
-        ...(currentCursor ? { cursor: currentCursor } : {}),
-      }),
+    [currentCursor, debouncedSearch, statusFilter, modeFilter, workflowFilter, fromDate, toDate],
+  );
+
+  const { data: runsPage, isLoading } = useQuery({
+    queryKey: queryKeys.runs.list(activeOrgId, apiFilter),
+    queryFn: () => getApiClient().listRuns(apiFilter),
     staleTime: STALE_TIMES.OPERATIONAL,
     enabled: activeOrgId !== null && canViewRuns,
     placeholderData: (prev) => prev,
   });
-  const runs = runsPage?.items ?? [];
+  const runs = useMemo(() => runsPage?.items ?? [], [runsPage?.items]);
   const totalRuns = runsPage?.total ?? runs.length;
   const nextCursor = runsPage?.next_cursor ?? null;
+
+  const { data: workflowsCatalogPage } = useQuery({
+    queryKey: queryKeys.workflows.list(activeOrgId, { limit: 100 }),
+    queryFn: () => getApiClient().listWorkflows({ limit: 100 }),
+    enabled: activeOrgId !== null && canViewRuns && canViewWorkflows,
+    placeholderData: (prev) => prev,
+  });
 
   const referenceDate = useMemo(() => {
     let latest = 0;
@@ -123,6 +152,9 @@ export function RunsPage() {
 
   const workflowOptions = useMemo(() => {
     const map = new Map<string, { id: string; code: string; name: string }>();
+    for (const wf of workflowsCatalogPage?.items ?? []) {
+      map.set(wf.id, { id: wf.id, code: wf.code, name: wf.name });
+    }
     for (const r of runs) {
       if (!map.has(r.workflow_id)) {
         map.set(r.workflow_id, {
@@ -133,55 +165,24 @@ export function RunsPage() {
       }
     }
     return [...map.values()].sort((a, b) => a.code.localeCompare(b.code));
-  }, [runs]);
+  }, [workflowsCatalogPage?.items, runs]);
 
-  const metrics = useMemo(() => computeRunsMetrics(runs), [runs]);
-
-  const statusCounts = useMemo(() => {
-    const base = runs.filter(
-      (r) =>
-        (modeFilter === "all" || r.mode === modeFilter) &&
-        (workflowFilter === "all" || r.workflow_id === workflowFilter) &&
-        matchesRunDateRange(r, dateRange) &&
-        matchesRunSearch(r, searchQuery),
-    );
-    return {
-      all: base.length,
-      waiting_action: base.filter((r) => matchesRunStatusFilter(r, "waiting_action")).length,
-      reconciliation: base.filter((r) => matchesRunStatusFilter(r, "reconciliation")).length,
-      succeeded: base.filter((r) => matchesRunStatusFilter(r, "succeeded")).length,
-      failed_other: base.filter((r) => matchesRunStatusFilter(r, "failed_other")).length,
-    };
-  }, [runs, modeFilter, workflowFilter, dateRange, searchQuery]);
-
-  const modeCounts = useMemo(() => {
-    const base = runs.filter(
-      (r) =>
-        matchesRunStatusFilter(r, statusFilter) &&
-        (workflowFilter === "all" || r.workflow_id === workflowFilter) &&
-        matchesRunDateRange(r, dateRange) &&
-        matchesRunSearch(r, searchQuery),
-    );
-    return {
-      all: base.length,
-      production: base.filter((r) => r.mode === "production").length,
-      shadow: base.filter((r) => r.mode === "shadow").length,
-      simulation: base.filter((r) => r.mode === "simulation").length,
-    };
-  }, [runs, statusFilter, workflowFilter, dateRange, searchQuery]);
-
-  const filteredRuns = useMemo(
-    () =>
-      runs.filter(
-        (r) =>
-          (modeFilter === "all" || r.mode === modeFilter) &&
-          (workflowFilter === "all" || r.workflow_id === workflowFilter) &&
-          matchesRunDateRange(r, dateRange) &&
-          matchesRunStatusFilter(r, statusFilter) &&
-          matchesRunSearch(r, searchQuery),
-      ),
-    [runs, modeFilter, workflowFilter, dateRange, statusFilter, searchQuery],
-  );
+  const apiStatusCounts = runsPage?.status_counts;
+  const statusCounts = {
+    all: apiStatusCounts?.["all"] ?? totalRuns,
+    waiting_action: apiStatusCounts?.["waiting_action"] ?? 0,
+    reconciliation: apiStatusCounts?.["reconciliation"] ?? 0,
+    succeeded: apiStatusCounts?.["succeeded"] ?? 0,
+    failed_other: apiStatusCounts?.["failed_other"] ?? 0,
+  };
+  const waitingApprovalCount = apiStatusCounts?.["waiting_approval"] ?? 0;
+  const runningOrQueuedCount =
+    (apiStatusCounts?.["running"] ?? 0) + (apiStatusCounts?.["queued"] ?? 0);
+  const reconciliationCount = statusCounts.reconciliation;
+  const pendingAttentionCount = waitingApprovalCount + reconciliationCount;
+  const succeededCount = statusCounts.succeeded;
+  const totalScopedRuns = statusCounts.all;
+  const completionRateTenths = computeCompletionRateTenths(succeededCount, totalScopedRuns);
 
   const hasActiveFilters =
     searchQuery.trim() !== "" ||
@@ -229,11 +230,12 @@ export function RunsPage() {
             <Activity aria-hidden className="size-4 shrink-0 text-vt-muted-text" />
           </div>
           <p className="vt-num mt-2 text-[28px] font-semibold leading-none text-vt-graphite">
-            {nf.format(metrics.total)}
+            {nf.format(totalScopedRuns)}
           </p>
           <p className="vt-num mt-1 text-xs text-vt-muted-text">
-            {metrics.byMode.production} prod · {metrics.byMode.shadow} sombra ·{" "}
-            {metrics.byMode.simulation} simulação
+            {modeFilter === "all"
+              ? `${nf.format(statusCounts.waiting_action)} aguardando ação · ${nf.format(statusCounts.failed_other)} falhas/outras`
+              : `Modo ativo: ${RUN_MODE_FILTER_LABELS[modeFilter]}`}
           </p>
         </OpaqueSurface>
 
@@ -248,11 +250,11 @@ export function RunsPage() {
             <Hourglass aria-hidden className="size-4 shrink-0 text-vt-warning" />
           </div>
           <p className="vt-num mt-2 text-[28px] font-semibold leading-none text-vt-graphite">
-            {nf.format(metrics.pendingAttention)}
+            {nf.format(pendingAttentionCount)}
           </p>
           <p className="vt-num mt-1 text-xs text-vt-muted-text">
-            {metrics.waitingApproval} aprovação · {metrics.reconciliation} reconciliação
-            {metrics.runningOrQueued > 0 ? ` · ${metrics.runningOrQueued} em curso` : ""}
+            {waitingApprovalCount} aprovação · {reconciliationCount} reconciliação
+            {runningOrQueuedCount > 0 ? ` · ${runningOrQueuedCount} em curso` : ""}
           </p>
         </OpaqueSurface>
 
@@ -260,7 +262,7 @@ export function RunsPage() {
           data-testid="runs-kpi-reconciliation"
           className={cn(
             "flex flex-col px-4 py-3.5 sm:px-5 sm:py-4",
-            metrics.reconciliation > 0 && "border-vt-reconciliation/25",
+            reconciliationCount > 0 && "border-vt-reconciliation/25",
           )}
         >
           <div className="flex items-start justify-between gap-2">
@@ -271,20 +273,20 @@ export function RunsPage() {
               aria-hidden
               className={cn(
                 "size-4 shrink-0",
-                metrics.reconciliation > 0 ? "text-vt-reconciliation" : "text-vt-muted-text",
+                reconciliationCount > 0 ? "text-vt-reconciliation" : "text-vt-muted-text",
               )}
             />
           </div>
           <p
             className={cn(
               "vt-num mt-2 text-[28px] font-semibold leading-none",
-              metrics.reconciliation > 0 ? "text-vt-reconciliation" : "text-vt-graphite",
+              reconciliationCount > 0 ? "text-vt-reconciliation" : "text-vt-graphite",
             )}
           >
-            {nf.format(metrics.reconciliation)}
+            {nf.format(reconciliationCount)}
           </p>
           <p className="mt-1 text-xs text-vt-muted-text">
-            {metrics.reconciliation > 0
+            {reconciliationCount > 0
               ? "Somente produção · Política Zero Retry Cego"
               : "Nenhum efeito externo incerto aberto"}
           </p>
@@ -301,12 +303,10 @@ export function RunsPage() {
             <CheckCircle2 aria-hidden className="size-4 shrink-0 text-vt-success" />
           </div>
           <p className="vt-num mt-2 text-[28px] font-semibold leading-none text-vt-graphite">
-            {metrics.completionRateTenths !== null
-              ? `${formatTenths(metrics.completionRateTenths)}%`
-              : "—"}
+            {completionRateTenths !== null ? `${formatTenths(completionRateTenths)}%` : "—"}
           </p>
           <p className="vt-num mt-1 text-xs text-vt-muted-text">
-            {nf.format(metrics.succeeded)} de {nf.format(metrics.total)} execuções concluídas
+            {nf.format(succeededCount)} de {nf.format(totalScopedRuns)} execuções concluídas
           </p>
         </OpaqueSurface>
       </section>
@@ -370,7 +370,6 @@ export function RunsPage() {
             <div role="menu" aria-label="Modos de execução" className="flex flex-col gap-0.5">
               <ModeMenuItem
                 label={RUN_MODE_FILTER_LABELS.all}
-                count={modeCounts.all}
                 selected={modeFilter === "all"}
                 onSelect={() => {
                   setModeFilter("all");
@@ -383,7 +382,6 @@ export function RunsPage() {
                   key={m}
                   mode={m}
                   label={RUN_MODE_FILTER_LABELS[m]}
-                  count={modeCounts[m]}
                   selected={modeFilter === m}
                   onSelect={() => {
                     setModeFilter(m);
@@ -464,7 +462,7 @@ export function RunsPage() {
       <OpaqueSurface variant="table" data-testid="runs-table-surface">
         {isLoading ? (
           <VtTableSkeleton embedded rows={6} columns={6} />
-        ) : filteredRuns.length === 0 ? (
+        ) : runs.length === 0 ? (
           <EmptyState
             icon={Activity}
             title="Nenhuma execução encontrada"
@@ -482,18 +480,30 @@ export function RunsPage() {
             }
           />
         ) : (
-          <RunsDataTable runs={filteredRuns} onInspect={inspectRun} />
+          <RunsDataTable runs={runs} onInspect={inspectRun} />
         )}
         <CursorPaginationBar
           testId="runs-pagination-bar"
-          shownCount={filteredRuns.length}
-          totalCount={hasActiveFilters ? filteredRuns.length : totalRuns}
+          shownCount={runs.length}
+          totalCount={totalRuns}
           hasPrev={cursorHistory.length > 1}
           hasNext={Boolean(nextCursor)}
           itemLabel="execuções"
-          onPrev={() => setCursorHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev))}
+          onPrev={() => {
+            if (cursorHistory.length > 1) {
+              setPaginationState({
+                signature: filterSignature,
+                history: cursorHistory.slice(0, -1),
+              });
+            }
+          }}
           onNext={() => {
-            if (nextCursor) setCursorHistory((prev) => [...prev, nextCursor]);
+            if (nextCursor) {
+              setPaginationState({
+                signature: filterSignature,
+                history: [...cursorHistory, nextCursor],
+              });
+            }
           }}
         />
       </OpaqueSurface>
@@ -510,7 +520,7 @@ function ModeMenuItem({
 }: {
   mode?: RunMode;
   label: string;
-  count: number;
+  count?: number;
   selected: boolean;
   onSelect: () => void;
 }) {
@@ -547,16 +557,18 @@ function ModeMenuItem({
         <span className="truncate">{label}</span>
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span
-          className={cn(
-            "vt-num rounded-pill px-1.5 py-0.5 text-[11px]",
-            selected
-              ? "bg-vt-surface text-vt-orange-deep"
-              : "bg-vt-surface-hover text-vt-muted-text",
-          )}
-        >
-          {count}
-        </span>
+        {count !== undefined && (
+          <span
+            className={cn(
+              "vt-num rounded-pill px-1.5 py-0.5 text-[11px]",
+              selected
+                ? "bg-vt-surface text-vt-orange-deep"
+                : "bg-vt-surface-hover text-vt-muted-text",
+            )}
+          >
+            {count}
+          </span>
+        )}
         {selected && <Check aria-hidden className="size-3.5 shrink-0 text-vt-orange-deep" />}
       </span>
     </button>

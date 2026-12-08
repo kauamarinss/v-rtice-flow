@@ -1,4 +1,5 @@
 import { toIsoLocalDate, type VtDateRangeValue } from "@/components/vt/VtDateRangePicker";
+import { matchesRunSearch, matchesRunStatusFilter } from "@/domain/runs";
 import { computeCompletionRateTenths } from "@/lib/format";
 import type {
   Approval,
@@ -6,11 +7,12 @@ import type {
   QuarantineRecord,
   RunDetail,
   RunMode,
+  RunStatusFilter,
   RunSummary,
 } from "@/types/verticeApi";
 
-export type RunStatusFilter =
-  "all" | "waiting_action" | "reconciliation" | "succeeded" | "failed_other";
+export { matchesRunSearch, matchesRunStatusFilter };
+export type { RunStatusFilter };
 
 export type RunModeFilter = "all" | RunMode;
 export type RunPeriodFilter = "today" | "7d" | "30d" | "all";
@@ -21,23 +23,6 @@ export const RUN_MODE_FILTER_LABELS: Record<RunModeFilter, string> = {
   shadow: "Modo sombra",
   simulation: "Simulação",
 };
-
-function normalizeRunText(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-}
-
-export function matchesRunSearch(run: RunSummary, rawQuery: string): boolean {
-  const q = normalizeRunText(rawQuery);
-  if (!q) return true;
-  const haystack = normalizeRunText(
-    `${run.id} ${run.workflow_code} ${run.workflow_name} ${run.workflow_version ?? ""} ${run.reference} ${run.pending_summary ?? ""}`,
-  );
-  return haystack.includes(q);
-}
 
 const PERIOD_WINDOW_MS: Record<Exclude<RunPeriodFilter, "all">, number> = {
   today: 24 * 60 * 60 * 1000,
@@ -64,33 +49,6 @@ export function matchesRunDateRange(run: RunSummary, range: VtDateRangeValue): b
   if (range.startDate && runDateIso < range.startDate) return false;
   if (range.endDate && runDateIso > range.endDate) return false;
   return true;
-}
-
-export function matchesRunStatusFilter(run: RunSummary, filter: RunStatusFilter): boolean {
-  switch (filter) {
-    case "all":
-      return true;
-    case "waiting_action":
-      return (
-        run.status === "waiting_approval" ||
-        run.status === "requires_reconciliation" ||
-        Boolean(run.has_pending_approval) ||
-        Boolean(run.has_open_quarantine) ||
-        Boolean(run.has_uncertain_external_op)
-      );
-    case "reconciliation":
-      return run.status === "requires_reconciliation";
-    case "succeeded":
-      return run.status === "succeeded";
-    case "failed_other":
-      return (
-        run.status === "failed" ||
-        run.status === "expired" ||
-        run.status === "cancelled" ||
-        run.status === "running" ||
-        run.status === "queued"
-      );
-  }
 }
 
 export interface RunsMetrics {

@@ -79,14 +79,14 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
   });
 
   it("queue includes approval, quarantine and reconciliation items and matches human_pending KPI", async () => {
-    const o = await api.getOperationsOverview("7d");
+    const o = await api.getOperationsOverview({ period: "7d" });
     const kinds = new Set(o.queue.map((q) => q.kind));
     expect([...kinds].sort()).toEqual(["approval", "quarantine", "reconciliation"]);
     expect(o.human_pending.value).toBe(o.queue.length);
   });
 
   it("KPIs, series and donut are derived from the same store", async () => {
-    const o = await api.getOperationsOverview("30d");
+    const o = await api.getOperationsOverview({ period: "30d" });
     const seriesTotal = o.series.reduce((a, p) => a + p.current_runs, 0);
     const deptTotal = o.by_department.reduce((a, d) => a + d.count, 0);
     expect(seriesTotal).toBe(o.eligible_runs.value);
@@ -291,7 +291,7 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
   });
 
   it("persists all mutations in localStorage (vertice_mock_store_v2_1_1) across fresh client reload (F5)", async () => {
-    const before = await api.getOperationsOverview("7d");
+    const before = await api.getOperationsOverview({ period: "7d" });
     expect(before.human_pending.value).toBe(4);
 
     const apr502 = await api.getApproval("apr_502");
@@ -317,7 +317,7 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
 
     // Simulate browser F5 reload with a brand-new client instance reading from localStorage
     const reloadedClient = new MockVerticeApiClient(0);
-    const afterReloadOverview = await reloadedClient.getOperationsOverview("7d");
+    const afterReloadOverview = await reloadedClient.getOperationsOverview({ period: "7d" });
     expect(afterReloadOverview.human_pending.value).toBe(1); // Only apr_501 remains pending
     expect(afterReloadOverview.human_pending.reconciliation).toBe(0);
     expect((await reloadedClient.getQuarantine("qtn_301")).status).toBe("discarded");
@@ -681,7 +681,7 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
     expect((await api.listRuns()).items).toHaveLength(2);
     expect(await api.listApprovals("pending")).toHaveLength(1);
     expect(await api.listQuarantines()).toHaveLength(0);
-    const prismaOverview = await api.getOperationsOverview("7d");
+    const prismaOverview = await api.getOperationsOverview({ period: "7d" });
     expect(prismaOverview.human_pending.value).toBe(1);
     await expect(api.getWorkflow("wf_auto_01")).rejects.toMatchObject({
       code: "NOT_FOUND",
@@ -704,7 +704,7 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
     expect(vanguardaWorkflows).toHaveLength(2);
     expect(vanguardaWorkflows.map((w) => w.code).sort()).toEqual(["COM-01", "COM-02"]);
     expect((await api.listRuns()).items).toHaveLength(2);
-    const vanguardaOverview = await api.getOperationsOverview("7d");
+    const vanguardaOverview = await api.getOperationsOverview({ period: "7d" });
     expect(vanguardaOverview.human_pending.value).toBe(0);
     expect(vanguardaOverview.queue).toHaveLength(0);
   });
@@ -2228,7 +2228,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
           client.listWorkflows({ limit: 50 }),
           client.listAgents(),
           client.listRuns({ limit: 50 }),
-          client.getOperationsOverview("7d"),
+          client.getOperationsOverview({ period: "7d" }),
         ]);
 
       expect(session.authenticated).toBe(true);
@@ -2268,7 +2268,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
         client.listConnections(),
         client.getOrganizationUsage(),
         client.listConnectors(),
-        client.getOperationsOverview("7d"),
+        client.getOperationsOverview({ period: "7d" }),
       ]);
 
       expect(migratedConns.length).toBeGreaterThan(0);

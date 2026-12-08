@@ -211,6 +211,8 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
       cursor: "cur_page_1",
       limit: 25,
       search: "3-way match",
+      status: "shadow",
+      department: "financeiro_fiscal",
     });
     expect(wfPage.next_cursor).toBe("cur_next_2");
     expect(wfPage.total).toBe(42);
@@ -222,17 +224,27 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
       workflow_id: "wf_auto_01",
       status: "waiting_approval",
       mode: "production",
+      from: "2026-11-01",
+      to: "2026-11-15",
     });
 
     await client.listConnectionUsage("conn_sap_1", { cursor: "cur_u1", limit: 15 });
     await client.listMembers({ cursor: "cur_m1", limit: 20, search: "Mariana" });
     await client.listNotifications({ cursor: "cur_n1", limit: 30 });
+    await client.getOperationsOverview({
+      period: "30d",
+      from: "2026-11-01",
+      to: "2026-11-15",
+      tz: "America/Sao_Paulo",
+    });
 
     const workflowsUrl = new URL(String(fetchMock.mock.calls[0]?.[0]));
     expect(workflowsUrl.pathname).toBe("/api/v1/workflows");
     expect(workflowsUrl.searchParams.get("cursor")).toBe("cur_page_1");
     expect(workflowsUrl.searchParams.get("limit")).toBe("25");
     expect(workflowsUrl.searchParams.get("search")).toBe("3-way match");
+    expect(workflowsUrl.searchParams.get("status")).toBe("shadow");
+    expect(workflowsUrl.searchParams.get("department")).toBe("financeiro_fiscal");
 
     const runsUrl = new URL(String(fetchMock.mock.calls[1]?.[0]));
     expect(runsUrl.pathname).toBe("/api/v1/runs");
@@ -242,6 +254,8 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
     expect(runsUrl.searchParams.get("workflow_id")).toBe("wf_auto_01");
     expect(runsUrl.searchParams.get("status")).toBe("waiting_approval");
     expect(runsUrl.searchParams.get("mode")).toBe("production");
+    expect(runsUrl.searchParams.get("from")).toBe("2026-11-01");
+    expect(runsUrl.searchParams.get("to")).toBe("2026-11-15");
 
     const usageUrl = new URL(String(fetchMock.mock.calls[2]?.[0]));
     expect(usageUrl.pathname).toBe("/api/v1/connections/conn_sap_1/usage");
@@ -255,6 +269,13 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
     const notifUrl = new URL(String(fetchMock.mock.calls[4]?.[0]));
     expect(notifUrl.pathname).toBe("/api/v1/notifications");
     expect(notifUrl.searchParams.get("cursor")).toBe("cur_n1");
+
+    const overviewUrl = new URL(String(fetchMock.mock.calls[5]?.[0]));
+    expect(overviewUrl.pathname).toBe("/api/v1/operations/overview");
+    expect(overviewUrl.searchParams.get("period")).toBe("30d");
+    expect(overviewUrl.searchParams.get("from")).toBe("2026-11-01");
+    expect(overviewUrl.searchParams.get("to")).toBe("2026-11-15");
+    expect(overviewUrl.searchParams.get("tz")).toBe("America/Sao_Paulo");
   });
 
   it("maps contract v2 integrations, entitlements, capacity-revisions and 204 DELETE endpoints", async () => {

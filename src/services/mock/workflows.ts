@@ -7,18 +7,19 @@ import {
   type JsonValue,
   type NodeOutputField,
   type NodeTestResult,
-  type PageRequest,
   type PaginatedResponse,
   type PatchDraftRequest,
   type TransitionWorkflowStatusRequest,
   type ValidationIssue,
   type ValidationReport,
   type WorkflowDetail,
+  type WorkflowFilter,
   type WorkflowGraph,
   type WorkflowStatus,
   type WorkflowSummary,
   type WorkflowVersionRecord,
 } from "@/types/verticeApi";
+import { computeWorkflowStatusCounts, filterWorkflows } from "@/domain/workflows";
 import {
   buildAntiRuptureCurveAGraph,
   buildThreeWayMatchGraph,
@@ -239,19 +240,35 @@ function findScopedWorkflow(store: MockStore, id: string): WorkflowDetail | unde
 
 export function listWorkflowsOp(
   store: MockStore,
-  page?: PageRequest,
+  filter?: WorkflowFilter,
 ): PaginatedResponse<WorkflowSummary> {
   const orgId = getActiveOrgId(store);
   const all = store.workflows
     .filter((w) => (w.organization_id ?? DEFAULT_ORG_ID) === orgId)
     .map(toWorkflowSummary);
-  return paginateItems(all, page, {
-    searchMatcher: (wf, q) =>
-      wf.code.toLowerCase().includes(q) ||
-      wf.name.toLowerCase().includes(q) ||
-      wf.description.toLowerCase().includes(q) ||
-      wf.owner.toLowerCase().includes(q),
+  const orgDepartments = store.departments.filter((d) => d.organization_id === orgId);
+
+  // Calcula status_counts sobre o conjunto filtrado por busca e departamento ANTES da aba `status` e paginação
+  const baseForCounts = filterWorkflows(
+    all,
+    {
+      ...(filter?.search !== undefined ? { search: filter.search } : {}),
+      ...(filter?.department !== undefined ? { department: filter.department } : {}),
+    },
+    orgDepartments,
+  );
+  const status_counts = computeWorkflowStatusCounts(baseForCounts);
+
+  const matched = filter?.status ? filterWorkflows(all, filter, orgDepartments) : baseForCounts;
+  const page = paginateItems(matched, {
+    ...(filter?.cursor !== undefined ? { cursor: filter.cursor } : {}),
+    ...(filter?.limit !== undefined ? { limit: filter.limit } : {}),
   });
+
+  return {
+    ...page,
+    status_counts,
+  };
 }
 
 export function getWorkflowOp(store: MockStore, id: string): WorkflowDetail {

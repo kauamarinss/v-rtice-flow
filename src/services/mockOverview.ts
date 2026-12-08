@@ -2,6 +2,7 @@ import type {
   Department,
   OperationalQueueItem,
   OperationsOverview,
+  OverviewFilter,
   OverviewPeriod,
 } from "@/types/verticeApi";
 import type { ScopedOrgStore } from "./mock/store";
@@ -18,15 +19,63 @@ export const MINUTES_PER_RUN_ESTIMATE = 12;
 export const AI_COST_CENTS_PER_AI_RUN = 38;
 const SLA_NEAR_MINUTES = 24 * 60;
 const BRT_OFFSET_MIN = -180;
+const DAY_MINUTES = 1440;
 
-const PERIOD: Record<OverviewPeriod, { buckets: number; size: number }> = {
-  today: { buckets: 24, size: 60 },
-  "7d": { buckets: 7, size: 1440 },
-  "30d": { buckets: 30, size: 1440 },
+const PERIOD: Record<OverviewPeriod, { buckets: number; size: number; label: string }> = {
+  today: { buckets: 24, size: 60, label: "Comparado às 24 horas anteriores" },
+  "7d": { buckets: 7, size: DAY_MINUTES, label: "Comparado aos 7 dias anteriores" },
+  "30d": { buckets: 30, size: DAY_MINUTES, label: "Comparado aos 30 dias anteriores" },
 };
 
-function bucketLabel(startMin: number, hourly: boolean) {
-  const d = new Date((startMin + BRT_OFFSET_MIN) * 60000);
+interface IsoDateParts {
+  year: number;
+  month: number;
+  day: number;
+}
+
+function parseIsoDateParts(iso?: string): IsoDateParts | null {
+  if (!iso) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!match) return null;
+  const year = Number.parseInt(match[1]!, 10);
+  const month = Number.parseInt(match[2]!, 10);
+  const day = Number.parseInt(match[3]!, 10);
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) {
+    return null;
+  }
+  return { year, month, day };
+}
+
+function formatPartsBr(parts: IsoDateParts): string {
+  return `${String(parts.day).padStart(2, "0")}/${String(parts.month).padStart(2, "0")}/${parts.year}`;
+}
+
+function resolveTzOffsetMinutes(tz: string | undefined, referenceMs: number): number {
+  if (!tz || !tz.trim()) return BRT_OFFSET_MIN;
+  try {
+    const fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz.trim(),
+      timeZoneName: "shortOffset",
+    });
+    const part = fmt.formatToParts(new Date(referenceMs)).find((p) => p.type === "timeZoneName");
+    const raw = part?.value ?? "";
+    if (raw === "GMT" || raw === "UTC") return 0;
+    const match = /^GMT([+-])(\d{1,2})(?::?(\d{2}))?$/.exec(raw);
+    if (match) {
+      const sign = match[1] === "-" ? -1 : 1;
+      const hours = Number.parseInt(match[2]!, 10);
+      const mins = match[3] ? Number.parseInt(match[3], 10) : 0;
+      return sign * (hours * 60 + mins);
+    }
+  } catch {
+    // Fallback para horário de Brasília quando a timezone não é reconhecida.
+  }
+  return BRT_OFFSET_MIN;
+}
+
+function bucketLabel(startMin: number, hourly: boolean, tzOffsetMin: number): string {
+  const d = new Date((startMin + tzOffsetMin) * 60000);
   if (hourly) return `${String(d.getUTCHours()).padStart(2, "0")}h`;
   return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
@@ -95,13 +144,98 @@ export function buildQueue(store: ScopedOrgStore): OperationalQueueItem[] {
   return items.sort((a, b) => order[a.kind] - order[b.kind]);
 }
 
-export function computeOverview(store: ScopedOrgStore, period: OverviewPeriod): OperationsOverview {
-  const { buckets, size } = PERIOD[period];
-  const end = Math.floor(Date.parse(store.reference_at) / 60000);
-  const span = buckets * size;
-  const start = end - span;
-  const prevStart = start - span;
+interface DayTemplateBucket {
+  runs: number;
+  inter: number;
+  ai: number;
+  succeeded: number;
+  dept: [number, number, number, number];
+  heat: number[][];
+}
 
+function buildDailyTemplate(
+  activity: ReadonlyArray<[number, number, number]>,
+  refEndMin: number,
+  tzOffsetMin: number,
+  daysCount = 60,
+): DayTemplateBucket[] {
+  const startMin = refEndMin - daysCount * DAY_MINUTES;
+  const template: DayTemplateBucket[] = Array.from({ length: daysCount }, () => ({
+    runs: 0,
+    inter: 0,
+    ai: 0,
+    succeeded: 0,
+    dept: [0, 0, 0, 0],
+    heat: Array.from({ length: 7 }, () => [0, 0, 0, 0]),
+  }));
+
+  for (const [m, d, o] of activity) {
+    if (m < startMin || m >= refEndMin) continue;
+    const idx = Math.floor((m - startMin) / DAY_MINUTES);
+    const day = template[idx];
+    if (!day) continue;
+    day.runs += 1;
+    if (o === 2) day.inter += 1;
+    if (d <= 1) day.ai += 1;
+    if (o === 0) day.succeeded += 1;
+    if (d >= 0 && d < 4) day.dept[d] = (day.dept[d] ?? 0) + 1;
+    const local = new Date((m + tzOffsetMin) * 60000);
+    const row = day.heat[(local.getUTCDay() + 6) % 7];
+    if (row) row[Math.floor(local.getUTCHours() / 6)]! += 1;
+  }
+
+  return template;
+}
+
+export function computeOverview(
+  store: ScopedOrgStore,
+  filter: OverviewFilter = {},
+): OperationsOverview {
+  const refMs = Date.parse(store.reference_at);
+  const refEnd = Math.floor(refMs / 60000);
+  const tzOffsetMin = resolveTzOffsetMinutes(filter.tz, refMs);
+
+  const fromParts = parseIsoDateParts(filter.from);
+  const toParts = parseIsoDateParts(filter.to);
+  const fromUtcMs = fromParts ? Date.UTC(fromParts.year, fromParts.month - 1, fromParts.day) : null;
+  const toUtcMs = toParts ? Date.UTC(toParts.year, toParts.month - 1, toParts.day) : null;
+  const hasValidRange =
+    fromParts !== null &&
+    toParts !== null &&
+    fromUtcMs !== null &&
+    toUtcMs !== null &&
+    fromUtcMs <= toUtcMs;
+
+  let period: OverviewPeriod;
+  let buckets: number;
+  let size: number;
+  let hourly: boolean;
+  let displayStart: number;
+  let rangeLabel: string;
+
+  if (hasValidRange) {
+    const days = Math.max(1, Math.round((toUtcMs - fromUtcMs) / 86_400_000) + 1);
+    period = filter.period ?? (days <= 1 ? "today" : days <= 10 ? "7d" : "30d");
+    hourly = days === 1;
+    buckets = hourly ? 24 : days;
+    size = hourly ? 60 : DAY_MINUTES;
+    displayStart = Math.floor(fromUtcMs / 60000) - tzOffsetMin;
+    rangeLabel =
+      days === 1
+        ? `Período personalizado (${formatPartsBr(fromParts)} · 1 dia)`
+        : `Período personalizado (${formatPartsBr(fromParts)} – ${formatPartsBr(toParts)} · ${days} dias)`;
+  } else {
+    period = filter.period ?? "7d";
+    const presetConfig = PERIOD[period];
+    buckets = presetConfig.buckets;
+    size = presetConfig.size;
+    hourly = period === "today";
+    displayStart = refEnd - buckets * size;
+    rangeLabel = presetConfig.label;
+  }
+
+  const span = buckets * size;
+  const displayEnd = displayStart + span;
   const cur = Array.from({ length: buckets }, () => ({ runs: 0, inter: 0, ai: 0 }));
   const prev = Array.from({ length: buckets }, () => ({ runs: 0, inter: 0 }));
   const dept = [0, 0, 0, 0];
@@ -109,24 +243,91 @@ export function computeOverview(store: ScopedOrgStore, period: OverviewPeriod): 
   let succeeded = 0;
   let total = 0;
 
-  for (const [m, d, o] of store.activity) {
-    if (m >= start && m < end) {
-      const b = cur[Math.floor((m - start) / size)];
-      if (!b) continue;
-      b.runs++;
-      if (o === 2) b.inter++;
-      if (d <= 1) b.ai++;
-      dept[d] = (dept[d] ?? 0) + 1;
-      total++;
-      if (o === 0) succeeded++;
-      const local = new Date((m + BRT_OFFSET_MIN) * 60000);
-      const row = heat[(local.getUTCDay() + 6) % 7];
-      if (row) row[Math.floor(local.getUTCHours() / 6)]! += 1;
-    } else if (m >= prevStart && m < start) {
-      const b = prev[Math.floor((m - prevStart) / size)];
-      if (!b) continue;
-      b.runs++;
-      if (o === 2) b.inter++;
+  const useDirectActivityWindow =
+    !hasValidRange ||
+    (buckets <= 30 && store.activity.some(([m]) => m >= displayStart && m < displayEnd));
+
+  if (useDirectActivityWindow) {
+    const start = displayStart;
+    const end = displayEnd;
+    const prevStart = start - span;
+
+    for (const [m, d, o] of store.activity) {
+      if (m >= start && m < end) {
+        const b = cur[Math.floor((m - start) / size)];
+        if (!b) continue;
+        b.runs++;
+        if (o === 2) b.inter++;
+        if (d <= 1) b.ai++;
+        dept[d] = (dept[d] ?? 0) + 1;
+        total++;
+        if (o === 0) succeeded++;
+        const local = new Date((m + tzOffsetMin) * 60000);
+        const row = heat[(local.getUTCDay() + 6) % 7];
+        if (row) row[Math.floor(local.getUTCHours() / 6)]! += 1;
+      } else if (m >= prevStart && m < start) {
+        const b = prev[Math.floor((m - prevStart) / size)];
+        if (!b) continue;
+        b.runs++;
+        if (o === 2) b.inter++;
+      }
+    }
+  } else if (store.activity.length > 0) {
+    if (hourly) {
+      // Janela de 1 dia fora do seed: projeta as últimas 24h de referência mantendo rótulos de [from..to]
+      const start = refEnd - span;
+      const end = refEnd;
+      const prevStart = start - span;
+      for (const [m, d, o] of store.activity) {
+        if (m >= start && m < end) {
+          const b = cur[Math.floor((m - start) / size)];
+          if (!b) continue;
+          b.runs++;
+          if (o === 2) b.inter++;
+          if (d <= 1) b.ai++;
+          dept[d] = (dept[d] ?? 0) + 1;
+          total++;
+          if (o === 0) succeeded++;
+          const local = new Date((m + tzOffsetMin) * 60000);
+          const row = heat[(local.getUTCDay() + 6) % 7];
+          if (row) row[Math.floor(local.getUTCHours() / 6)]! += 1;
+        } else if (m >= prevStart && m < start) {
+          const b = prev[Math.floor((m - prevStart) / size)];
+          if (!b) continue;
+          b.runs++;
+          if (o === 2) b.inter++;
+        }
+      }
+    } else {
+      // Janela multi-dia fora do seed ou > 30 dias: projeta proporcionalmente ao número exato de dias
+      const template = buildDailyTemplate(store.activity, refEnd, tzOffsetMin, 60);
+      for (let i = 0; i < buckets; i++) {
+        const curDayIdx = buckets <= 30 ? 60 - buckets + i : 30 + (i % 30);
+        const prevDayIdx = buckets <= 30 ? 60 - 2 * buckets + i : i % 30;
+        const srcCur = template[curDayIdx];
+        const srcPrev = template[prevDayIdx];
+        const dstCur = cur[i];
+        const dstPrev = prev[i];
+        if (srcCur && dstCur) {
+          dstCur.runs = srcCur.runs;
+          dstCur.inter = srcCur.inter;
+          dstCur.ai = srcCur.ai;
+          total += srcCur.runs;
+          succeeded += srcCur.succeeded;
+          for (let dIdx = 0; dIdx < 4; dIdx++) {
+            dept[dIdx] = (dept[dIdx] ?? 0) + (srcCur.dept[dIdx] ?? 0);
+          }
+          for (let wd = 0; wd < 7; wd++) {
+            for (let band = 0; band < 4; band++) {
+              heat[wd]![band]! += srcCur.heat[wd]?.[band] ?? 0;
+            }
+          }
+        }
+        if (srcPrev && dstPrev) {
+          dstPrev.runs = srcPrev.runs;
+          dstPrev.inter = srcPrev.inter;
+        }
+      }
     }
   }
 
@@ -146,6 +347,10 @@ export function computeOverview(store: ScopedOrgStore, period: OverviewPeriod): 
   return {
     period,
     reference_at: store.reference_at,
+    ...(hasValidRange && filter.from ? { from: filter.from.trim() } : {}),
+    ...(hasValidRange && filter.to ? { to: filter.to.trim() } : {}),
+    ...(filter.tz?.trim() ? { tz: filter.tz.trim() } : {}),
+    range_label: rangeLabel,
     active_automations: {
       value: store.workflows.filter((w) => w.status === "shadow" || w.status === "published")
         .length,
@@ -164,7 +369,7 @@ export function computeOverview(store: ScopedOrgStore, period: OverviewPeriod): 
       spark: sparkOf(cur.map((b) => b.inter)),
     },
     series: cur.map((b, i) => ({
-      label: bucketLabel(start + i * size, period === "today"),
+      label: bucketLabel(displayStart + i * size, hourly, tzOffsetMin),
       current_runs: b.runs,
       previous_runs: prev[i]?.runs ?? 0,
       current_interventions: b.inter,

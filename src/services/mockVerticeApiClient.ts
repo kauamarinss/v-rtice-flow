@@ -51,7 +51,7 @@ import type {
   OrganizationPlan,
   OrganizationSummary,
   OrganizationUsageSummary,
-  OverviewPeriod,
+  OverviewFilter,
   PageRequest,
   PaginatedResponse,
   PatchDraftRequest,
@@ -96,6 +96,7 @@ import type {
   ValidationReport,
   VariableEnvironment,
   WorkflowDetail,
+  WorkflowFilter,
   WorkflowGraph,
   WorkflowSummary,
 } from "@/types/verticeApi";
@@ -387,9 +388,9 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
 
   /* ── Automações (Workflows) ────────────────────────────────────────────── */
 
-  async listWorkflows(page?: PageRequest): Promise<PaginatedResponse<WorkflowSummary>> {
+  async listWorkflows(filter?: WorkflowFilter): Promise<PaginatedResponse<WorkflowSummary>> {
     await this.tick();
-    return listWorkflowsOp(this.repo.load(), page);
+    return listWorkflowsOp(this.repo.load(), filter);
   }
 
   async getWorkflow(id: string): Promise<WorkflowDetail> {
@@ -1095,10 +1096,10 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
 
   /* ── Visão Executiva ───────────────────────────────────────────────────── */
 
-  async getOperationsOverview(period: OverviewPeriod) {
+  async getOperationsOverview(filter: OverviewFilter) {
     await this.tick();
     const store = this.repo.load();
-    return computeOverview(scopeStoreForOrg(store, getActiveOrgId(store)), period);
+    return computeOverview(scopeStoreForOrg(store, getActiveOrgId(store)), filter);
   }
 
   /* ── IPrototypeTools (Exclusivo Modo Protótipo Local) ──────────────────── */

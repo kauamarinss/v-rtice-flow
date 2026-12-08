@@ -17,6 +17,7 @@ import {
   type StartRunRequest,
   type WorkflowGraph,
 } from "@/types/verticeApi";
+import { computeRunStatusCounts, filterRuns } from "@/domain/runs";
 import { paginateItems } from "./pagination";
 import {
   calculateItemLineCents,
@@ -229,22 +230,32 @@ export function listRunsOp(
   filter: RunFilter = {},
 ): PaginatedResponse<RunSummary> {
   const orgId = getActiveOrgId(store);
-  const filtered = store.runs
-    .filter(
-      (r) =>
-        (r.organization_id ?? DEFAULT_ORG_ID) === orgId &&
-        (!filter.workflow_id || r.workflow_id === filter.workflow_id) &&
-        (!filter.status || r.status === filter.status) &&
-        (!filter.mode || r.mode === filter.mode),
-    )
+  const allOrgRuns = store.runs
+    .filter((r) => (r.organization_id ?? DEFAULT_ORG_ID) === orgId)
     .map((r) => toRunSummary(r, store));
-  return paginateItems(filtered, filter, {
-    searchMatcher: (run, q) =>
-      run.id.toLowerCase().includes(q) ||
-      run.workflow_code.toLowerCase().includes(q) ||
-      run.workflow_name.toLowerCase().includes(q) ||
-      run.reference.toLowerCase().includes(q),
+
+  // Calcula status_counts sobre o conjunto filtrado (busca, modo, automação, período) ANTES da aba `status` e paginação
+  const baseForCounts = filterRuns(allOrgRuns, {
+    ...(filter.search !== undefined ? { search: filter.search } : {}),
+    ...(filter.mode !== undefined ? { mode: filter.mode } : {}),
+    ...(filter.workflow_id !== undefined ? { workflow_id: filter.workflow_id } : {}),
+    ...(filter.from !== undefined ? { from: filter.from } : {}),
+    ...(filter.to !== undefined ? { to: filter.to } : {}),
   });
+  const status_counts = computeRunStatusCounts(baseForCounts);
+
+  const matched = filter.status
+    ? filterRuns(baseForCounts, { status: filter.status })
+    : baseForCounts;
+  const page = paginateItems(matched, {
+    ...(filter.cursor !== undefined ? { cursor: filter.cursor } : {}),
+    ...(filter.limit !== undefined ? { limit: filter.limit } : {}),
+  });
+
+  return {
+    ...page,
+    status_counts,
+  };
 }
 
 export function getRunOp(store: MockStore, id: string): RunDetail {

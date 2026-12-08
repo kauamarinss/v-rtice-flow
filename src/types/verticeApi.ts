@@ -725,6 +725,7 @@ export interface PaginatedResponse<T> {
   items: T[];
   next_cursor: string | null;
   total: number;
+  status_counts?: Record<string, number>;
 }
 
 export interface FieldValidationError {
@@ -767,13 +768,33 @@ export class VerticeApiError extends Error {
   }
 }
 
+export type RunStatusGroup = "waiting_action" | "reconciliation" | "failed_other";
+export type RunStatusFilter = "all" | RunStatusGroup | "succeeded";
+export type RunStatusQuery = RunStatus | RunStatusGroup;
+
+export interface WorkflowFilter extends PageRequest {
+  status?: WorkflowStatus;
+  department?: Department;
+}
+
 export interface RunFilter extends PageRequest {
   workflow_id?: string;
-  status?: RunStatus;
+  status?: RunStatusQuery;
   mode?: RunMode;
+  /** Data inicial inclusiva (YYYY-MM-DD ou ISO-8601). */
+  from?: string;
+  /** Data final inclusiva (YYYY-MM-DD ou ISO-8601). */
+  to?: string;
 }
 
 export type OverviewPeriod = "today" | "7d" | "30d";
+
+export interface OverviewFilter {
+  period?: OverviewPeriod;
+  from?: string;
+  to?: string;
+  tz?: string;
+}
 export type DefaultDepartmentSlug = "financeiro_fiscal" | "compras" | "operacoes" | "comercial";
 export type Department = DefaultDepartmentSlug | (string & {});
 export type QueueKind = "approval" | "quarantine" | "reconciliation";
@@ -859,6 +880,12 @@ export interface OperationsOverview {
   period: OverviewPeriod;
   /** Instante de referência dos dados demonstrativos */
   reference_at: IsoDateTime;
+  /** Intervalo efetivo aplicado quando filtrado por datas (YYYY-MM-DD). */
+  from?: string;
+  to?: string;
+  tz?: string;
+  /** Rótulo descritivo do intervalo calculado. */
+  range_label?: string;
   active_automations: { value: number; total: number };
   eligible_runs: { value: number; previous: number; spark: number[] };
   simulated_hours: { value_tenths: number; ai_cost_cents: number; spark: number[] };
@@ -936,7 +963,7 @@ export interface IVerticeApiClient {
   listOrganizations(): Promise<OrganizationSummary[]>;
 
   /* ── Automações (Workflows) ────────────────────────────────────────────── */
-  listWorkflows(page?: PageRequest): Promise<PaginatedResponse<WorkflowSummary>>;
+  listWorkflows(filter?: WorkflowFilter): Promise<PaginatedResponse<WorkflowSummary>>;
   getWorkflow(id: string): Promise<WorkflowDetail>;
   createWorkflow(req: CreateWorkflowRequest): Promise<WorkflowDetail>;
   duplicateWorkflow(id: string): Promise<WorkflowDetail>;
@@ -971,7 +998,7 @@ export interface IVerticeApiClient {
   listQuarantines(runId?: string): Promise<QuarantineRecord[]>;
   getQuarantine(id: string): Promise<QuarantineRecord>;
   resolveQuarantine(id: string, req: ResolveQuarantineRequest): Promise<QuarantineRecord>;
-  getOperationsOverview(period: OverviewPeriod): Promise<OperationsOverview>;
+  getOperationsOverview(filter: OverviewFilter): Promise<OperationsOverview>;
 
   /* ── Central de Integrações v2 & Variáveis ─────────────────────────────── */
   listConnectors(): Promise<ConnectorDefinition[]>;

@@ -32,6 +32,7 @@ import { usePermissions } from "@/components/vt/permissions";
 import { useActiveOrgId } from "@/components/vt/session";
 import { Sparkline } from "@/components/vt/ops/charts";
 import { CreateWorkflowModal } from "@/components/vt/flows/CreateWorkflowModal";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
   DEPARTMENT_LABELS,
   DEPARTMENT_ORDER,
@@ -40,7 +41,7 @@ import {
   resolveDepartmentLabel,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { Department, DepartmentEntity, WorkflowSummary } from "@/types/verticeApi";
+import type { Department, WorkflowFilter, WorkflowSummary } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/flows/")({
   head: () => ({
@@ -68,23 +69,6 @@ type ViewMode = "grid" | "list";
 
 const nf = new Intl.NumberFormat("pt-BR");
 
-function matchesSearch(
-  wf: WorkflowSummary,
-  rawQuery: string,
-  departments: readonly DepartmentEntity[],
-): boolean {
-  const q = rawQuery.trim().toLowerCase();
-  if (!q) return true;
-  const deptLabel = resolveDepartmentLabel(wf.department, departments).toLowerCase();
-  return (
-    wf.code.toLowerCase().includes(q) ||
-    wf.name.toLowerCase().includes(q) ||
-    wf.description.toLowerCase().includes(q) ||
-    wf.owner.toLowerCase().includes(q) ||
-    deptLabel.includes(q)
-  );
-}
-
 export function FlowsPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -94,13 +78,32 @@ export function FlowsPage() {
   const activeOrgId = useActiveOrgId();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebouncedValue(searchQuery, 300).trim();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [departmentFilter, setDepartmentFilter] = useState<DepartmentFilter>("all");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [deptPopoverOpen, setDeptPopoverOpen] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [cursorHistory, setCursorHistory] = useState<Array<string | undefined>>([undefined]);
+
+  const filterSignature = `${activeOrgId ?? ""}|${debouncedSearch}|${statusFilter}|${departmentFilter}`;
+  const [paginationState, setPaginationState] = useState<{
+    signature: string;
+    history: Array<string | undefined>;
+  }>({ signature: filterSignature, history: [undefined] });
+  const cursorHistory =
+    paginationState.signature === filterSignature ? paginationState.history : [undefined];
   const currentCursor = cursorHistory[cursorHistory.length - 1];
+
+  const apiFilter = useMemo<WorkflowFilter>(
+    () => ({
+      limit: 24,
+      ...(currentCursor ? { cursor: currentCursor } : {}),
+      ...(debouncedSearch ? { search: debouncedSearch } : {}),
+      ...(statusFilter !== "all" ? { status: statusFilter } : {}),
+      ...(departmentFilter !== "all" ? { department: departmentFilter } : {}),
+    }),
+    [currentCursor, debouncedSearch, statusFilter, departmentFilter],
+  );
 
   const {
     data: workflowsPage,
@@ -109,19 +112,12 @@ export function FlowsPage() {
     error,
     refetch,
   } = useQuery({
-    queryKey: queryKeys.workflows.list(activeOrgId, {
-      limit: 24,
-      ...(currentCursor ? { cursor: currentCursor } : {}),
-    }),
-    queryFn: () =>
-      getApiClient().listWorkflows({
-        limit: 24,
-        ...(currentCursor ? { cursor: currentCursor } : {}),
-      }),
+    queryKey: queryKeys.workflows.list(activeOrgId, apiFilter),
+    queryFn: () => getApiClient().listWorkflows(apiFilter),
     enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
-  const workflows = workflowsPage?.items ?? [];
+  const workflows = useMemo(() => workflowsPage?.items ?? [], [workflowsPage?.items]);
   const totalWorkflows = workflowsPage?.total ?? workflows.length;
   const nextWorkflowCursor = workflowsPage?.next_cursor ?? null;
 
@@ -167,55 +163,13 @@ export function FlowsPage() {
     },
   });
 
-  const visibleCatalog = useMemo(
-    () => workflows.filter((w) => w.status !== "archived"),
-    [workflows],
-  );
-
-  // Contagens por status respeitando busca e departamento ativo
-  const statusCounts = useMemo(() => {
-    const base = visibleCatalog.filter(
-      (w) =>
-        (departmentFilter === "all" || w.department === departmentFilter) &&
-        matchesSearch(w, searchQuery, orgDepartments),
-    );
-    return {
-      all: base.length,
-      published: base.filter((w) => w.status === "published").length,
-      shadow: base.filter((w) => w.status === "shadow").length,
-      draft_only: base.filter((w) => w.status === "draft_only").length,
-    };
-  }, [visibleCatalog, departmentFilter, searchQuery, orgDepartments]);
-
-  // Contagens por departamento respeitando busca e status ativo
-  const departmentCounts = useMemo(() => {
-    const base = visibleCatalog.filter(
-      (w) =>
-        (statusFilter === "all" || w.status === statusFilter) &&
-        matchesSearch(w, searchQuery, orgDepartments),
-    );
-    const counts: Record<string, number> = {
-      all: base.length,
-    };
-    for (const opt of departmentOptions) {
-      counts[opt.slug] = 0;
-    }
-    for (const wf of base) {
-      counts[wf.department] = (counts[wf.department] ?? 0) + 1;
-    }
-    return counts;
-  }, [visibleCatalog, statusFilter, searchQuery, orgDepartments, departmentOptions]);
-
-  const filteredWorkflows = useMemo(
-    () =>
-      visibleCatalog.filter(
-        (w) =>
-          (statusFilter === "all" || w.status === statusFilter) &&
-          (departmentFilter === "all" || w.department === departmentFilter) &&
-          matchesSearch(w, searchQuery, orgDepartments),
-      ),
-    [visibleCatalog, statusFilter, departmentFilter, searchQuery, orgDepartments],
-  );
+  const apiStatusCounts = workflowsPage?.status_counts;
+  const statusCounts = {
+    all: apiStatusCounts?.["all"] ?? totalWorkflows,
+    published: apiStatusCounts?.["published"] ?? 0,
+    shadow: apiStatusCounts?.["shadow"] ?? 0,
+    draft_only: apiStatusCounts?.["draft_only"] ?? 0,
+  };
 
   const hasActiveFilters =
     searchQuery.trim() !== "" || statusFilter !== "all" || departmentFilter !== "all";
@@ -348,7 +302,6 @@ export function FlowsPage() {
             <div role="menu" aria-label="Departamentos" className="flex flex-col gap-0.5">
               <DepartmentMenuItem
                 label="Todos os departamentos"
-                count={departmentCounts["all"] ?? 0}
                 selected={departmentFilter === "all"}
                 onSelect={() => {
                   setDepartmentFilter("all");
@@ -360,7 +313,6 @@ export function FlowsPage() {
                 <DepartmentMenuItem
                   key={dept.slug}
                   label={dept.name}
-                  count={departmentCounts[dept.slug] ?? 0}
                   selected={departmentFilter === dept.slug}
                   onSelect={() => {
                     setDepartmentFilter(dept.slug);
@@ -410,7 +362,7 @@ export function FlowsPage() {
 
       {isLoading ? (
         <VtCardsSkeleton count={4} />
-      ) : filteredWorkflows.length === 0 ? (
+      ) : workflows.length === 0 ? (
         <OpaqueSurface>
           <EmptyState
             icon={Workflow}
@@ -448,7 +400,7 @@ export function FlowsPage() {
           data-testid="flows-grid-view"
           className="grid grid-cols-1 gap-[18px] md:grid-cols-2 xl:grid-cols-3"
         >
-          {filteredWorkflows.map((wf) => (
+          {workflows.map((wf) => (
             <WorkflowCard
               key={wf.id}
               workflow={wf}
@@ -475,7 +427,7 @@ export function FlowsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-vt-border-subtle bg-vt-surface">
-                {filteredWorkflows.map((wf) => (
+                {workflows.map((wf) => (
                   <WorkflowListRow
                     key={wf.id}
                     workflow={wf}
@@ -494,18 +446,30 @@ export function FlowsPage() {
         </OpaqueSurface>
       )}
 
-      {filteredWorkflows.length > 0 && (
+      {workflows.length > 0 && (
         <OpaqueSurface variant="table" className="mt-4">
           <CursorPaginationBar
             testId="flows-pagination-bar"
-            shownCount={filteredWorkflows.length}
-            totalCount={hasActiveFilters ? filteredWorkflows.length : totalWorkflows}
+            shownCount={workflows.length}
+            totalCount={totalWorkflows}
             hasPrev={cursorHistory.length > 1}
             hasNext={Boolean(nextWorkflowCursor)}
             itemLabel="automações"
-            onPrev={() => setCursorHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev))}
+            onPrev={() => {
+              if (cursorHistory.length > 1) {
+                setPaginationState({
+                  signature: filterSignature,
+                  history: cursorHistory.slice(0, -1),
+                });
+              }
+            }}
             onNext={() => {
-              if (nextWorkflowCursor) setCursorHistory((prev) => [...prev, nextWorkflowCursor]);
+              if (nextWorkflowCursor) {
+                setPaginationState({
+                  signature: filterSignature,
+                  history: [...cursorHistory, nextWorkflowCursor],
+                });
+              }
             }}
           />
         </OpaqueSurface>
@@ -527,7 +491,7 @@ function DepartmentMenuItem({
   onSelect,
 }: {
   label: string;
-  count: number;
+  count?: number;
   selected: boolean;
   onSelect: () => void;
 }) {
@@ -546,16 +510,18 @@ function DepartmentMenuItem({
     >
       <span className="truncate">{label}</span>
       <span className="inline-flex items-center gap-1.5">
-        <span
-          className={cn(
-            "vt-num rounded-pill px-1.5 py-0.5 text-[11px]",
-            selected
-              ? "bg-vt-surface text-vt-orange-deep"
-              : "bg-vt-surface-hover text-vt-muted-text",
-          )}
-        >
-          {count}
-        </span>
+        {count !== undefined && (
+          <span
+            className={cn(
+              "vt-num rounded-pill px-1.5 py-0.5 text-[11px]",
+              selected
+                ? "bg-vt-surface text-vt-orange-deep"
+                : "bg-vt-surface-hover text-vt-muted-text",
+            )}
+          >
+            {count}
+          </span>
+        )}
         {selected && <Check aria-hidden className="size-3.5 shrink-0 text-vt-orange-deep" />}
       </span>
     </button>

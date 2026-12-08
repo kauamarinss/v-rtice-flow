@@ -69,8 +69,10 @@ describe("Rota /flows — Biblioteca de Automações e Criação (LV-04)", () =>
 
     // Filter by status: Modo sombra
     fireEvent.click(screen.getByRole("tab", { name: /Modo sombra/i }));
-    expect(screen.getByTestId("workflow-card-wf_auto_01")).toBeInTheDocument();
-    expect(screen.queryByTestId("workflow-card-wf_auto_02")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId("workflow-card-wf_auto_01")).toBeInTheDocument();
+      expect(screen.queryByTestId("workflow-card-wf_auto_02")).not.toBeInTheDocument();
+    });
 
     // Reset to Todos, then filter by Department via GlassPopover -> Compras
     fireEvent.click(screen.getByRole("tab", { name: /^Todos/i }));

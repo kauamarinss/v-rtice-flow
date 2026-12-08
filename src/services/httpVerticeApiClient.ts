@@ -51,7 +51,7 @@ import {
   type OrganizationSummary,
   type OrganizationUsageSummary,
   type OperationsOverview,
-  type OverviewPeriod,
+  type OverviewFilter,
   type PageRequest,
   type PaginatedResponse,
   type PatchDraftRequest,
@@ -94,6 +94,7 @@ import {
   type ValidationReport,
   type VariableEnvironment,
   type WorkflowDetail,
+  type WorkflowFilter,
   type WorkflowGraph,
   type WorkflowSummary,
 } from "@/types/verticeApi";
@@ -638,11 +639,15 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
 
   /* ── Automações / Workflows (9 endpoints) ──────────────────────────────── */
 
-  listWorkflows(page?: PageRequest): Promise<PaginatedResponse<WorkflowSummary>> {
+  listWorkflows(filter?: WorkflowFilter): Promise<PaginatedResponse<WorkflowSummary>> {
     return this.request<PaginatedResponse<WorkflowSummary>>({
       method: "GET",
       path: "/workflows",
-      query: buildPageQuery(page),
+      query: {
+        ...buildPageQuery(filter),
+        status: filter?.status,
+        department: filter?.department,
+      },
     });
   }
 
@@ -733,6 +738,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
         workflow_id: filter?.workflow_id,
         status: filter?.status,
         mode: filter?.mode,
+        from: filter?.from,
+        to: filter?.to,
       },
     });
   }
@@ -838,11 +845,16 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     });
   }
 
-  getOperationsOverview(period: OverviewPeriod): Promise<OperationsOverview> {
+  getOperationsOverview(filter: OverviewFilter): Promise<OperationsOverview> {
     return this.request<OperationsOverview>({
       method: "GET",
       path: "/operations/overview",
-      query: { period },
+      query: {
+        period: filter.period,
+        from: filter.from,
+        to: filter.to,
+        tz: filter.tz,
+      },
     });
   }
 

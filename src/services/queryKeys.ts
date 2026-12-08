@@ -19,6 +19,7 @@ export interface InboxOverviewParams {
   period?: string | undefined;
   from?: string | undefined;
   to?: string | undefined;
+  tz?: string | undefined;
 }
 
 export interface WorkflowListParams {
@@ -35,6 +36,9 @@ export interface RunListParams {
   search?: string | undefined;
   status?: string | undefined;
   mode?: string | undefined;
+  workflow_id?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
 }
 
 export interface AgentListParams {

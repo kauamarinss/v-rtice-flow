@@ -14,7 +14,7 @@ import {
   Scale,
   ShieldAlert,
 } from "lucide-react";
-import { getApiClient } from "@/services/apiClient";
+import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
@@ -45,7 +45,7 @@ import { QuarantineDrawer } from "@/components/vt/ops/QuarantineDrawer";
 import { ReconciliationModal } from "@/components/vt/ops/ReconciliationModal";
 import { formatCentsBRL, formatDateTime, formatDecimalBRL, formatTenths } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { OperationalQueueItem, QueueKind } from "@/types/verticeApi";
+import type { OperationalQueueItem, OverviewFilter, QueueKind } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/inbox")({
   head: () => ({
@@ -137,6 +137,22 @@ export function OperationsPage() {
 
   const [dateRange, setDateRange] = useState<VtDateRangeValue>(() => createPresetDateRange("7d"));
   const apiPeriod = mapDateRangeToOverviewPeriod(dateRange);
+  const clientTz = useMemo(() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo";
+    } catch {
+      return "America/Sao_Paulo";
+    }
+  }, []);
+  const overviewFilter = useMemo<OverviewFilter>(
+    () => ({
+      period: apiPeriod,
+      ...(dateRange.startDate ? { from: dateRange.startDate } : {}),
+      ...(dateRange.endDate ? { to: dateRange.endDate } : {}),
+      tz: clientTz,
+    }),
+    [apiPeriod, dateRange.startDate, dateRange.endDate, clientTz],
+  );
   const [mainTab, setMainTab] = useState<InboxMainTab>("queue");
   const [filter, setFilter] = useState<QueueFilter>("all");
   const [slaSort, setSlaSort] = useState<SlaSortOrder>("default");
@@ -151,12 +167,8 @@ export function OperationsPage() {
     error,
     refetch,
   } = useQuery({
-    queryKey: queryKeys.inbox.overview(activeOrgId, {
-      period: apiPeriod,
-      from: dateRange.startDate,
-      to: dateRange.endDate,
-    }),
-    queryFn: () => getApiClient().getOperationsOverview(apiPeriod),
+    queryKey: queryKeys.inbox.overview(activeOrgId, overviewFilter),
+    queryFn: () => getApiClient().getOperationsOverview(overviewFilter),
     staleTime: STALE_TIMES.OPERATIONAL,
     enabled: activeOrgId !== null && canViewInbox,
     placeholderData: (prev) => prev,
@@ -178,10 +190,15 @@ export function OperationsPage() {
     );
   }
 
+  const showDemoNotice = isMockMode && getApiClient().isMockMode;
   const header = (
     <PageHeader
       title="Central de operações"
-      description={`${formatDateRangeComparisonLabel(dateRange)} · dados demonstrativos`}
+      description={
+        showDemoNotice
+          ? `${formatDateRangeComparisonLabel(dateRange)} · dados demonstrativos`
+          : formatDateRangeComparisonLabel(dateRange)
+      }
       actions={
         <VtDateRangePicker
           ariaLabel="Período da Central de operações"

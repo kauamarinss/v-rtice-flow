@@ -52,13 +52,18 @@ Todos os endpoints paginados aceitam os parâmetros de query abaixo:
 {
   "items": [],
   "next_cursor": "eyJvZmZzZXQiOjIwfQ==",
-  "total": 142
+  "total": 142,
+  "status_counts": {
+    "all": 142
+  }
 }
 ```
 
+> `status_counts` é opcional no envelope genérico e **obrigatório** em `GET /api/v1/workflows` e `GET /api/v1/runs`, sendo calculado sobre o conjunto filtrado do tenant **antes** do filtro da aba `status` e **antes** da paginação por cursor.
+
 Endpoints paginados no contrato v2:
-- `GET /api/v1/workflows`
-- `GET /api/v1/runs` (além de `workflow_id`, `status`, `mode`)
+- `GET /api/v1/workflows` (além de `status`, `department`)
+- `GET /api/v1/runs` (além de `workflow_id`, `status`, `mode`, `from`, `to`)
 - `GET /api/v1/connections/{id}/usage`
 - `GET /api/v1/members`
 - `GET /api/v1/notifications`
@@ -134,7 +139,7 @@ Total mapeado: **111 métodos** de `IVerticeApiClient` (distribuídos em 8 domí
 
 | # | Método `IVerticeApiClient` | HTTP & Path | Headers | Query / Body / Retorno |
 | --- | --- | --- | --- | --- |
-| 16 | `listWorkflows(page?)` | `GET /api/v1/workflows` | Cookie, `X-Organization-Id` | Query `cursor`, `limit`, `search`. Retorna `PaginatedResponse<WorkflowSummary>`. |
+| 16 | `listWorkflows(filter?)` | `GET /api/v1/workflows` | Cookie, `X-Organization-Id` | Query `cursor`, `limit`, `search`, `status`, `department` (`WorkflowFilter`). Retorna `PaginatedResponse<WorkflowSummary>` com `status_counts` (`all`, `published`, `shadow`, `draft_only`). |
 | 17 | `getWorkflow(id)` | `GET /api/v1/workflows/{id}` | Cookie, `X-Organization-Id` | Retorna `WorkflowDetail`. |
 | 18 | `createWorkflow(req)` | `POST /api/v1/workflows` | Cookie, `X-Organization-Id` | Body `CreateWorkflowRequest`. Retorna `WorkflowDetail`. |
 | 19 | `duplicateWorkflow(id)` | `POST /api/v1/workflows/{id}/duplicate` | Cookie, `X-Organization-Id` | Clona automação em `draft_only`. Retorna `WorkflowDetail`. |
@@ -148,7 +153,7 @@ Total mapeado: **111 métodos** de `IVerticeApiClient` (distribuídos em 8 domí
 
 | # | Método `IVerticeApiClient` | HTTP & Path | Headers | Query / Body / Retorno |
 | --- | --- | --- | --- | --- |
-| 25 | `listRuns(filter?)` | `GET /api/v1/runs` | Cookie, `X-Organization-Id` | Query `cursor`, `limit`, `search`, `workflow_id`, `status`, `mode`. Retorna `PaginatedResponse<RunSummary>`. |
+| 25 | `listRuns(filter?)` | `GET /api/v1/runs` | Cookie, `X-Organization-Id` | Query `cursor`, `limit`, `search`, `workflow_id`, `status`, `mode`, `from`, `to` (`RunFilter`). Retorna `PaginatedResponse<RunSummary>` com `status_counts` (`all`, `waiting_action`, `reconciliation`, `succeeded`, `failed_other`, além de contagens por status canônico). |
 | 26 | `getRun(id)` | `GET /api/v1/runs/{id}` | Cookie, `X-Organization-Id` | Retorna `RunDetail`. |
 | 27 | `startRun(req)` | `POST /api/v1/runs` | Cookie, `X-Organization-Id`, **`Idempotency-Key`** | Body `StartRunRequest`. `shadow` bloqueia fisicamente escritas externas. Retorna `RunDetail`. |
 | 28 | `reconcileRun(id, req)` | `POST /api/v1/runs/{id}/reconcile` | Cookie, `X-Organization-Id`, **`Idempotency-Key`** | Body `ReconcileRequest`. Retorna `RunDetail`. |
@@ -161,7 +166,7 @@ Total mapeado: **111 métodos** de `IVerticeApiClient` (distribuídos em 8 domí
 | 35 | `listQuarantines(runId?)` | `GET /api/v1/quarantines` | Cookie, `X-Organization-Id` | Query `run_id`. Retorna `QuarantineRecord[]`. |
 | 36 | `getQuarantine(id)` | `GET /api/v1/quarantines/{id}` | Cookie, `X-Organization-Id` | Retorna `QuarantineRecord`. |
 | 37 | `resolveQuarantine(id, req)` | `POST /api/v1/quarantines/{id}/resolve` | Cookie, `X-Organization-Id`, **`Idempotency-Key`**, **`If-Match`** | Body `ResolveQuarantineRequest`. Retorna `QuarantineRecord`. |
-| 38 | `getOperationsOverview(period)` | `GET /api/v1/operations/overview` | Cookie, `X-Organization-Id` | Query `period` (`today \| 7d \| 30d`). Retorna `OperationsOverview`. |
+| 38 | `getOperationsOverview(filter)` | `GET /api/v1/operations/overview` | Cookie, `X-Organization-Id` | Query `period` (`today \| 7d \| 30d`), `from` (`YYYY-MM-DD`), `to` (`YYYY-MM-DD`), `tz` (IANA, ex.: `America/Sao_Paulo`) via `OverviewFilter`. Retorna `OperationsOverview`. |
 
 ### 5.4 Central de Integrações v2 & Cofre de Variáveis (17 métodos)
 

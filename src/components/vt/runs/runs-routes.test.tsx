@@ -115,8 +115,10 @@ describe("Rotas /runs e /runs/:id — Histórico, Monitoramento e Trilha Auditá
 
     // Filter by operational status: Reconciliação
     fireEvent.click(screen.getByRole("tab", { name: /Reconciliação/i }));
-    expect(screen.getByTestId("run-row-run_1040")).toBeInTheDocument();
-    expect(screen.queryByTestId("run-row-run_1042")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId("run-row-run_1040")).toBeInTheDocument();
+      expect(screen.queryByTestId("run-row-run_1042")).not.toBeInTheDocument();
+    });
 
     // Filter by operational status: Todas, then filter by Mode GlassPopover -> Produção
     fireEvent.click(screen.getByRole("tab", { name: /^Todas/i }));

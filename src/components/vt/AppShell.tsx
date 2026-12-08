@@ -379,7 +379,7 @@ function FloatingSidebar({
 
   const { data: overview } = useQuery({
     queryKey: queryKeys.inbox.overview(activeOrgId, { period: "7d" }),
-    queryFn: () => getApiClient().getOperationsOverview("7d"),
+    queryFn: () => getApiClient().getOperationsOverview({ period: "7d" }),
     staleTime: STALE_TIMES.OPERATIONAL,
     enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
