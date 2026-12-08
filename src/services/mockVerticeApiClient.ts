@@ -10,6 +10,7 @@ import type {
   ApprovalStatus,
   AuthenticatedSession,
   CapacityRevisionRequest,
+  CompleteConnectionOAuthRequest,
   ConnectionTestResult,
   ConnectionUsageLog,
   ConnectorAvailability,
@@ -167,6 +168,7 @@ import {
 import {
   approveMcpToolChangeOp,
   checkMcpServerChangesOp,
+  completeConnectionOAuthOp,
   createConnectionOp,
   createMcpConnectionOp,
   deleteMcpDomainRuleOp,
@@ -183,6 +185,7 @@ import {
   listVariablesOp,
   reauthorizeConnectionOp,
   refreshConnectionCapabilitiesOp,
+  simulateMcpDriftOp,
   testConnectionOp,
   updateConnectionOp,
   updateGlobalConnectorAvailabilityOp,
@@ -603,6 +606,14 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return initiated;
   }
 
+  async completeConnectionOAuth(req: CompleteConnectionOAuthRequest): Promise<ConnectorConnection> {
+    await this.tick();
+    const store = this.repo.load();
+    const completed = completeConnectionOAuthOp(store, req);
+    this.repo.save(store);
+    return completed;
+  }
+
   async reauthorizeConnection(connectionId: string): Promise<ConnectorConnection> {
     await this.tick();
     const store = this.repo.load();
@@ -765,13 +776,10 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return updated;
   }
 
-  async checkMcpServerChanges(
-    connectionId: string,
-    simulateDrift?: McpToolChangeKind,
-  ): Promise<ConnectorConnection> {
+  async checkMcpServerChanges(connectionId: string): Promise<ConnectorConnection> {
     await this.tick();
     const store = this.repo.load();
-    const updated = checkMcpServerChangesOp(store, connectionId, simulateDrift);
+    const updated = checkMcpServerChangesOp(store, connectionId);
     this.repo.save(store);
     return updated;
   }
@@ -1130,6 +1138,17 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     await this.tick();
     const store = this.repo.load();
     const updated = setSimulatedMfaEnrolledOp(store, enrolled);
+    this.repo.save(store);
+    return updated;
+  }
+
+  async simulateMcpDrift(
+    connectionId: string,
+    kind: McpToolChangeKind,
+  ): Promise<ConnectorConnection> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = simulateMcpDriftOp(store, connectionId, kind);
     this.repo.save(store);
     return updated;
   }

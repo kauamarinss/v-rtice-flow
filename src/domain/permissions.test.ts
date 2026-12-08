@@ -90,9 +90,9 @@ const SAMPLE_ROLES: CustomRoleEntity[] = [
 
 const SECURITY_SOD_ON: OrgSecuritySettings = {
   organization_id: DEFAULT_ORG_ID,
-  sod_enforced_demo: true,
+  sod_enforced: true,
   mfa_policy: "admins_only",
-  sso_enabled_demo: false,
+  sso_enabled: false,
   sso_provider: "none",
   sso_domain: "atlasvarejo.com.br",
   session_timeout_minutes: 480,
@@ -136,7 +136,7 @@ describe("resolveEffectivePermissions (domínio fail-closed)", () => {
     const result = resolveEffectivePermissions({
       session: null,
       roles: SAMPLE_ROLES,
-      securitySettings: { ...SECURITY_SOD_ON, sod_enforced_demo: false },
+      securitySettings: { ...SECURITY_SOD_ON, sod_enforced: false },
       freezeWindows: SAMPLE_FREEZE_WINDOWS,
       nowMs: Date.parse("2026-11-30T12:00:00Z"),
     });
@@ -154,7 +154,7 @@ describe("resolveEffectivePermissions (domínio fail-closed)", () => {
     const result = resolveEffectivePermissions({
       session: anonymous,
       roles: SAMPLE_ROLES,
-      securitySettings: { ...SECURITY_SOD_ON, sod_enforced_demo: false },
+      securitySettings: { ...SECURITY_SOD_ON, sod_enforced: false },
       freezeWindows: SAMPLE_FREEZE_WINDOWS,
       nowMs: Date.parse("2026-11-30T12:00:00Z"),
     });

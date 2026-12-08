@@ -243,7 +243,7 @@ export function buildSeedTeamData(): {
       approval_ceiling_cents: null,
       delegate_member_id: "mem_atlas_002",
       status: "active",
-      mfa_enabled_demo: true,
+      mfa_enabled: true,
       last_active_at: "2026-11-29T14:52:00Z",
     },
     {
@@ -259,7 +259,7 @@ export function buildSeedTeamData(): {
       approval_ceiling_cents: 25_000_000,
       delegate_member_id: "mem_atlas_001",
       status: "active",
-      mfa_enabled_demo: true,
+      mfa_enabled: true,
       last_active_at: "2026-11-29T14:15:00Z",
     },
     {
@@ -275,7 +275,7 @@ export function buildSeedTeamData(): {
       approval_ceiling_cents: 1_000_000,
       delegate_member_id: "mem_atlas_002",
       status: "active",
-      mfa_enabled_demo: false,
+      mfa_enabled: false,
       last_active_at: "2026-11-29T13:40:00Z",
     },
     {
@@ -291,7 +291,7 @@ export function buildSeedTeamData(): {
       approval_ceiling_cents: 0,
       delegate_member_id: null,
       status: "active",
-      mfa_enabled_demo: true,
+      mfa_enabled: true,
       last_active_at: "2026-11-28T19:10:00Z",
     },
     {
@@ -307,7 +307,7 @@ export function buildSeedTeamData(): {
       approval_ceiling_cents: 10_000_000,
       delegate_member_id: "mem_atlas_002",
       status: "invited",
-      mfa_enabled_demo: false,
+      mfa_enabled: false,
       last_active_at: null,
       invite_token: "atlas-camila-2026",
     },
@@ -325,7 +325,7 @@ export function buildSeedTeamData(): {
       approval_ceiling_cents: null,
       delegate_member_id: "mem_prisma_002",
       status: "active",
-      mfa_enabled_demo: true,
+      mfa_enabled: true,
       last_active_at: "2026-11-29T13:20:00Z",
     },
     {
@@ -341,7 +341,7 @@ export function buildSeedTeamData(): {
       approval_ceiling_cents: 15_000_000,
       delegate_member_id: "mem_prisma_001",
       status: "active",
-      mfa_enabled_demo: true,
+      mfa_enabled: true,
       last_active_at: "2026-11-29T11:45:00Z",
     },
     // Vanguarda Comercial B2B
@@ -358,7 +358,7 @@ export function buildSeedTeamData(): {
       approval_ceiling_cents: null,
       delegate_member_id: null,
       status: "active",
-      mfa_enabled_demo: true,
+      mfa_enabled: true,
       last_active_at: "2026-11-29T12:15:00Z",
     },
     {
@@ -374,7 +374,7 @@ export function buildSeedTeamData(): {
       approval_ceiling_cents: 1_000_000,
       delegate_member_id: "mem_vanguarda_001",
       status: "active",
-      mfa_enabled_demo: false,
+      mfa_enabled: false,
       last_active_at: "2026-11-29T10:05:00Z",
     },
   ];
@@ -416,27 +416,27 @@ export function buildSeedTeamData(): {
   const org_security_settings: Record<string, OrgSecuritySettings> = {
     [DEFAULT_ORG_ID]: {
       organization_id: DEFAULT_ORG_ID,
-      sod_enforced_demo: false,
+      sod_enforced: false,
       mfa_policy: "admins_only",
-      sso_enabled_demo: false,
+      sso_enabled: false,
       sso_provider: "microsoft_entra",
       sso_domain: "atlasvarejo.com.br",
       session_timeout_minutes: 480,
     },
     [PRISMA_ORG_ID]: {
       organization_id: PRISMA_ORG_ID,
-      sod_enforced_demo: true,
+      sod_enforced: true,
       mfa_policy: "required_all",
-      sso_enabled_demo: true,
+      sso_enabled: true,
       sso_provider: "google_workspace_saml",
       sso_domain: "prismacontabil.com.br",
       session_timeout_minutes: 240,
     },
     [VANGUARDA_ORG_ID]: {
       organization_id: VANGUARDA_ORG_ID,
-      sod_enforced_demo: false,
+      sod_enforced: false,
       mfa_policy: "optional",
-      sso_enabled_demo: false,
+      sso_enabled: false,
       sso_provider: "none",
       sso_domain: "vanguardab2b.com.br",
       session_timeout_minutes: 480,
@@ -788,7 +788,7 @@ export function inviteMemberOp(store: MockStore, req: InviteMemberRequest): Orga
     approval_ceiling_cents: req.approval_ceiling_cents,
     delegate_member_id: req.delegate_member_id ?? null,
     status: "invited",
-    mfa_enabled_demo: false,
+    mfa_enabled: false,
     last_active_at: null,
     invite_token: inviteToken,
   };
@@ -850,8 +850,8 @@ export function updateMemberOp(
     }
     member.delegate_member_id = req.delegate_member_id;
   }
-  if (req.mfa_enabled_demo !== undefined) {
-    member.mfa_enabled_demo = req.mfa_enabled_demo;
+  if (req.mfa_enabled !== undefined) {
+    member.mfa_enabled = req.mfa_enabled;
   }
 
   return clone(member);
@@ -979,9 +979,9 @@ export function getOrgSecuritySettingsOp(store: MockStore): OrgSecuritySettings 
 
   const fallback: OrgSecuritySettings = {
     organization_id: orgId,
-    sod_enforced_demo: false,
+    sod_enforced: false,
     mfa_policy: "admins_only",
-    sso_enabled_demo: false,
+    sso_enabled: false,
     sso_provider: "none",
     sso_domain: "",
     session_timeout_minutes: 480,
@@ -1007,7 +1007,7 @@ export function saveOrgSecuritySettingsOp(
     );
   }
   const ssoDomain = req.sso_domain.trim().toLowerCase();
-  if (req.sso_enabled_demo) {
+  if (req.sso_enabled) {
     if (req.sso_provider === "none") {
       throw new VerticeApiError(
         "VALIDATION_FAILED",
@@ -1026,10 +1026,10 @@ export function saveOrgSecuritySettingsOp(
 
   const next: OrgSecuritySettings = {
     organization_id: orgId,
-    sod_enforced_demo: req.sod_enforced_demo,
+    sod_enforced: req.sod_enforced,
     mfa_policy: req.mfa_policy,
-    sso_enabled_demo: req.sso_enabled_demo,
-    sso_provider: req.sso_enabled_demo ? req.sso_provider : req.sso_provider,
+    sso_enabled: req.sso_enabled,
+    sso_provider: req.sso_provider,
     sso_domain: ssoDomain,
     session_timeout_minutes: req.session_timeout_minutes,
   };

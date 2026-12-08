@@ -102,7 +102,7 @@ O backend FastAPI deve retornar erros JSON no envelope canônico abaixo (o `Http
 
 ## 5. Mapa Completo de Endpoints (`/api/v1/...`)
 
-Total mapeado: **110 métodos** de `IVerticeApiClient` (distribuídos em 8 domínios, incluindo variantes `POST`/`PUT` de upsert, `POST /connections/test` vs `POST /connections/{id}/test`, fluxos de conta pessoal `/auth/password-reset*` e `/me/*`, e governança de Servidores MCP) + **1 endpoint interno** de sincronização de cotas CPQ.
+Total mapeado: **111 métodos** de `IVerticeApiClient` (distribuídos em 8 domínios, incluindo variantes `POST`/`PUT` de upsert, `POST /connections/test` vs `POST /connections/{id}/test`, conclusão OAuth via `POST /connections/oauth/complete`, fluxos de conta pessoal `/auth/password-reset*` e `/me/*`, e governança de Servidores MCP) + **1 endpoint interno** de sincronização de cotas CPQ.
 
 ### 5.1 Sessão, Conta Pessoal & Multi-Tenant (15 métodos)
 
@@ -163,7 +163,7 @@ Total mapeado: **110 métodos** de `IVerticeApiClient` (distribuídos em 8 domí
 | 37 | `resolveQuarantine(id, req)` | `POST /api/v1/quarantines/{id}/resolve` | Cookie, `X-Organization-Id`, **`Idempotency-Key`**, **`If-Match`** | Body `ResolveQuarantineRequest`. Retorna `QuarantineRecord`. |
 | 38 | `getOperationsOverview(period)` | `GET /api/v1/operations/overview` | Cookie, `X-Organization-Id` | Query `period` (`today \| 7d \| 30d`). Retorna `OperationsOverview`. |
 
-### 5.4 Central de Integrações v2 & Cofre de Variáveis (16 métodos)
+### 5.4 Central de Integrações v2 & Cofre de Variáveis (17 métodos)
 
 | # | Método `IVerticeApiClient` | HTTP & Path | Headers | Query / Body / Retorno |
 | --- | --- | --- | --- | --- |
@@ -174,66 +174,67 @@ Total mapeado: **110 métodos** de `IVerticeApiClient` (distribuídos em 8 domí
 | 43 | `updateConnection(id, req)` | `PATCH /api/v1/connections/{id}` | Cookie, `X-Organization-Id` | Body `UpdateConnectionRequest`. Retorna `ConnectorConnection`. |
 | 44 | `testConnection(reqOrId)` | `POST /api/v1/connections/{id}/test` *(id)* ou `POST /api/v1/connections/test` *(DTO pré-salvamento)* | Cookie, `X-Organization-Id` | Body `{}` ou `TestConnectionRequest`. Retorna `ConnectionTestResult` (`latency_ms` inteiro). |
 | 45 | `disconnectConnection(id)` | `POST /api/v1/connections/{id}/disconnect` | Cookie, `X-Organization-Id` | Retorna `ConnectorConnection` (`status: "disabled"`). |
-| 46 | `initiateConnectionOAuth(connectionId)` | `POST /api/v1/connections/{id}/oauth/start` | Cookie, `X-Organization-Id` | Inicia fluxo OAuth 2.0 em 2 etapas. Retorna `OAuthInitiationResult` (`authorization_url`, `state`, `expires_at`). |
-| 47 | `reauthorizeConnection(connectionId)` | `POST /api/v1/connections/{id}/reauthorize` | Cookie, `X-Organization-Id` | Retorna `ConnectorConnection`. |
-| 48 | `listConnectionCapabilities(connectionId)` | `GET /api/v1/connections/{id}/capabilities` | Cookie, `X-Organization-Id` | Retorna `ConnectorCapability[]` (`VerticeSchema` + `CapabilityRiskProfile` + `schema_hash`). |
-| 49 | `refreshConnectionCapabilities(connectionId)` | `POST /api/v1/connections/{id}/capabilities/refresh` | Cookie, `X-Organization-Id` | Reintrospecta catálogo/OpenAPI/MCP da conexão. Retorna `ConnectorCapability[]`. |
-| 50 | `upsertCustomHttpOperation(connectionId, op)` | `POST /api/v1/connections/{id}/operations` | Cookie, `X-Organization-Id` | Body `UpsertCustomHttpOperationRequest` (`custom-rest-api`). Retorna `ConnectorCapability`. |
-| 51 | `listConnectionUsage(connectionId, page?)` | `GET /api/v1/connections/{id}/usage` | Cookie, `X-Organization-Id` | Query `cursor`, `limit`, `search`. Retorna `PaginatedResponse<ConnectionUsageLog>`. |
-| 52 | `listVariables(env?)` | `GET /api/v1/variables` | Cookie, `X-Organization-Id` | Query `environment` (`all \| draft \| shadow \| production`). Retorna `EnvironmentVariable[]`. |
-| 53 | `upsertVariable(req)` | `POST /api/v1/variables` *(novo)* ou `PUT /api/v1/variables/{id}` *(edição)* | Cookie, `X-Organization-Id` | Body `UpsertVariableRequest`. Retorna `EnvironmentVariable` (valor mascarado se `is_secret: true`). |
-| 54 | `deleteVariable(id)` | `DELETE /api/v1/variables/{id}` | Cookie, `X-Organization-Id` | Retorna `204 No Content`. |
+| 46 | `initiateConnectionOAuth(connectionId)` | `POST /api/v1/connections/{id}/oauth/start` | Cookie, `X-Organization-Id` | Inicia fluxo OAuth 2.0 em 2 etapas sobre conexão existente (`pending_authorization`). Retorna `OAuthInitiationResult` (`authorization_url`, `state`, `expires_at`). |
+| 47 | `completeConnectionOAuth(req)` | `POST /api/v1/connections/oauth/complete` | Cookie, `X-Organization-Id` | Body `CompleteConnectionOAuthRequest` (`{ code, state }`). Valida e consome o `state` pendente, ativa a conexão existente (`status: "active"`) sem duplicar; retorna `422 VALIDATION_ERROR` se `state` inválido ou expirado. Retorna `ConnectorConnection`. |
+| 48 | `reauthorizeConnection(connectionId)` | `POST /api/v1/connections/{id}/reauthorize` | Cookie, `X-Organization-Id` | Reautoriza uma conexão existente (`needs_reauth` / `expired`). Retorna `ConnectorConnection`. |
+| 49 | `listConnectionCapabilities(connectionId)` | `GET /api/v1/connections/{id}/capabilities` | Cookie, `X-Organization-Id` | Retorna `ConnectorCapability[]` (`VerticeSchema` + `CapabilityRiskProfile` + `schema_hash`). |
+| 50 | `refreshConnectionCapabilities(connectionId)` | `POST /api/v1/connections/{id}/capabilities/refresh` | Cookie, `X-Organization-Id` | Reintrospecta catálogo/OpenAPI/MCP da conexão. Retorna `ConnectorCapability[]`. |
+| 51 | `upsertCustomHttpOperation(connectionId, op)` | `POST /api/v1/connections/{id}/operations` | Cookie, `X-Organization-Id` | Body `UpsertCustomHttpOperationRequest` (`custom-rest-api`). Retorna `ConnectorCapability`. |
+| 52 | `listConnectionUsage(connectionId, page?)` | `GET /api/v1/connections/{id}/usage` | Cookie, `X-Organization-Id` | Query `cursor`, `limit`, `search`. Retorna `PaginatedResponse<ConnectionUsageLog>`. |
+| 53 | `listVariables(env?)` | `GET /api/v1/variables` | Cookie, `X-Organization-Id` | Query `environment` (`all \| draft \| shadow \| production`). Retorna `EnvironmentVariable[]`. |
+| 54 | `upsertVariable(req)` | `POST /api/v1/variables` *(novo)* ou `PUT /api/v1/variables/{id}` *(edição)* | Cookie, `X-Organization-Id` | Body `UpsertVariableRequest`. Retorna `EnvironmentVariable` (valor mascarado se `is_secret: true`). |
+| 55 | `deleteVariable(id)` | `DELETE /api/v1/variables/{id}` | Cookie, `X-Organization-Id` | Retorna `204 No Content`. |
 
 ### 5.5 Provedores de IA (BYOK) & Estúdio de Agentes (15 métodos)
 
 | # | Método `IVerticeApiClient` | HTTP & Path | Headers | Query / Body / Retorno |
 | --- | --- | --- | --- | --- |
-| 55 | `listAiProviders()` | `GET /api/v1/ai/providers` | Cookie, `X-Organization-Id` | Retorna `AiProviderConfig[]` (chaves sempre mascaradas). |
-| 56 | `upsertAiProvider(req)` | `POST /api/v1/ai/providers` *(novo)* ou `PUT /api/v1/ai/providers/{id}` *(edição)* | Cookie, `X-Organization-Id` | Body `UpsertAiProviderRequest`. Retorna `AiProviderConfig`. |
-| 57 | `addAiProviderKey(providerId, req)` | `POST /api/v1/ai/providers/{providerId}/keys` | Cookie, `X-Organization-Id` | Body `AddAiProviderKeyRequest`. Cofre criptografado no backend. Retorna `AiProviderConfig`. |
-| 58 | `revokeAiProviderKey(providerId, keyId)` | `DELETE /api/v1/ai/providers/{providerId}/keys/{keyId}` | Cookie, `X-Organization-Id` | Revoga chave BYOK. Retorna `AiProviderConfig`. |
-| 59 | `validateAiKeyFormat(providerId, keyId)` | `POST /api/v1/ai/providers/{providerId}/keys/{keyId}/validate` | Cookie, `X-Organization-Id` | Retorna `AiKeyFormatValidationResult`. |
-| 60 | `setDefaultAiModel(providerId, modelId)` | `PUT /api/v1/ai/providers/{providerId}/default-model` | Cookie, `X-Organization-Id` | Body `{ model_id }`. Retorna `AiProviderConfig`. |
-| 61 | `getAiFallbackPolicy()` | `GET /api/v1/ai/fallback-policy` | Cookie, `X-Organization-Id` | Retorna `AiFallbackPolicy`. |
-| 62 | `saveAiFallbackPolicy(policy)` | `PUT /api/v1/ai/fallback-policy` | Cookie, `X-Organization-Id` | Body `SaveAiFallbackPolicyRequest`. Retorna `AiFallbackPolicy`. |
-| 63 | `listAgents()` | `GET /api/v1/agents` | Cookie, `X-Organization-Id` | Retorna `AgentEntity[]`. |
-| 64 | `getAgent(id)` | `GET /api/v1/agents/{id}` | Cookie, `X-Organization-Id` | Retorna `AgentEntity`. |
-| 65 | `createAgent(req)` | `POST /api/v1/agents` | Cookie, `X-Organization-Id` | Body `CreateAgentRequest`. Retorna `AgentEntity`. |
-| 66 | `updateAgent(id, req)` | `PATCH /api/v1/agents/{id}` | Cookie, `X-Organization-Id`, **`If-Match`** | Body `UpdateAgentRequest` (`expected_revision`). Retorna `AgentEntity` ou `409 REVISION_CONFLICT`. |
-| 67 | `duplicateAgent(id)` | `POST /api/v1/agents/{id}/duplicate` | Cookie, `X-Organization-Id` | Retorna `AgentEntity`. |
-| 68 | `restoreAgentVersion(id, version)` | `POST /api/v1/agents/{id}/versions/{version}/restore` | Cookie, `X-Organization-Id` | Retorna `AgentEntity`. |
-| 69 | `runAgentPlayground(id, prompt)` | `POST /api/v1/agents/{id}/playground` | Cookie, `X-Organization-Id` | Body `{ prompt }`. Retorna `AgentPlaygroundMessage`. |
+| 56 | `listAiProviders()` | `GET /api/v1/ai/providers` | Cookie, `X-Organization-Id` | Retorna `AiProviderConfig[]` (chaves sempre mascaradas, `latency_p50_ms` inteiro). |
+| 57 | `upsertAiProvider(req)` | `POST /api/v1/ai/providers` *(novo)* ou `PUT /api/v1/ai/providers/{id}` *(edição)* | Cookie, `X-Organization-Id` | Body `UpsertAiProviderRequest`. Retorna `AiProviderConfig`. |
+| 58 | `addAiProviderKey(providerId, req)` | `POST /api/v1/ai/providers/{providerId}/keys` | Cookie, `X-Organization-Id` | Body `AddAiProviderKeyRequest`. Cofre criptografado no backend. Retorna `AiProviderConfig`. |
+| 59 | `revokeAiProviderKey(providerId, keyId)` | `DELETE /api/v1/ai/providers/{providerId}/keys/{keyId}` | Cookie, `X-Organization-Id` | Revoga chave BYOK. Retorna `AiProviderConfig`. |
+| 60 | `validateAiKeyFormat(providerId, keyId)` | `POST /api/v1/ai/providers/{providerId}/keys/{keyId}/validate` | Cookie, `X-Organization-Id` | Retorna `AiKeyFormatValidationResult` (`{ provider_id, key_id, format_valid, checked_at, message }`). |
+| 61 | `setDefaultAiModel(providerId, modelId)` | `PUT /api/v1/ai/providers/{providerId}/default-model` | Cookie, `X-Organization-Id` | Body `{ model_id }`. Retorna `AiProviderConfig`. |
+| 62 | `getAiFallbackPolicy()` | `GET /api/v1/ai/fallback-policy` | Cookie, `X-Organization-Id` | Retorna `AiFallbackPolicy`. |
+| 63 | `saveAiFallbackPolicy(policy)` | `PUT /api/v1/ai/fallback-policy` | Cookie, `X-Organization-Id` | Body `SaveAiFallbackPolicyRequest`. Retorna `AiFallbackPolicy`. |
+| 64 | `listAgents()` | `GET /api/v1/agents` | Cookie, `X-Organization-Id` | Retorna `AgentEntity[]`. |
+| 65 | `getAgent(id)` | `GET /api/v1/agents/{id}` | Cookie, `X-Organization-Id` | Retorna `AgentEntity`. |
+| 66 | `createAgent(req)` | `POST /api/v1/agents` | Cookie, `X-Organization-Id` | Body `CreateAgentRequest`. Retorna `AgentEntity`. |
+| 67 | `updateAgent(id, req)` | `PATCH /api/v1/agents/{id}` | Cookie, `X-Organization-Id`, **`If-Match`** | Body `UpdateAgentRequest` (`expected_revision`). Retorna `AgentEntity` ou `409 REVISION_CONFLICT`. |
+| 68 | `duplicateAgent(id)` | `POST /api/v1/agents/{id}/duplicate` | Cookie, `X-Organization-Id` | Retorna `AgentEntity`. |
+| 69 | `restoreAgentVersion(id, version)` | `POST /api/v1/agents/{id}/versions/{version}/restore` | Cookie, `X-Organization-Id` | Retorna `AgentEntity`. |
+| 70 | `runAgentPlayground(id, prompt)` | `POST /api/v1/agents/{id}/playground` | Cookie, `X-Organization-Id` | Body `{ prompt }`. Retorna `AgentPlaygroundMessage`. |
 
 ### 5.6 Equipe, Governança, Templates, Notificações & Cotas/Telemetria (26 métodos)
 
 | # | Método `IVerticeApiClient` | HTTP & Path | Headers | Query / Body / Retorno |
 | --- | --- | --- | --- | --- |
-| 70 | `listDepartments()` | `GET /api/v1/departments` | Cookie, `X-Organization-Id` | Retorna `DepartmentEntity[]`. |
-| 71 | `upsertDepartment(req)` | `POST /api/v1/departments` *(novo)* ou `PUT /api/v1/departments/{id}` *(edição)* | Cookie, `X-Organization-Id` | Body `UpsertDepartmentRequest`. Retorna `DepartmentEntity`. |
-| 72 | `deleteDepartment(id)` | `DELETE /api/v1/departments/{id}` | Cookie, `X-Organization-Id` | Retorna `204 No Content`. |
-| 73 | `listTeams()` | `GET /api/v1/teams` | Cookie, `X-Organization-Id` | Retorna `TeamEntity[]`. |
-| 74 | `upsertTeam(req)` | `POST /api/v1/teams` *(novo)* ou `PUT /api/v1/teams/{id}` *(edição)* | Cookie, `X-Organization-Id` | Body `UpsertTeamRequest`. Retorna `TeamEntity`. |
-| 75 | `listRoles()` | `GET /api/v1/roles` | Cookie, `X-Organization-Id` | Retorna `CustomRoleEntity[]`. |
-| 76 | `upsertRole(req)` | `POST /api/v1/roles` *(novo)* ou `PUT /api/v1/roles/{id}` *(edição)* | Cookie, `X-Organization-Id` | Body `UpsertRoleRequest`. Retorna `CustomRoleEntity`. |
-| 77 | `listMembers(page?)` | `GET /api/v1/members` | Cookie, `X-Organization-Id` | Query `cursor`, `limit`, `search`. Retorna `PaginatedResponse<OrganizationMember>`. |
-| 78 | `getMemberActivitySummary(memberId)` | `GET /api/v1/members/{memberId}/activity` | Cookie, `X-Organization-Id` | Retorna `MemberActivitySummary`. |
-| 79 | `inviteMember(req)` | `POST /api/v1/members/invite` | Cookie, `X-Organization-Id` | Body `InviteMemberRequest`. Retorna `OrganizationMember`. |
-| 80 | `updateMember(id, req)` | `PATCH /api/v1/members/{id}` | Cookie, `X-Organization-Id` | Body `UpdateMemberRequest`. Retorna `OrganizationMember`. |
-| 81 | `toggleMemberStatus(id)` | `POST /api/v1/members/{id}/toggle-status` | Cookie, `X-Organization-Id` | Alterna entre `active` e `disabled`. Retorna `OrganizationMember`. |
-| 82 | `listFreezeWindows()` | `GET /api/v1/governance/freeze-windows` | Cookie, `X-Organization-Id` | Retorna `FreezeWindowEntity[]`. |
-| 83 | `upsertFreezeWindow(req)` | `POST /api/v1/governance/freeze-windows` *(novo)* ou `PUT /api/v1/governance/freeze-windows/{id}` *(edição)* | Cookie, `X-Organization-Id` | Body `UpsertFreezeWindowRequest`. Retorna `FreezeWindowEntity`. |
-| 84 | `deleteFreezeWindow(id)` | `DELETE /api/v1/governance/freeze-windows/{id}` | Cookie, `X-Organization-Id` | Retorna `204 No Content`. |
-| 85 | `getOrgSecuritySettings()` | `GET /api/v1/governance/security-settings` | Cookie, `X-Organization-Id` | Retorna `OrgSecuritySettings`. |
-| 86 | `saveOrgSecuritySettings(req)` | `PUT /api/v1/governance/security-settings` | Cookie, `X-Organization-Id` | Body `SaveOrgSecuritySettingsRequest`. Retorna `OrgSecuritySettings`. |
-| 87 | `listTemplates(kind?, segment?)` | `GET /api/v1/templates` | Cookie, `X-Organization-Id` | Query `kind`, `segment`. Retorna `TemplateItem[]`. |
-| 88 | `installTemplate(templateId)` | `POST /api/v1/templates/{templateId}/install` | Cookie, `X-Organization-Id` | Retorna `InstalledTemplateResult`. |
-| 89 | `listNotifications(page?)` | `GET /api/v1/notifications` | Cookie, `X-Organization-Id` | Query `cursor`, `limit`, `search`. Retorna `PaginatedResponse<NotificationItem>`. |
-| 90 | `markNotificationRead(id)` | `POST /api/v1/notifications/{id}/read` | Cookie, `X-Organization-Id` | Retorna `NotificationItem`. |
-| 91 | `markAllNotificationsRead()` | `POST /api/v1/notifications/read-all` | Cookie, `X-Organization-Id` | Retorna `NotificationItem[]`. |
-| 92 | `getOrganizationUsage()` | `GET /api/v1/usage` | Cookie, `X-Organization-Id` | Retorna `OrganizationUsageSummary` (telemetria exata + `entitlements`). |
-| 93 | `requestCapacityRevision(req)` | `POST /api/v1/capacity-revisions` | Cookie, `X-Organization-Id` | Body `CreateCapacityRevisionRequest`. Retorna `CapacityRevisionRequest`. |
-| 94 | `listCapacityRevisionRequests(orgId?)` | `GET /api/v1/capacity-revisions` | Cookie, `X-Organization-Id` | Query `organization_id` (opcional, CEO pode filtrar). Retorna `CapacityRevisionRequest[]`. |
-| 95 | `updateOrganizationEntitlements(orgId, req)` | `PUT /api/v1/organizations/{orgId}/entitlements` | Cookie, `X-Organization-Id` | Restrito ao Fundador & CEO na UI. Body `UpdateOrganizationEntitlementsRequest`. Retorna `OrganizationEntitlements`. |
+| 71 | `listDepartments()` | `GET /api/v1/departments` | Cookie, `X-Organization-Id` | Retorna `DepartmentEntity[]`. |
+| 72 | `upsertDepartment(req)` | `POST /api/v1/departments` *(novo)* ou `PUT /api/v1/departments/{id}` *(edição)* | Cookie, `X-Organization-Id` | Body `UpsertDepartmentRequest`. Retorna `DepartmentEntity`. |
+| 73 | `deleteDepartment(id)` | `DELETE /api/v1/departments/{id}` | Cookie, `X-Organization-Id` | Retorna `204 No Content`. |
+| 74 | `listTeams()` | `GET /api/v1/teams` | Cookie, `X-Organization-Id` | Retorna `TeamEntity[]`. |
+| 75 | `upsertTeam(req)` | `POST /api/v1/teams` *(novo)* ou `PUT /api/v1/teams/{id}` *(edição)* | Cookie, `X-Organization-Id` | Body `UpsertTeamRequest`. Retorna `TeamEntity`. |
+| 76 | `listRoles()` | `GET /api/v1/roles` | Cookie, `X-Organization-Id` | Retorna `CustomRoleEntity[]`. |
+| 77 | `upsertRole(req)` | `POST /api/v1/roles` *(novo)* ou `PUT /api/v1/roles/{id}` *(edição)* | Cookie, `X-Organization-Id` | Body `UpsertRoleRequest`. Retorna `CustomRoleEntity`. |
+| 78 | `listMembers(page?)` | `GET /api/v1/members` | Cookie, `X-Organization-Id` | Query `cursor`, `limit`, `search`. Retorna `PaginatedResponse<OrganizationMember>` (`mfa_enabled`). |
+| 79 | `getMemberActivitySummary(memberId)` | `GET /api/v1/members/{memberId}/activity` | Cookie, `X-Organization-Id` | Retorna `MemberActivitySummary`. |
+| 80 | `inviteMember(req)` | `POST /api/v1/members/invite` | Cookie, `X-Organization-Id` | Body `InviteMemberRequest`. Retorna `OrganizationMember`. |
+| 81 | `updateMember(id, req)` | `PATCH /api/v1/members/{id}` | Cookie, `X-Organization-Id` | Body `UpdateMemberRequest` (`mfa_enabled?`). Retorna `OrganizationMember`. |
+| 82 | `toggleMemberStatus(id)` | `POST /api/v1/members/{id}/toggle-status` | Cookie, `X-Organization-Id` | Alterna entre `active` e `disabled`. Retorna `OrganizationMember`. |
+| 83 | `listFreezeWindows()` | `GET /api/v1/governance/freeze-windows` | Cookie, `X-Organization-Id` | Retorna `FreezeWindowEntity[]`. |
+| 84 | `upsertFreezeWindow(req)` | `POST /api/v1/governance/freeze-windows` *(novo)* ou `PUT /api/v1/governance/freeze-windows/{id}` *(edição)* | Cookie, `X-Organization-Id` | Body `UpsertFreezeWindowRequest`. Retorna `FreezeWindowEntity`. |
+| 85 | `deleteFreezeWindow(id)` | `DELETE /api/v1/governance/freeze-windows/{id}` | Cookie, `X-Organization-Id` | Retorna `204 No Content`. |
+| 86 | `getOrgSecuritySettings()` | `GET /api/v1/governance/security-settings` | Cookie, `X-Organization-Id` | Retorna `OrgSecuritySettings` (`sod_enforced`, `sso_enabled`, `mfa_policy`, `sso_provider`, `sso_domain`, `session_timeout_minutes`). |
+| 87 | `saveOrgSecuritySettings(req)` | `PUT /api/v1/governance/security-settings` | Cookie, `X-Organization-Id` | Body `SaveOrgSecuritySettingsRequest` (`sod_enforced`, `sso_enabled`). Retorna `OrgSecuritySettings`. |
+| 88 | `listTemplates(kind?, segment?)` | `GET /api/v1/templates` | Cookie, `X-Organization-Id` | Query `kind`, `segment`. Retorna `TemplateItem[]`. |
+| 89 | `installTemplate(templateId)` | `POST /api/v1/templates/{templateId}/install` | Cookie, `X-Organization-Id` | Retorna `InstalledTemplateResult`. |
+| 90 | `listNotifications(page?)` | `GET /api/v1/notifications` | Cookie, `X-Organization-Id` | Query `cursor`, `limit`, `search`. Retorna `PaginatedResponse<NotificationItem>`. |
+| 91 | `markNotificationRead(id)` | `POST /api/v1/notifications/{id}/read` | Cookie, `X-Organization-Id` | Retorna `NotificationItem`. |
+| 92 | `markAllNotificationsRead()` | `POST /api/v1/notifications/read-all` | Cookie, `X-Organization-Id` | Retorna `NotificationItem[]`. |
+| 93 | `getOrganizationUsage()` | `GET /api/v1/usage` | Cookie, `X-Organization-Id` | Retorna `OrganizationUsageSummary` (telemetria exata + `entitlements` + `invoices`). |
+| 94 | `requestCapacityRevision(req)` | `POST /api/v1/capacity-revisions` | Cookie, `X-Organization-Id` | Body `CreateCapacityRevisionRequest`. Retorna `CapacityRevisionRequest`. |
+| 95 | `listCapacityRevisionRequests(orgId?)` | `GET /api/v1/capacity-revisions` | Cookie, `X-Organization-Id` | Query `organization_id` (opcional, CEO pode filtrar). Retorna `CapacityRevisionRequest[]`. |
+| 96 | `updateOrganizationEntitlements(orgId, req)` | `PUT /api/v1/organizations/{orgId}/entitlements` | Cookie, `X-Organization-Id` | Restrito ao Fundador & CEO na UI. Body `UpdateOrganizationEntitlementsRequest`. Retorna `OrganizationEntitlements`. |
 
 ### 5.7 Painel Executivo Vértice — Fundador & CEO (7 métodos)
 
@@ -241,13 +242,13 @@ Todos os endpoints `/api/v1/admin/*` exigem autenticação com papel `super_admi
 
 | # | Método `IVerticeApiClient` | HTTP & Path | Headers | Query / Body / Retorno |
 | --- | --- | --- | --- | --- |
-| 96 | `getPlatformOverview()` | `GET /api/v1/admin/overview` | Cookie | Retorna `PlatformOverviewMetrics`. |
-| 97 | `getPlatformAdminDetails()` | `GET /api/v1/admin/details` | Cookie | Retorna `PlatformAdminDetails`. |
-| 98 | `createOrganization(req)` | `POST /api/v1/admin/organizations` | Cookie, **`Idempotency-Key`** | Body `CreateOrganizationRequest`. Provisiona tenant + departamentos padrão + admin inicial. Retorna `OrganizationSummary`. |
-| 99 | `updateOrganizationAdmin(orgId, req)` | `PATCH /api/v1/admin/organizations/{orgId}` | Cookie | Body `UpdateOrganizationAdminRequest`. Retorna `OrganizationSummary`. |
-| 100 | `updateGlobalConnectorAvailability(slug, availability)` | `PATCH /api/v1/admin/connectors/{slug}/availability` | Cookie | Body `{ availability }`. Retorna `ConnectorDefinition`. |
-| 101 | `listGlobalSupportTickets()` | `GET /api/v1/admin/support-tickets` | Cookie | Retorna `SupportTicket[]`. |
-| 102 | `resolveSupportTicket(ticketId, nextStatus?)` | `PATCH /api/v1/admin/support-tickets/{ticketId}` | Cookie | Body `{ status? }`. Retorna `SupportTicket`. |
+| 97 | `getPlatformOverview()` | `GET /api/v1/admin/overview` | Cookie | Retorna `PlatformOverviewMetrics`. |
+| 98 | `getPlatformAdminDetails()` | `GET /api/v1/admin/details` | Cookie | Retorna `PlatformAdminDetails`. |
+| 99 | `createOrganization(req)` | `POST /api/v1/admin/organizations` | Cookie, **`Idempotency-Key`** | Body `CreateOrganizationRequest`. Provisiona tenant + departamentos padrão + admin inicial. Retorna `OrganizationSummary`. |
+| 100 | `updateOrganizationAdmin(orgId, req)` | `PATCH /api/v1/admin/organizations/{orgId}` | Cookie | Body `UpdateOrganizationAdminRequest`. Retorna `OrganizationSummary`. |
+| 101 | `updateGlobalConnectorAvailability(slug, availability)` | `PATCH /api/v1/admin/connectors/{slug}/availability` | Cookie | Body `{ availability }`. Retorna `ConnectorDefinition`. |
+| 102 | `listGlobalSupportTickets()` | `GET /api/v1/admin/support-tickets` | Cookie | Retorna `SupportTicket[]`. |
+| 103 | `resolveSupportTicket(ticketId, nextStatus?)` | `PATCH /api/v1/admin/support-tickets/{ticketId}` | Cookie | Body `{ status? }`. Retorna `SupportTicket`. |
 
 ### 5.8 Servidores MCP Governados & Allowlist Global (8 métodos — Etapa 22)
 
@@ -255,14 +256,14 @@ A comunicação real Streamable HTTP / OAuth 2.1 com servidores MCP ocorre exclu
 
 | # | Método `IVerticeApiClient` | HTTP & Path | Headers | Query / Body / Retorno |
 | --- | --- | --- | --- | --- |
-| 103 | `discoverMcpServer(req)` | `POST /api/v1/mcp/discover` | Cookie, `X-Organization-Id` | Body `DiscoverMcpServerRequest`. Valida allowlist/blocklist de domínios e executa `server/discover` + `tools/list`. Retorna `McpServerDiscoveryResult`. |
-| 104 | `createMcpConnection(req)` | `POST /api/v1/mcp/connections` | Cookie, `X-Organization-Id`, **`Idempotency-Key`** | Body `CreateMcpConnectionRequest`. Aplica validação *fail-closed* nas políticas por ferramenta. Retorna `ConnectorConnection` (`connector_slug: "mcp-server"`). |
-| 105 | `updateMcpToolPolicies(connectionId, req)` | `PUT /api/v1/mcp/connections/{connectionId}/policies` | Cookie, `X-Organization-Id` | Body `UpdateMcpToolPoliciesRequest`. Atualiza `enabled`, confirmação de risco, `permission_mode`, `on_input_required` e `max_calls_per_run`. Retorna `ConnectorConnection`. |
-| 106 | `approveMcpToolChange(connectionId, toolKey)` | `POST /api/v1/mcp/connections/{connectionId}/tools/{toolKey}/approve-change` | Cookie, `X-Organization-Id`, **`Idempotency-Key`** | Aprova alteração pendente de descrição ou `input_schema`, atualiza `approved_schema_hash` e remove suspensão. Retorna `ConnectorConnection`. |
-| 107 | `checkMcpServerChanges(connectionId, simulateDrift?)` | `POST /api/v1/mcp/connections/{connectionId}/check-changes` | Cookie, `X-Organization-Id` | Reconsulta `tools/list` e compara `schema_hash` / descrição. Diff de descrição suspende para Agentes (`agents_only`); diff de schema suspende para Fluxos e Agentes (`flows_and_agents`). Retorna `ConnectorConnection`. |
-| 108 | `listMcpDomainRules()` | `GET /api/v1/admin/mcp-domains` | Cookie | Restrito ao Fundador & CEO (`super_admin`). Retorna `McpDomainAllowlistRule[]`. |
-| 109 | `upsertMcpDomainRule(req)` | `POST /api/v1/admin/mcp-domains` *(novo)* ou `PUT /api/v1/admin/mcp-domains/{id}` *(edição)* | Cookie | Restrito ao Fundador & CEO. Body `UpsertMcpDomainRuleRequest` (`allowed \| blocked`). Retorna `McpDomainAllowlistRule`. |
-| 110 | `deleteMcpDomainRule(id)` | `DELETE /api/v1/admin/mcp-domains/{id}` | Cookie | Restrito ao Fundador & CEO. Retorna `204 No Content`. |
+| 104 | `discoverMcpServer(req)` | `POST /api/v1/mcp/discover` | Cookie, `X-Organization-Id` | Body `DiscoverMcpServerRequest`. Valida allowlist/blocklist de domínios e executa `server/discover` + `tools/list`. Retorna `McpServerDiscoveryResult`. |
+| 105 | `createMcpConnection(req)` | `POST /api/v1/mcp/connections` | Cookie, `X-Organization-Id`, **`Idempotency-Key`** | Body `CreateMcpConnectionRequest`. Aplica validação *fail-closed* nas políticas por ferramenta. Retorna `ConnectorConnection` (`connector_slug: "mcp-server"`). |
+| 106 | `updateMcpToolPolicies(connectionId, req)` | `PUT /api/v1/mcp/connections/{connectionId}/policies` | Cookie, `X-Organization-Id` | Body `UpdateMcpToolPoliciesRequest`. Atualiza `enabled`, confirmação de risco, `permission_mode`, `on_input_required` e `max_calls_per_run`. Retorna `ConnectorConnection`. |
+| 107 | `approveMcpToolChange(connectionId, toolKey)` | `POST /api/v1/mcp/connections/{connectionId}/tools/{toolKey}/approve-change` | Cookie, `X-Organization-Id`, **`Idempotency-Key`** | Aprova alteração pendente de descrição ou `input_schema`, atualiza `approved_schema_hash` e remove suspensão. Retorna `ConnectorConnection`. |
+| 108 | `checkMcpServerChanges(connectionId)` | `POST /api/v1/mcp/connections/{connectionId}/check-changes` | Cookie, `X-Organization-Id` | Body `{}`. Reconsulta `tools/list` e compara `schema_hash` / descrição. Diff de descrição suspende para Agentes (`agents_only`); diff de schema suspende para Fluxos e Agentes (`flows_and_agents`). Retorna `ConnectorConnection`. |
+| 109 | `listMcpDomainRules()` | `GET /api/v1/admin/mcp-domains` | Cookie | Restrito ao Fundador & CEO (`super_admin`). Retorna `McpDomainAllowlistRule[]`. |
+| 110 | `upsertMcpDomainRule(req)` | `POST /api/v1/admin/mcp-domains` *(novo)* ou `PUT /api/v1/admin/mcp-domains/{id}` *(edição)* | Cookie | Restrito ao Fundador & CEO. Body `UpsertMcpDomainRuleRequest` (`allowed \| blocked`). Retorna `McpDomainAllowlistRule`. |
+| 111 | `deleteMcpDomainRule(id)` | `DELETE /api/v1/admin/mcp-domains/{id}` | Cookie | Restrito ao Fundador & CEO. Retorna `204 No Content`. |
 
 ---
 

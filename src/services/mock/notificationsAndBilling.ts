@@ -1,7 +1,7 @@
 import {
   VerticeApiError,
   type DepartmentUsageBreakdown,
-  type InvoiceDemoRecord,
+  type InvoiceRecord,
   type MemberUsageBreakdown,
   type NotificationItem,
   type OrganizationPlan,
@@ -153,7 +153,7 @@ export function getOrganizationUsageOp(store: MockStore): OrganizationUsageSumma
 
   // Histórico demonstrativo de faturas em centavos inteiros
   const baseFee = planSpec.monthlyPriceCents;
-  const invoicesDemo: InvoiceDemoRecord[] = [
+  const invoices: InvoiceRecord[] = [
     {
       id: `inv_${org.slug}_2026_11`,
       month_label: "Novembro / 2026 (ciclo atual)",
@@ -207,7 +207,7 @@ export function getOrganizationUsageOp(store: MockStore): OrganizationUsageSumma
     capacity_revision_requests: clone(capacityRequests),
     by_department: byDepartment,
     by_user: byUser,
-    invoices_demo: invoicesDemo,
+    invoices,
   };
 }
 

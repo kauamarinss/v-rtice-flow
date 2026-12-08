@@ -280,7 +280,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 600_000,
       estimated_tokens_30d: 62_850_000,
       estimated_spend_cents: 412_500,
-      latency_p50_ms_demo: 640,
+      latency_p50_ms: 640,
     },
     {
       id: "aip_atlas_anthropic",
@@ -323,7 +323,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 450_000,
       estimated_tokens_30d: 11_400_000,
       estimated_spend_cents: 385_000, // 85% do teto -> alerta visual >= 80%
-      latency_p50_ms_demo: 910,
+      latency_p50_ms: 910,
     },
     {
       id: "aip_atlas_gemini",
@@ -354,7 +354,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 300_000,
       estimated_tokens_30d: 58_900_000,
       estimated_spend_cents: 148_200,
-      latency_p50_ms_demo: 520,
+      latency_p50_ms: 520,
     },
     {
       id: "aip_atlas_deepseek",
@@ -384,7 +384,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 150_000,
       estimated_tokens_30d: 9_150_000,
       estimated_spend_cents: 42_800,
-      latency_p50_ms_demo: 1_840,
+      latency_p50_ms: 1_840,
     },
     {
       id: "aip_atlas_openrouter",
@@ -401,7 +401,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 300_000,
       estimated_tokens_30d: 0,
       estimated_spend_cents: 0,
-      latency_p50_ms_demo: null,
+      latency_p50_ms: null,
     },
     {
       id: "aip_atlas_local",
@@ -418,7 +418,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 0,
       estimated_tokens_30d: 0,
       estimated_spend_cents: 0,
-      latency_p50_ms_demo: null,
+      latency_p50_ms: null,
     },
 
     /* ── Contabilidade Prisma Ltda. (6 provedores) ─────────────────────────── */
@@ -449,7 +449,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 350_000,
       estimated_tokens_30d: 5_200_000,
       estimated_spend_cents: 162_000,
-      latency_p50_ms_demo: 880,
+      latency_p50_ms: 880,
     },
     {
       id: "aip_prisma_openai",
@@ -478,7 +478,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 250_000,
       estimated_tokens_30d: 9_800_000,
       estimated_spend_cents: 54_500,
-      latency_p50_ms_demo: 610,
+      latency_p50_ms: 610,
     },
     {
       id: "aip_prisma_gemini",
@@ -495,7 +495,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 150_000,
       estimated_tokens_30d: 0,
       estimated_spend_cents: 0,
-      latency_p50_ms_demo: null,
+      latency_p50_ms: null,
     },
     {
       id: "aip_prisma_deepseek",
@@ -512,7 +512,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 100_000,
       estimated_tokens_30d: 0,
       estimated_spend_cents: 0,
-      latency_p50_ms_demo: null,
+      latency_p50_ms: null,
     },
     {
       id: "aip_prisma_openrouter",
@@ -529,7 +529,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 100_000,
       estimated_tokens_30d: 0,
       estimated_spend_cents: 0,
-      latency_p50_ms_demo: null,
+      latency_p50_ms: null,
     },
     {
       id: "aip_prisma_local",
@@ -546,7 +546,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 0,
       estimated_tokens_30d: 0,
       estimated_spend_cents: 0,
-      latency_p50_ms_demo: null,
+      latency_p50_ms: null,
     },
 
     /* ── Vanguarda Comercial B2B (6 provedores) ────────────────────────────── */
@@ -577,7 +577,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 150_000,
       estimated_tokens_30d: 26_100_000,
       estimated_spend_cents: 76_400,
-      latency_p50_ms_demo: 490,
+      latency_p50_ms: 490,
     },
     {
       id: "aip_vanguarda_openai",
@@ -606,7 +606,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 100_000,
       estimated_tokens_30d: 2_300_000,
       estimated_spend_cents: 41_000,
-      latency_p50_ms_demo: 720,
+      latency_p50_ms: 720,
     },
     {
       id: "aip_vanguarda_anthropic",
@@ -623,7 +623,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 150_000,
       estimated_tokens_30d: 0,
       estimated_spend_cents: 0,
-      latency_p50_ms_demo: null,
+      latency_p50_ms: null,
     },
     {
       id: "aip_vanguarda_deepseek",
@@ -640,7 +640,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 100_000,
       estimated_tokens_30d: 0,
       estimated_spend_cents: 0,
-      latency_p50_ms_demo: null,
+      latency_p50_ms: null,
     },
     {
       id: "aip_vanguarda_openrouter",
@@ -657,7 +657,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 100_000,
       estimated_tokens_30d: 0,
       estimated_spend_cents: 0,
-      latency_p50_ms_demo: null,
+      latency_p50_ms: null,
     },
     {
       id: "aip_vanguarda_local",
@@ -674,7 +674,7 @@ export function buildSeedAiData(): {
       monthly_budget_cents: 0,
       estimated_tokens_30d: 0,
       estimated_spend_cents: 0,
-      latency_p50_ms_demo: null,
+      latency_p50_ms: null,
     },
   ];
 
@@ -738,7 +738,7 @@ export function buildDefaultAiDataForNewOrg(
       monthly_budget_cents: safeBudget,
       estimated_tokens_30d: 0,
       estimated_spend_cents: 0,
-      latency_p50_ms_demo: null,
+      latency_p50_ms: null,
     },
     {
       id: `aip_${prefix}_anthropic`,
@@ -755,7 +755,7 @@ export function buildDefaultAiDataForNewOrg(
       monthly_budget_cents: safeBudget,
       estimated_tokens_30d: 0,
       estimated_spend_cents: 0,
-      latency_p50_ms_demo: null,
+      latency_p50_ms: null,
     },
     {
       id: `aip_${prefix}_gemini`,
@@ -772,7 +772,7 @@ export function buildDefaultAiDataForNewOrg(
       monthly_budget_cents: safeBudget,
       estimated_tokens_30d: 0,
       estimated_spend_cents: 0,
-      latency_p50_ms_demo: null,
+      latency_p50_ms: null,
     },
     {
       id: `aip_${prefix}_deepseek`,
@@ -789,7 +789,7 @@ export function buildDefaultAiDataForNewOrg(
       monthly_budget_cents: safeBudget,
       estimated_tokens_30d: 0,
       estimated_spend_cents: 0,
-      latency_p50_ms_demo: null,
+      latency_p50_ms: null,
     },
     {
       id: `aip_${prefix}_openrouter`,
@@ -806,7 +806,7 @@ export function buildDefaultAiDataForNewOrg(
       monthly_budget_cents: safeBudget,
       estimated_tokens_30d: 0,
       estimated_spend_cents: 0,
-      latency_p50_ms_demo: null,
+      latency_p50_ms: null,
     },
     {
       id: `aip_${prefix}_local`,
@@ -823,7 +823,7 @@ export function buildDefaultAiDataForNewOrg(
       monthly_budget_cents: 0,
       estimated_tokens_30d: 0,
       estimated_spend_cents: 0,
-      latency_p50_ms_demo: null,
+      latency_p50_ms: null,
     },
   ];
 
@@ -969,7 +969,7 @@ export function upsertAiProviderOp(
     monthly_budget_cents: req.monthly_budget_cents ?? (isLocal ? 0 : 300_000),
     estimated_tokens_30d: 0,
     estimated_spend_cents: 0,
-    latency_p50_ms_demo: isLocal ? null : 680,
+    latency_p50_ms: isLocal ? null : 680,
   };
 
   store.ai_providers.push(created);
@@ -1039,7 +1039,7 @@ export function addAiProviderKeyOp(
   provider.keys.unshift(newRecord);
   if (provider.status === "disabled") {
     provider.status = "active";
-    provider.latency_p50_ms_demo ??= 690;
+    provider.latency_p50_ms ??= 690;
   }
 
   return clone(provider);
@@ -1102,7 +1102,6 @@ export function validateAiKeyFormatDemoOp(
     key_id: target.id,
     format_valid: formatValid,
     checked_at: now,
-    validation_source: "mock_client_preview",
     message,
   };
 }

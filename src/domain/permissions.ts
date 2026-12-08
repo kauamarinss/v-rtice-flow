@@ -72,7 +72,7 @@ export function resolveEffectivePermissions({
   const activeFreezeWindows = (freezeWindows ?? []).filter((fw) =>
     isFreezeWindowCurrentlyActive(fw.starts_at, fw.ends_at, fw.active, referenceMs),
   );
-  const isSodEnforced = securitySettings?.sod_enforced_demo ?? false;
+  const isSodEnforced = securitySettings?.sod_enforced ?? false;
 
   if (platformRole === "super_admin") {
     return {

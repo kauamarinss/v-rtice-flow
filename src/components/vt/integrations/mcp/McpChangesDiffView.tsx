@@ -13,7 +13,7 @@ import { useActiveOrgId } from "@/components/vt/session";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { formatDateTime } from "@/lib/format";
 import { MCP_SUSPENSION_SCOPE_LABELS } from "@/lib/integrations";
-import { getApiClient, isMockMode } from "@/services/apiClient";
+import { getApiClient, getPrototypeTools, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type {
   ConnectorConnection,
@@ -36,8 +36,24 @@ export function McpChangesDiffView({ connection }: McpChangesDiffViewProps) {
     .filter((ch): ch is McpToolSchemaChange => Boolean(ch));
 
   const checkChangesMutation = useMutation({
+    mutationFn: () => getApiClient().checkMcpServerChanges(connection.id),
+    onSuccess: async (updated) => {
+      await qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
+      const count = Object.values(updated.mcp_metadata?.tool_policies ?? {}).filter((p) =>
+        Boolean(p.pending_change),
+      ).length;
+      if (count > 0) {
+        toast.warning(`${count} alteração(ões) pendente(s) detectada(s) neste servidor MCP.`);
+      } else {
+        toast.success("Nenhuma alteração remota detectada no servidor MCP.");
+      }
+    },
+    onError: (err: Error) => toast.error(err.message || "Falha ao verificar alterações MCP."),
+  });
+
+  const simulateDriftMutation = useMutation({
     mutationFn: (drift: McpToolChangeKind) =>
-      getApiClient().checkMcpServerChanges(connection.id, drift),
+      getPrototypeTools().simulateMcpDrift(connection.id, drift),
     onSuccess: async (_updated, drift) => {
       await qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
       toast.warning(
@@ -46,7 +62,7 @@ export function McpChangesDiffView({ connection }: McpChangesDiffViewProps) {
           : "Alteração de input_schema detectada: ferramenta suspensa para Fluxos e Agentes até aprovação.",
       );
     },
-    onError: (err: Error) => toast.error(err.message || "Falha ao verificar alterações MCP."),
+    onError: (err: Error) => toast.error(err.message || "Falha ao simular alteração MCP."),
   });
 
   const approveChangeMutation = useMutation({
@@ -75,26 +91,41 @@ export function McpChangesDiffView({ connection }: McpChangesDiffViewProps) {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <VtButton
-              size="sm"
-              variant="secondary"
-              data-testid="mcp-simulate-description-drift-btn"
-              disabled={checkChangesMutation.isPending}
-              onClick={() => checkChangesMutation.mutate("description_changed")}
-            >
-              <RefreshCw aria-hidden className="size-3.5" />
-              Simular diff de descrição
-            </VtButton>
-            <VtButton
-              size="sm"
-              variant="secondary"
-              data-testid="mcp-simulate-schema-drift-btn"
-              disabled={checkChangesMutation.isPending}
-              onClick={() => checkChangesMutation.mutate("schema_changed")}
-            >
-              <ShieldAlert aria-hidden className="size-3.5" />
-              Simular diff de schema_hash
-            </VtButton>
+            {isMockMode ? (
+              <>
+                <VtButton
+                  size="sm"
+                  variant="secondary"
+                  data-testid="mcp-simulate-description-drift-btn"
+                  disabled={simulateDriftMutation.isPending}
+                  onClick={() => simulateDriftMutation.mutate("description_changed")}
+                >
+                  <RefreshCw aria-hidden className="size-3.5" />
+                  Simular diff de descrição
+                </VtButton>
+                <VtButton
+                  size="sm"
+                  variant="secondary"
+                  data-testid="mcp-simulate-schema-drift-btn"
+                  disabled={simulateDriftMutation.isPending}
+                  onClick={() => simulateDriftMutation.mutate("schema_changed")}
+                >
+                  <ShieldAlert aria-hidden className="size-3.5" />
+                  Simular diff de schema_hash
+                </VtButton>
+              </>
+            ) : (
+              <VtButton
+                size="sm"
+                variant="secondary"
+                data-testid="mcp-check-changes-btn"
+                disabled={checkChangesMutation.isPending}
+                onClick={() => checkChangesMutation.mutate()}
+              >
+                <RefreshCw aria-hidden className="size-3.5" />
+                Verificar alterações agora
+              </VtButton>
+            )}
           </div>
         </div>
 

@@ -70,7 +70,7 @@ export function InviteMemberModal({
       setUnlimitedCeiling(editingMember.approval_ceiling_cents === null);
       setCeilingInput(formatCentsForInput(editingMember.approval_ceiling_cents));
       setDelegateMemberId(editingMember.delegate_member_id ?? "");
-      setMfaEnabledDemo(editingMember.mfa_enabled_demo);
+      setMfaEnabledDemo(editingMember.mfa_enabled);
     } else {
       const defaultRole = roles.find((r) => r.base_role === "operator") ?? roles[0];
       setName("");
@@ -197,7 +197,7 @@ export function InviteMemberModal({
           team_ids: selectedTeamIds,
           approval_ceiling_cents: ceilingCents,
           delegate_member_id: delegateMemberId || null,
-          mfa_enabled_demo: mfaEnabledDemo,
+          mfa_enabled: mfaEnabledDemo,
         },
       });
       return;

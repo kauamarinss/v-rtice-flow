@@ -50,9 +50,9 @@ describe("MockVerticeApiClient", () => {
     ).toEqual(["t_clean_match", "t_reject_glosa", "t_release_erp", "t_sla_escalation"]);
   });
 
-  it("client validation is always labelled mock_client_preview", async () => {
+  it("returns server_compiler as canonical validation_source on workflow validation", async () => {
     const report = await api.validateWorkflow("wf_auto_01");
-    expect(report.validation_source).toBe("mock_client_preview");
+    expect(report.validation_source).toBe("server_compiler");
   });
 
   it("refuses production runs for non-published workflows", async () => {
@@ -473,7 +473,7 @@ describe("Editor /flows/:id (LV-05): transições de estágio, validação mock_
     ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
   });
 
-  it("validates unsaved draft graph locally and always tags ValidationSource as mock_client_preview", async () => {
+  it("validates unsaved draft graph locally and tags canonical ValidationSource as server_compiler", async () => {
     const wf = await api.getWorkflow("wf_auto_01");
     const brokenDraft = {
       nodes: [
@@ -490,7 +490,7 @@ describe("Editor /flows/:id (LV-05): transições de estágio, validação mock_
     };
 
     const report = await api.validateWorkflow(wf.id, brokenDraft);
-    expect(report.validation_source).toBe("mock_client_preview");
+    expect(report.validation_source).toBe("server_compiler");
     expect(report.valid).toBe(false);
     expect(
       report.issues.some((i) => i.code === "UNREACHABLE_NODE" && i.node_id === "orphan_det"),
@@ -1075,7 +1075,7 @@ describe("Provedores de IA (BYOK) e Cofre de Variáveis e Segredos (Etapa 10 / P
     // Validate format locally (UI-HONESTY-01)
     const validation = await api.validateAiKeyFormat("aip_atlas_openai", addedKey.id);
     expect(validation.format_valid).toBe(true);
-    expect(validation.validation_source).toBe("mock_client_preview");
+    expect(validation.checked_at).toBeTruthy();
     expect(validation.message).toContain("Verificação apenas de formato local");
 
     // Revoke key preserves audit record with status 'revoked'
@@ -1450,10 +1450,10 @@ describe("Equipe, Departamentos Dinâmicos, RBAC, SoD, Freeze Windows e Seguran�
     // Update member ceiling & toggle disabled -> invited
     const updated = await api.updateMember(invited.id, {
       approval_ceiling_cents: 3_000_000,
-      mfa_enabled_demo: true,
+      mfa_enabled: true,
     });
     expect(updated.approval_ceiling_cents).toBe(3_000_000);
-    expect(updated.mfa_enabled_demo).toBe(true);
+    expect(updated.mfa_enabled).toBe(true);
 
     const disabled = await api.toggleMemberStatus(invited.id);
     expect(disabled.status).toBe("disabled");
@@ -1502,14 +1502,14 @@ describe("Equipe, Departamentos Dinâmicos, RBAC, SoD, Freeze Windows e Seguran�
 
     // 3. Org Security Settings (MFA/SSO/SoD)
     const savedSec = await api.saveOrgSecuritySettings({
-      sod_enforced_demo: true,
+      sod_enforced: true,
       mfa_policy: "required_all",
-      sso_enabled_demo: true,
+      sso_enabled: true,
       sso_provider: "okta",
       sso_domain: "atlasvarejo.com.br",
       session_timeout_minutes: 240,
     });
-    expect(savedSec.sod_enforced_demo).toBe(true);
+    expect(savedSec.sod_enforced).toBe(true);
     expect(savedSec.mfa_policy).toBe("required_all");
     expect(savedSec.sso_provider).toBe("okta");
 
@@ -1518,7 +1518,7 @@ describe("Equipe, Departamentos Dinâmicos, RBAC, SoD, Freeze Windows e Seguran�
     expect((await reloaded.listRoles()).some((r) => r.name === "Controller de Compras")).toBe(true);
     expect((await reloaded.listFreezeWindows()).some((f) => f.id === createdFreeze.id)).toBe(true);
     const reloadedSec = await reloaded.getOrgSecuritySettings();
-    expect(reloadedSec.sod_enforced_demo).toBe(true);
+    expect(reloadedSec.sod_enforced).toBe(true);
     expect(reloadedSec.sso_domain).toBe("atlasvarejo.com.br");
 
     await reloaded.deleteFreezeWindow(createdFreeze.id);
@@ -1655,8 +1655,8 @@ describe("Templates Multi-Segmento, Central de Notificações e Consumo/Plano (E
 
     const userSpendSum = usage.by_user.reduce((a, u) => a + u.ai_spend_cents, 0);
     expect(userSpendSum).toBe(usage.ai_spend_cents);
-    expect(usage.invoices_demo.length).toBeGreaterThanOrEqual(3);
-    expect(usage.invoices_demo.every((inv) => Number.isInteger(inv.amount_cents))).toBe(true);
+    expect(usage.invoices.length).toBeGreaterThanOrEqual(3);
+    expect(usage.invoices.every((inv) => Number.isInteger(inv.amount_cents))).toBe(true);
 
     // Simulate plan downgrade to Starter -> updates limits immediately
     const updatedOrg = await api.requestPlanChangeDemo("starter");
@@ -1849,6 +1849,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
       expect(productKeys).not.toContain("exportPrototypeSnapshot");
       expect(productKeys).not.toContain("resetPrototypeStore");
       expect(productKeys).not.toContain("requestPlanChangeDemo");
+      expect(productKeys).not.toContain("simulateMcpDrift");
 
       const protoKeys = Object.keys(protoTools).sort();
       expect(protoKeys).toEqual(
@@ -1859,6 +1860,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
           "requestPlanChangeDemo",
           "resetPrototypeStore",
           "setSimulatedMfaEnrolled",
+          "simulateMcpDrift",
           "switchDemoRole",
           "unlockCeoTestMode",
         ].sort(),
@@ -2000,7 +2002,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
       expect(typeof sefazTest.certificate_expires_in_days).toBe("number");
       expect(sefazTest.certificate_expires_in_days!).toBeLessThanOrEqual(30);
 
-      // 2-step OAuth: google-sheets starts as pending_authorization -> initiate -> reauthorize -> active
+      // 2-step OAuth: google-sheets starts as pending_authorization -> initiate -> completeConnectionOAuth -> active
       const createdOAuth = await api.createConnection({
         connector_slug: "google-sheets",
         account_label: "Google Planilhas Financeiro",
@@ -2010,11 +2012,23 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
       expect(createdOAuth.status).toBe("pending_authorization");
 
       const init = await api.initiateConnectionOAuth(createdOAuth.id);
-      expect(init.authorization_url).toContain("oauth");
+      expect(init.authorization_url).toContain("/integrations/oauth/callback?");
       expect(init.state.length).toBeGreaterThan(6);
 
-      const authorized = await api.reauthorizeConnection(createdOAuth.id);
+      const authorized = await api.completeConnectionOAuth({
+        code: `mock_code_${createdOAuth.id}`,
+        state: init.state,
+      });
+      expect(authorized.id).toBe(createdOAuth.id);
       expect(authorized.status).toBe("active");
+
+      // Reutilização do mesmo state falha com 422 VALIDATION_ERROR
+      await expect(
+        api.completeConnectionOAuth({
+          code: `mock_code_${createdOAuth.id}`,
+          state: init.state,
+        }),
+      ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
     });
 
     it("creates named operations in custom-rest-api with inferred output_schema and enforces secret_ref deletion guard", async () => {

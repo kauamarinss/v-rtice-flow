@@ -235,7 +235,7 @@ export interface OrganizationMember {
   approval_ceiling_cents: number | null;
   delegate_member_id: string | null;
   status: OrganizationMemberStatus;
-  mfa_enabled_demo: boolean;
+  mfa_enabled: boolean;
   last_active_at: string | null;
   /** Token demonstrativo para link copiável `/invite/<token>` quando status === 'invited'. */
   invite_token?: string | null;
@@ -262,9 +262,9 @@ export type SsoProvider = "none" | "okta" | "microsoft_entra" | "google_workspac
 
 export interface OrgSecuritySettings {
   organization_id: string;
-  sod_enforced_demo: boolean;
+  sod_enforced: boolean;
   mfa_policy: MfaPolicy;
-  sso_enabled_demo: boolean;
+  sso_enabled: boolean;
   sso_provider: SsoProvider;
   sso_domain: string;
   session_timeout_minutes: number;
@@ -312,7 +312,7 @@ export interface UpdateMemberRequest {
   team_ids?: string[];
   approval_ceiling_cents?: number | null;
   delegate_member_id?: string | null;
-  mfa_enabled_demo?: boolean;
+  mfa_enabled?: boolean;
 }
 
 export interface UpsertFreezeWindowRequest {
@@ -327,9 +327,9 @@ export interface UpsertFreezeWindowRequest {
 }
 
 export interface SaveOrgSecuritySettingsRequest {
-  sod_enforced_demo: boolean;
+  sod_enforced: boolean;
   mfa_policy: MfaPolicy;
-  sso_enabled_demo: boolean;
+  sso_enabled: boolean;
   sso_provider: SsoProvider;
   sso_domain: string;
   session_timeout_minutes: number;
@@ -369,10 +369,10 @@ export interface MemberUsageBreakdown {
   ai_spend_cents: number;
 }
 
-export interface InvoiceDemoRecord {
+export interface InvoiceRecord {
   id: string;
   month_label: string;
-  /** Valor demonstrativo da fatura em centavos inteiros exatos (zero float). */
+  /** Valor da fatura em centavos inteiros exatos (zero float). */
   amount_cents: number;
   status: "paid" | "open";
 }
@@ -399,7 +399,7 @@ export interface OrganizationUsageSummary {
   capacity_revision_requests?: CapacityRevisionRequest[];
   by_department: DepartmentUsageBreakdown[];
   by_user: MemberUsageBreakdown[];
-  invoices_demo: InvoiceDemoRecord[];
+  invoices: InvoiceRecord[];
 }
 
 /* ── Painel Executivo Vértice Multi-Tenant (Fundador & CEO · Kauã Marins) ─── */

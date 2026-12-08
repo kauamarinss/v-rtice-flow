@@ -44,6 +44,12 @@ export interface MockPasswordResetToken {
   used: boolean;
 }
 
+export interface MockPendingOAuthState {
+  connection_id: string;
+  organization_id: string;
+  expires_at: string;
+}
+
 export interface MockStore {
   version: "2.2.0";
   organizations: OrganizationSummary[];
@@ -57,6 +63,8 @@ export interface MockStore {
   connection_usage_logs: ConnectionUsageLog[];
   /** Capacidades dinâmicas por conexão (operações REST nomeadas, OpenAPI, MCP). */
   connection_capabilities: Record<string, ConnectorCapability[]>;
+  /** Estados OAuth pendentes aguardando callback `/integrations/oauth/callback` (LV-31). */
+  pending_oauth_states: Record<string, MockPendingOAuthState>;
   ai_providers: AiProviderConfig[];
   ai_fallback_policies: Record<string, AiFallbackPolicy>;
   environment_variables: EnvironmentVariable[];
@@ -361,6 +369,14 @@ function normalizeStoreLegacyValues(store: MockStore): { store: MockStore; chang
       provider.keys = [];
       changed = true;
     }
+    const rawProvider = provider as unknown as Record<string, unknown>;
+    if ("latency_p50_ms_demo" in rawProvider) {
+      if (provider.latency_p50_ms === undefined) {
+        provider.latency_p50_ms = (rawProvider["latency_p50_ms_demo"] as number | null) ?? null;
+      }
+      delete rawProvider["latency_p50_ms_demo"];
+      changed = true;
+    }
     for (const key of provider.keys) {
       if (!key || typeof key !== "object") continue;
       const nextKeyStatus = normalizeLegacyAiKeyStatus(String(key.status ?? ""));
@@ -373,6 +389,10 @@ function normalizeStoreLegacyValues(store: MockStore): { store: MockStore; chang
 
   if (!store.connection_capabilities || typeof store.connection_capabilities !== "object") {
     store.connection_capabilities = {};
+    changed = true;
+  }
+  if (!store.pending_oauth_states || typeof store.pending_oauth_states !== "object") {
+    store.pending_oauth_states = {};
     changed = true;
   }
   if (!Array.isArray(store.capacity_revision_requests)) {
@@ -389,6 +409,41 @@ function normalizeStoreLegacyValues(store: MockStore): { store: MockStore; chang
     if (!org.entitlements) {
       org.entitlements = buildDefaultEntitlementsForOrg(org);
       changed = true;
+    }
+  }
+
+  if (Array.isArray(store.members)) {
+    for (const member of store.members) {
+      if (!member || typeof member !== "object") continue;
+      const rawMember = member as unknown as Record<string, unknown>;
+      if ("mfa_enabled_demo" in rawMember) {
+        if (typeof member.mfa_enabled !== "boolean") {
+          member.mfa_enabled = Boolean(rawMember["mfa_enabled_demo"]);
+        }
+        delete rawMember["mfa_enabled_demo"];
+        changed = true;
+      }
+    }
+  }
+
+  if (store.org_security_settings && typeof store.org_security_settings === "object") {
+    for (const sec of Object.values(store.org_security_settings)) {
+      if (!sec || typeof sec !== "object") continue;
+      const rawSec = sec as unknown as Record<string, unknown>;
+      if ("sod_enforced_demo" in rawSec) {
+        if (typeof sec.sod_enforced !== "boolean") {
+          sec.sod_enforced = Boolean(rawSec["sod_enforced_demo"]);
+        }
+        delete rawSec["sod_enforced_demo"];
+        changed = true;
+      }
+      if ("sso_enabled_demo" in rawSec) {
+        if (typeof sec.sso_enabled !== "boolean") {
+          sec.sso_enabled = Boolean(rawSec["sso_enabled_demo"]);
+        }
+        delete rawSec["sso_enabled_demo"];
+        changed = true;
+      }
     }
   }
 

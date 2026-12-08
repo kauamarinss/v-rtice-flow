@@ -806,13 +806,17 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
           <div className="flex items-start justify-between gap-2">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2 py-0.5 text-[10px] font-semibold text-vt-warning">
-                  <FlaskConical aria-hidden className="size-3 shrink-0" />
-                  Pré-checagem estrutural simulada no cliente — validação oficial ocorre no servidor
-                </span>
-                <code className="font-mono text-[10px] text-vt-muted-text">
-                  source: {validationReport.validation_source}
-                </code>
+                {isMockMode ? (
+                  <span className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2 py-0.5 text-[10px] font-semibold text-vt-warning">
+                    <FlaskConical aria-hidden className="size-3 shrink-0" />
+                    Pré-checagem estrutural simulada no cliente — validação oficial ocorre no
+                    servidor
+                  </span>
+                ) : (
+                  <code className="font-mono text-[10px] text-vt-muted-text">
+                    source: {validationReport.validation_source}
+                  </code>
+                )}
               </div>
               <p className="text-xs font-semibold text-vt-graphite">
                 {validationReport.valid

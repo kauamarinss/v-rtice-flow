@@ -888,7 +888,7 @@ export function validateWorkflowOp(
   return {
     workflow_id: id,
     revision: wf.revision,
-    validation_source: "mock_client_preview",
+    validation_source: "server_compiler",
     valid: !issues.some((i) => i.severity === "error"),
     issues,
     checked_at: new Date().toISOString(),

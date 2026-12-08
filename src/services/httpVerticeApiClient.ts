@@ -12,6 +12,7 @@ import {
   type ApprovalStatus,
   type AuthenticatedSession,
   type CapacityRevisionRequest,
+  type CompleteConnectionOAuthRequest,
   type ConnectionTestResult,
   type ConnectionUsageLog,
   type ConnectorAvailability,
@@ -39,7 +40,6 @@ import {
   type InviteTokenResolution,
   type McpDomainAllowlistRule,
   type McpServerDiscoveryResult,
-  type McpToolChangeKind,
   type MemberActivitySummary,
   type NodeTestResult,
   type NotificationItem,
@@ -915,6 +915,14 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     });
   }
 
+  completeConnectionOAuth(req: CompleteConnectionOAuthRequest): Promise<ConnectorConnection> {
+    return this.request<ConnectorConnection>({
+      method: "POST",
+      path: "/connections/oauth/complete",
+      body: req,
+    });
+  }
+
   reauthorizeConnection(connectionId: string): Promise<ConnectorConnection> {
     return this.request<ConnectorConnection>({
       method: "POST",
@@ -1027,14 +1035,11 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     });
   }
 
-  checkMcpServerChanges(
-    connectionId: string,
-    simulateDrift?: McpToolChangeKind,
-  ): Promise<ConnectorConnection> {
+  checkMcpServerChanges(connectionId: string): Promise<ConnectorConnection> {
     return this.request<ConnectorConnection>({
       method: "POST",
       path: `/mcp/connections/${encodeSegment(connectionId)}/check-changes`,
-      body: simulateDrift ? { simulate_drift: simulateDrift } : {},
+      body: {},
     });
   }
 

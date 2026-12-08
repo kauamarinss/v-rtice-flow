@@ -195,7 +195,7 @@ describe("Editor Visual de Fluxos Híbridos (/flows/:id) e Sidebar expandida", (
     });
   });
 
-  it("runs local validation (mock_client_preview), simulation (persisted to localStorage) and stage transition modal", async () => {
+  it("runs local validation (isMockMode), simulation (persisted to localStorage) and stage transition modal", async () => {
     renderEditorRoute("wf_auto_01");
     await screen.findByTestId("graph-node-src_nfe_xml");
 
@@ -205,7 +205,7 @@ describe("Editor Visual de Fluxos Híbridos (/flows/:id) e Sidebar expandida", (
     expect(valReport).toHaveTextContent(
       /Pré-checagem estrutural simulada no cliente — validação oficial ocorre no servidor/i,
     );
-    expect(valReport).toHaveTextContent(/mock_client_preview/i);
+    expect(valReport).not.toHaveTextContent(/source:\s*server_compiler/i);
 
     // 2. Simulate execution -> highlights traversed nodes and persists run in localStorage
     fireEvent.click(screen.getByRole("button", { name: /Simular execução/i }));

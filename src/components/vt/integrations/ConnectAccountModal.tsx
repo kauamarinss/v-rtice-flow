@@ -1,5 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
@@ -26,6 +27,7 @@ import {
   CONNECTOR_CATEGORY_LABELS,
   connectionNeedsReauth,
   getConnectorIcon,
+  isValidHttpsOAuthUrl,
 } from "@/lib/integrations";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
@@ -67,6 +69,7 @@ export function ConnectAccountModal({
   onSaved,
 }: ConnectAccountModalProps) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const activeOrgId = useActiveOrgId();
   const isEditing = Boolean(initialConnection);
   const Icon = getConnectorIcon(connector.icon_key);
@@ -212,6 +215,16 @@ export function ConnectAccountModal({
 
       if (oauthInitiation) {
         setOauthStep({ connection, initiation: oauthInitiation });
+        if (!isMockMode) {
+          if (!isValidHttpsOAuthUrl(oauthInitiation.authorization_url)) {
+            toast.error(
+              "URL de autorização OAuth inválida: somente endereços HTTPS são permitidos.",
+            );
+            return;
+          }
+          window.location.assign(oauthInitiation.authorization_url);
+          return;
+        }
         toast.info(
           `Conta "${connection.account_label}" criada como Aguardando autorização. Conclua a etapa 2 do OAuth.`,
         );
@@ -238,19 +251,57 @@ export function ConnectAccountModal({
     },
   });
 
-  const completeOAuthMutation = useMutation({
+  // Exclusivo para reautorização manual de conexão existente (nunca usado na conclusão OAuth).
+  const reauthorizeMutation = useMutation({
     mutationFn: async (connectionId: string) => getApiClient().reauthorizeConnection(connectionId),
-    onSuccess: (authorized) => {
+    onSuccess: (reauthorized) => {
       void qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
-      toast.success(`Conta "${authorized.account_label}" autorizada e ativa.`);
-      setOauthStep(null);
+      toast.success(`Conta "${reauthorized.account_label}" reautorizada e ativa.`);
       onOpenChange(false);
-      onSaved?.(authorized);
+      onSaved?.(reauthorized);
     },
     onError: (err: Error) => {
-      toast.error(err.message || "Não foi possível concluir a autorização OAuth.");
+      toast.error(err.message || "Não foi possível reautorizar a conexão.");
     },
   });
+
+  const handleContinueOAuth = () => {
+    if (!oauthStep) return;
+    const targetUrl = oauthStep.initiation.authorization_url;
+    if (!isMockMode) {
+      if (!isValidHttpsOAuthUrl(targetUrl)) {
+        toast.error("URL de autorização OAuth inválida: somente endereços HTTPS são permitidos.");
+        return;
+      }
+      window.location.assign(targetUrl);
+      return;
+    }
+
+    setOauthStep(null);
+    onOpenChange(false);
+
+    try {
+      const parsed = new URL(targetUrl, window.location.origin);
+      if (parsed.pathname === "/integrations/oauth/callback") {
+        const code = parsed.searchParams.get("code") ?? undefined;
+        const state = parsed.searchParams.get("state") ?? undefined;
+        const error = parsed.searchParams.get("error") ?? undefined;
+        void navigate({
+          to: "/integrations/oauth/callback",
+          search: {
+            ...(code ? { code } : {}),
+            ...(state ? { state } : {}),
+            ...(error ? { error } : {}),
+          },
+        });
+        return;
+      }
+    } catch {
+      // Fallback abaixo
+    }
+
+    void navigate({ href: targetUrl });
+  };
 
   const toggleScope = (scope: string) => {
     setSelectedScopes((prev) =>
@@ -439,7 +490,6 @@ export function ConnectAccountModal({
                 <VtButton
                   variant="ghost"
                   data-testid="oauth-keep-pending-btn"
-                  disabled={completeOAuthMutation.isPending}
                   onClick={() => {
                     const createdConn = oauthStep.connection;
                     setOauthStep(null);
@@ -452,13 +502,12 @@ export function ConnectAccountModal({
                 <VtButton
                   variant="primary"
                   data-testid="oauth-complete-callback-btn"
-                  disabled={completeOAuthMutation.isPending}
-                  onClick={() => completeOAuthMutation.mutate(oauthStep.connection.id)}
+                  onClick={handleContinueOAuth}
                 >
                   <ExternalLink aria-hidden className="size-4" />
-                  {completeOAuthMutation.isPending
-                    ? "Concluindo autorização…"
-                    : "Concluir autorização (callback simulado)"}
+                  {isMockMode
+                    ? "Simular retorno do provedor"
+                    : "Continuar para autorização do provedor"}
                 </VtButton>
               </div>
             </div>
@@ -503,8 +552,8 @@ export function ConnectAccountModal({
                       size="sm"
                       variant="secondary"
                       data-testid="modal-reauthorize-now-btn"
-                      disabled={completeOAuthMutation.isPending}
-                      onClick={() => completeOAuthMutation.mutate(initialConnection.id)}
+                      disabled={reauthorizeMutation.isPending}
+                      onClick={() => reauthorizeMutation.mutate(initialConnection.id)}
                     >
                       <RefreshCw aria-hidden className="size-3.5" />
                       Reautorizar

@@ -88,9 +88,9 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
     mutationFn: (nextSod: boolean) => {
       const current = securitySettings;
       const req: SaveOrgSecuritySettingsRequest = {
-        sod_enforced_demo: nextSod,
+        sod_enforced: nextSod,
         mfa_policy: current?.mfa_policy ?? "admins_only",
-        sso_enabled_demo: current?.sso_enabled_demo ?? false,
+        sso_enabled: current?.sso_enabled ?? false,
         sso_provider: current?.sso_provider ?? "none",
         sso_domain: current?.sso_domain ?? "",
         session_timeout_minutes: current?.session_timeout_minutes ?? 480,
@@ -100,8 +100,8 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
     onSuccess: (saved) => {
       void qc.invalidateQueries({ queryKey: queryKeys.settings.all(activeOrgId) });
       toast.success(
-        saved.sod_enforced_demo
-          ? "Segregação de Funções (SoD) ativada (demonstração visual)."
+        saved.sod_enforced
+          ? `Segregação de Funções (SoD) ativada${isMockMode ? " (demonstração visual)" : ""}.`
           : "Segregação de Funções (SoD) desativada.",
       );
     },
@@ -201,11 +201,15 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
         </div>
         <div className="flex items-center gap-2.5">
           <span className="text-xs font-semibold text-vt-graphite">
-            {securitySettings?.sod_enforced_demo ? "Ativo (demo)" : "Desativado"}
+            {securitySettings?.sod_enforced
+              ? isMockMode
+                ? "Ativo (demo)"
+                : "Ativo"
+              : "Desativado"}
           </span>
           <Switch
             data-testid="rbac-sod-switch"
-            checked={Boolean(securitySettings?.sod_enforced_demo)}
+            checked={Boolean(securitySettings?.sod_enforced)}
             disabled={toggleSodMutation.isPending}
             onCheckedChange={(checked) => toggleSodMutation.mutate(checked)}
             aria-label="Ativar Segregação de Funções (SoD)"

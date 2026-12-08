@@ -165,7 +165,7 @@ export function TeamPage() {
           label="Perfis RBAC configurados"
           value={nf.format(roles.length)}
           detail={
-            securitySettings?.sod_enforced_demo ? "SoD ativo (simulação visual)" : "SoD desativado"
+            securitySettings?.sod_enforced ? "SoD ativo (simulação visual)" : "SoD desativado"
           }
         />
       </section>

@@ -30,6 +30,7 @@ import { Route as IntegrationsSlugRouteImport } from './routes/integrations.$slu
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as RunsIndexRouteImport } from './routes/runs.index'
 import { Route as RunsIdRouteImport } from './routes/runs.$id'
+import { Route as IntegrationsOauthCallbackRouteImport } from './routes/integrations.oauth.callback'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -136,6 +137,12 @@ const RunsIdRoute = RunsIdRouteImport.update({
   path: '/runs/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const IntegrationsOauthCallbackRoute =
+  IntegrationsOauthCallbackRouteImport.update({
+    id: '/integrations/oauth/callback',
+    path: '/integrations/oauth/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByFullPath {
   '/flows/': typeof FlowsIndexRoute
   '/integrations/': typeof IntegrationsIndexRoute
   '/runs/': typeof RunsIndexRoute
+  '/integrations/oauth/callback': typeof IntegrationsOauthCallbackRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -182,6 +190,7 @@ export interface FileRoutesByTo {
   '/flows': typeof FlowsIndexRoute
   '/integrations': typeof IntegrationsIndexRoute
   '/runs': typeof RunsIndexRoute
+  '/integrations/oauth/callback': typeof IntegrationsOauthCallbackRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -206,6 +215,7 @@ export interface FileRoutesById {
   '/flows/': typeof FlowsIndexRoute
   '/integrations/': typeof IntegrationsIndexRoute
   '/runs/': typeof RunsIndexRoute
+  '/integrations/oauth/callback': typeof IntegrationsOauthCallbackRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -231,6 +241,7 @@ export interface FileRouteTypes {
     | '/flows/'
     | '/integrations/'
     | '/runs/'
+    | '/integrations/oauth/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -254,6 +265,7 @@ export interface FileRouteTypes {
     | '/flows'
     | '/integrations'
     | '/runs'
+    | '/integrations/oauth/callback'
   id:
     | '__root__'
     | '/'
@@ -277,6 +289,7 @@ export interface FileRouteTypes {
     | '/flows/'
     | '/integrations/'
     | '/runs/'
+    | '/integrations/oauth/callback'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -301,6 +314,7 @@ export interface RootRouteChildren {
   FlowsIndexRoute: typeof FlowsIndexRoute
   IntegrationsIndexRoute: typeof IntegrationsIndexRoute
   RunsIndexRoute: typeof RunsIndexRoute
+  IntegrationsOauthCallbackRoute: typeof IntegrationsOauthCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -452,6 +466,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RunsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/integrations/oauth/callback': {
+      id: '/integrations/oauth/callback'
+      path: '/integrations/oauth/callback'
+      fullPath: '/integrations/oauth/callback'
+      preLoaderRoute: typeof IntegrationsOauthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -477,6 +498,7 @@ const rootRouteChildren: RootRouteChildren = {
   FlowsIndexRoute: FlowsIndexRoute,
   IntegrationsIndexRoute: IntegrationsIndexRoute,
   RunsIndexRoute: RunsIndexRoute,
+  IntegrationsOauthCallbackRoute: IntegrationsOauthCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

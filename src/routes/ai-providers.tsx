@@ -502,10 +502,10 @@ function ProviderCard({
         <div className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle px-3.5 py-2.5 text-xs">
           <div className="flex items-center justify-between gap-2">
             <span className="text-vt-muted-text">Modelo selecionado</span>
-            {provider.latency_p50_ms_demo !== null && (
+            {provider.latency_p50_ms !== null && (
               <span className="vt-num inline-flex items-center gap-1 text-[11px] text-vt-muted-text">
                 <Clock aria-hidden className="size-3" />
-                P50 {formatDurationMs(provider.latency_p50_ms_demo)}
+                P50 {formatDurationMs(provider.latency_p50_ms)}
               </span>
             )}
           </div>

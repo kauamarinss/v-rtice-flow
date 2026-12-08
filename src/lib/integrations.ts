@@ -84,3 +84,13 @@ const CONNECTOR_ICON_REGISTRY: Record<string, LucideIcon> = {
 export function getConnectorIcon(iconKey: string): LucideIcon {
   return CONNECTOR_ICON_REGISTRY[iconKey] ?? Plug;
 }
+
+/** Valida que uma URL de autorização OAuth externa utiliza estritamente HTTPS. */
+export function isValidHttpsOAuthUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}

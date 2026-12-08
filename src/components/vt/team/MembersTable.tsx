@@ -334,17 +334,17 @@ export function MembersTable({
                         <span
                           className={cn(
                             "inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-[11px] font-medium",
-                            member.mfa_enabled_demo
+                            member.mfa_enabled
                               ? "bg-vt-success-bg text-vt-success"
                               : "bg-vt-disabled-bg text-vt-muted-text",
                           )}
                         >
-                          {member.mfa_enabled_demo ? (
+                          {member.mfa_enabled ? (
                             <ShieldCheck aria-hidden className="size-3" />
                           ) : (
                             <ShieldOff aria-hidden className="size-3" />
                           )}
-                          {member.mfa_enabled_demo ? "MFA ativo (demo)" : "MFA pendente (demo)"}
+                          {member.mfa_enabled ? "MFA ativo" : "MFA pendente"}
                         </span>
                       </div>
                     </td>

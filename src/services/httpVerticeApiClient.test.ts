@@ -273,8 +273,10 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
 
     await client.listConnectionCapabilities("conn_1");
     await client.initiateConnectionOAuth("conn_1");
+    await client.completeConnectionOAuth({ code: "code_abc", state: "state_xyz" });
     await client.testConnection("conn_1");
     await client.testConnection({ connector_slug: "sap-s4hana", environment: "shadow" });
+    await client.checkMcpServerChanges("conn_mcp_1");
     await client.upsertCustomHttpOperation("conn_http", {
       label: "Consultar saldo",
       method: "GET",
@@ -300,14 +302,22 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
     expect(called).toEqual([
       "GET http://localhost:8000/api/v1/connections/conn_1/capabilities",
       "POST http://localhost:8000/api/v1/connections/conn_1/oauth/start",
+      "POST http://localhost:8000/api/v1/connections/oauth/complete",
       "POST http://localhost:8000/api/v1/connections/conn_1/test",
       "POST http://localhost:8000/api/v1/connections/test",
+      "POST http://localhost:8000/api/v1/mcp/connections/conn_mcp_1/check-changes",
       "POST http://localhost:8000/api/v1/connections/conn_http/operations",
       "POST http://localhost:8000/api/v1/capacity-revisions",
       "GET http://localhost:8000/api/v1/capacity-revisions?organization_id=org_atlas_varejo",
       "PUT http://localhost:8000/api/v1/organizations/org_atlas_varejo/entitlements",
       "DELETE http://localhost:8000/api/v1/variables/var_1",
     ]);
+
+    expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual({
+      code: "code_abc",
+      state: "state_xyz",
+    });
+    expect(JSON.parse(String(fetchMock.mock.calls[5]?.[1]?.body))).toEqual({});
   });
 
   it("normalizes 401, 403, 409, 422 (canonical & FastAPI/Pydantic) and 500 responses into VerticeApiError", async () => {

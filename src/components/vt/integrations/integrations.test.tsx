@@ -10,6 +10,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { IntegrationsPage } from "@/routes/integrations.index";
 import { IntegrationDetailPage } from "@/routes/integrations.$slug";
+import { IntegrationsOAuthCallbackPage } from "@/routes/integrations.oauth.callback";
 import { MOCK_STORE_KEY } from "@/services/mockVerticeApiClient";
 import { renderWithSession } from "@/test/renderWithSession";
 
@@ -33,6 +34,12 @@ function renderIntegrationsRoute(initialPath = "/integrations") {
     },
   });
 
+  const oauthCallbackRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/integrations/oauth/callback",
+    component: IntegrationsOAuthCallbackPage,
+  });
+
   const flowDetailRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: "/flows/$id",
@@ -42,6 +49,7 @@ function renderIntegrationsRoute(initialPath = "/integrations") {
   const testRouteTree = rootRoute.addChildren([
     integrationsIndexRoute,
     integrationDetailRoute,
+    oauthCallbackRoute,
     flowDetailRoute,
   ]);
   const router = createRouter({

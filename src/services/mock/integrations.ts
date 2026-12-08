@@ -1,5 +1,6 @@
 import {
   VerticeApiError,
+  type CompleteConnectionOAuthRequest,
   type ConnectionTestResult,
   type ConnectionUsageLog,
   type ConnectorAvailability,
@@ -42,6 +43,7 @@ export {
   deleteMcpDomainRuleOp,
   discoverMcpServerOp,
   listMcpDomainRulesOp,
+  simulateMcpDriftOp,
   updateMcpToolPoliciesOp,
   upsertMcpDomainRuleOp,
 } from "./mcp";
@@ -1012,10 +1014,16 @@ export function initiateConnectionOAuthOp(
   if (existing.status !== "active") {
     existing.status = "pending_authorization";
   }
-  const state = `oauth_${existing.id}_${Date.now().toString(36)}`;
+  const randomSuffix = Math.random().toString(36).slice(2, 8);
+  const state = `oauth_${existing.id}_${Date.now().toString(36)}_${randomSuffix}`;
   const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
-  const scopeParam = encodeURIComponent(existing.scopes.join(" "));
-  const authorizationUrl = `https://oauth.vertice.demo/authorize/${connector.slug}?state=${state}&scope=${scopeParam}`;
+  store.pending_oauth_states ??= {};
+  store.pending_oauth_states[state] = {
+    connection_id: existing.id,
+    organization_id: existing.organization_id,
+    expires_at: expiresAt,
+  };
+  const authorizationUrl = `/integrations/oauth/callback?code=mock_code_${encodeURIComponent(existing.id)}&state=${encodeURIComponent(state)}`;
 
   existing.last_test_note =
     "Etapa 1 OAuth iniciada — aguardando confirmação do callback de consentimento (simulação visual).";
@@ -1029,8 +1037,52 @@ export function initiateConnectionOAuthOp(
     expires_at: expiresAt,
     simulated: true,
     notice:
-      "Simulação visual de interface: nenhum redirecionamento OAuth real ocorre no navegador; o fluxo real será conduzido pelo servidor FastAPI.",
+      "Simulação visual de interface: o retorno do provedor OAuth é simulado localmente via /integrations/oauth/callback; a troca real de tokens ocorrerá no servidor FastAPI.",
   };
+}
+
+export function completeConnectionOAuthOp(
+  store: MockStore,
+  req: CompleteConnectionOAuthRequest,
+): ConnectorConnection {
+  const code = req.code?.trim() ?? "";
+  const state = req.state?.trim() ?? "";
+  if (!code || !state) {
+    throw new VerticeApiError("VALIDATION_ERROR", 422, "Estado OAuth inválido ou expirado.");
+  }
+
+  store.pending_oauth_states ??= {};
+  const pending = store.pending_oauth_states[state];
+  const activeOrgId = getActiveOrgId(store);
+  if (
+    !pending ||
+    pending.organization_id !== activeOrgId ||
+    Date.parse(pending.expires_at) <= Date.now()
+  ) {
+    if (pending) {
+      delete store.pending_oauth_states[state];
+    }
+    throw new VerticeApiError("VALIDATION_ERROR", 422, "Estado OAuth inválido ou expirado.");
+  }
+
+  // Consome o state antes de concluir (impede reutilização / replay)
+  delete store.pending_oauth_states[state];
+
+  const existing = findOrgConnectionOrThrow(store, pending.connection_id);
+  const connector = findConnectorOrThrow(existing.connector_slug, store);
+  if (connector.availability === "planned") {
+    throw new VerticeApiError(
+      "INVALID_STATE",
+      422,
+      `O conector ${connector.name} está planejado para integração futura.`,
+    );
+  }
+
+  const now = new Date().toISOString();
+  existing.status = "active";
+  existing.last_tested_at = now;
+  existing.last_test_note = `Autorização OAuth concluída localmente para ${connector.name} via callback (Modo Protótipo — troca real de tokens ocorre no servidor).`;
+  return clone(existing);
 }
 
 export function reauthorizeConnectionOp(

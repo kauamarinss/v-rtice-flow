@@ -64,8 +64,8 @@ export interface AiProviderConfig {
   estimated_tokens_30d: number;
   /** Gasto estimado nos últimos 30 dias em centavos inteiros (zero float). */
   estimated_spend_cents: number;
-  /** Latência mediana demonstrativa em milissegundos inteiros. */
-  latency_p50_ms_demo: number | null;
+  /** Latência mediana em milissegundos inteiros. */
+  latency_p50_ms: number | null;
 }
 
 export interface AiFallbackChainEntry {
@@ -104,7 +104,6 @@ export interface AiKeyFormatValidationResult {
   key_id: string;
   format_valid: boolean;
   checked_at: string;
-  validation_source: "mock_client_preview";
   message: string;
 }
 

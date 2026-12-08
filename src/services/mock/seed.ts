@@ -2571,6 +2571,7 @@ export function createSeedStore(): MockStore {
     connections: seededIntegrations.connections,
     connection_usage_logs: seededIntegrations.usageLogs,
     connection_capabilities: seededIntegrations.connectionCapabilities,
+    pending_oauth_states: {},
     ai_providers: seededAi.providers,
     ai_fallback_policies: seededAi.fallbackPolicies,
     environment_variables: seededVariables,

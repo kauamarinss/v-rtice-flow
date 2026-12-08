@@ -526,7 +526,7 @@ function resolveUserProfileRecord(store: MockStore, user: SessionUser): UserProf
   return {
     display_name: user.name,
     job_title: "Gestão Operacional",
-    mfa_enrolled: matchedMember?.mfa_enabled_demo ?? true,
+    mfa_enrolled: matchedMember?.mfa_enabled ?? true,
   };
 }
 
@@ -1272,7 +1272,7 @@ export function createOrganizationOp(
     approval_ceiling_cents: null,
     delegate_member_id: null,
     status: "active",
-    mfa_enabled_demo: true,
+    mfa_enabled: true,
     last_active_at: now,
   };
   store.members.push(adminMember);
@@ -1281,9 +1281,9 @@ export function createOrganizationOp(
   const emailDomain = adminEmail.split("@")[1] ?? `${cleanSlug}.com.br`;
   store.org_security_settings[orgId] = {
     organization_id: orgId,
-    sod_enforced_demo: false,
+    sod_enforced: false,
     mfa_policy: "admins_only",
-    sso_enabled_demo: false,
+    sso_enabled: false,
     sso_provider: "none",
     sso_domain: emailDomain,
     session_timeout_minutes: 480,

@@ -27,7 +27,7 @@ import type {
   InviteMemberRequest,
   InviteTokenResolution,
   InviteTokenStatus,
-  InvoiceDemoRecord,
+  InvoiceRecord,
   MemberActivityEvent,
   MemberActivityEventKind,
   MemberActivitySummary,
@@ -75,6 +75,7 @@ import type {
   CapabilityRiskDeclaredBy,
   CapabilityRiskProfile,
   CapabilitySource,
+  CompleteConnectionOAuthRequest,
   ConnectionEnvironment,
   ConnectionStatus,
   ConnectionTestResult,
@@ -190,6 +191,7 @@ export type {
   CapabilitySource,
   CapacityRevisionRequest,
   CapacityRevisionRequestStatus,
+  CompleteConnectionOAuthRequest,
   ConnectionEnvironment,
   ConnectionStatus,
   ConnectionTestResult,
@@ -224,7 +226,7 @@ export type {
   InviteMemberRequest,
   InviteTokenResolution,
   InviteTokenStatus,
-  InvoiceDemoRecord,
+  InvoiceRecord,
   McpAuthMethod,
   McpDataClassification,
   McpDiscoveredTool,
@@ -315,7 +317,7 @@ export type RunStatus =
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "expired" | "cancelled";
 export type ReconcileAction =
   "verify_remote" | "mark_already_committed" | "authorize_single_retry" | "abort";
-export type ValidationSource = "mock_client_preview" | "server_compiler";
+export type ValidationSource = "server_compiler";
 
 export type NodeKind =
   "source" | "deterministic" | "ai_agent" | "decision" | "approval" | "action" | "terminal";
@@ -980,6 +982,7 @@ export interface IVerticeApiClient {
   testConnection(reqOrId: string | TestConnectionRequest): Promise<ConnectionTestResult>;
   disconnectConnection(id: string): Promise<ConnectorConnection>;
   initiateConnectionOAuth(connectionId: string): Promise<OAuthInitiationResult>;
+  completeConnectionOAuth(req: CompleteConnectionOAuthRequest): Promise<ConnectorConnection>;
   reauthorizeConnection(connectionId: string): Promise<ConnectorConnection>;
   listConnectionCapabilities(connectionId: string): Promise<ConnectorCapability[]>;
   refreshConnectionCapabilities(connectionId: string): Promise<ConnectorCapability[]>;
@@ -1003,10 +1006,7 @@ export interface IVerticeApiClient {
     req: UpdateMcpToolPoliciesRequest,
   ): Promise<ConnectorConnection>;
   approveMcpToolChange(connectionId: string, toolKey: string): Promise<ConnectorConnection>;
-  checkMcpServerChanges(
-    connectionId: string,
-    simulateDrift?: McpToolChangeKind,
-  ): Promise<ConnectorConnection>;
+  checkMcpServerChanges(connectionId: string): Promise<ConnectorConnection>;
   listMcpDomainRules(): Promise<McpDomainAllowlistRule[]>;
   upsertMcpDomainRule(req: UpsertMcpDomainRuleRequest): Promise<McpDomainAllowlistRule>;
   deleteMcpDomainRule(id: string): Promise<void>;
@@ -1096,6 +1096,8 @@ export interface IPrototypeTools {
   getLatestPasswordResetToken(email: string): Promise<string | null>;
   /** Simula localmente o status de MFA pessoal do usuário ativo (não ativa MFA real). */
   setSimulatedMfaEnrolled(enrolled: boolean): Promise<UserProfile>;
+  /** Simula localmente uma alteração de descrição ou schema_hash de ferramenta MCP. */
+  simulateMcpDrift(connectionId: string, kind: McpToolChangeKind): Promise<ConnectorConnection>;
   exportPrototypeSnapshot(): Promise<PrototypeSnapshot>;
   resetPrototypeStore(): Promise<void>;
   /** Atalho demonstrativo legado para alternar perfil de cotas de referência no protótipo. */

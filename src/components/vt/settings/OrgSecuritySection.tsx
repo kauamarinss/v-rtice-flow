@@ -43,11 +43,11 @@ export function OrgSecuritySection({ activeOrgId }: OrgSecuritySectionProps) {
   useEffect(() => {
     if (!settings) return;
     setMfaPolicy(settings.mfa_policy);
-    setSsoEnabled(settings.sso_enabled_demo);
+    setSsoEnabled(settings.sso_enabled);
     setSsoProvider(settings.sso_provider);
     setSsoDomain(settings.sso_domain);
     setSessionTimeout(String(settings.session_timeout_minutes));
-    setSodEnforced(settings.sod_enforced_demo);
+    setSodEnforced(settings.sod_enforced);
     setFormError(null);
   }, [settings]);
 
@@ -89,11 +89,11 @@ export function OrgSecuritySection({ activeOrgId }: OrgSecuritySectionProps) {
 
     saveMutation.mutate({
       mfa_policy: mfaPolicy,
-      sso_enabled_demo: ssoEnabled,
+      sso_enabled: ssoEnabled,
       sso_provider: ssoProvider,
       sso_domain: cleanDomain,
       session_timeout_minutes: parsedTimeout,
-      sod_enforced_demo: sodEnforced,
+      sod_enforced: sodEnforced,
     });
   };
 

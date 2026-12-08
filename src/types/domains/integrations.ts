@@ -229,6 +229,11 @@ export interface OAuthInitiationResult {
   notice: string;
 }
 
+export interface CompleteConnectionOAuthRequest {
+  code: string;
+  state: string;
+}
+
 export interface CustomHttpOperationInputField {
   key: string;
   label: string;
