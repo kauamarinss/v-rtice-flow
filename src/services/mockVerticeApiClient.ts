@@ -41,6 +41,7 @@ import type {
   McpServerDiscoveryResult,
   McpToolChangeKind,
   MemberActivitySummary,
+  NavigationCounts,
   NodeTestResult,
   NotificationItem,
   NotificationPreferences,
@@ -100,7 +101,7 @@ import type {
   WorkflowGraph,
   WorkflowSummary,
 } from "@/types/verticeApi";
-import { computeOverview } from "./mockOverview";
+import { computeNavigationCounts, computeOverview } from "./mockOverview";
 import { getDemoAccessHintsOp } from "./mock/demoCredentials";
 import {
   LEGACY_MOCK_STORE_KEY,
@@ -1100,6 +1101,12 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     await this.tick();
     const store = this.repo.load();
     return computeOverview(scopeStoreForOrg(store, getActiveOrgId(store)), filter);
+  }
+
+  async getNavigationCounts(): Promise<NavigationCounts> {
+    await this.tick();
+    const store = this.repo.load();
+    return computeNavigationCounts(scopeStoreForOrg(store, getActiveOrgId(store)));
   }
 
   /* ── IPrototypeTools (Exclusivo Modo Protótipo Local) ──────────────────── */

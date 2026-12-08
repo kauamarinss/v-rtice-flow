@@ -88,14 +88,6 @@ export function VariablesPage() {
     placeholderData: (prev) => prev,
   });
 
-  const { data: workflowsPage } = useQuery({
-    queryKey: queryKeys.workflows.list(activeOrgId, { limit: 200 }),
-    queryFn: () => getApiClient().listWorkflows({ limit: 200 }),
-    enabled: activeOrgId !== null,
-    placeholderData: (prev) => prev,
-  });
-  const workflows = workflowsPage?.items ?? [];
-
   const { data: connections = [] } = useQuery({
     queryKey: queryKeys.integrations.connections(activeOrgId),
     queryFn: () => getApiClient().listConnections(),
@@ -121,8 +113,6 @@ export function VariablesPage() {
       toast.error(err.message || "Não foi possível excluir a variável.");
     },
   });
-
-  const workflowById = useMemo(() => new Map(workflows.map((wf) => [wf.id, wf])), [workflows]);
 
   const filteredVariables = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -338,9 +328,11 @@ export function VariablesPage() {
               <tbody className="divide-y divide-vt-border-subtle bg-vt-surface">
                 {filteredVariables.map((item) => {
                   const isCopied = copiedId === item.id;
-                  const workflowCodes = item.used_in_workflow_ids
-                    .map((wfId) => workflowById.get(wfId)?.code ?? wfId)
-                    .slice(0, 4);
+                  const workflowRefs = item.used_in_workflows
+                    ? item.used_in_workflows.slice(0, 4)
+                    : item.used_in_workflow_ids
+                        .slice(0, 4)
+                        .map((wfId) => ({ id: wfId, code: wfId, name: wfId }));
 
                   return (
                     <tr
@@ -423,17 +415,18 @@ export function VariablesPage() {
                       </td>
 
                       <td className="px-4 py-4 align-top">
-                        {workflowCodes.length === 0 &&
+                        {workflowRefs.length === 0 &&
                         (item.used_in_connection_ids?.length ?? 0) === 0 ? (
                           <span className="text-xs text-vt-muted-text">Nenhuma ainda</span>
                         ) : (
                           <div className="flex flex-wrap gap-1">
-                            {workflowCodes.map((code) => (
+                            {workflowRefs.map((wf) => (
                               <span
-                                key={code}
+                                key={wf.id}
+                                title={wf.name}
                                 className="rounded-md border border-vt-border-subtle bg-vt-surface-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold text-vt-graphite"
                               >
-                                {code}
+                                {wf.code}
                               </span>
                             ))}
                             {(item.used_in_connection_ids ?? []).map((connId) => (

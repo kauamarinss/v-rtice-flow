@@ -9,6 +9,7 @@ import {
   type ConnectorDefinition,
   type CreateConnectionRequest,
   type EnvironmentVariable,
+  type EnvironmentVariableWorkflowRef,
   type FieldValidationError,
   type OAuthInitiationResult,
   type PageRequest,
@@ -1497,6 +1498,27 @@ function findConnectionsReferencingVariable(
   });
 }
 
+function resolveVariableWorkflowRefs(
+  store: MockStore,
+  activeOrgId: string,
+  workflowIds: readonly string[],
+): EnvironmentVariableWorkflowRef[] {
+  if (workflowIds.length === 0) return [];
+  const workflowById = new Map(
+    store.workflows
+      .filter((w) => (w.organization_id ?? DEFAULT_ORG_ID) === activeOrgId)
+      .map((w) => [w.id, w]),
+  );
+  const refs: EnvironmentVariableWorkflowRef[] = [];
+  for (const wfId of workflowIds) {
+    const wf = workflowById.get(wfId);
+    if (wf) {
+      refs.push({ id: wf.id, code: wf.code, name: wf.name });
+    }
+  }
+  return refs;
+}
+
 export function listVariablesOp(
   store: MockStore,
   env?: VariableEnvironment,
@@ -1510,6 +1532,7 @@ export function listVariablesOp(
       const linkedConns = findConnectionsReferencingVariable(store, activeOrgId, v);
       return {
         ...v,
+        used_in_workflows: resolveVariableWorkflowRefs(store, activeOrgId, v.used_in_workflow_ids),
         used_in_connection_ids: linkedConns.map((c) => c.id),
       };
     });
@@ -1583,7 +1606,16 @@ export function upsertVariableOp(
     } else if (rawValue) {
       existing.value_preview = rawValue;
     }
-    return clone(existing);
+    const linkedConns = findConnectionsReferencingVariable(store, activeOrgId, existing);
+    return clone({
+      ...existing,
+      used_in_workflows: resolveVariableWorkflowRefs(
+        store,
+        activeOrgId,
+        existing.used_in_workflow_ids,
+      ),
+      used_in_connection_ids: linkedConns.map((c) => c.id),
+    });
   }
 
   if (!rawValue) {
@@ -1609,7 +1641,11 @@ export function upsertVariableOp(
   };
 
   store.environment_variables.unshift(created);
-  return clone(created);
+  return clone({
+    ...created,
+    used_in_workflows: [],
+    used_in_connection_ids: [],
+  });
 }
 
 export function deleteVariableOp(store: MockStore, id: string): void {

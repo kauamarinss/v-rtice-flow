@@ -716,6 +716,13 @@ export function upsertRoleOp(store: MockStore, req: UpsertRoleRequest): CustomRo
 
 /* ── Colaboradores & Convites ─────────────────────────────────────────────── */
 
+function normalizeMemberSearch(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
 export function listMembersOp(
   store: MockStore,
   page?: PageRequest,
@@ -723,10 +730,14 @@ export function listMembersOp(
   const orgId = getActiveOrgId(store);
   const all = clone(store.members.filter((m) => m.organization_id === orgId));
   return paginateItems(all, page, {
-    searchMatcher: (m, q) =>
-      m.name.toLowerCase().includes(q) ||
-      m.email.toLowerCase().includes(q) ||
-      m.role_name.toLowerCase().includes(q),
+    searchMatcher: (m, q) => {
+      const normalizedQ = normalizeMemberSearch(q);
+      return (
+        normalizeMemberSearch(m.name).includes(normalizedQ) ||
+        normalizeMemberSearch(m.email).includes(normalizedQ) ||
+        normalizeMemberSearch(m.role_name).includes(normalizedQ)
+      );
+    },
   });
 }
 

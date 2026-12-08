@@ -20,7 +20,6 @@ import { useViewportLayout, type ShellBreakpoint } from "@/hooks/use-mobile";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { CreateWorkflowModal } from "@/components/vt/flows/CreateWorkflowModal";
-import { countPendingAttentionRuns } from "@/components/vt/runs/runUtils";
 import { VtButton } from "@/components/vt/surfaces";
 import type {
   AgentEntity,
@@ -377,24 +376,16 @@ function FloatingSidebar({
   const path = useRouterState({ select: (s) => s.location.pathname });
   const visibleSections = getVisibleNavSections(user?.platform_role, perms.permissions);
 
-  const { data: overview } = useQuery({
-    queryKey: queryKeys.inbox.overview(activeOrgId, { period: "7d" }),
-    queryFn: () => getApiClient().getOperationsOverview({ period: "7d" }),
+  const { data: navCounts } = useQuery({
+    queryKey: queryKeys.inbox.counts(activeOrgId),
+    queryFn: () => getApiClient().getNavigationCounts(),
     staleTime: STALE_TIMES.OPERATIONAL,
     enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
-  const { data: runsPage } = useQuery({
-    queryKey: queryKeys.runs.list(activeOrgId, { limit: 100 }),
-    queryFn: () => getApiClient().listRuns({ limit: 100 }),
-    staleTime: STALE_TIMES.OPERATIONAL,
-    enabled: activeOrgId !== null,
-    placeholderData: (prev) => prev,
-  });
-  const runs = runsPage?.items ?? [];
 
-  const inboxPending = overview?.human_pending.value ?? 0;
-  const runsAttention = countPendingAttentionRuns(runs);
+  const inboxPending = navCounts?.inbox_pending ?? 0;
+  const runsAttention = navCounts?.runs_attention ?? 0;
 
   const badgeByRoute: Partial<Record<(typeof NAV_ITEMS)[number]["to"], number>> = {
     "/inbox": inboxPending,

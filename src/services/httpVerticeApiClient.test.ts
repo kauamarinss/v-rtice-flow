@@ -237,6 +237,7 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
       to: "2026-11-15",
       tz: "America/Sao_Paulo",
     });
+    await client.getNavigationCounts();
 
     const workflowsUrl = new URL(String(fetchMock.mock.calls[0]?.[0]));
     expect(workflowsUrl.pathname).toBe("/api/v1/workflows");
@@ -276,6 +277,12 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
     expect(overviewUrl.searchParams.get("from")).toBe("2026-11-01");
     expect(overviewUrl.searchParams.get("to")).toBe("2026-11-15");
     expect(overviewUrl.searchParams.get("tz")).toBe("America/Sao_Paulo");
+
+    const navCountsUrl = new URL(String(fetchMock.mock.calls[6]?.[0]));
+    expect(navCountsUrl.pathname).toBe("/api/v1/navigation/counts");
+    expect(getHeaderValue(fetchMock.mock.calls[6]?.[1], "X-Organization-Id")).toBe(
+      "org_atlas_varejo",
+    );
   });
 
   it("maps contract v2 integrations, entitlements, capacity-revisions and 204 DELETE endpoints", async () => {

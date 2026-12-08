@@ -41,6 +41,7 @@ import {
   type McpDomainAllowlistRule,
   type McpServerDiscoveryResult,
   type MemberActivitySummary,
+  type NavigationCounts,
   type NodeTestResult,
   type NotificationItem,
   type NotificationPreferences,
@@ -727,7 +728,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     });
   }
 
-  /* ── Execuções, Aprovações, Quarentena e Reconciliação (14 endpoints) ──── */
+  /* ── Execuções, Aprovações, Quarentena e Reconciliação (15 endpoints) ──── */
 
   listRuns(filter?: RunFilter): Promise<PaginatedResponse<RunSummary>> {
     return this.request<PaginatedResponse<RunSummary>>({
@@ -855,6 +856,13 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
         to: filter.to,
         tz: filter.tz,
       },
+    });
+  }
+
+  getNavigationCounts(): Promise<NavigationCounts> {
+    return this.request<NavigationCounts>({
+      method: "GET",
+      path: "/navigation/counts",
     });
   }
 

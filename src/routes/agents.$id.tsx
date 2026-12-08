@@ -153,13 +153,6 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
     staleTime: STALE_TIMES.CATALOG,
   });
 
-  const { data: workflowsPage } = useQuery({
-    queryKey: queryKeys.workflows.list(activeOrgId, { limit: 100 }),
-    queryFn: () => getApiClient().listWorkflows({ limit: 100 }),
-    enabled: activeOrgId !== null,
-  });
-  const workflows = workflowsPage?.items ?? [];
-
   const [savedSnapshot, setSavedSnapshot] = useState<AgentEntity | null>(null);
   const [activeTab, setActiveTab] = useState<StudioTab>("identity");
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
@@ -318,11 +311,10 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
     [allOrgAgents, agentId],
   );
 
-  const usedInWorkflows = useMemo(() => {
-    if (!savedSnapshot) return [];
-    const setIds = new Set(savedSnapshot.used_in_workflow_ids);
-    return workflows.filter((w) => setIds.has(w.id));
-  }, [savedSnapshot, workflows]);
+  const usedInWorkflows = useMemo(
+    () => savedSnapshot?.linked_workflows ?? fetchedAgent?.linked_workflows ?? [],
+    [savedSnapshot, fetchedAgent],
+  );
 
   const saveMutation = useMutation({
     mutationFn: async () => {

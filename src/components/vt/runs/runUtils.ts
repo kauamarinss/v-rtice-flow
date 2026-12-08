@@ -1,5 +1,10 @@
 import { toIsoLocalDate, type VtDateRangeValue } from "@/components/vt/VtDateRangePicker";
-import { matchesRunSearch, matchesRunStatusFilter } from "@/domain/runs";
+import {
+  countPendingAttentionRuns,
+  isRunPendingAttention,
+  matchesRunSearch,
+  matchesRunStatusFilter,
+} from "@/domain/runs";
 import { computeCompletionRateTenths } from "@/lib/format";
 import type {
   Approval,
@@ -11,7 +16,12 @@ import type {
   RunSummary,
 } from "@/types/verticeApi";
 
-export { matchesRunSearch, matchesRunStatusFilter };
+export {
+  countPendingAttentionRuns,
+  isRunPendingAttention,
+  matchesRunSearch,
+  matchesRunStatusFilter,
+};
 export type { RunStatusFilter };
 
 export type RunModeFilter = "all" | RunMode;
@@ -61,19 +71,6 @@ export interface RunsMetrics {
   succeeded: number;
   completionRateTenths: number | null;
   byMode: Record<RunMode, number>;
-}
-
-/** Regra canônica compartilhada entre o badge da Sidebar e o KPI de `/runs`. */
-export function isRunPendingAttention(run: RunSummary): boolean {
-  return run.status === "waiting_approval" || run.status === "requires_reconciliation";
-}
-
-export function countPendingAttentionRuns(runs: readonly RunSummary[]): number {
-  let count = 0;
-  for (const run of runs) {
-    if (isRunPendingAttention(run)) count += 1;
-  }
-  return count;
 }
 
 /** Deriva métricas de resumo de `/runs` sem aritmética de float. */

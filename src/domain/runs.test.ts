@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   computeRunStatusCounts,
+  countPendingAttentionRuns,
   filterRuns,
+  isRunPendingAttention,
   matchesRunDateBounds,
   matchesRunSearch,
   matchesRunStatusFilter,
@@ -123,6 +125,22 @@ describe("src/domain/runs (A07)", () => {
     expect(counts.requires_reconciliation).toBe(1);
     expect(counts.running).toBe(1);
     expect(counts.failed).toBe(1);
+  });
+
+  it("countPendingAttentionRuns e isRunPendingAttention contam todas as execuções pendentes mesmo acima de 100 registros", () => {
+    const runs: RunSummary[] = [
+      ...Array.from({ length: 105 }, (_, i) =>
+        makeRun({
+          id: `run_wait_${i}`,
+          status: i % 5 === 0 ? "requires_reconciliation" : "waiting_approval",
+        }),
+      ),
+      ...Array.from({ length: 20 }, (_, i) => makeRun({ id: `run_ok_${i}`, status: "succeeded" })),
+    ];
+
+    expect(isRunPendingAttention(runs[0]!)).toBe(true);
+    expect(isRunPendingAttention(runs[110]!)).toBe(false);
+    expect(countPendingAttentionRuns(runs)).toBe(105);
   });
 
   describe("integração com MockVerticeApiClient.listRuns (paginação + busca + status_counts)", () => {

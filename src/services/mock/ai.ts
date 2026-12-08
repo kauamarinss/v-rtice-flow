@@ -2,6 +2,7 @@ import {
   VerticeApiError,
   type AddAiProviderKeyRequest,
   type AgentEntity,
+  type AgentLinkedWorkflow,
   type AgentMemoryConfig,
   type AgentPlaygroundMessage,
   type AgentPlaygroundSimulatedToolCall,
@@ -2091,15 +2092,37 @@ function synthesizeAgentFromNaturalLanguage(
   };
 }
 
+function resolveAgentLinkedWorkflows(store: MockStore, agent: AgentEntity): AgentLinkedWorkflow[] {
+  const idSet = new Set(agent.used_in_workflow_ids);
+  if (idSet.size === 0) return [];
+  return store.workflows
+    .filter(
+      (w) => (w.organization_id ?? DEFAULT_ORG_ID) === agent.organization_id && idSet.has(w.id),
+    )
+    .map((w) => ({
+      id: w.id,
+      code: w.code,
+      name: w.name,
+      status: w.status,
+    }));
+}
+
+function withLinkedWorkflows(store: MockStore, agent: AgentEntity): AgentEntity {
+  return {
+    ...clone(agent),
+    linked_workflows: resolveAgentLinkedWorkflows(store, agent),
+  };
+}
+
 export function listAgentsOp(store: MockStore): AgentEntity[] {
   const activeOrgId = getActiveOrgId(store);
   const scoped = store.agents.filter((a) => a.organization_id === activeOrgId);
   scoped.sort((a, b) => a.code.localeCompare(b.code, "pt-BR"));
-  return clone(scoped);
+  return scoped.map((agent) => withLinkedWorkflows(store, agent));
 }
 
 export function getAgentOp(store: MockStore, id: string): AgentEntity {
-  return clone(findOrgAgentOrThrow(store, id));
+  return withLinkedWorkflows(store, findOrgAgentOrThrow(store, id));
 }
 
 export function createAgentOp(store: MockStore, req: CreateAgentRequest): AgentEntity {
@@ -2218,7 +2241,7 @@ export function createAgentOp(store: MockStore, req: CreateAgentRequest): AgentE
   };
 
   store.agents.push(created);
-  return clone(created);
+  return withLinkedWorkflows(store, created);
 }
 
 export function updateAgentOp(store: MockStore, id: string, req: UpdateAgentRequest): AgentEntity {
@@ -2331,7 +2354,7 @@ export function updateAgentOp(store: MockStore, id: string, req: UpdateAgentRequ
     model_id: existing.model_id ?? "org_default",
   });
 
-  return clone(existing);
+  return withLinkedWorkflows(store, existing);
 }
 
 export function duplicateAgentOp(store: MockStore, id: string): AgentEntity {
@@ -2362,7 +2385,7 @@ export function duplicateAgentOp(store: MockStore, id: string): AgentEntity {
   };
 
   store.agents.push(duplicated);
-  return clone(duplicated);
+  return withLinkedWorkflows(store, duplicated);
 }
 
 export function restoreAgentVersionOp(store: MockStore, id: string, version: number): AgentEntity {
@@ -2409,7 +2432,7 @@ export function restoreAgentVersionOp(store: MockStore, id: string, version: num
     model_id: existing.model_id ?? "org_default",
   });
 
-  return clone(existing);
+  return withLinkedWorkflows(store, existing);
 }
 
 export function runAgentPlaygroundDemoOp(

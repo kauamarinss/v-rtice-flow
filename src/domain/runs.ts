@@ -163,6 +163,30 @@ export function filterRuns(
 }
 
 /**
+ * Regra canônica compartilhada entre o badge da Sidebar (`GET /api/v1/navigation/counts`)
+ * e o indicador de atenção pendente em `/runs`.
+ *
+ * @migrate-to-backend A contagem de execuções aguardando atenção deve ser computada
+ * sobre todos os registros da organização no backend FastAPI (sem truncamento por página).
+ */
+export function isRunPendingAttention(run: Pick<RunSummary, "status">): boolean {
+  return run.status === "waiting_approval" || run.status === "requires_reconciliation";
+}
+
+/**
+ * Conta todas as execuções que exigem atenção operacional (`waiting_approval` ou `requires_reconciliation`).
+ *
+ * @migrate-to-backend Utilizada pelo endpoint `GET /api/v1/navigation/counts` no backend FastAPI.
+ */
+export function countPendingAttentionRuns(runs: readonly Pick<RunSummary, "status">[]): number {
+  let count = 0;
+  for (const run of runs) {
+    if (isRunPendingAttention(run)) count += 1;
+  }
+  return count;
+}
+
+/**
  * Calcula contagens agregadas por agrupamento operacional e por status canônico
  * sobre o conjunto filtrado (antes da aba `status` e antes da paginação).
  *

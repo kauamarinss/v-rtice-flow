@@ -1,5 +1,7 @@
+import { countPendingAttentionRuns } from "@/domain/runs";
 import type {
   Department,
+  NavigationCounts,
   OperationalQueueItem,
   OperationsOverview,
   OverviewFilter,
@@ -185,6 +187,13 @@ function buildDailyTemplate(
   }
 
   return template;
+}
+
+export function computeNavigationCounts(store: ScopedOrgStore): NavigationCounts {
+  return {
+    inbox_pending: buildQueue(store).length,
+    runs_attention: countPendingAttentionRuns(store.runs),
+  };
 }
 
 export function computeOverview(

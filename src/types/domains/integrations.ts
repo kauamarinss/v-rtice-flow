@@ -259,6 +259,13 @@ export interface UpsertCustomHttpOperationRequest {
 /** Escopos de ambiente para o Cofre de Variáveis e Segredos (Etapa 10 / PROMPT-LV-10). */
 export type VariableEnvironment = "all" | "draft" | "shadow" | "production";
 
+/** Referência resumida de automação vinculada a uma variável/segredo (enriquecida na camada de dados). */
+export interface EnvironmentVariableWorkflowRef {
+  id: string;
+  code: string;
+  name: string;
+}
+
 export interface EnvironmentVariable {
   id: string;
   organization_id: string;
@@ -269,6 +276,8 @@ export interface EnvironmentVariable {
   description: string;
   updated_at: string;
   used_in_workflow_ids: string[];
+  /** Automações vinculadas resolvidas na camada de dados (evita listagem truncada no cliente). */
+  used_in_workflows?: EnvironmentVariableWorkflowRef[];
   /** IDs de conexões que referenciam este segredo/variável via campo `secret_ref`. */
   used_in_connection_ids?: string[];
 }

@@ -109,6 +109,7 @@ function createLazyMockApiClient(): IVerticeApiClient {
     getQuarantine: forwardApi("getQuarantine"),
     resolveQuarantine: forwardApi("resolveQuarantine"),
     getOperationsOverview: forwardApi("getOperationsOverview"),
+    getNavigationCounts: forwardApi("getNavigationCounts"),
     listConnectors: forwardApi("listConnectors"),
     getConnector: forwardApi("getConnector"),
     listConnections: forwardApi("listConnections"),

@@ -136,6 +136,8 @@ const NAV_SUBTITLES: Record<(typeof NAV_ITEMS)[number]["to"], string> = {
   "/admin": "Painel Executivo Vértice — empresas clientes, cotas, conectores e suporte",
 };
 
+const COMMAND_PALETTE_SEARCH_DEBOUNCE_MS = 300;
+
 export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: CommandPaletteProps) {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -146,20 +148,49 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
   const availableOrganizations = session?.availableOrganizations ?? [];
 
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const itemRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
 
+  useEffect(() => {
+    if (!open) {
+      setDebouncedQuery("");
+      return;
+    }
+    const trimmed = query.trim();
+    if (trimmed === "") {
+      setDebouncedQuery("");
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(trimmed);
+    }, COMMAND_PALETTE_SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [open, query]);
+
+  const trimmedQuery = query.trim();
+  const isDebouncing = open && trimmedQuery !== debouncedQuery;
+  const remoteSearch = debouncedQuery || undefined;
+
   const { data: workflowsPage, isLoading: isLoadingWorkflows } = useQuery({
-    queryKey: queryKeys.workflows.list(activeOrgId, { limit: 100 }),
-    queryFn: () => getApiClient().listWorkflows({ limit: 100 }),
+    queryKey: queryKeys.workflows.list(activeOrgId, { search: remoteSearch, limit: 10 }),
+    queryFn: () =>
+      getApiClient().listWorkflows({
+        ...(remoteSearch ? { search: remoteSearch } : {}),
+        limit: 10,
+      }),
     enabled: open && activeOrgId !== null,
   });
   const workflows = workflowsPage?.items ?? [];
 
   const { data: runsPage, isLoading: isLoadingRuns } = useQuery({
-    queryKey: queryKeys.runs.list(activeOrgId, { limit: 100 }),
-    queryFn: () => getApiClient().listRuns({ limit: 100 }),
+    queryKey: queryKeys.runs.list(activeOrgId, { search: remoteSearch, limit: 10 }),
+    queryFn: () =>
+      getApiClient().listRuns({
+        ...(remoteSearch ? { search: remoteSearch } : {}),
+        limit: 10,
+      }),
     staleTime: STALE_TIMES.OPERATIONAL,
     enabled: open && activeOrgId !== null,
   });
@@ -196,9 +227,9 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
     enabled: open && activeOrgId !== null,
   });
 
-  const { data: membersPage } = useQuery({
-    queryKey: queryKeys.team.members(activeOrgId, { limit: 100 }),
-    queryFn: () => getApiClient().listMembers({ limit: 100 }),
+  const { data: membersPage, isLoading: isLoadingMembers } = useQuery({
+    queryKey: queryKeys.team.members(activeOrgId, { search: remoteSearch }),
+    queryFn: () => getApiClient().listMembers(remoteSearch ? { search: remoteSearch } : undefined),
     enabled: open && activeOrgId !== null,
   });
   const members = membersPage?.items ?? [];
@@ -219,6 +250,7 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
   useEffect(() => {
     if (!open) return;
     setQuery("");
+    setDebouncedQuery("");
     setActiveIndex(0);
     const frame = window.requestAnimationFrame(() => {
       inputRef.current?.focus();
@@ -250,38 +282,39 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
       }))
       .filter((it) => matchesTokens(it.keywords, tokens));
 
-    const workflowItems: PaletteItem[] = workflows
-      .map((wf): PaletteItem => {
-        const deptLabel = resolveDepartmentLabel(wf.department, departments);
-        return {
-          id: `wf-${wf.id}`,
-          group: "workflows",
-          title: wf.name,
-          subtitle: wf.owner,
-          monoCode: wf.code,
-          departmentLabel: deptLabel,
-          workflowStatus: wf.status,
-          icon: Workflow,
-          keywords: `${wf.code} ${wf.name} ${deptLabel} ${wf.department} ${wf.owner} ${wf.description}`,
-          onSelect: () =>
-            runAction(() => void navigate({ to: "/flows/$id", params: { id: wf.id } })),
-        };
-      })
-      .filter((it) => matchesTokens(it.keywords, tokens));
+    const workflowItems: PaletteItem[] = isDebouncing
+      ? []
+      : workflows.map((wf): PaletteItem => {
+          const deptLabel = resolveDepartmentLabel(wf.department, departments);
+          return {
+            id: `wf-${wf.id}`,
+            group: "workflows",
+            title: wf.name,
+            subtitle: wf.owner,
+            monoCode: wf.code,
+            departmentLabel: deptLabel,
+            workflowStatus: wf.status,
+            icon: Workflow,
+            keywords: `${wf.code} ${wf.name} ${deptLabel} ${wf.department} ${wf.owner} ${wf.description}`,
+            onSelect: () =>
+              runAction(() => void navigate({ to: "/flows/$id", params: { id: wf.id } })),
+          };
+        });
 
-    const runItems: PaletteItem[] = runs
-      .map((run): PaletteItem => ({
-        id: `run-${run.id}`,
-        group: "runs",
-        title: run.reference,
-        subtitle: `${run.workflow_code} · ${run.workflow_name}`,
-        monoCode: run.id,
-        runStatus: run.status,
-        icon: Activity,
-        keywords: `${run.id} ${run.workflow_code} ${run.workflow_name} ${run.reference} ${run.pending_summary ?? ""}`,
-        onSelect: () => runAction(() => void navigate({ to: "/runs/$id", params: { id: run.id } })),
-      }))
-      .filter((it) => matchesTokens(it.keywords, tokens));
+    const runItems: PaletteItem[] = isDebouncing
+      ? []
+      : runs.map((run): PaletteItem => ({
+          id: `run-${run.id}`,
+          group: "runs",
+          title: run.reference,
+          subtitle: `${run.workflow_code} · ${run.workflow_name}`,
+          monoCode: run.id,
+          runStatus: run.status,
+          icon: Activity,
+          keywords: `${run.id} ${run.workflow_code} ${run.workflow_name} ${run.reference} ${run.pending_summary ?? ""}`,
+          onSelect: () =>
+            runAction(() => void navigate({ to: "/runs/$id", params: { id: run.id } })),
+        }));
 
     const allActionItems: PaletteItem[] = [
       {
@@ -473,18 +506,18 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
       })
       .filter((it) => matchesTokens(it.keywords, tokens));
 
-    const memberItems: PaletteItem[] = members
-      .map((member): PaletteItem => ({
-        id: `member-${member.id}`,
-        group: "members",
-        title: member.name,
-        subtitle: `${member.role_name} · ${member.email}`,
-        actionBadge: MEMBER_STATUS_LABELS[member.status],
-        icon: User,
-        keywords: `colaborador membro equipe rbac ${member.name} ${member.email} ${member.role_name} ${MEMBER_STATUS_LABELS[member.status]}`,
-        onSelect: () => runAction(() => void navigate({ to: "/team" })),
-      }))
-      .filter((it) => matchesTokens(it.keywords, tokens));
+    const memberItems: PaletteItem[] = isDebouncing
+      ? []
+      : members.map((member): PaletteItem => ({
+          id: `member-${member.id}`,
+          group: "members",
+          title: member.name,
+          subtitle: `${member.role_name} · ${member.email}`,
+          actionBadge: MEMBER_STATUS_LABELS[member.status],
+          icon: User,
+          keywords: `colaborador membro equipe rbac ${member.name} ${member.email} ${member.role_name} ${MEMBER_STATUS_LABELS[member.status]}`,
+          onSelect: () => runAction(() => void navigate({ to: "/team" })),
+        }));
 
     const departmentItems: PaletteItem[] = departments
       .map((dept): PaletteItem => ({
@@ -572,6 +605,7 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
     return allGroups.filter((g) => g.items.length > 0);
   }, [
     query,
+    isDebouncing,
     workflows,
     agents,
     runs,
@@ -930,7 +964,9 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
             </div>
 
             <div className="flex items-center gap-2">
-              {(isLoadingWorkflows || isLoadingRuns) && <span>Sincronizando…</span>}
+              {(isDebouncing || isLoadingWorkflows || isLoadingRuns || isLoadingMembers) && (
+                <span>Sincronizando…</span>
+              )}
               <span className="vt-num font-medium">
                 {flatItems.length} {flatItems.length === 1 ? "item" : "itens"}
               </span>

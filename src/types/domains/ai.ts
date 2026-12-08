@@ -152,6 +152,14 @@ export interface AgentVersionSnapshot {
   model_id: string;
 }
 
+/** Resumo de automação vinculada a um agente (enriquecido por `getAgent` na camada de dados). */
+export interface AgentLinkedWorkflow {
+  id: string;
+  code: string;
+  name: string;
+  status: "draft_only" | "shadow" | "published" | "archived";
+}
+
 export interface AgentEntity {
   id: string;
   organization_id: string;
@@ -179,6 +187,8 @@ export interface AgentEntity {
   revision: number;
   versions: AgentVersionSnapshot[];
   used_in_workflow_ids: string[];
+  /** Automações vinculadas resolvidas diretamente pela camada de dados (sem listagem truncada no cliente). */
+  linked_workflows?: AgentLinkedWorkflow[];
   updated_at: string;
 }
 

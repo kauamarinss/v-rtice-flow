@@ -96,6 +96,7 @@ import type {
   CustomHttpOperationInputField,
   DiscoverMcpServerRequest,
   EnvironmentVariable,
+  EnvironmentVariableWorkflowRef,
   McpAuthMethod,
   McpDataClassification,
   McpDiscoveredTool,
@@ -126,6 +127,7 @@ import type {
 import type {
   AddAiProviderKeyRequest,
   AgentEntity,
+  AgentLinkedWorkflow,
   AgentMemoryConfig,
   AgentPlaygroundMessage,
   AgentPlaygroundSimulatedToolCall,
@@ -162,6 +164,7 @@ export type {
   AdminAuditActionKind,
   AdminAuditLogEntry,
   AgentEntity,
+  AgentLinkedWorkflow,
   AgentMemoryConfig,
   AgentPlaygroundMessage,
   AgentPlaygroundSimulatedToolCall,
@@ -220,6 +223,7 @@ export type {
   DiscoverMcpServerRequest,
   EnabledPlatformModule,
   EnvironmentVariable,
+  EnvironmentVariableWorkflowRef,
   FreezeWindowEntity,
   FreezeWindowScope,
   GlobalReconciliationSummary,
@@ -876,6 +880,11 @@ export interface SeriesPoint {
   previous_interventions: number;
 }
 
+export interface NavigationCounts {
+  inbox_pending: number;
+  runs_attention: number;
+}
+
 export interface OperationsOverview {
   period: OverviewPeriod;
   /** Instante de referência dos dados demonstrativos */
@@ -999,6 +1008,7 @@ export interface IVerticeApiClient {
   getQuarantine(id: string): Promise<QuarantineRecord>;
   resolveQuarantine(id: string, req: ResolveQuarantineRequest): Promise<QuarantineRecord>;
   getOperationsOverview(filter: OverviewFilter): Promise<OperationsOverview>;
+  getNavigationCounts(): Promise<NavigationCounts>;
 
   /* ── Central de Integrações v2 & Variáveis ─────────────────────────────── */
   listConnectors(): Promise<ConnectorDefinition[]>;
