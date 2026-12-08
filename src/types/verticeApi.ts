@@ -35,6 +35,7 @@ import type {
   MfaPolicy,
   NotificationItem,
   NotificationKind,
+  NotificationPreferences,
   NotificationSeverity,
   OrgSecuritySettings,
   OrganizationAdminUsageRow,
@@ -61,12 +62,14 @@ import type {
   SupportTicketStatus,
   TeamEntity,
   UpdateMemberRequest,
+  UpdateMyProfileRequest,
   UpdateOrganizationAdminRequest,
   UpdateOrganizationEntitlementsRequest,
   UpsertDepartmentRequest,
   UpsertFreezeWindowRequest,
   UpsertRoleRequest,
   UpsertTeamRequest,
+  UserProfile,
 } from "./domains/tenant";
 import type {
   CapabilityRiskDeclaredBy,
@@ -242,6 +245,7 @@ export type {
   MfaPolicy,
   NotificationItem,
   NotificationKind,
+  NotificationPreferences,
   NotificationSeverity,
   OAuthInitiationResult,
   OrgSecuritySettings,
@@ -278,6 +282,7 @@ export type {
   UpdateConnectionRequest,
   UpdateMcpToolPoliciesRequest,
   UpdateMemberRequest,
+  UpdateMyProfileRequest,
   UpdateOrganizationAdminRequest,
   UpdateOrganizationEntitlementsRequest,
   UpsertAiProviderRequest,
@@ -288,6 +293,7 @@ export type {
   UpsertRoleRequest,
   UpsertTeamRequest,
   UpsertVariableRequest,
+  UserProfile,
   VariableEnvironment,
   VerticeSchema,
   VerticeSchemaFormat,
@@ -910,15 +916,21 @@ export type InstalledTemplateResult =
 export interface IVerticeApiClient {
   readonly isMockMode: boolean;
 
-  /* ── Sessão & Multi-Tenant ─────────────────────────────────────────────── */
+  /* ── Sessão, Conta Pessoal & Multi-Tenant ──────────────────────────────── */
   getSession(): Promise<SessionState>;
   switchOrganization(orgId: string): Promise<SessionState>;
   enterCeoSupportMode(orgId: string, reason: string): Promise<SessionState>;
   exitCeoSupportMode(): Promise<SessionState>;
-  login(email: string, password?: string): Promise<SessionState>;
+  login(email: string, password: string): Promise<AuthenticatedSession>;
   logout(): Promise<SessionState>;
+  requestPasswordReset(email: string): Promise<void>;
+  confirmPasswordReset(token: string, newPassword: string): Promise<void>;
   resolveInviteToken(token: string): Promise<InviteTokenResolution>;
   acceptInvite(token: string, req: AcceptInviteRequest): Promise<SessionState>;
+  getMyProfile(): Promise<UserProfile>;
+  updateMyProfile(req: UpdateMyProfileRequest): Promise<UserProfile>;
+  getNotificationPreferences(): Promise<NotificationPreferences>;
+  updateNotificationPreferences(req: NotificationPreferences): Promise<NotificationPreferences>;
   listOrganizations(): Promise<OrganizationSummary[]>;
 
   /* ── Automações (Workflows) ────────────────────────────────────────────── */
@@ -1080,6 +1092,10 @@ export interface IPrototypeTools {
   switchDemoRole(role: PlatformRole): Promise<SessionState>;
   unlockCeoTestMode(passcode: string): Promise<SessionState>;
   getDemoAccessHints(): Promise<DemoAccessHints>;
+  /** Recupera o último token temporário de redefinição registrado no mock (apenas protótipo). */
+  getLatestPasswordResetToken(email: string): Promise<string | null>;
+  /** Simula localmente o status de MFA pessoal do usuário ativo (não ativa MFA real). */
+  setSimulatedMfaEnrolled(enrolled: boolean): Promise<UserProfile>;
   exportPrototypeSnapshot(): Promise<PrototypeSnapshot>;
   resetPrototypeStore(): Promise<void>;
   /** Atalho demonstrativo legado para alternar perfil de cotas de referência no protótipo. */

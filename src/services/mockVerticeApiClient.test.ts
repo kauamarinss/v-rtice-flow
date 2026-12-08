@@ -779,7 +779,7 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
     const reloadedAfterLogout = new MockVerticeApiClient(0);
     expect(await reloadedAfterLogout.getSession()).toEqual({ authenticated: false });
 
-    const loggedIn = await reloadedAfterLogout.login("kaua.marins@vertice.ai");
+    const loggedIn = await reloadedAfterLogout.login("kaua.marins@vertice.ai", "vertice-ceo");
     expect(loggedIn.authenticated).toBe(true);
     if (!loggedIn.authenticated) throw new Error("Expected authenticated session");
     expect(loggedIn.user.platform_role).toBe("super_admin");
@@ -1855,8 +1855,10 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
         [
           "exportPrototypeSnapshot",
           "getDemoAccessHints",
+          "getLatestPasswordResetToken",
           "requestPlanChangeDemo",
           "resetPrototypeStore",
+          "setSimulatedMfaEnrolled",
           "switchDemoRole",
           "unlockCeoTestMode",
         ].sort(),

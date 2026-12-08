@@ -386,4 +386,76 @@ describe("Etapa 7 — CommandPalette (⌘K / Ctrl+K) e Configurações (/setting
       anchorClickSpy.mockRestore();
     }
   }, 15_000);
+
+  it("persists personal profile, simulated MFA toggle (via IPrototypeTools) and notification preferences via IVerticeApiClient across reload (LV-30)", async () => {
+    const first = renderAppWithShell("/settings");
+
+    const nameInput = await screen.findByTestId("profile-name-input");
+    const jobInput = await screen.findByTestId("profile-job-title-input");
+    const mfaLabel = await screen.findByTestId("profile-mfa-simulation-label");
+    expect(mfaLabel).toHaveTextContent("Simulação local: não ativa MFA real");
+
+    fireEvent.change(nameInput, { target: { value: "Ricardo Almeida Jr." } });
+    fireEvent.change(jobInput, { target: { value: "Diretoria de Operações" } });
+    fireEvent.click(screen.getByTestId("save-profile-btn"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("profile-name-input")).toHaveValue("Ricardo Almeida Jr.");
+    });
+
+    // Toggle simulated MFA off via IPrototypeTools
+    const mfaSwitch = screen.getByTestId("profile-mfa-switch");
+    expect(mfaSwitch).toHaveAttribute("data-state", "checked");
+    fireEvent.click(mfaSwitch);
+    await waitFor(() => {
+      expect(mfaSwitch).toHaveAttribute("data-state", "unchecked");
+    });
+
+    // Switch to Preferências & Notificações and toggle SLA email + daily digest
+    fireEvent.click(screen.getByTestId("settings-nav-preferences"));
+    const slaSwitch = await screen.findByTestId("notif-sla-email-switch");
+    const digestSwitch = screen.getByTestId("notif-daily-digest-switch");
+    expect(slaSwitch).toHaveAttribute("data-state", "checked");
+    expect(digestSwitch).toHaveAttribute("data-state", "checked");
+
+    fireEvent.click(slaSwitch);
+    await waitFor(() => {
+      expect(slaSwitch).toHaveAttribute("data-state", "unchecked");
+    });
+
+    fireEvent.click(digestSwitch);
+    await waitFor(() => {
+      expect(digestSwitch).toHaveAttribute("data-state", "unchecked");
+    });
+
+    // Must never write legacy direct localStorage keys
+    expect(window.localStorage.getItem("vertice_user_profile_prefs")).toBeNull();
+    expect(window.localStorage.getItem("vertice_notification_preferences")).toBeNull();
+
+    // Simulate reload and verify persisted values come back from IVerticeApiClient
+    first.unmount();
+    renderAppWithShell("/settings");
+
+    await waitFor(() => {
+      expect(screen.getByTestId("profile-name-input")).toHaveValue("Ricardo Almeida Jr.");
+      expect(screen.getByTestId("profile-job-title-input")).toHaveValue("Diretoria de Operações");
+      expect(screen.getByTestId("profile-mfa-switch")).toHaveAttribute("data-state", "unchecked");
+    });
+
+    fireEvent.click(screen.getByTestId("settings-nav-preferences"));
+    await waitFor(() => {
+      expect(screen.getByTestId("notif-reconciliation-switch")).toHaveAttribute(
+        "data-state",
+        "checked",
+      );
+      expect(screen.getByTestId("notif-sla-email-switch")).toHaveAttribute(
+        "data-state",
+        "unchecked",
+      );
+      expect(screen.getByTestId("notif-daily-digest-switch")).toHaveAttribute(
+        "data-state",
+        "unchecked",
+      );
+    });
+  }, 15_000);
 });

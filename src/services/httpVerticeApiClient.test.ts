@@ -646,4 +646,138 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
     fireEvent.click(screen.getByTestId("api-error-retry-btn"));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
+
+  it("maps LV-30 account endpoints (password reset, invite with password, profile and notification preferences) to exact HTTP paths", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(SAMPLE_SESSION)) // login
+      .mockResolvedValueOnce(new Response(null, { status: 204 })) // requestPasswordReset
+      .mockResolvedValueOnce(new Response(null, { status: 204 })) // confirmPasswordReset
+      .mockResolvedValueOnce(jsonResponse(SAMPLE_SESSION)) // acceptInvite
+      .mockResolvedValueOnce(
+        jsonResponse({
+          display_name: "Ricardo Almeida",
+          job_title: "Controller",
+          mfa_enrolled: true,
+        }),
+      ) // getMyProfile
+      .mockResolvedValueOnce(
+        jsonResponse({
+          display_name: "Ricardo A.",
+          job_title: "CFO",
+          mfa_enrolled: true,
+        }),
+      ) // updateMyProfile
+      .mockResolvedValueOnce(
+        jsonResponse({
+          sla_email: true,
+          reconciliation_immediate: true,
+          daily_digest: false,
+        }),
+      ) // getNotificationPreferences
+      .mockResolvedValueOnce(
+        jsonResponse({
+          sla_email: false,
+          reconciliation_immediate: true,
+          daily_digest: false,
+        }),
+      ); // updateNotificationPreferences
+
+    const client = new HttpVerticeApiClient({
+      baseUrl: "http://localhost:8000",
+      fetchImpl: fetchMock,
+    });
+
+    const logged = await client.login("ricardo.almeida@atlasvarejo.com.br", "Vertice2026");
+    expect(logged.authenticated).toBe(true);
+
+    await client.requestPasswordReset("ricardo.almeida@atlasvarejo.com.br");
+    await client.confirmPasswordReset("rst_tok_1", "NovaSenha2026");
+    await client.acceptInvite("tok-invite-1", {
+      name: "Camila Nogueira",
+      email: "camila@atlasvarejo.com.br",
+      password: "Convite2026",
+    });
+
+    const profile = await client.getMyProfile();
+    expect(profile.mfa_enrolled).toBe(true);
+
+    const updatedProfile = await client.updateMyProfile({
+      display_name: "Ricardo A.",
+      job_title: "CFO",
+    });
+    expect(updatedProfile.display_name).toBe("Ricardo A.");
+
+    const prefs = await client.getNotificationPreferences();
+    expect(prefs.daily_digest).toBe(false);
+
+    const updatedPrefs = await client.updateNotificationPreferences({
+      sla_email: false,
+      reconciliation_immediate: true,
+      daily_digest: false,
+    });
+    expect(updatedPrefs.sla_email).toBe(false);
+
+    expect(fetchMock).toHaveBeenCalledTimes(8);
+
+    const [loginUrl, loginInit] = fetchMock.mock.calls[0]!;
+    expect(loginUrl).toBe("http://localhost:8000/api/v1/auth/login");
+    expect(loginInit?.method).toBe("POST");
+    expect(JSON.parse(String(loginInit?.body))).toEqual({
+      email: "ricardo.almeida@atlasvarejo.com.br",
+      password: "Vertice2026",
+    });
+    expect(getHeaderValue(loginInit, "X-Organization-Id")).toBeNull();
+
+    const [reqResetUrl, reqResetInit] = fetchMock.mock.calls[1]!;
+    expect(reqResetUrl).toBe("http://localhost:8000/api/v1/auth/password-reset");
+    expect(reqResetInit?.method).toBe("POST");
+    expect(JSON.parse(String(reqResetInit?.body))).toEqual({
+      email: "ricardo.almeida@atlasvarejo.com.br",
+    });
+    expect(getHeaderValue(reqResetInit, "X-Organization-Id")).toBeNull();
+
+    const [confirmResetUrl, confirmResetInit] = fetchMock.mock.calls[2]!;
+    expect(confirmResetUrl).toBe("http://localhost:8000/api/v1/auth/password-reset/confirm");
+    expect(confirmResetInit?.method).toBe("POST");
+    expect(JSON.parse(String(confirmResetInit?.body))).toEqual({
+      token: "rst_tok_1",
+      new_password: "NovaSenha2026",
+    });
+    expect(getHeaderValue(confirmResetInit, "X-Organization-Id")).toBeNull();
+
+    const [inviteUrl, inviteInit] = fetchMock.mock.calls[3]!;
+    expect(inviteUrl).toBe("http://localhost:8000/api/v1/auth/invites/tok-invite-1/accept");
+    expect(inviteInit?.method).toBe("POST");
+    expect(JSON.parse(String(inviteInit?.body))).toEqual({
+      name: "Camila Nogueira",
+      email: "camila@atlasvarejo.com.br",
+      password: "Convite2026",
+    });
+
+    const [getProfileUrl, getProfileInit] = fetchMock.mock.calls[4]!;
+    expect(getProfileUrl).toBe("http://localhost:8000/api/v1/me/profile");
+    expect(getProfileInit?.method).toBe("GET");
+
+    const [patchProfileUrl, patchProfileInit] = fetchMock.mock.calls[5]!;
+    expect(patchProfileUrl).toBe("http://localhost:8000/api/v1/me/profile");
+    expect(patchProfileInit?.method).toBe("PATCH");
+    expect(JSON.parse(String(patchProfileInit?.body))).toEqual({
+      display_name: "Ricardo A.",
+      job_title: "CFO",
+    });
+
+    const [getNotifUrl, getNotifInit] = fetchMock.mock.calls[6]!;
+    expect(getNotifUrl).toBe("http://localhost:8000/api/v1/me/notification-preferences");
+    expect(getNotifInit?.method).toBe("GET");
+
+    const [putNotifUrl, putNotifInit] = fetchMock.mock.calls[7]!;
+    expect(putNotifUrl).toBe("http://localhost:8000/api/v1/me/notification-preferences");
+    expect(putNotifInit?.method).toBe("PUT");
+    expect(JSON.parse(String(putNotifInit?.body))).toEqual({
+      sla_email: false,
+      reconciliation_immediate: true,
+      daily_digest: false,
+    });
+  });
 });

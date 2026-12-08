@@ -1,25 +1,22 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Bell, Eye, Globe, Save } from "lucide-react";
+import { Bell, Eye, Globe, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
+import { ApiErrorState } from "@/components/vt/ApiErrorState";
 import { usePreferences } from "@/components/vt/preferences";
+import { useOptionalSession } from "@/components/vt/session";
 import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
+import { extractFieldErrors } from "@/lib/apiErrorHandler";
 import { cn } from "@/lib/utils";
+import { getApiClient } from "@/services/apiClient";
+import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
+import type { NotificationPreferences } from "@/types/verticeApi";
 
-const NOTIF_PREFS_STORAGE_KEY = "vertice_notification_preferences";
-
-interface NotificationPrefsState {
-  slaEmail: boolean;
-  reconciliationImmediate: boolean;
-  dailyDigest: boolean;
-  timezone: string;
-}
-
-const DEFAULT_NOTIF_PREFS: NotificationPrefsState = {
-  slaEmail: true,
-  reconciliationImmediate: true,
-  dailyDigest: true,
-  timezone: "America/Sao_Paulo",
+const DEFAULT_NOTIF_PREFS: NotificationPreferences = {
+  sla_email: true,
+  reconciliation_immediate: true,
+  daily_digest: true,
 };
 
 const TIMEZONE_OPTIONS = [
@@ -30,51 +27,45 @@ const TIMEZONE_OPTIONS = [
   { value: "UTC", label: "Tempo Universal Coordenado (UTC)" },
 ] as const;
 
-function readNotificationPrefs(): NotificationPrefsState {
-  try {
-    if (typeof window === "undefined") return DEFAULT_NOTIF_PREFS;
-    const raw = window.localStorage.getItem(NOTIF_PREFS_STORAGE_KEY);
-    if (!raw) return DEFAULT_NOTIF_PREFS;
-    const parsed = JSON.parse(raw) as Partial<NotificationPrefsState>;
-    return {
-      slaEmail: parsed.slaEmail ?? DEFAULT_NOTIF_PREFS.slaEmail,
-      reconciliationImmediate:
-        parsed.reconciliationImmediate ?? DEFAULT_NOTIF_PREFS.reconciliationImmediate,
-      dailyDigest: parsed.dailyDigest ?? DEFAULT_NOTIF_PREFS.dailyDigest,
-      timezone: parsed.timezone ?? DEFAULT_NOTIF_PREFS.timezone,
-    };
-  } catch {
-    return DEFAULT_NOTIF_PREFS;
-  }
-}
-
-function writeNotificationPrefs(next: NotificationPrefsState): void {
-  try {
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(NOTIF_PREFS_STORAGE_KEY, JSON.stringify(next));
-    }
-  } catch {
-    /* ignore storage errors */
-  }
-}
-
 export function NotificationsPreferencesSection() {
+  const qc = useQueryClient();
+  const session = useOptionalSession();
+  const canQuery = session ? session.authenticated : true;
   const { reduceTransparency, setReduceTransparency } = usePreferences();
-  const [prefs, setPrefs] = useState<NotificationPrefsState>(DEFAULT_NOTIF_PREFS);
+
+  const prefsQuery = useQuery({
+    queryKey: queryKeys.settings.notifications(),
+    queryFn: () => getApiClient().getNotificationPreferences(),
+    enabled: canQuery,
+    staleTime: STALE_TIMES.DEFAULT,
+  });
+
+  const [prefs, setPrefs] = useState<NotificationPreferences>(DEFAULT_NOTIF_PREFS);
+  const [timezone, setTimezone] = useState<string>("America/Sao_Paulo");
 
   useEffect(() => {
-    setPrefs(readNotificationPrefs());
-  }, []);
+    if (prefsQuery.data) {
+      setPrefs(prefsQuery.data);
+    }
+  }, [prefsQuery.data]);
 
-  const updatePref = <K extends keyof NotificationPrefsState>(
-    key: K,
-    value: NotificationPrefsState[K],
-  ) => {
-    setPrefs((prev) => {
-      const next = { ...prev, [key]: value };
-      writeNotificationPrefs(next);
-      return next;
-    });
+  const updatePrefsMutation = useMutation({
+    mutationFn: (next: NotificationPreferences) =>
+      getApiClient().updateNotificationPreferences(next),
+    onSuccess: (saved) => {
+      qc.setQueryData(queryKeys.settings.notifications(), saved);
+      setPrefs(saved);
+    },
+    onError: (err) => {
+      const extracted = extractFieldErrors(err);
+      toast.error(extracted.formMessage ?? "Não foi possível salvar as preferências de alerta.");
+    },
+  });
+
+  const togglePref = (key: keyof NotificationPreferences, value: boolean) => {
+    const next: NotificationPreferences = { ...prefs, [key]: value };
+    setPrefs(next);
+    updatePrefsMutation.mutate(next);
   };
 
   return (
@@ -96,112 +87,141 @@ export function NotificationsPreferencesSection() {
           </div>
         </div>
 
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4">
-            <div className="min-w-0 flex-1">
-              <label
-                htmlFor="notif-reconciliation"
-                className="cursor-pointer text-sm font-semibold text-vt-graphite"
-              >
-                Alertas imediatos de reconciliação
-              </label>
-              <p className="mt-0.5 text-xs leading-relaxed text-vt-muted-text">
-                Notifica instantaneamente quando uma escrita externa em produção exige verificação
-                auditada antes de qualquer reenvio.
-              </p>
-            </div>
-            <Switch
-              id="notif-reconciliation"
-              data-testid="notif-reconciliation-switch"
-              checked={prefs.reconciliationImmediate}
-              onCheckedChange={(v) => updatePref("reconciliationImmediate", v)}
-              aria-label="Alertas imediatos de reconciliação"
+        {prefsQuery.isError ? (
+          <ApiErrorState
+            compact
+            error={prefsQuery.error}
+            onRetry={() => void prefsQuery.refetch()}
+            isRetrying={prefsQuery.isFetching}
+          />
+        ) : prefsQuery.isLoading ? (
+          <div
+            data-testid="notifications-prefs-loading"
+            className="flex items-center gap-2 py-6 text-sm text-vt-muted-text"
+          >
+            <Loader2
+              aria-hidden
+              className="size-4 animate-spin text-vt-orange-deep motion-reduce:animate-none"
             />
+            Carregando preferências de notificação…
           </div>
+        ) : (
+          <>
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4">
+                <div className="min-w-0 flex-1">
+                  <label
+                    htmlFor="notif-reconciliation"
+                    className="cursor-pointer text-sm font-semibold text-vt-graphite"
+                  >
+                    Alertas imediatos de reconciliação
+                  </label>
+                  <p className="mt-0.5 text-xs leading-relaxed text-vt-muted-text">
+                    Notifica instantaneamente quando uma escrita externa em produção exige
+                    verificação auditada antes de qualquer reenvio.
+                  </p>
+                </div>
+                <Switch
+                  id="notif-reconciliation"
+                  data-testid="notif-reconciliation-switch"
+                  checked={prefs.reconciliation_immediate}
+                  disabled={updatePrefsMutation.isPending}
+                  onCheckedChange={(v) => togglePref("reconciliation_immediate", v)}
+                  aria-label="Alertas imediatos de reconciliação"
+                />
+              </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4">
-            <div className="min-w-0 flex-1">
-              <label
-                htmlFor="notif-sla-email"
-                className="cursor-pointer text-sm font-semibold text-vt-graphite"
-              >
-                Alertas de SLA próximo por e-mail
-              </label>
-              <p className="mt-0.5 text-xs leading-relaxed text-vt-muted-text">
-                Envia aviso antecipado quando um lote de aprovação estiver próximo do vencimento de
-                SLA ou for encaminhado à sua alçada.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4">
+                <div className="min-w-0 flex-1">
+                  <label
+                    htmlFor="notif-sla-email"
+                    className="cursor-pointer text-sm font-semibold text-vt-graphite"
+                  >
+                    Alertas de SLA próximo por e-mail
+                  </label>
+                  <p className="mt-0.5 text-xs leading-relaxed text-vt-muted-text">
+                    Envia aviso antecipado quando um lote de aprovação estiver próximo do vencimento
+                    de SLA ou for encaminhado à sua alçada.
+                  </p>
+                </div>
+                <Switch
+                  id="notif-sla-email"
+                  data-testid="notif-sla-email-switch"
+                  checked={prefs.sla_email}
+                  disabled={updatePrefsMutation.isPending}
+                  onCheckedChange={(v) => togglePref("sla_email", v)}
+                  aria-label="Alertas de SLA próximo por e-mail"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4">
+                <div className="min-w-0 flex-1">
+                  <label
+                    htmlFor="notif-daily-digest"
+                    className="cursor-pointer text-sm font-semibold text-vt-graphite"
+                  >
+                    Resumo operacional diário
+                  </label>
+                  <p className="mt-0.5 text-xs leading-relaxed text-vt-muted-text">
+                    Consolidado matinal com execuções concluídas, pendências humanas e consumo das
+                    cotas da organização.
+                  </p>
+                </div>
+                <Switch
+                  id="notif-daily-digest"
+                  data-testid="notif-daily-digest-switch"
+                  checked={prefs.daily_digest}
+                  disabled={updatePrefsMutation.isPending}
+                  onCheckedChange={(v) => togglePref("daily_digest", v)}
+                  aria-label="Resumo operacional diário"
+                />
+              </div>
             </div>
-            <Switch
-              id="notif-sla-email"
-              data-testid="notif-sla-email-switch"
-              checked={prefs.slaEmail}
-              onCheckedChange={(v) => updatePref("slaEmail", v)}
-              aria-label="Alertas de SLA próximo por e-mail"
-            />
-          </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4">
-            <div className="min-w-0 flex-1">
-              <label
-                htmlFor="notif-daily-digest"
-                className="cursor-pointer text-sm font-semibold text-vt-graphite"
-              >
-                Resumo operacional diário
-              </label>
-              <p className="mt-0.5 text-xs leading-relaxed text-vt-muted-text">
-                Consolidado matinal com execuções concluídas, pendências humanas e consumo das cotas
-                da organização.
-              </p>
+            {/* Fuso horário */}
+            <div className="grid grid-cols-1 items-end gap-4 border-t border-vt-border-subtle pt-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="prefs-timezone-select"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-vt-graphite"
+                >
+                  <Globe aria-hidden className="size-3.5 text-vt-muted-text" />
+                  Fuso horário da interface
+                </label>
+                <VtSelect
+                  id="prefs-timezone-select"
+                  data-testid="prefs-timezone-select"
+                  value={timezone}
+                  onChange={(e) => setTimezone(e.target.value)}
+                >
+                  {TIMEZONE_OPTIONS.map((tz) => (
+                    <option key={tz.value} value={tz.value}>
+                      {tz.label}
+                    </option>
+                  ))}
+                </VtSelect>
+              </div>
+
+              <div className="flex justify-end">
+                <VtButton
+                  variant="secondary"
+                  disabled={updatePrefsMutation.isPending}
+                  data-testid="save-notifications-prefs-btn"
+                  onClick={() => {
+                    updatePrefsMutation.mutate(prefs, {
+                      onSuccess: () => {
+                        toast.success("Preferências de notificação e fuso horário salvas.");
+                      },
+                    });
+                  }}
+                >
+                  <Save aria-hidden className="size-4" />
+                  {updatePrefsMutation.isPending ? "Salvando…" : "Salvar preferências"}
+                </VtButton>
+              </div>
             </div>
-            <Switch
-              id="notif-daily-digest"
-              data-testid="notif-daily-digest-switch"
-              checked={prefs.dailyDigest}
-              onCheckedChange={(v) => updatePref("dailyDigest", v)}
-              aria-label="Resumo operacional diário"
-            />
-          </div>
-        </div>
-
-        {/* Fuso horário */}
-        <div className="grid grid-cols-1 items-end gap-4 border-t border-vt-border-subtle pt-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="prefs-timezone-select"
-              className="flex items-center gap-1.5 text-xs font-semibold text-vt-graphite"
-            >
-              <Globe aria-hidden className="size-3.5 text-vt-muted-text" />
-              Fuso horário da interface
-            </label>
-            <VtSelect
-              id="prefs-timezone-select"
-              data-testid="prefs-timezone-select"
-              value={prefs.timezone}
-              onChange={(e) => updatePref("timezone", e.target.value)}
-            >
-              {TIMEZONE_OPTIONS.map((tz) => (
-                <option key={tz.value} value={tz.value}>
-                  {tz.label}
-                </option>
-              ))}
-            </VtSelect>
-          </div>
-
-          <div className="flex justify-end">
-            <VtButton
-              variant="secondary"
-              data-testid="save-notifications-prefs-btn"
-              onClick={() => {
-                writeNotificationPrefs(prefs);
-                toast.success("Preferências de notificação e fuso horário salvas.");
-              }}
-            >
-              <Save aria-hidden className="size-4" />
-              Salvar preferências
-            </VtButton>
-          </div>
-        </div>
+          </>
+        )}
       </OpaqueSurface>
 
       {/* Acessibilidade visual — Reduzir transparência */}

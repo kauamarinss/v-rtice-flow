@@ -381,6 +381,74 @@ describe("Etapa 8 — Multi-Tenant (Seletor de Organização), Sessão Visual e 
     used.unmount();
   });
 
+  it("shows 'Link inválido ou expirado' on /reset-password?step=confirm without token and rejects unknown tokens via API (LV-30)", async () => {
+    const noToken = renderMultiTenantApp("/reset-password?step=confirm");
+    const invalidBlock = await screen.findByTestId("reset-password-invalid-link");
+    expect(invalidBlock).toHaveTextContent("Link inválido ou expirado");
+    expect(screen.queryByTestId("reset-password-step2-form")).not.toBeInTheDocument();
+
+    // Clicking the link returns to step 1 so user can request a fresh reset link
+    fireEvent.click(screen.getByTestId("reset-password-request-new-link"));
+    expect(await screen.findByTestId("reset-password-submit-btn")).toBeInTheDocument();
+    noToken.unmount();
+
+    // Unknown token in URL is rejected by confirmPasswordReset API with 422
+    const badToken = renderMultiTenantApp("/reset-password?step=confirm&token=token-invalido-xyz");
+    expect(await screen.findByTestId("reset-password-step2-form")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Nova senha"), { target: { value: "Vertice2026" } });
+    fireEvent.change(screen.getByLabelText("Confirmar nova senha"), {
+      target: { value: "Vertice2026" },
+    });
+    fireEvent.click(screen.getByTestId("reset-password-confirm-btn"));
+    expect(await screen.findByTestId("reset-password-invalid-link")).toHaveTextContent(
+      "Link inválido ou expirado",
+    );
+    badToken.unmount();
+  });
+
+  it("blocks weak or mismatched passwords on /invite/$token using evaluatePasswordStrength and accepts strong password (LV-30)", async () => {
+    const { router } = renderMultiTenantApp("/invite/demo-token");
+    expect(await screen.findByTestId("invite-org-summary")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Nome completo"), {
+      target: { value: "Camila Nogueira" },
+    });
+
+    // Weak password (only letters, no digit) is blocked
+    fireEvent.change(screen.getByLabelText("Criar senha"), {
+      target: { value: "apenasletras" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirmar senha"), {
+      target: { value: "apenasletras" },
+    });
+    fireEvent.click(screen.getByTestId("invite-submit-btn"));
+    expect(
+      await screen.findByText(/mínimo 8 caracteres, contendo letras e números/i),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/invite/demo-token");
+
+    // Strong password with mismatched confirmation is blocked
+    fireEvent.change(screen.getByLabelText("Criar senha"), {
+      target: { value: "Vertice2026" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirmar senha"), {
+      target: { value: "Diferente2026" },
+    });
+    fireEvent.click(screen.getByTestId("invite-submit-btn"));
+    expect(await screen.findByText(/confirmação de senha não coincide/i)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/invite/demo-token");
+
+    // Matching strong password succeeds
+    fireEvent.change(screen.getByLabelText("Confirmar senha"), {
+      target: { value: "Vertice2026" },
+    });
+    fireEvent.click(screen.getByTestId("invite-submit-btn"));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/inbox");
+    });
+  }, 15_000);
+
   it("displays an informative banner at the top of main content when the active organization is suspended", async () => {
     // Seed store first, then mark active org as suspended to validate banner behavior
     const first = renderMultiTenantApp("/flows");

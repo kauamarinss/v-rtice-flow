@@ -18,6 +18,7 @@ import type {
   ExternalOp,
   FreezeWindowEntity,
   McpDomainAllowlistRule,
+  NotificationPreferences,
   OrgSecuritySettings,
   OrganizationMember,
   OrganizationSummary,
@@ -25,6 +26,7 @@ import type {
   RunDetail,
   SupportTicket,
   TeamEntity,
+  UserProfile,
   WorkflowDetail,
 } from "@/types/verticeApi";
 import { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY } from "@/lib/storage";
@@ -33,6 +35,14 @@ import { DEFAULT_ORG_ID } from "./tenantIds";
 import { buildDefaultEntitlementsForOrg, resolveRoleIdForOrg, type StoredSession } from "./tenants";
 
 export { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY };
+
+export interface MockPasswordResetToken {
+  token: string;
+  email: string;
+  created_at: string;
+  expires_at: string;
+  used: boolean;
+}
 
 export interface MockStore {
   version: "2.2.0";
@@ -61,6 +71,12 @@ export interface MockStore {
   capacity_revision_requests: CapacityRevisionRequest[];
   /** IDs de notificações marcadas como lidas por organização (persistido em localStorage). */
   read_notification_ids_by_org: Record<string, string[]>;
+  /** Perfis pessoais persistidos por `user.id` (LV-30). */
+  user_profiles_by_id: Record<string, UserProfile>;
+  /** Preferências de notificação persistidas por `user.id` (LV-30). */
+  notification_preferences_by_user_id: Record<string, NotificationPreferences>;
+  /** Tokens temporários de redefinição de senha registrados no mock (LV-30). */
+  password_reset_tokens: MockPasswordResetToken[];
   /** Sobrescritas globais de disponibilidade de conectores gerenciadas pelo Fundador & CEO · Vértice (LV-15). */
   connector_availability_overrides: Record<string, ConnectorAvailability>;
   /** Regras globais de domínios MCP permitidos/bloqueados pelo Fundador & CEO · Vértice (LV-22). */
@@ -424,6 +440,11 @@ export class MockStoreRepository {
             !Array.isArray(parsed.capacity_revision_requests) ||
             !parsed.read_notification_ids_by_org ||
             typeof parsed.read_notification_ids_by_org !== "object" ||
+            !parsed.user_profiles_by_id ||
+            typeof parsed.user_profiles_by_id !== "object" ||
+            !parsed.notification_preferences_by_user_id ||
+            typeof parsed.notification_preferences_by_user_id !== "object" ||
+            !Array.isArray(parsed.password_reset_tokens) ||
             !parsed.connector_availability_overrides ||
             typeof parsed.connector_availability_overrides !== "object" ||
             !Array.isArray(parsed.mcp_domain_rules) ||
@@ -477,6 +498,18 @@ export class MockStoreRepository {
                 typeof parsed.read_notification_ids_by_org === "object"
                   ? parsed.read_notification_ids_by_org
                   : {},
+              user_profiles_by_id:
+                parsed.user_profiles_by_id && typeof parsed.user_profiles_by_id === "object"
+                  ? parsed.user_profiles_by_id
+                  : {},
+              notification_preferences_by_user_id:
+                parsed.notification_preferences_by_user_id &&
+                typeof parsed.notification_preferences_by_user_id === "object"
+                  ? parsed.notification_preferences_by_user_id
+                  : {},
+              password_reset_tokens: Array.isArray(parsed.password_reset_tokens)
+                ? parsed.password_reset_tokens
+                : [],
               connector_availability_overrides:
                 parsed.connector_availability_overrides &&
                 typeof parsed.connector_availability_overrides === "object"

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApiClient, getPrototypeTools } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import type {
+  AuthenticatedSession,
   OrganizationSummary,
   PlatformRole,
   SessionState,
@@ -32,7 +33,7 @@ export interface SessionContextValue {
   exitCeoSupportMode: () => Promise<SessionState>;
   switchDemoRole: (role: PlatformRole) => Promise<SessionState>;
   unlockCeoTestMode: (passcode: string) => Promise<SessionState>;
-  login: (email: string, password?: string) => Promise<SessionState>;
+  login: (email: string, password: string) => Promise<AuthenticatedSession>;
   logout: () => Promise<SessionState>;
   refreshSession: () => Promise<void>;
   refetchSession: () => Promise<unknown>;
@@ -103,7 +104,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   });
 
   const loginMutation = useMutation({
-    mutationFn: ({ email, password }: { email: string; password?: string }) =>
+    mutationFn: ({ email, password }: { email: string; password: string }) =>
       getApiClient().login(email, password),
     onSuccess: async (nextSession) => {
       qc.setQueryData(SESSION_QUERY_KEY, nextSession);
@@ -146,8 +147,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const login = useCallback(
-    (email: string, password?: string) =>
-      loginMutation.mutateAsync(password !== undefined ? { email, password } : { email }),
+    (email: string, password: string) => loginMutation.mutateAsync({ email, password }),
     [loginMutation],
   );
 

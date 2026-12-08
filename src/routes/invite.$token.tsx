@@ -1,11 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
   Building2,
+  Check,
   CheckCircle2,
   Clock,
   Loader2,
@@ -19,6 +20,8 @@ import { toast } from "sonner";
 import { AuthCardLayout } from "@/components/vt/auth/AuthCardLayout";
 import { SESSION_QUERY_KEY, useOptionalSession } from "@/components/vt/session";
 import { VtButton } from "@/components/vt/surfaces";
+import { evaluatePasswordStrength, isPasswordStrong } from "@/domain/password";
+import { extractFieldErrors } from "@/lib/apiErrorHandler";
 import {
   ORGANIZATION_SEGMENT_LABELS,
   PLATFORM_ROLE_LABELS,
@@ -76,7 +79,14 @@ export function InviteAcceptPage({ token }: { token: string }) {
     password?: string | undefined;
     confirmPassword?: string | undefined;
   }>({});
-  const [submitting, setSubmitting] = useState(false);
+
+  const strength = evaluatePasswordStrength(password);
+  const isStrongEnough = isPasswordStrong(password);
+
+  const acceptInviteMutation = useMutation({
+    mutationFn: (payload: { name: string; email: string; password: string }) =>
+      getApiClient().acceptInvite(token, payload),
+  });
 
   useEffect(() => {
     if (invite?.status === "valid") {
@@ -96,10 +106,14 @@ export function InviteAcceptPage({ token }: { token: string }) {
     if (!EMAIL_RE.test(email.trim())) {
       nextErrors.email = "Informe um e-mail corporativo válido.";
     }
-    if (password.trim().length < 6) {
-      nextErrors.password = "Defina uma senha demonstrativa com pelo menos 6 caracteres.";
+    if (!password) {
+      nextErrors.password = "Defina uma senha forte para concluir o cadastro.";
+    } else if (!isStrongEnough) {
+      nextErrors.password = "A senha deve ter no mínimo 8 caracteres, contendo letras e números.";
     }
-    if (confirmPassword !== password) {
+    if (!confirmPassword) {
+      nextErrors.confirmPassword = "Confirme sua senha.";
+    } else if (confirmPassword !== password) {
       nextErrors.confirmPassword = "A confirmação de senha não coincide.";
     }
 
@@ -109,12 +123,11 @@ export function InviteAcceptPage({ token }: { token: string }) {
     }
 
     setErrors({});
-    setSubmitting(true);
     try {
-      const api = getApiClient();
-      const nextSession = await api.acceptInvite(token, {
+      const nextSession = await acceptInviteMutation.mutateAsync({
         name: fullName.trim(),
         email: email.trim(),
+        password,
       });
       qc.setQueryData(SESSION_QUERY_KEY, nextSession);
       await qc.invalidateQueries({
@@ -128,9 +141,20 @@ export function InviteAcceptPage({ token }: { token: string }) {
       );
       void navigate({ to: "/inbox" });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Não foi possível aceitar o convite.");
-    } finally {
-      setSubmitting(false);
+      const extracted = extractFieldErrors(err);
+      if (
+        extracted.byField["password"] ||
+        extracted.byField["email"] ||
+        extracted.byField["name"]
+      ) {
+        setErrors({
+          fullName: extracted.byField["name"],
+          email: extracted.byField["email"],
+          password: extracted.byField["password"],
+        });
+      } else {
+        toast.error(extracted.formMessage ?? "Não foi possível aceitar o convite.");
+      }
     }
   };
 
@@ -402,8 +426,10 @@ export function InviteAcceptPage({ token }: { token: string }) {
                     if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
                   }}
                   aria-invalid={Boolean(errors.password)}
-                  aria-describedby={errors.password ? "invite-password-error" : undefined}
-                  placeholder="Mín. 6 caracteres"
+                  aria-describedby={
+                    errors.password ? "invite-password-error" : "invite-strength-rules"
+                  }
+                  placeholder="Mín. 8 caracteres (letras e números)"
                   className={cn(
                     "h-10 w-full rounded-control border bg-vt-surface pl-9 pr-3 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
                     errors.password ? "border-vt-danger" : "border-vt-border-control",
@@ -438,6 +464,7 @@ export function InviteAcceptPage({ token }: { token: string }) {
                   id="invite-confirm-password"
                   name="confirmPassword"
                   type="password"
+                  autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(ev) => {
                     setConfirmPassword(ev.target.value);
@@ -469,14 +496,47 @@ export function InviteAcceptPage({ token }: { token: string }) {
             </div>
           </div>
 
+          {/* Indicador objetivo de requisitos mínimos de força */}
+          <ul id="invite-strength-rules" className="space-y-1 text-[11px]">
+            <li
+              className={cn(
+                "flex items-center gap-1.5",
+                strength.minLength ? "font-medium text-vt-success" : "text-vt-muted-text",
+              )}
+            >
+              <Check aria-hidden className="size-3" />
+              Pelo menos 8 caracteres
+            </li>
+            <li
+              className={cn(
+                "flex items-center gap-1.5",
+                strength.hasLetter ? "font-medium text-vt-success" : "text-vt-muted-text",
+              )}
+            >
+              <Check aria-hidden className="size-3" />
+              Ao menos 1 letra
+            </li>
+            <li
+              className={cn(
+                "flex items-center gap-1.5",
+                strength.hasDigit ? "font-medium text-vt-success" : "text-vt-muted-text",
+              )}
+            >
+              <Check aria-hidden className="size-3" />
+              Ao menos 1 número
+            </li>
+          </ul>
+
           <VtButton
             type="submit"
             variant="primary"
-            disabled={submitting}
+            disabled={acceptInviteMutation.isPending}
             data-testid="invite-submit-btn"
             className="mt-1 w-full"
           >
-            <span>{submitting ? "Configurando acesso…" : "Aceitar convite e entrar"}</span>
+            <span>
+              {acceptInviteMutation.isPending ? "Configurando acesso…" : "Aceitar convite e entrar"}
+            </span>
             <ArrowRight aria-hidden className="size-4" />
           </VtButton>
         </form>

@@ -13,6 +13,7 @@ import {
   type FieldValidationError,
   type GlobalReconciliationSummary,
   type InviteTokenResolution,
+  type NotificationPreferences,
   type OrganizationAdminUsageRow,
   type OrganizationEntitlements,
   type OrganizationMember,
@@ -27,9 +28,12 @@ import {
   type SessionUser,
   type SupportSessionState,
   type SupportTicket,
+  type UpdateMyProfileRequest,
   type UpdateOrganizationAdminRequest,
   type UpdateOrganizationEntitlementsRequest,
+  type UserProfile,
 } from "@/types/verticeApi";
+import { isPasswordStrong } from "@/domain/password";
 import { formatCentsBRL } from "@/lib/format";
 import {
   ORGANIZATION_PLAN_LABELS,
@@ -363,16 +367,23 @@ export function loginDemoOp(
   organizations: OrganizationSummary[],
   session: StoredSession,
   email: string,
+  password: string,
   roles?: readonly CustomRoleEntity[],
   members?: readonly OrganizationMember[],
-): SessionState {
+): AuthenticatedSession {
   const trimmed = email.trim().toLowerCase();
   if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe um endereço de e-mail corporativo válido.",
+      [{ field: "email", message: "Informe um endereço de e-mail corporativo válido." }],
     );
+  }
+  if (!password || !password.trim()) {
+    throw new VerticeApiError("VALIDATION_ERROR", 422, "Informe sua senha para continuar.", [
+      { field: "password", message: "Informe sua senha para continuar." },
+    ]);
   }
   const matchedRole = findRoleByDemoEmail(trimmed);
   session.authenticated = true;
@@ -402,7 +413,200 @@ export function loginDemoOp(
     session.user.platform_role,
     trimmed,
   );
-  return resolveSessionState(organizations, session, roles, members);
+  const resolved = resolveSessionState(organizations, session, roles, members);
+  if (!resolved.authenticated) {
+    throw new VerticeApiError("INTERNAL_ERROR", 500, "Falha ao estabelecer sessão autenticada.");
+  }
+  return resolved;
+}
+
+const PASSWORD_RESET_TTL_MS = 30 * 60_000;
+
+export function requestPasswordResetOp(store: MockStore, email: string): void {
+  const trimmed = email.trim().toLowerCase();
+  if (!trimmed || !EMAIL_RE.test(trimmed)) {
+    throw new VerticeApiError(
+      "VALIDATION_ERROR",
+      422,
+      "Informe um endereço de e-mail válido (ex.: nome@empresa.com.br).",
+      [
+        {
+          field: "email",
+          message: "Informe um endereço de e-mail válido (ex.: nome@empresa.com.br).",
+        },
+      ],
+    );
+  }
+  const now = Date.now();
+  const token = `rst_${now.toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  if (!Array.isArray(store.password_reset_tokens)) {
+    store.password_reset_tokens = [];
+  }
+  store.password_reset_tokens.push({
+    token,
+    email: trimmed,
+    created_at: new Date(now).toISOString(),
+    expires_at: new Date(now + PASSWORD_RESET_TTL_MS).toISOString(),
+    used: false,
+  });
+}
+
+export function getLatestPasswordResetTokenOp(store: MockStore, email: string): string | null {
+  const trimmed = email.trim().toLowerCase();
+  if (!trimmed || !Array.isArray(store.password_reset_tokens)) return null;
+  const now = Date.now();
+  for (let i = store.password_reset_tokens.length - 1; i >= 0; i -= 1) {
+    const entry = store.password_reset_tokens[i];
+    if (entry && entry.email === trimmed && !entry.used && Date.parse(entry.expires_at) > now) {
+      return entry.token;
+    }
+  }
+  return null;
+}
+
+export function confirmPasswordResetOp(store: MockStore, token: string, newPassword: string): void {
+  const trimmedToken = token.trim();
+  const entry = Array.isArray(store.password_reset_tokens)
+    ? store.password_reset_tokens.find((item) => item.token === trimmedToken)
+    : undefined;
+
+  if (!trimmedToken || !entry || entry.used || Date.parse(entry.expires_at) <= Date.now()) {
+    throw new VerticeApiError(
+      "VALIDATION_ERROR",
+      422,
+      "Link inválido ou expirado. Solicite uma nova redefinição de senha.",
+      [{ field: "token", message: "Link inválido ou expirado." }],
+    );
+  }
+
+  if (!isPasswordStrong(newPassword)) {
+    throw new VerticeApiError(
+      "VALIDATION_ERROR",
+      422,
+      "A nova senha deve ter no mínimo 8 caracteres, contendo letras e números.",
+      [
+        {
+          field: "new_password",
+          message: "A nova senha deve ter no mínimo 8 caracteres, contendo letras e números.",
+        },
+      ],
+    );
+  }
+
+  entry.used = true;
+}
+
+const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  sla_email: true,
+  reconciliation_immediate: true,
+  daily_digest: true,
+};
+
+function requireAuthenticatedUser(store: MockStore): SessionUser {
+  if (!store.session.authenticated) {
+    throw new VerticeApiError(
+      "UNAUTHORIZED",
+      401,
+      "Sua sessão expirou. Faça login novamente para continuar.",
+    );
+  }
+  return store.session.user;
+}
+
+function resolveUserProfileRecord(store: MockStore, user: SessionUser): UserProfile {
+  const existing = store.user_profiles_by_id?.[user.id];
+  if (existing) {
+    return existing;
+  }
+  const matchedMember = store.members.find(
+    (m) =>
+      m.organization_id === user.active_organization_id &&
+      m.email.toLowerCase() === user.email.toLowerCase(),
+  );
+  return {
+    display_name: user.name,
+    job_title: "Gestão Operacional",
+    mfa_enrolled: matchedMember?.mfa_enabled_demo ?? true,
+  };
+}
+
+export function getMyProfileOp(store: MockStore): UserProfile {
+  const user = requireAuthenticatedUser(store);
+  return cloneValue(resolveUserProfileRecord(store, user));
+}
+
+export function updateMyProfileOp(store: MockStore, req: UpdateMyProfileRequest): UserProfile {
+  const user = requireAuthenticatedUser(store);
+  const current = resolveUserProfileRecord(store, user);
+
+  const nextDisplayName =
+    req.display_name !== undefined ? req.display_name.trim() : current.display_name;
+  if (nextDisplayName.length < 3) {
+    throw new VerticeApiError(
+      "VALIDATION_ERROR",
+      422,
+      "Informe um nome de exibição com pelo menos 3 caracteres.",
+      [
+        {
+          field: "display_name",
+          message: "Informe um nome de exibição com pelo menos 3 caracteres.",
+        },
+      ],
+    );
+  }
+
+  const nextJobTitle =
+    req.job_title !== undefined ? req.job_title.trim() || "Gestão Operacional" : current.job_title;
+
+  const updated: UserProfile = {
+    display_name: nextDisplayName,
+    job_title: nextJobTitle,
+    mfa_enrolled: current.mfa_enrolled,
+  };
+
+  if (!store.user_profiles_by_id) {
+    store.user_profiles_by_id = {};
+  }
+  store.user_profiles_by_id[user.id] = updated;
+  store.session.user.name = updated.display_name;
+  return cloneValue(updated);
+}
+
+export function setSimulatedMfaEnrolledOp(store: MockStore, enrolled: boolean): UserProfile {
+  const user = requireAuthenticatedUser(store);
+  const current = resolveUserProfileRecord(store, user);
+  const updated: UserProfile = {
+    ...current,
+    mfa_enrolled: Boolean(enrolled),
+  };
+  if (!store.user_profiles_by_id) {
+    store.user_profiles_by_id = {};
+  }
+  store.user_profiles_by_id[user.id] = updated;
+  return cloneValue(updated);
+}
+
+export function getNotificationPreferencesOp(store: MockStore): NotificationPreferences {
+  const user = requireAuthenticatedUser(store);
+  const stored = store.notification_preferences_by_user_id?.[user.id];
+  return cloneValue(stored ?? DEFAULT_NOTIFICATION_PREFERENCES);
+}
+
+export function updateNotificationPreferencesOp(
+  store: MockStore,
+  req: NotificationPreferences,
+): NotificationPreferences {
+  const user = requireAuthenticatedUser(store);
+  const updated: NotificationPreferences = {
+    sla_email: Boolean(req.sla_email),
+    reconciliation_immediate: Boolean(req.reconciliation_immediate),
+    daily_digest: Boolean(req.daily_digest),
+  };
+  if (!store.notification_preferences_by_user_id) {
+    store.notification_preferences_by_user_id = {};
+  }
+  store.notification_preferences_by_user_id[user.id] = updated;
+  return cloneValue(updated);
 }
 
 export function logoutDemoOp(
@@ -647,6 +851,19 @@ export function acceptInviteDemoOp(
   }
   if (!EMAIL_RE.test(trimmedEmail)) {
     throw new VerticeApiError("VALIDATION_FAILED", 422, "Informe um e-mail corporativo válido.");
+  }
+  if (!req.password || !isPasswordStrong(req.password)) {
+    throw new VerticeApiError(
+      "VALIDATION_ERROR",
+      422,
+      "A senha deve ter no mínimo 8 caracteres, contendo letras e números.",
+      [
+        {
+          field: "password",
+          message: "A senha deve ter no mínimo 8 caracteres, contendo letras e números.",
+        },
+      ],
+    );
   }
 
   const lower = token.trim().toLowerCase();

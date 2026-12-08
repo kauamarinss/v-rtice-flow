@@ -10,6 +10,7 @@ import {
   type ApiErrorCode,
   type Approval,
   type ApprovalStatus,
+  type AuthenticatedSession,
   type CapacityRevisionRequest,
   type ConnectionTestResult,
   type ConnectionUsageLog,
@@ -42,6 +43,7 @@ import {
   type MemberActivitySummary,
   type NodeTestResult,
   type NotificationItem,
+  type NotificationPreferences,
   type OAuthInitiationResult,
   type OrgSecuritySettings,
   type OrganizationEntitlements,
@@ -77,6 +79,7 @@ import {
   type UpdateConnectionRequest,
   type UpdateMcpToolPoliciesRequest,
   type UpdateMemberRequest,
+  type UpdateMyProfileRequest,
   type UpdateOrganizationAdminRequest,
   type UpdateOrganizationEntitlementsRequest,
   type UpsertAiProviderRequest,
@@ -87,6 +90,7 @@ import {
   type UpsertRoleRequest,
   type UpsertTeamRequest,
   type UpsertVariableRequest,
+  type UserProfile,
   type ValidationReport,
   type VariableEnvironment,
   type WorkflowDetail,
@@ -368,7 +372,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.activeOrganizationId;
   }
 
-  private syncOrgFromSession(session: SessionState): SessionState {
+  private syncOrgFromSession<T extends SessionState>(session: T): T {
     if (session.authenticated && session.active_organization?.id) {
       this.activeOrganizationId = session.active_organization.id;
     } else if (!session.authenticated) {
@@ -503,7 +507,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     }
   }
 
-  /* ── Sessão & Multi-Tenant (9 endpoints) ───────────────────────────────── */
+  /* ── Sessão, Conta Pessoal & Multi-Tenant (15 endpoints) ───────────────── */
 
   async getSession(): Promise<SessionState> {
     const session = await this.request<SessionState>({
@@ -539,15 +543,12 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.syncOrgFromSession(session);
   }
 
-  async login(email: string, password?: string): Promise<SessionState> {
-    const session = await this.request<SessionState>({
+  async login(email: string, password: string): Promise<AuthenticatedSession> {
+    const session = await this.request<AuthenticatedSession>({
       method: "POST",
       path: "/auth/login",
       includeOrgHeader: false,
-      body: {
-        email,
-        ...(password !== undefined ? { password } : {}),
-      },
+      body: { email, password },
     });
     return this.syncOrgFromSession(session);
   }
@@ -558,6 +559,26 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       path: "/auth/logout",
     });
     return this.syncOrgFromSession(session);
+  }
+
+  requestPasswordReset(email: string): Promise<void> {
+    return this.request<void>({
+      method: "POST",
+      path: "/auth/password-reset",
+      includeOrgHeader: false,
+      expectVoid: true,
+      body: { email },
+    });
+  }
+
+  confirmPasswordReset(token: string, newPassword: string): Promise<void> {
+    return this.request<void>({
+      method: "POST",
+      path: "/auth/password-reset/confirm",
+      includeOrgHeader: false,
+      expectVoid: true,
+      body: { token, new_password: newPassword },
+    });
   }
 
   resolveInviteToken(token: string): Promise<InviteTokenResolution> {
@@ -576,6 +597,36 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       body: req,
     });
     return this.syncOrgFromSession(session);
+  }
+
+  getMyProfile(): Promise<UserProfile> {
+    return this.request<UserProfile>({
+      method: "GET",
+      path: "/me/profile",
+    });
+  }
+
+  updateMyProfile(req: UpdateMyProfileRequest): Promise<UserProfile> {
+    return this.request<UserProfile>({
+      method: "PATCH",
+      path: "/me/profile",
+      body: req,
+    });
+  }
+
+  getNotificationPreferences(): Promise<NotificationPreferences> {
+    return this.request<NotificationPreferences>({
+      method: "GET",
+      path: "/me/notification-preferences",
+    });
+  }
+
+  updateNotificationPreferences(req: NotificationPreferences): Promise<NotificationPreferences> {
+    return this.request<NotificationPreferences>({
+      method: "PUT",
+      path: "/me/notification-preferences",
+      body: req,
+    });
   }
 
   listOrganizations(): Promise<OrganizationSummary[]> {

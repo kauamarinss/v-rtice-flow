@@ -150,6 +150,25 @@ export interface InviteTokenResolution {
 export interface AcceptInviteRequest {
   name: string;
   email: string;
+  password: string;
+}
+
+export interface UserProfile {
+  display_name: string;
+  job_title: string;
+  /** Somente leitura em `PATCH /api/v1/me/profile`; ativação real ocorre via fluxo de enrollment MFA. */
+  mfa_enrolled: boolean;
+}
+
+export interface UpdateMyProfileRequest {
+  display_name?: string;
+  job_title?: string;
+}
+
+export interface NotificationPreferences {
+  sla_email: boolean;
+  reconciliation_immediate: boolean;
+  daily_digest: boolean;
 }
 
 /* ── Contratos de Equipe, Departamentos, RBAC, SoD, Freeze Windows & Segurança (LV-13) ── */

@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
+import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import {
   AlertCircle,
@@ -10,10 +11,14 @@ import {
   Lock,
   Mail,
   Send,
+  ShieldAlert,
 } from "lucide-react";
 import { AuthCardLayout } from "@/components/vt/auth/AuthCardLayout";
 import { VtButton } from "@/components/vt/surfaces";
+import { evaluatePasswordStrength, isPasswordStrong } from "@/domain/password";
+import { extractFieldErrors } from "@/lib/apiErrorHandler";
 import { cn } from "@/lib/utils";
+import { getApiClient, getPrototypeTools, isMockMode } from "@/services/apiClient";
 
 export const Route = createFileRoute("/reset-password")({
   validateSearch: (
@@ -44,20 +49,6 @@ export const Route = createFileRoute("/reset-password")({
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-interface PasswordStrengthChecks {
-  minLength: boolean;
-  hasLetter: boolean;
-  hasDigit: boolean;
-}
-
-function evaluatePasswordStrength(pwd: string): PasswordStrengthChecks {
-  return {
-    minLength: pwd.length >= 8,
-    hasLetter: /[A-Za-zÀ-ÿ]/.test(pwd),
-    hasDigit: /\d/.test(pwd),
-  };
-}
-
 export function ResetPasswordPage() {
   const searchParams = useRouterState({
     select: (s) => {
@@ -76,7 +67,9 @@ export function ResetPasswordPage() {
   const [email, setEmail] = useState(searchParams.email);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(searchParams.email || null);
-  const [resetToken] = useState(searchParams.token || "demo-reset-2026");
+  const [resetToken, setResetToken] = useState(searchParams.token);
+  const [tokenInvalidError, setTokenInvalidError] = useState<string | null>(null);
+  const [loadingMockToken, setLoadingMockToken] = useState(false);
 
   // Etapa 2: criação e confirmação de nova senha
   const [newPassword, setNewPassword] = useState("");
@@ -87,7 +80,27 @@ export function ResetPasswordPage() {
   }>({});
 
   const strength = evaluatePasswordStrength(newPassword);
-  const isStrongEnough = strength.minLength && strength.hasLetter && strength.hasDigit;
+  const isStrongEnough = isPasswordStrong(newPassword);
+
+  const requestMutation = useMutation({
+    mutationFn: (targetEmail: string) => getApiClient().requestPasswordReset(targetEmail),
+  });
+
+  const confirmMutation = useMutation({
+    mutationFn: ({ token, password }: { token: string; password: string }) =>
+      getApiClient().confirmPasswordReset(token, password),
+  });
+
+  const handleRestartFlow = () => {
+    setStep("request");
+    setSubmittedEmail(null);
+    setResetToken("");
+    setTokenInvalidError(null);
+    setNewPassword("");
+    setConfirmPassword("");
+    setPasswordErrors({});
+    setEmailError(null);
+  };
 
   const handleRequestSubmit = (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
@@ -101,8 +114,33 @@ export function ResetPasswordPage() {
       return;
     }
     setEmailError(null);
-    setSubmittedEmail(trimmed);
-    setStep("sent");
+    requestMutation.mutate(trimmed, {
+      onSuccess: () => {
+        setSubmittedEmail(trimmed);
+        setStep("sent");
+      },
+      onError: (err) => {
+        const extracted = extractFieldErrors(err);
+        setEmailError(
+          extracted.byField["email"] ??
+            extracted.formMessage ??
+            "Não foi possível solicitar a redefinição de senha.",
+        );
+      },
+    });
+  };
+
+  const handleProceedMockStep2 = async () => {
+    if (!isMockMode || !submittedEmail) return;
+    setLoadingMockToken(true);
+    try {
+      const token = await getPrototypeTools().getLatestPasswordResetToken(submittedEmail);
+      setResetToken(token ?? "");
+      setTokenInvalidError(null);
+      setStep("confirm");
+    } finally {
+      setLoadingMockToken(false);
+    }
   };
 
   const handleConfirmSubmit = (ev: FormEvent<HTMLFormElement>) => {
@@ -128,19 +166,51 @@ export function ResetPasswordPage() {
     }
 
     setPasswordErrors({});
-    setStep("done");
+    confirmMutation.mutate(
+      { token: resetToken.trim(), password: newPassword },
+      {
+        onSuccess: () => {
+          setTokenInvalidError(null);
+          setStep("done");
+        },
+        onError: (err) => {
+          const extracted = extractFieldErrors(err);
+          const tokenErr = extracted.byField["token"];
+          if (
+            tokenErr ||
+            (extracted.formMessage && /inv[aá]lido|expirado/i.test(extracted.formMessage))
+          ) {
+            setTokenInvalidError(
+              tokenErr ??
+                extracted.formMessage ??
+                "Link inválido ou expirado. Solicite uma nova redefinição de senha.",
+            );
+            return;
+          }
+          const pwdErr = extracted.byField["new_password"] ?? extracted.byField["password"];
+          setPasswordErrors({
+            newPassword: pwdErr ?? extracted.formMessage ?? "Não foi possível salvar a nova senha.",
+          });
+        },
+      },
+    );
   };
+
+  const isConfirmLinkInvalid =
+    step === "confirm" && (!resetToken.trim() || Boolean(tokenInvalidError));
 
   return (
     <AuthCardLayout
       testId="reset-password-page"
       title={step === "confirm" || step === "done" ? "Definir nova senha" : "Redefinir senha"}
       subtitle={
-        step === "confirm"
-          ? "Crie uma nova senha forte para concluir a recuperação de acesso."
-          : step === "done"
-            ? "Sua nova senha demonstrativa foi validada com sucesso."
-            : "Informe o e-mail corporativo cadastrado para visualizar o fluxo de recuperação de acesso."
+        isConfirmLinkInvalid
+          ? "Este link de redefinição não pode mais ser utilizado."
+          : step === "confirm"
+            ? "Crie uma nova senha forte para concluir a recuperação de acesso."
+            : step === "done"
+              ? "Sua nova senha foi validada e registrada com sucesso."
+              : "Informe o e-mail corporativo cadastrado para visualizar o fluxo de recuperação de acesso."
       }
       honestyNotice="Simulação visual de interface — nenhum e-mail real é enviado neste Modo Protótipo (Mocks Locais). A recuperação de credenciais será homologada no backend FastAPI."
       footer={
@@ -174,27 +244,31 @@ export function ResetPasswordPage() {
           </div>
 
           <div className="flex flex-col gap-2 pt-1">
-            <VtButton
-              type="button"
-              variant="primary"
-              size="sm"
-              data-testid="reset-password-proceed-step2-btn"
-              onClick={() => setStep("confirm")}
-              className="w-full"
-            >
-              <KeyRound aria-hidden className="size-3.5" />
-              Continuar para definir nova senha (Etapa 2)
-              <ArrowRight aria-hidden className="size-3.5" />
-            </VtButton>
+            {isMockMode && (
+              <VtButton
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={loadingMockToken}
+                data-testid="reset-password-proceed-step2-btn"
+                onClick={() => void handleProceedMockStep2()}
+                className="w-full"
+              >
+                <KeyRound aria-hidden className="size-3.5" />
+                {loadingMockToken
+                  ? "Carregando etapa de redefinição…"
+                  : "Continuar para definir nova senha (Etapa 2)"}
+                <ArrowRight aria-hidden className="size-3.5" />
+              </VtButton>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <VtButton
                 variant="secondary"
                 size="sm"
                 onClick={() => {
-                  setSubmittedEmail(null);
                   setEmail("");
-                  setStep("request");
+                  handleRestartFlow();
                 }}
               >
                 Informar outro e-mail
@@ -209,6 +283,37 @@ export function ResetPasswordPage() {
             </div>
           </div>
         </div>
+      ) : isConfirmLinkInvalid ? (
+        <div
+          data-testid="reset-password-invalid-link"
+          role="alert"
+          className="space-y-4 rounded-inner-card border border-vt-danger/30 bg-vt-danger-bg/55 p-5 text-center"
+        >
+          <span className="mx-auto flex size-11 items-center justify-center rounded-card bg-vt-surface text-vt-danger shadow-vt-xs">
+            <ShieldAlert aria-hidden className="size-5" />
+          </span>
+          <div className="space-y-1.5">
+            <h2 className="font-brand text-base font-bold text-vt-graphite">
+              Link inválido ou expirado
+            </h2>
+            <p className="text-xs leading-relaxed text-vt-muted-text">
+              {tokenInvalidError ??
+                "O link de redefinição de senha está ausente, inválido ou já expirou. Solicite um novo link para definir uma nova senha."}
+            </p>
+          </div>
+          <Link
+            to="/reset-password"
+            search={{}}
+            data-testid="reset-password-request-new-link"
+            onClick={handleRestartFlow}
+            className="inline-block w-full"
+          >
+            <VtButton type="button" variant="primary" size="sm" className="w-full">
+              <Send aria-hidden className="size-3.5" />
+              Solicitar novo link de redefinição
+            </VtButton>
+          </Link>
+        </div>
       ) : step === "confirm" ? (
         <form
           onSubmit={handleConfirmSubmit}
@@ -216,14 +321,13 @@ export function ResetPasswordPage() {
           data-testid="reset-password-step2-form"
           className="space-y-4"
         >
-          <div className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle px-3.5 py-2.5 text-xs text-vt-muted-text">
-            {submittedEmail && (
+          {submittedEmail && (
+            <div className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle px-3.5 py-2.5 text-xs text-vt-muted-text">
               <p>
                 Conta: <strong className="font-mono text-vt-graphite">{submittedEmail}</strong>
               </p>
-            )}
-            <p className="mt-0.5 font-mono text-[11px]">Token de validação: {resetToken}</p>
-          </div>
+            </div>
+          )}
 
           <div>
             <label
@@ -353,11 +457,12 @@ export function ResetPasswordPage() {
           <VtButton
             type="submit"
             variant="primary"
+            disabled={confirmMutation.isPending}
             data-testid="reset-password-confirm-btn"
             className="w-full"
           >
             <KeyRound aria-hidden className="size-4" />
-            <span>Salvar nova senha</span>
+            <span>{confirmMutation.isPending ? "Salvando nova senha…" : "Salvar nova senha"}</span>
           </VtButton>
         </form>
       ) : step === "done" ? (
@@ -436,11 +541,16 @@ export function ResetPasswordPage() {
           <VtButton
             type="submit"
             variant="primary"
+            disabled={requestMutation.isPending}
             data-testid="reset-password-submit-btn"
             className="w-full"
           >
             <Send aria-hidden className="size-4" />
-            <span>Enviar instruções de redefinição</span>
+            <span>
+              {requestMutation.isPending
+                ? "Enviando solicitação…"
+                : "Enviar instruções de redefinição"}
+            </span>
           </VtButton>
         </form>
       )}

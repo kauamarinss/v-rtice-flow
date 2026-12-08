@@ -8,6 +8,7 @@ import type {
   AiProviderConfig,
   Approval,
   ApprovalStatus,
+  AuthenticatedSession,
   CapacityRevisionRequest,
   ConnectionTestResult,
   ConnectionUsageLog,
@@ -41,6 +42,7 @@ import type {
   MemberActivitySummary,
   NodeTestResult,
   NotificationItem,
+  NotificationPreferences,
   OAuthInitiationResult,
   OrgSecuritySettings,
   OrganizationEntitlements,
@@ -78,6 +80,7 @@ import type {
   UpdateConnectionRequest,
   UpdateMcpToolPoliciesRequest,
   UpdateMemberRequest,
+  UpdateMyProfileRequest,
   UpdateOrganizationAdminRequest,
   UpdateOrganizationEntitlementsRequest,
   UpsertAiProviderRequest,
@@ -88,6 +91,7 @@ import type {
   UpsertRoleRequest,
   UpsertTeamRequest,
   UpsertVariableRequest,
+  UserProfile,
   ValidationReport,
   VariableEnvironment,
   WorkflowDetail,
@@ -106,9 +110,13 @@ import {
 } from "./mock/store";
 import {
   acceptInviteDemoOp,
+  confirmPasswordResetOp,
   createOrganizationOp,
   enterCeoSupportModeOp,
   exitCeoSupportModeOp,
+  getLatestPasswordResetTokenOp,
+  getMyProfileOp,
+  getNotificationPreferencesOp,
   getPlatformAdminDetailsOp,
   getPlatformOverviewOp,
   listCapacityRevisionRequestsOp,
@@ -117,12 +125,16 @@ import {
   loginDemoOp,
   logoutDemoOp,
   requestCapacityRevisionOp,
+  requestPasswordResetOp,
   resolveInviteTokenOp,
   resolveSessionState,
   resolveSupportTicketDemoOp,
+  setSimulatedMfaEnrolledOp,
   switchDemoRoleOp,
   switchOrganizationOp,
   unlockCeoTestModeOp,
+  updateMyProfileOp,
+  updateNotificationPreferencesOp,
   updateOrganizationAdminOp,
   updateOrganizationEntitlementsOp,
 } from "./mock/tenants";
@@ -291,10 +303,17 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return next;
   }
 
-  async login(email: string, _password?: string): Promise<SessionState> {
+  async login(email: string, password: string): Promise<AuthenticatedSession> {
     await this.tick();
     const store = this.repo.load();
-    const next = loginDemoOp(store.organizations, store.session, email, store.roles, store.members);
+    const next = loginDemoOp(
+      store.organizations,
+      store.session,
+      email,
+      password,
+      store.roles,
+      store.members,
+    );
     this.repo.save(store);
     return next;
   }
@@ -305,6 +324,20 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     const next = logoutDemoOp(store.organizations, store.session);
     this.repo.save(store);
     return next;
+  }
+
+  async requestPasswordReset(email: string): Promise<void> {
+    await this.tick();
+    const store = this.repo.load();
+    requestPasswordResetOp(store, email);
+    this.repo.save(store);
+  }
+
+  async confirmPasswordReset(token: string, newPassword: string): Promise<void> {
+    await this.tick();
+    const store = this.repo.load();
+    confirmPasswordResetOp(store, token, newPassword);
+    this.repo.save(store);
   }
 
   async resolveInviteToken(token: string): Promise<InviteTokenResolution> {
@@ -319,6 +352,34 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     const next = acceptInviteDemoOp(store, token, req);
     this.repo.save(store);
     return next;
+  }
+
+  async getMyProfile(): Promise<UserProfile> {
+    await this.tick();
+    return getMyProfileOp(this.repo.load());
+  }
+
+  async updateMyProfile(req: UpdateMyProfileRequest): Promise<UserProfile> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = updateMyProfileOp(store, req);
+    this.repo.save(store);
+    return updated;
+  }
+
+  async getNotificationPreferences(): Promise<NotificationPreferences> {
+    await this.tick();
+    return getNotificationPreferencesOp(this.repo.load());
+  }
+
+  async updateNotificationPreferences(
+    req: NotificationPreferences,
+  ): Promise<NotificationPreferences> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = updateNotificationPreferencesOp(store, req);
+    this.repo.save(store);
+    return updated;
   }
 
   /* ── Automações (Workflows) ────────────────────────────────────────────── */
@@ -1058,6 +1119,19 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
 
   async getDemoAccessHints(): Promise<DemoAccessHints> {
     return getDemoAccessHintsOp();
+  }
+
+  async getLatestPasswordResetToken(email: string): Promise<string | null> {
+    await this.tick();
+    return getLatestPasswordResetTokenOp(this.repo.load(), email);
+  }
+
+  async setSimulatedMfaEnrolled(enrolled: boolean): Promise<UserProfile> {
+    await this.tick();
+    const store = this.repo.load();
+    const updated = setSimulatedMfaEnrolledOp(store, enrolled);
+    this.repo.save(store);
+    return updated;
   }
 
   async requestPlanChangeDemo(newPlan: OrganizationPlan): Promise<OrganizationSummary> {

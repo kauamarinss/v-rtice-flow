@@ -163,7 +163,7 @@ describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personifi
 
   it("hides administrative sidebar entries and blocks /billing, /team, /ai-providers, /variables, /settings for operator, while keeping /flows read-only", async () => {
     // Log in directly as Operator (Lucas Ferreira)
-    await getApiClient().login("lucas.ferreira@atlasvarejo.com.br");
+    await getApiClient().login("lucas.ferreira@atlasvarejo.com.br", "senha-demo-123");
 
     const { router } = renderLv18App("/inbox");
     expect(
@@ -277,7 +277,7 @@ describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personifi
   });
 
   it("allows Operator to escalate above-ceiling approval in BatchApprovalDrawer and keeps technical hash in collapsible details", async () => {
-    await getApiClient().login("lucas.ferreira@atlasvarejo.com.br");
+    await getApiClient().login("lucas.ferreira@atlasvarejo.com.br", "senha-demo-123");
     renderLv18App("/inbox");
 
     await screen.findByTestId("inbox-operational-queue");

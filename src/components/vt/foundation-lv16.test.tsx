@@ -304,6 +304,7 @@ describe("Etapa 16 — Fundação, CEO Kauã Marins, Proteção de Rascunho, Dad
     const acceptedSession = await client.acceptInvite("atlas-camila-2026", {
       name: "Camila Nogueira",
       email: "camila.nogueira@atlasvarejo.com.br",
+      password: "Vertice2026",
     });
     expect(acceptedSession.authenticated).toBe(true);
     if (!acceptedSession.authenticated) throw new Error("Expected authenticated invite session");
