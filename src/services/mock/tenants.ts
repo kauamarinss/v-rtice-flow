@@ -404,15 +404,29 @@ export function loginDemoOp(
     session.user.approval_ceiling_cents = preset.approvalCeilingCents;
   } else {
     session.ceo_session_unlocked = false;
-    session.user.name = deriveNameFromEmail(trimmed);
+    const matchedMember = members?.find((m) => m.email.toLowerCase() === trimmed);
+    if (matchedMember) {
+      session.user.name = matchedMember.name;
+      session.user.platform_role = matchedMember.platform_role;
+      session.user.role_id = matchedMember.role_id;
+      session.user.approval_ceiling_cents = matchedMember.approval_ceiling_cents;
+      session.user.active_organization_id = matchedMember.organization_id;
+      if (!session.user.organization_ids.includes(matchedMember.organization_id)) {
+        session.user.organization_ids = [matchedMember.organization_id];
+      }
+    } else {
+      session.user.name = deriveNameFromEmail(trimmed);
+    }
   }
-  session.user.role_id = resolveRoleIdForOrg(
-    roles,
-    members,
-    session.user.active_organization_id || DEFAULT_ORG_ID,
-    session.user.platform_role,
-    trimmed,
-  );
+  if (!members?.some((m) => m.email.toLowerCase() === trimmed) || matchedRole !== null) {
+    session.user.role_id = resolveRoleIdForOrg(
+      roles,
+      members,
+      session.user.active_organization_id || DEFAULT_ORG_ID,
+      session.user.platform_role,
+      trimmed,
+    );
+  }
   const resolved = resolveSessionState(organizations, session, roles, members);
   if (!resolved.authenticated) {
     throw new VerticeApiError("INTERNAL_ERROR", 500, "Falha ao estabelecer sessão autenticada.");

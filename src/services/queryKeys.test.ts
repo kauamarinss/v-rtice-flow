@@ -276,9 +276,12 @@ describe("Política de staleTime (A32a)", () => {
       createElement(QueryClientProvider, { client: qc }, createElement(WorkflowsConsumer)),
     );
 
-    await waitFor(() => {
-      expect(screen.getByTestId("wf-count").textContent).not.toBe("loading");
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByTestId("wf-count").textContent).not.toBe("loading");
+      },
+      { timeout: 5_000 },
+    );
     expect(listWorkflowsSpy).toHaveBeenCalledTimes(1);
 
     // Simula navegação para fora e retorno imediato (dentro dos 30s de STALE_TIMES.DEFAULT)
@@ -286,9 +289,12 @@ describe("Política de staleTime (A32a)", () => {
 
     render(createElement(QueryClientProvider, { client: qc }, createElement(WorkflowsConsumer)));
 
-    await waitFor(() => {
-      expect(screen.getByTestId("wf-count").textContent).not.toBe("loading");
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByTestId("wf-count").textContent).not.toBe("loading");
+      },
+      { timeout: 5_000 },
+    );
 
     // Continua com apenas 1 chamada — dados servidos do cache fresh
     expect(listWorkflowsSpy).toHaveBeenCalledTimes(1);

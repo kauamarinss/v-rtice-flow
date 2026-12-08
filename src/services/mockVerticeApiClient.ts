@@ -1,106 +1,111 @@
-import type {
-  AcceptInviteRequest,
-  AddAiProviderKeyRequest,
-  AgentEntity,
-  AgentPlaygroundMessage,
-  AiFallbackPolicy,
-  AiKeyFormatValidationResult,
-  AiProviderConfig,
-  Approval,
-  ApprovalStatus,
-  AuthenticatedSession,
-  CapacityRevisionRequest,
-  CompleteConnectionOAuthRequest,
-  ConnectionTestResult,
-  ConnectionUsageLog,
-  ConnectorAvailability,
-  ConnectorCapability,
-  ConnectorConnection,
-  ConnectorDefinition,
-  CreateAgentRequest,
-  CreateCapacityRevisionRequest,
-  CreateConnectionRequest,
-  CreateMcpConnectionRequest,
-  CreateOrganizationRequest,
-  CreateWorkflowRequest,
-  CustomRoleEntity,
-  DecideApprovalRequest,
-  DemoAccessHints,
-  DepartmentEntity,
-  DiscoverMcpServerRequest,
-  EnvironmentVariable,
-  EscalateApprovalRequest,
-  ExternalOp,
-  FreezeWindowEntity,
-  IPrototypeTools,
-  IVerticeApiClient,
-  InstalledTemplateResult,
-  InviteMemberRequest,
-  InviteTokenResolution,
-  McpDomainAllowlistRule,
-  McpServerDiscoveryResult,
-  McpToolChangeKind,
-  MemberActivitySummary,
-  NavigationCounts,
-  NodeTestResult,
-  NotificationItem,
-  NotificationPreferences,
-  OAuthInitiationResult,
-  OrgSecuritySettings,
-  OrganizationEntitlements,
-  OrganizationMember,
-  OrganizationPlan,
-  OrganizationSummary,
-  OrganizationUsageSummary,
-  OverviewFilter,
-  PageRequest,
-  PaginatedResponse,
-  PatchDraftRequest,
-  PlatformAdminDetails,
-  PlatformOverviewMetrics,
-  PlatformRole,
-  PrototypeSnapshot,
-  QuarantineRecord,
-  ReconcileExternalOpRequest,
-  ReconcileRequest,
-  ResolveQuarantineRequest,
-  RunDetail,
-  RunFilter,
-  RunSummary,
-  SaveAiFallbackPolicyRequest,
-  SaveOrgSecuritySettingsRequest,
-  SessionState,
-  StartRunRequest,
-  SupportTicket,
-  TeamEntity,
-  TemplateItem,
-  TemplateKind,
-  TemplateSegment,
-  TestConnectionRequest,
-  TransitionWorkflowStatusRequest,
-  UpdateAgentRequest,
-  UpdateConnectionRequest,
-  UpdateMcpToolPoliciesRequest,
-  UpdateMemberRequest,
-  UpdateMyProfileRequest,
-  UpdateOrganizationAdminRequest,
-  UpdateOrganizationEntitlementsRequest,
-  UpsertAiProviderRequest,
-  UpsertCustomHttpOperationRequest,
-  UpsertDepartmentRequest,
-  UpsertFreezeWindowRequest,
-  UpsertMcpDomainRuleRequest,
-  UpsertRoleRequest,
-  UpsertTeamRequest,
-  UpsertVariableRequest,
-  UserProfile,
-  ValidationReport,
-  VariableEnvironment,
-  WorkflowDetail,
-  WorkflowFilter,
-  WorkflowGraph,
-  WorkflowSummary,
+import {
+  VerticeApiError,
+  type AcceptInviteRequest,
+  type AddAiProviderKeyRequest,
+  type AgentEntity,
+  type AgentPlaygroundMessage,
+  type AiFallbackPolicy,
+  type AiKeyFormatValidationResult,
+  type AiProviderConfig,
+  type Approval,
+  type ApprovalStatus,
+  type AuthenticatedSession,
+  type CapacityRevisionRequest,
+  type CompleteConnectionOAuthRequest,
+  type ConnectionTestResult,
+  type ConnectionUsageLog,
+  type ConnectorAvailability,
+  type ConnectorCapability,
+  type ConnectorConnection,
+  type ConnectorDefinition,
+  type CreateAgentRequest,
+  type CreateCapacityRevisionRequest,
+  type CreateConnectionRequest,
+  type CreateMcpConnectionRequest,
+  type CreateOrganizationRequest,
+  type CreateWorkflowRequest,
+  type CustomRoleEntity,
+  type DecideApprovalRequest,
+  type DemoAccessHints,
+  type DepartmentEntity,
+  type DiscoverMcpServerRequest,
+  type EnvironmentVariable,
+  type EscalateApprovalRequest,
+  type ExternalOp,
+  type FreezeWindowEntity,
+  type IPrototypeTools,
+  type IVerticeApiClient,
+  type InstalledTemplateResult,
+  type InviteMemberRequest,
+  type InviteTokenResolution,
+  type McpDomainAllowlistRule,
+  type McpServerDiscoveryResult,
+  type McpToolChangeKind,
+  type MemberActivitySummary,
+  type MockFailureModeConfig,
+  type NavigationCounts,
+  type NodeTestResult,
+  type NotificationItem,
+  type NotificationPreferences,
+  type OAuthInitiationResult,
+  type OperationsOverview,
+  type OrgSecuritySettings,
+  type OrganizationEntitlements,
+  type OrganizationMember,
+  type OrganizationPlan,
+  type OrganizationSummary,
+  type OrganizationUsageSummary,
+  type OverviewFilter,
+  type PageRequest,
+  type PaginatedResponse,
+  type PatchDraftRequest,
+  type PermissionKey,
+  type PlatformAdminDetails,
+  type PlatformOverviewMetrics,
+  type PlatformRole,
+  type PrototypeSnapshot,
+  type QuarantineRecord,
+  type ReconcileExternalOpRequest,
+  type ReconcileRequest,
+  type ResolveQuarantineRequest,
+  type RunDetail,
+  type RunFilter,
+  type RunSummary,
+  type SaveAiFallbackPolicyRequest,
+  type SaveOrgSecuritySettingsRequest,
+  type SessionState,
+  type StartRunRequest,
+  type SupportTicket,
+  type TeamEntity,
+  type TemplateItem,
+  type TemplateKind,
+  type TemplateSegment,
+  type TestConnectionRequest,
+  type TransitionWorkflowStatusRequest,
+  type UpdateAgentRequest,
+  type UpdateConnectionRequest,
+  type UpdateMcpToolPoliciesRequest,
+  type UpdateMemberRequest,
+  type UpdateMyProfileRequest,
+  type UpdateOrganizationAdminRequest,
+  type UpdateOrganizationEntitlementsRequest,
+  type UpsertAiProviderRequest,
+  type UpsertCustomHttpOperationRequest,
+  type UpsertDepartmentRequest,
+  type UpsertFreezeWindowRequest,
+  type UpsertMcpDomainRuleRequest,
+  type UpsertRoleRequest,
+  type UpsertTeamRequest,
+  type UpsertVariableRequest,
+  type UserProfile,
+  type ValidationReport,
+  type VariableEnvironment,
+  type WorkflowDetail,
+  type WorkflowFilter,
+  type WorkflowGraph,
+  type WorkflowSummary,
 } from "@/types/verticeApi";
+import { resolveEffectivePermissions } from "@/domain/permissions";
 import { computeNavigationCounts, computeOverview } from "./mockOverview";
 import { getDemoAccessHintsOp } from "./mock/demoCredentials";
 import {
@@ -110,6 +115,7 @@ import {
   clone,
   getActiveOrgId,
   scopeStoreForOrg,
+  type MockStore,
 } from "./mock/store";
 import {
   acceptInviteDemoOp,
@@ -245,6 +251,32 @@ export { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY };
 
 const delay = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 
+type AsyncApiMethodKey = Exclude<keyof IVerticeApiClient, "isMockMode">;
+
+/**
+ * Lista exata de métodos públicos de `IVerticeApiClient` isentos da exigência de sessão autenticada (401).
+ */
+const PUBLIC_API_METHODS: ReadonlySet<AsyncApiMethodKey> = new Set<AsyncApiMethodKey>([
+  "getSession",
+  "login",
+  "logout",
+  "resolveInviteToken",
+  "acceptInvite",
+  "requestPasswordReset",
+  "confirmPasswordReset",
+]);
+
+function isolateSerialized<T>(value: T): T {
+  if (value === undefined) return value;
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+interface ExecuteApiOptions {
+  save?: boolean;
+  requiredPermission?: PermissionKey;
+  requireSuperAdmin?: boolean;
+}
+
 /**
  * Fachada do cliente mock multi-tenant: implementa tanto o contrato de produção FastAPI
  * (`IVerticeApiClient`) quanto os utilitários locais de demonstração (`IPrototypeTools`),
@@ -253,10 +285,12 @@ const delay = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools {
   readonly isMockMode = true;
   private readonly repo = new MockStoreRepository();
+  private failureMode: MockFailureModeConfig | null = null;
 
   constructor(private readonly latencyMs = 120) {}
 
   resetStore() {
+    this.failureMode = null;
     this.repo.reset();
   }
 
@@ -264,852 +298,873 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     if (this.latencyMs > 0) await delay(this.latencyMs);
   }
 
+  private maybeThrowInjectedFailure(method: AsyncApiMethodKey): void {
+    const config = this.failureMode;
+    if (!config) return;
+    if (config.method !== undefined && config.method !== method) return;
+    throw new VerticeApiError(
+      config.code,
+      config.status,
+      config.message ?? `Falha simulada (${config.status} ${config.code}) em ${method}.`,
+    );
+  }
+
+  private resolvePermissionsForStore(store: MockStore) {
+    const session = resolveSessionState(
+      store.organizations,
+      store.session,
+      store.roles,
+      store.members,
+    );
+    const orgId = getActiveOrgId(store);
+    return resolveEffectivePermissions({
+      session,
+      roles: store.roles.filter((r) => r.organization_id === orgId),
+      securitySettings: store.org_security_settings[orgId] ?? null,
+      freezeWindows: store.freeze_windows.filter((fw) => fw.organization_id === orgId),
+    });
+  }
+
+  private assertPermission(store: MockStore, permission: PermissionKey): void {
+    const effective = this.resolvePermissionsForStore(store);
+    if (!effective.permissions.has(permission)) {
+      throw new VerticeApiError("FORBIDDEN", 403, "Permissão insuficiente para esta operação.");
+    }
+  }
+
+  private assertSuperAdmin(store: MockStore): void {
+    const effective = this.resolvePermissionsForStore(store);
+    if (effective.platformRole !== "super_admin") {
+      throw new VerticeApiError("FORBIDDEN", 403, "Permissão insuficiente para esta operação.");
+    }
+  }
+
+  private async executeApi<T>(
+    method: AsyncApiMethodKey,
+    handler: (store: MockStore) => T,
+    options?: ExecuteApiOptions,
+  ): Promise<T> {
+    await this.tick();
+    this.maybeThrowInjectedFailure(method);
+
+    const store = this.repo.load();
+
+    if (!PUBLIC_API_METHODS.has(method) && !store.session.authenticated) {
+      throw new VerticeApiError("UNAUTHORIZED", 401, "Sessão não autenticada.");
+    }
+
+    if (options?.requireSuperAdmin) {
+      this.assertSuperAdmin(store);
+    }
+
+    if (options?.requiredPermission) {
+      this.assertPermission(store, options.requiredPermission);
+    }
+
+    const result = handler(store);
+    if (options?.save) {
+      this.repo.save(store);
+    }
+    return isolateSerialized(result);
+  }
+
   /* ── Sessão & Multi-Tenant ─────────────────────────────────────────────── */
 
-  async getSession(): Promise<SessionState> {
-    await this.tick();
-    const store = this.repo.load();
-    return resolveSessionState(store.organizations, store.session, store.roles, store.members);
-  }
-
-  async listOrganizations(): Promise<OrganizationSummary[]> {
-    await this.tick();
-    const store = this.repo.load();
-    return listOrganizationsOp(store.organizations);
-  }
-
-  async switchOrganization(orgId: string): Promise<SessionState> {
-    await this.tick();
-    const store = this.repo.load();
-    const next = switchOrganizationOp(
-      store.organizations,
-      store.session,
-      orgId,
-      store.roles,
-      store.members,
+  getSession(): Promise<SessionState> {
+    return this.executeApi("getSession", (store) =>
+      resolveSessionState(store.organizations, store.session, store.roles, store.members),
     );
-    this.repo.save(store);
-    return next;
   }
 
-  async enterCeoSupportMode(orgId: string, reason: string): Promise<SessionState> {
-    await this.tick();
-    const store = this.repo.load();
-    const next = enterCeoSupportModeOp(store, orgId, reason);
-    this.repo.save(store);
-    return next;
-  }
-
-  async exitCeoSupportMode(): Promise<SessionState> {
-    await this.tick();
-    const store = this.repo.load();
-    const next = exitCeoSupportModeOp(store);
-    this.repo.save(store);
-    return next;
-  }
-
-  async login(email: string, password: string): Promise<AuthenticatedSession> {
-    await this.tick();
-    const store = this.repo.load();
-    const next = loginDemoOp(
-      store.organizations,
-      store.session,
-      email,
-      password,
-      store.roles,
-      store.members,
+  listOrganizations(): Promise<OrganizationSummary[]> {
+    return this.executeApi("listOrganizations", (store) =>
+      listOrganizationsOp(store.organizations),
     );
-    this.repo.save(store);
-    return next;
   }
 
-  async logout(): Promise<SessionState> {
-    await this.tick();
-    const store = this.repo.load();
-    const next = logoutDemoOp(store.organizations, store.session);
-    this.repo.save(store);
-    return next;
+  switchOrganization(orgId: string): Promise<SessionState> {
+    return this.executeApi(
+      "switchOrganization",
+      (store) =>
+        switchOrganizationOp(store.organizations, store.session, orgId, store.roles, store.members),
+      { save: true },
+    );
   }
 
-  async requestPasswordReset(email: string): Promise<void> {
-    await this.tick();
-    const store = this.repo.load();
-    requestPasswordResetOp(store, email);
-    this.repo.save(store);
+  enterCeoSupportMode(orgId: string, reason: string): Promise<SessionState> {
+    return this.executeApi(
+      "enterCeoSupportMode",
+      (store) => enterCeoSupportModeOp(store, orgId, reason),
+      { save: true },
+    );
   }
 
-  async confirmPasswordReset(token: string, newPassword: string): Promise<void> {
-    await this.tick();
-    const store = this.repo.load();
-    confirmPasswordResetOp(store, token, newPassword);
-    this.repo.save(store);
+  exitCeoSupportMode(): Promise<SessionState> {
+    return this.executeApi("exitCeoSupportMode", (store) => exitCeoSupportModeOp(store), {
+      save: true,
+    });
   }
 
-  async resolveInviteToken(token: string): Promise<InviteTokenResolution> {
-    await this.tick();
-    const store = this.repo.load();
-    return resolveInviteTokenOp(store, token);
+  login(email: string, password: string): Promise<AuthenticatedSession> {
+    return this.executeApi(
+      "login",
+      (store) =>
+        loginDemoOp(
+          store.organizations,
+          store.session,
+          email,
+          password,
+          store.roles,
+          store.members,
+        ),
+      { save: true },
+    );
   }
 
-  async acceptInvite(token: string, req: AcceptInviteRequest): Promise<SessionState> {
-    await this.tick();
-    const store = this.repo.load();
-    const next = acceptInviteDemoOp(store, token, req);
-    this.repo.save(store);
-    return next;
+  logout(): Promise<SessionState> {
+    return this.executeApi("logout", (store) => logoutDemoOp(store.organizations, store.session), {
+      save: true,
+    });
   }
 
-  async getMyProfile(): Promise<UserProfile> {
-    await this.tick();
-    return getMyProfileOp(this.repo.load());
+  requestPasswordReset(email: string): Promise<void> {
+    return this.executeApi(
+      "requestPasswordReset",
+      (store) => {
+        requestPasswordResetOp(store, email);
+      },
+      { save: true },
+    );
   }
 
-  async updateMyProfile(req: UpdateMyProfileRequest): Promise<UserProfile> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = updateMyProfileOp(store, req);
-    this.repo.save(store);
-    return updated;
+  confirmPasswordReset(token: string, newPassword: string): Promise<void> {
+    return this.executeApi(
+      "confirmPasswordReset",
+      (store) => {
+        confirmPasswordResetOp(store, token, newPassword);
+      },
+      { save: true },
+    );
   }
 
-  async getNotificationPreferences(): Promise<NotificationPreferences> {
-    await this.tick();
-    return getNotificationPreferencesOp(this.repo.load());
+  resolveInviteToken(token: string): Promise<InviteTokenResolution> {
+    return this.executeApi("resolveInviteToken", (store) => resolveInviteTokenOp(store, token));
   }
 
-  async updateNotificationPreferences(
-    req: NotificationPreferences,
-  ): Promise<NotificationPreferences> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = updateNotificationPreferencesOp(store, req);
-    this.repo.save(store);
-    return updated;
+  acceptInvite(token: string, req: AcceptInviteRequest): Promise<SessionState> {
+    return this.executeApi("acceptInvite", (store) => acceptInviteDemoOp(store, token, req), {
+      save: true,
+    });
+  }
+
+  getMyProfile(): Promise<UserProfile> {
+    return this.executeApi("getMyProfile", (store) => getMyProfileOp(store));
+  }
+
+  updateMyProfile(req: UpdateMyProfileRequest): Promise<UserProfile> {
+    return this.executeApi("updateMyProfile", (store) => updateMyProfileOp(store, req), {
+      save: true,
+    });
+  }
+
+  getNotificationPreferences(): Promise<NotificationPreferences> {
+    return this.executeApi("getNotificationPreferences", (store) =>
+      getNotificationPreferencesOp(store),
+    );
+  }
+
+  updateNotificationPreferences(req: NotificationPreferences): Promise<NotificationPreferences> {
+    return this.executeApi(
+      "updateNotificationPreferences",
+      (store) => updateNotificationPreferencesOp(store, req),
+      { save: true },
+    );
   }
 
   /* ── Automações (Workflows) ────────────────────────────────────────────── */
 
-  async listWorkflows(filter?: WorkflowFilter): Promise<PaginatedResponse<WorkflowSummary>> {
-    await this.tick();
-    return listWorkflowsOp(this.repo.load(), filter);
+  listWorkflows(filter?: WorkflowFilter): Promise<PaginatedResponse<WorkflowSummary>> {
+    return this.executeApi("listWorkflows", (store) => listWorkflowsOp(store, filter));
   }
 
-  async getWorkflow(id: string): Promise<WorkflowDetail> {
-    await this.tick();
-    return getWorkflowOp(this.repo.load(), id);
+  getWorkflow(id: string): Promise<WorkflowDetail> {
+    return this.executeApi("getWorkflow", (store) => getWorkflowOp(store, id));
   }
 
-  async createWorkflow(req: CreateWorkflowRequest): Promise<WorkflowDetail> {
-    await this.tick();
-    const store = this.repo.load();
-    const created = createWorkflowOp(store, req);
-    this.repo.save(store);
-    return created;
+  createWorkflow(req: CreateWorkflowRequest): Promise<WorkflowDetail> {
+    return this.executeApi("createWorkflow", (store) => createWorkflowOp(store, req), {
+      save: true,
+      requiredPermission: "workflows.edit",
+    });
   }
 
-  async duplicateWorkflow(id: string): Promise<WorkflowDetail> {
-    await this.tick();
-    const store = this.repo.load();
-    const duplicated = duplicateWorkflowOp(store, id);
-    this.repo.save(store);
-    return duplicated;
+  duplicateWorkflow(id: string): Promise<WorkflowDetail> {
+    return this.executeApi("duplicateWorkflow", (store) => duplicateWorkflowOp(store, id), {
+      save: true,
+      requiredPermission: "workflows.edit",
+    });
   }
 
-  async patchWorkflowDraft(id: string, req: PatchDraftRequest): Promise<WorkflowDetail> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = patchWorkflowDraftOp(store, id, req);
-    this.repo.save(store);
-    return updated;
+  patchWorkflowDraft(id: string, req: PatchDraftRequest): Promise<WorkflowDetail> {
+    return this.executeApi("patchWorkflowDraft", (store) => patchWorkflowDraftOp(store, id, req), {
+      save: true,
+      requiredPermission: "workflows.edit",
+    });
   }
 
-  async transitionWorkflowStatus(
+  transitionWorkflowStatus(
     id: string,
     req: TransitionWorkflowStatusRequest,
   ): Promise<WorkflowDetail> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = transitionWorkflowStatusOp(store, id, req);
-    this.repo.save(store);
-    return updated;
+    return this.executeApi(
+      "transitionWorkflowStatus",
+      (store) => transitionWorkflowStatusOp(store, id, req),
+      {
+        save: true,
+        requiredPermission:
+          req.target_status === "published" ? "workflows.publish" : "workflows.edit",
+      },
+    );
   }
 
   /** Pré-checagem estrutural simulada no cliente — NÃO é o compilador do servidor. */
-  async validateWorkflow(id: string, draftGraph?: WorkflowGraph): Promise<ValidationReport> {
-    await this.tick();
-    return validateWorkflowOp(this.repo.load(), id, draftGraph);
+  validateWorkflow(id: string, draftGraph?: WorkflowGraph): Promise<ValidationReport> {
+    return this.executeApi("validateWorkflow", (store) =>
+      validateWorkflowOp(store, id, draftGraph),
+    );
   }
 
-  async restoreWorkflowVersion(
+  restoreWorkflowVersion(
     id: string,
     revision: number,
     expectedRevision: number,
   ): Promise<WorkflowDetail> {
-    await this.tick();
-    const store = this.repo.load();
-    const restored = restoreWorkflowVersionOp(store, id, revision, expectedRevision);
-    this.repo.save(store);
-    return restored;
+    return this.executeApi(
+      "restoreWorkflowVersion",
+      (store) => restoreWorkflowVersionOp(store, id, revision, expectedRevision),
+      { save: true, requiredPermission: "workflows.edit" },
+    );
   }
 
-  async testWorkflowNode(
+  testWorkflowNode(
     workflowId: string,
     nodeId: string,
     draftGraph: WorkflowGraph,
   ): Promise<NodeTestResult> {
-    await this.tick();
-    return testWorkflowNodeDemoOp(this.repo.load(), workflowId, nodeId, draftGraph);
+    return this.executeApi("testWorkflowNode", (store) =>
+      testWorkflowNodeDemoOp(store, workflowId, nodeId, draftGraph),
+    );
   }
 
   /* ── Execuções, Aprovações, Quarentena e Reconciliação ─────────────────── */
 
-  async listRuns(filter: RunFilter = {}): Promise<PaginatedResponse<RunSummary>> {
-    await this.tick();
-    return listRunsOp(this.repo.load(), filter);
+  listRuns(filter: RunFilter = {}): Promise<PaginatedResponse<RunSummary>> {
+    return this.executeApi("listRuns", (store) => listRunsOp(store, filter));
   }
 
-  async getRun(id: string): Promise<RunDetail> {
-    await this.tick();
-    return getRunOp(this.repo.load(), id);
+  getRun(id: string): Promise<RunDetail> {
+    return this.executeApi("getRun", (store) => getRunOp(store, id));
   }
 
-  async startRun(req: StartRunRequest): Promise<RunDetail> {
-    await this.tick();
-    const store = this.repo.load();
-    const created = startRunOp(store, req);
-    this.repo.save(store);
-    return created;
+  startRun(req: StartRunRequest): Promise<RunDetail> {
+    return this.executeApi("startRun", (store) => startRunOp(store, req), {
+      save: true,
+      requiredPermission: req.mode === "production" ? "workflows.publish" : "workflows.edit",
+    });
   }
 
-  async getExternalOp(idOrRunId: string): Promise<ExternalOp> {
-    await this.tick();
-    return getExternalOpOp(this.repo.load(), idOrRunId);
+  getExternalOp(idOrRunId: string): Promise<ExternalOp> {
+    return this.executeApi("getExternalOp", (store) => getExternalOpOp(store, idOrRunId));
   }
 
-  async reconcileExternalOp(
-    idOrRunId: string,
-    req: ReconcileExternalOpRequest,
-  ): Promise<ExternalOp> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = reconcileExternalOpOp(store, idOrRunId, req);
-    this.repo.save(store);
-    return updated;
+  reconcileExternalOp(idOrRunId: string, req: ReconcileExternalOpRequest): Promise<ExternalOp> {
+    return this.executeApi(
+      "reconcileExternalOp",
+      (store) => reconcileExternalOpOp(store, idOrRunId, req),
+      { save: true, requiredPermission: "reconciliation.execute" },
+    );
   }
 
-  async reconcileRun(id: string, req: ReconcileRequest): Promise<RunDetail> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = reconcileRunOp(store, id, req);
-    this.repo.save(store);
-    return updated;
+  reconcileRun(id: string, req: ReconcileRequest): Promise<RunDetail> {
+    return this.executeApi("reconcileRun", (store) => reconcileRunOp(store, id, req), {
+      save: true,
+      requiredPermission: "reconciliation.execute",
+    });
   }
 
-  async listApprovals(status?: ApprovalStatus): Promise<Approval[]> {
-    await this.tick();
-    return listApprovalsOp(this.repo.load(), status);
+  listApprovals(status?: ApprovalStatus): Promise<Approval[]> {
+    return this.executeApi("listApprovals", (store) => listApprovalsOp(store, status));
   }
 
-  async getApproval(id: string): Promise<Approval> {
-    await this.tick();
-    return getApprovalOp(this.repo.load(), id);
+  getApproval(id: string): Promise<Approval> {
+    return this.executeApi("getApproval", (store) => getApprovalOp(store, id));
   }
 
-  async decideApproval(id: string, req: DecideApprovalRequest): Promise<Approval> {
-    await this.tick();
-    const store = this.repo.load();
-    const decided = decideApprovalOp(store, id, req);
-    this.repo.save(store);
-    return decided;
+  decideApproval(id: string, req: DecideApprovalRequest): Promise<Approval> {
+    return this.executeApi("decideApproval", (store) => decideApprovalOp(store, id, req), {
+      save: true,
+      requiredPermission: "approvals.decide",
+    });
   }
 
-  async escalateApproval(id: string, req?: EscalateApprovalRequest): Promise<Approval> {
-    await this.tick();
-    const store = this.repo.load();
-    const escalated = escalateApprovalOp(store, id, req);
-    this.repo.save(store);
-    return escalated;
+  escalateApproval(id: string, req?: EscalateApprovalRequest): Promise<Approval> {
+    return this.executeApi("escalateApproval", (store) => escalateApprovalOp(store, id, req), {
+      save: true,
+      requiredPermission: "approvals.decide",
+    });
   }
 
-  async listQuarantines(runId?: string): Promise<QuarantineRecord[]> {
-    await this.tick();
-    return listQuarantinesOp(this.repo.load(), runId);
+  listQuarantines(runId?: string): Promise<QuarantineRecord[]> {
+    return this.executeApi("listQuarantines", (store) => listQuarantinesOp(store, runId));
   }
 
-  async getQuarantine(id: string): Promise<QuarantineRecord> {
-    await this.tick();
-    return getQuarantineOp(this.repo.load(), id);
+  getQuarantine(id: string): Promise<QuarantineRecord> {
+    return this.executeApi("getQuarantine", (store) => getQuarantineOp(store, id));
   }
 
-  async resolveQuarantine(id: string, req: ResolveQuarantineRequest): Promise<QuarantineRecord> {
-    await this.tick();
-    const store = this.repo.load();
-    const resolved = resolveQuarantineOp(store, id, req);
-    this.repo.save(store);
-    return resolved;
+  resolveQuarantine(id: string, req: ResolveQuarantineRequest): Promise<QuarantineRecord> {
+    return this.executeApi("resolveQuarantine", (store) => resolveQuarantineOp(store, id, req), {
+      save: true,
+      requiredPermission: "quarantine.resolve",
+    });
   }
 
   /* ── Central de Integrações v2 & Conexões Multi-Conta ──────────────────── */
 
-  async listConnectors(): Promise<ConnectorDefinition[]> {
-    await this.tick();
-    return listConnectorsOp(this.repo.load());
+  listConnectors(): Promise<ConnectorDefinition[]> {
+    return this.executeApi("listConnectors", (store) => listConnectorsOp(store));
   }
 
-  async getConnector(slug: string): Promise<ConnectorDefinition> {
-    await this.tick();
-    return getConnectorOp(slug, this.repo.load());
+  getConnector(slug: string): Promise<ConnectorDefinition> {
+    return this.executeApi("getConnector", (store) => getConnectorOp(slug, store));
   }
 
-  async listConnections(connectorSlug?: string): Promise<ConnectorConnection[]> {
-    await this.tick();
-    return listConnectionsOp(this.repo.load(), connectorSlug);
+  listConnections(connectorSlug?: string): Promise<ConnectorConnection[]> {
+    return this.executeApi("listConnections", (store) => listConnectionsOp(store, connectorSlug));
   }
 
-  async createConnection(req: CreateConnectionRequest): Promise<ConnectorConnection> {
-    await this.tick();
-    const store = this.repo.load();
-    const created = createConnectionOp(store, req);
-    this.repo.save(store);
-    return created;
+  createConnection(req: CreateConnectionRequest): Promise<ConnectorConnection> {
+    return this.executeApi("createConnection", (store) => createConnectionOp(store, req), {
+      save: true,
+      requiredPermission: "integrations.manage",
+    });
   }
 
-  async updateConnection(id: string, req: UpdateConnectionRequest): Promise<ConnectorConnection> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = updateConnectionOp(store, id, req);
-    this.repo.save(store);
-    return updated;
+  updateConnection(id: string, req: UpdateConnectionRequest): Promise<ConnectorConnection> {
+    return this.executeApi("updateConnection", (store) => updateConnectionOp(store, id, req), {
+      save: true,
+      requiredPermission: "integrations.manage",
+    });
   }
 
-  async testConnection(reqOrId: string | TestConnectionRequest): Promise<ConnectionTestResult> {
-    await this.tick();
-    const store = this.repo.load();
-    const result = testConnectionOp(store, reqOrId);
-    if (typeof reqOrId === "string") {
-      this.repo.save(store);
-    }
-    return result;
+  testConnection(reqOrId: string | TestConnectionRequest): Promise<ConnectionTestResult> {
+    return this.executeApi("testConnection", (store) => testConnectionOp(store, reqOrId), {
+      save: typeof reqOrId === "string",
+    });
   }
 
-  async disconnectConnection(id: string): Promise<ConnectorConnection> {
-    await this.tick();
-    const store = this.repo.load();
-    const disconnected = disconnectConnectionOp(store, id);
-    this.repo.save(store);
-    return disconnected;
+  disconnectConnection(id: string): Promise<ConnectorConnection> {
+    return this.executeApi("disconnectConnection", (store) => disconnectConnectionOp(store, id), {
+      save: true,
+      requiredPermission: "integrations.manage",
+    });
   }
 
-  async initiateConnectionOAuth(connectionId: string): Promise<OAuthInitiationResult> {
-    await this.tick();
-    const store = this.repo.load();
-    const initiated = initiateConnectionOAuthOp(store, connectionId);
-    this.repo.save(store);
-    return initiated;
+  initiateConnectionOAuth(connectionId: string): Promise<OAuthInitiationResult> {
+    return this.executeApi(
+      "initiateConnectionOAuth",
+      (store) => initiateConnectionOAuthOp(store, connectionId),
+      { save: true, requiredPermission: "integrations.manage" },
+    );
   }
 
-  async completeConnectionOAuth(req: CompleteConnectionOAuthRequest): Promise<ConnectorConnection> {
-    await this.tick();
-    const store = this.repo.load();
-    const completed = completeConnectionOAuthOp(store, req);
-    this.repo.save(store);
-    return completed;
+  completeConnectionOAuth(req: CompleteConnectionOAuthRequest): Promise<ConnectorConnection> {
+    return this.executeApi(
+      "completeConnectionOAuth",
+      (store) => completeConnectionOAuthOp(store, req),
+      { save: true, requiredPermission: "integrations.manage" },
+    );
   }
 
-  async reauthorizeConnection(connectionId: string): Promise<ConnectorConnection> {
-    await this.tick();
-    const store = this.repo.load();
-    const reauthorized = reauthorizeConnectionOp(store, connectionId);
-    this.repo.save(store);
-    return reauthorized;
+  reauthorizeConnection(connectionId: string): Promise<ConnectorConnection> {
+    return this.executeApi(
+      "reauthorizeConnection",
+      (store) => reauthorizeConnectionOp(store, connectionId),
+      { save: true, requiredPermission: "integrations.manage" },
+    );
   }
 
-  async listConnectionCapabilities(connectionId: string): Promise<ConnectorCapability[]> {
-    await this.tick();
-    return listConnectionCapabilitiesOp(this.repo.load(), connectionId);
+  listConnectionCapabilities(connectionId: string): Promise<ConnectorCapability[]> {
+    return this.executeApi("listConnectionCapabilities", (store) =>
+      listConnectionCapabilitiesOp(store, connectionId),
+    );
   }
 
-  async refreshConnectionCapabilities(connectionId: string): Promise<ConnectorCapability[]> {
-    await this.tick();
-    const store = this.repo.load();
-    const caps = refreshConnectionCapabilitiesOp(store, connectionId);
-    this.repo.save(store);
-    return caps;
+  refreshConnectionCapabilities(connectionId: string): Promise<ConnectorCapability[]> {
+    return this.executeApi(
+      "refreshConnectionCapabilities",
+      (store) => refreshConnectionCapabilitiesOp(store, connectionId),
+      { save: true, requiredPermission: "integrations.manage" },
+    );
   }
 
-  async upsertCustomHttpOperation(
+  upsertCustomHttpOperation(
     connectionId: string,
     op: UpsertCustomHttpOperationRequest,
   ): Promise<ConnectorCapability> {
-    await this.tick();
-    const store = this.repo.load();
-    const saved = upsertCustomHttpOperationOp(store, connectionId, op);
-    this.repo.save(store);
-    return saved;
+    return this.executeApi(
+      "upsertCustomHttpOperation",
+      (store) => upsertCustomHttpOperationOp(store, connectionId, op),
+      { save: true, requiredPermission: "integrations.manage" },
+    );
   }
 
-  async listConnectionUsage(
+  listConnectionUsage(
     connectionId: string,
     page?: PageRequest,
   ): Promise<PaginatedResponse<ConnectionUsageLog>> {
-    await this.tick();
-    return listConnectionUsageOp(this.repo.load(), connectionId, page);
+    return this.executeApi("listConnectionUsage", (store) =>
+      listConnectionUsageOp(store, connectionId, page),
+    );
   }
 
   /* ── Central de Provedores de IA (BYOK) & Fallback ─────────────────────── */
 
-  async listAiProviders(): Promise<AiProviderConfig[]> {
-    await this.tick();
-    return listAiProvidersOp(this.repo.load());
+  listAiProviders(): Promise<AiProviderConfig[]> {
+    return this.executeApi("listAiProviders", (store) => listAiProvidersOp(store));
   }
 
-  async upsertAiProvider(req: UpsertAiProviderRequest): Promise<AiProviderConfig> {
-    await this.tick();
-    const store = this.repo.load();
-    const saved = upsertAiProviderOp(store, req);
-    this.repo.save(store);
-    return saved;
+  upsertAiProvider(req: UpsertAiProviderRequest): Promise<AiProviderConfig> {
+    return this.executeApi("upsertAiProvider", (store) => upsertAiProviderOp(store, req), {
+      save: true,
+      requiredPermission: "ai_providers.manage",
+    });
   }
 
-  async addAiProviderKey(
-    providerId: string,
-    req: AddAiProviderKeyRequest,
-  ): Promise<AiProviderConfig> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = addAiProviderKeyOp(store, providerId, req);
-    this.repo.save(store);
-    return updated;
+  addAiProviderKey(providerId: string, req: AddAiProviderKeyRequest): Promise<AiProviderConfig> {
+    return this.executeApi(
+      "addAiProviderKey",
+      (store) => addAiProviderKeyOp(store, providerId, req),
+      { save: true, requiredPermission: "ai_providers.manage" },
+    );
   }
 
-  async revokeAiProviderKey(providerId: string, keyId: string): Promise<AiProviderConfig> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = revokeAiProviderKeyOp(store, providerId, keyId);
-    this.repo.save(store);
-    return updated;
+  revokeAiProviderKey(providerId: string, keyId: string): Promise<AiProviderConfig> {
+    return this.executeApi(
+      "revokeAiProviderKey",
+      (store) => revokeAiProviderKeyOp(store, providerId, keyId),
+      { save: true, requiredPermission: "ai_providers.manage" },
+    );
   }
 
-  async validateAiKeyFormat(
-    providerId: string,
-    keyId: string,
-  ): Promise<AiKeyFormatValidationResult> {
-    await this.tick();
-    const store = this.repo.load();
-    const result = validateAiKeyFormatDemoOp(store, providerId, keyId);
-    this.repo.save(store);
-    return result;
+  validateAiKeyFormat(providerId: string, keyId: string): Promise<AiKeyFormatValidationResult> {
+    return this.executeApi(
+      "validateAiKeyFormat",
+      (store) => validateAiKeyFormatDemoOp(store, providerId, keyId),
+      { save: true },
+    );
   }
 
-  async setDefaultAiModel(providerId: string, modelId: string): Promise<AiProviderConfig> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = setDefaultAiModelOp(store, providerId, modelId);
-    this.repo.save(store);
-    return updated;
+  setDefaultAiModel(providerId: string, modelId: string): Promise<AiProviderConfig> {
+    return this.executeApi(
+      "setDefaultAiModel",
+      (store) => setDefaultAiModelOp(store, providerId, modelId),
+      { save: true, requiredPermission: "ai_providers.manage" },
+    );
   }
 
-  async getAiFallbackPolicy(): Promise<AiFallbackPolicy> {
-    await this.tick();
-    return getAiFallbackPolicyOp(this.repo.load());
+  getAiFallbackPolicy(): Promise<AiFallbackPolicy> {
+    return this.executeApi("getAiFallbackPolicy", (store) => getAiFallbackPolicyOp(store));
   }
 
-  async saveAiFallbackPolicy(policy: SaveAiFallbackPolicyRequest): Promise<AiFallbackPolicy> {
-    await this.tick();
-    const store = this.repo.load();
-    const saved = saveAiFallbackPolicyOp(store, policy);
-    this.repo.save(store);
-    return saved;
+  saveAiFallbackPolicy(policy: SaveAiFallbackPolicyRequest): Promise<AiFallbackPolicy> {
+    return this.executeApi(
+      "saveAiFallbackPolicy",
+      (store) => saveAiFallbackPolicyOp(store, policy),
+      { save: true, requiredPermission: "ai_providers.manage" },
+    );
   }
 
   /* ── Cofre de Variáveis e Segredos ─────────────────────────────────────── */
 
-  async listVariables(env?: VariableEnvironment): Promise<EnvironmentVariable[]> {
-    await this.tick();
-    return listVariablesOp(this.repo.load(), env);
+  listVariables(env?: VariableEnvironment): Promise<EnvironmentVariable[]> {
+    return this.executeApi("listVariables", (store) => listVariablesOp(store, env));
   }
 
-  async upsertVariable(req: UpsertVariableRequest): Promise<EnvironmentVariable> {
-    await this.tick();
-    const store = this.repo.load();
-    const saved = upsertVariableOp(store, req);
-    this.repo.save(store);
-    return saved;
+  upsertVariable(req: UpsertVariableRequest): Promise<EnvironmentVariable> {
+    return this.executeApi("upsertVariable", (store) => upsertVariableOp(store, req), {
+      save: true,
+      requiredPermission: "integrations.manage",
+    });
   }
 
-  async deleteVariable(id: string): Promise<void> {
-    await this.tick();
-    const store = this.repo.load();
-    deleteVariableOp(store, id);
-    this.repo.save(store);
+  deleteVariable(id: string): Promise<void> {
+    return this.executeApi(
+      "deleteVariable",
+      (store) => {
+        deleteVariableOp(store, id);
+      },
+      { save: true, requiredPermission: "integrations.manage" },
+    );
   }
 
   /* ── Servidores MCP Governados (Etapa 22) ──────────────────────────────── */
 
-  async discoverMcpServer(req: DiscoverMcpServerRequest): Promise<McpServerDiscoveryResult> {
-    await this.tick();
-    return discoverMcpServerOp(this.repo.load(), req);
+  discoverMcpServer(req: DiscoverMcpServerRequest): Promise<McpServerDiscoveryResult> {
+    return this.executeApi("discoverMcpServer", (store) => discoverMcpServerOp(store, req));
   }
 
-  async createMcpConnection(req: CreateMcpConnectionRequest): Promise<ConnectorConnection> {
-    await this.tick();
-    const store = this.repo.load();
-    const created = createMcpConnectionOp(store, req);
-    this.repo.save(store);
-    return created;
+  createMcpConnection(req: CreateMcpConnectionRequest): Promise<ConnectorConnection> {
+    return this.executeApi("createMcpConnection", (store) => createMcpConnectionOp(store, req), {
+      save: true,
+      requiredPermission: "integrations.manage",
+    });
   }
 
-  async updateMcpToolPolicies(
+  updateMcpToolPolicies(
     connectionId: string,
     req: UpdateMcpToolPoliciesRequest,
   ): Promise<ConnectorConnection> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = updateMcpToolPoliciesOp(store, connectionId, req);
-    this.repo.save(store);
-    return updated;
+    return this.executeApi(
+      "updateMcpToolPolicies",
+      (store) => updateMcpToolPoliciesOp(store, connectionId, req),
+      { save: true, requiredPermission: "integrations.manage" },
+    );
   }
 
-  async approveMcpToolChange(connectionId: string, toolKey: string): Promise<ConnectorConnection> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = approveMcpToolChangeOp(store, connectionId, toolKey);
-    this.repo.save(store);
-    return updated;
+  approveMcpToolChange(connectionId: string, toolKey: string): Promise<ConnectorConnection> {
+    return this.executeApi(
+      "approveMcpToolChange",
+      (store) => approveMcpToolChangeOp(store, connectionId, toolKey),
+      { save: true, requiredPermission: "integrations.manage" },
+    );
   }
 
-  async checkMcpServerChanges(connectionId: string): Promise<ConnectorConnection> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = checkMcpServerChangesOp(store, connectionId);
-    this.repo.save(store);
-    return updated;
+  checkMcpServerChanges(connectionId: string): Promise<ConnectorConnection> {
+    return this.executeApi(
+      "checkMcpServerChanges",
+      (store) => checkMcpServerChangesOp(store, connectionId),
+      { save: true, requiredPermission: "integrations.manage" },
+    );
   }
 
-  async listMcpDomainRules(): Promise<McpDomainAllowlistRule[]> {
-    await this.tick();
-    return listMcpDomainRulesOp(this.repo.load());
+  listMcpDomainRules(): Promise<McpDomainAllowlistRule[]> {
+    return this.executeApi("listMcpDomainRules", (store) => listMcpDomainRulesOp(store), {
+      requireSuperAdmin: true,
+    });
   }
 
-  async upsertMcpDomainRule(req: UpsertMcpDomainRuleRequest): Promise<McpDomainAllowlistRule> {
-    await this.tick();
-    const store = this.repo.load();
-    const saved = upsertMcpDomainRuleOp(store, req);
-    this.repo.save(store);
-    return saved;
+  upsertMcpDomainRule(req: UpsertMcpDomainRuleRequest): Promise<McpDomainAllowlistRule> {
+    return this.executeApi("upsertMcpDomainRule", (store) => upsertMcpDomainRuleOp(store, req), {
+      save: true,
+      requireSuperAdmin: true,
+    });
   }
 
-  async deleteMcpDomainRule(id: string): Promise<void> {
-    await this.tick();
-    const store = this.repo.load();
-    deleteMcpDomainRuleOp(store, id);
-    this.repo.save(store);
+  deleteMcpDomainRule(id: string): Promise<void> {
+    return this.executeApi(
+      "deleteMcpDomainRule",
+      (store) => {
+        deleteMcpDomainRuleOp(store, id);
+      },
+      { save: true, requireSuperAdmin: true },
+    );
   }
 
   /* ── Estúdio de Agentes de IA & Orquestração Multi-Agente (LV-11) ──────── */
 
-  async listAgents(): Promise<AgentEntity[]> {
-    await this.tick();
-    return listAgentsOp(this.repo.load());
+  listAgents(): Promise<AgentEntity[]> {
+    return this.executeApi("listAgents", (store) => listAgentsOp(store));
   }
 
-  async getAgent(id: string): Promise<AgentEntity> {
-    await this.tick();
-    return getAgentOp(this.repo.load(), id);
+  getAgent(id: string): Promise<AgentEntity> {
+    return this.executeApi("getAgent", (store) => getAgentOp(store, id));
   }
 
-  async createAgent(req: CreateAgentRequest): Promise<AgentEntity> {
-    await this.tick();
-    const store = this.repo.load();
-    const created = createAgentOp(store, req);
-    this.repo.save(store);
-    return created;
+  createAgent(req: CreateAgentRequest): Promise<AgentEntity> {
+    return this.executeApi("createAgent", (store) => createAgentOp(store, req), {
+      save: true,
+      requiredPermission: "agents.manage",
+    });
   }
 
-  async updateAgent(id: string, req: UpdateAgentRequest): Promise<AgentEntity> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = updateAgentOp(store, id, req);
-    this.repo.save(store);
-    return updated;
+  updateAgent(id: string, req: UpdateAgentRequest): Promise<AgentEntity> {
+    return this.executeApi("updateAgent", (store) => updateAgentOp(store, id, req), {
+      save: true,
+      requiredPermission: "agents.manage",
+    });
   }
 
-  async duplicateAgent(id: string): Promise<AgentEntity> {
-    await this.tick();
-    const store = this.repo.load();
-    const duplicated = duplicateAgentOp(store, id);
-    this.repo.save(store);
-    return duplicated;
+  duplicateAgent(id: string): Promise<AgentEntity> {
+    return this.executeApi("duplicateAgent", (store) => duplicateAgentOp(store, id), {
+      save: true,
+      requiredPermission: "agents.manage",
+    });
   }
 
-  async restoreAgentVersion(id: string, version: number): Promise<AgentEntity> {
-    await this.tick();
-    const store = this.repo.load();
-    const restored = restoreAgentVersionOp(store, id, version);
-    this.repo.save(store);
-    return restored;
+  restoreAgentVersion(id: string, version: number): Promise<AgentEntity> {
+    return this.executeApi(
+      "restoreAgentVersion",
+      (store) => restoreAgentVersionOp(store, id, version),
+      { save: true, requiredPermission: "agents.manage" },
+    );
   }
 
-  async runAgentPlayground(id: string, prompt: string): Promise<AgentPlaygroundMessage> {
-    await this.tick();
-    return runAgentPlaygroundDemoOp(this.repo.load(), id, prompt);
+  runAgentPlayground(id: string, prompt: string): Promise<AgentPlaygroundMessage> {
+    return this.executeApi("runAgentPlayground", (store) =>
+      runAgentPlaygroundDemoOp(store, id, prompt),
+    );
   }
 
   /* ── Gestão de Equipe, Departamentos Dinâmicos, RBAC, Freeze & Segurança (LV-13) ── */
 
-  async listDepartments(): Promise<DepartmentEntity[]> {
-    await this.tick();
-    return listDepartmentsOp(this.repo.load());
+  listDepartments(): Promise<DepartmentEntity[]> {
+    return this.executeApi("listDepartments", (store) => listDepartmentsOp(store));
   }
 
-  async upsertDepartment(req: UpsertDepartmentRequest): Promise<DepartmentEntity> {
-    await this.tick();
-    const store = this.repo.load();
-    const saved = upsertDepartmentOp(store, req);
-    this.repo.save(store);
-    return saved;
+  upsertDepartment(req: UpsertDepartmentRequest): Promise<DepartmentEntity> {
+    return this.executeApi("upsertDepartment", (store) => upsertDepartmentOp(store, req), {
+      save: true,
+      requiredPermission: "team.manage",
+    });
   }
 
-  async deleteDepartment(id: string): Promise<void> {
-    await this.tick();
-    const store = this.repo.load();
-    deleteDepartmentOp(store, id);
-    this.repo.save(store);
+  deleteDepartment(id: string): Promise<void> {
+    return this.executeApi(
+      "deleteDepartment",
+      (store) => {
+        deleteDepartmentOp(store, id);
+      },
+      { save: true, requiredPermission: "team.manage" },
+    );
   }
 
-  async listTeams(): Promise<TeamEntity[]> {
-    await this.tick();
-    return listTeamsOp(this.repo.load());
+  listTeams(): Promise<TeamEntity[]> {
+    return this.executeApi("listTeams", (store) => listTeamsOp(store));
   }
 
-  async upsertTeam(req: UpsertTeamRequest): Promise<TeamEntity> {
-    await this.tick();
-    const store = this.repo.load();
-    const saved = upsertTeamOp(store, req);
-    this.repo.save(store);
-    return saved;
+  upsertTeam(req: UpsertTeamRequest): Promise<TeamEntity> {
+    return this.executeApi("upsertTeam", (store) => upsertTeamOp(store, req), {
+      save: true,
+      requiredPermission: "team.manage",
+    });
   }
 
-  async listRoles(): Promise<CustomRoleEntity[]> {
-    await this.tick();
-    return listRolesOp(this.repo.load());
+  listRoles(): Promise<CustomRoleEntity[]> {
+    return this.executeApi("listRoles", (store) => listRolesOp(store));
   }
 
-  async upsertRole(req: UpsertRoleRequest): Promise<CustomRoleEntity> {
-    await this.tick();
-    const store = this.repo.load();
-    const saved = upsertRoleOp(store, req);
-    this.repo.save(store);
-    return saved;
+  upsertRole(req: UpsertRoleRequest): Promise<CustomRoleEntity> {
+    return this.executeApi("upsertRole", (store) => upsertRoleOp(store, req), {
+      save: true,
+      requiredPermission: "team.manage",
+    });
   }
 
-  async listMembers(page?: PageRequest): Promise<PaginatedResponse<OrganizationMember>> {
-    await this.tick();
-    return listMembersOp(this.repo.load(), page);
+  listMembers(page?: PageRequest): Promise<PaginatedResponse<OrganizationMember>> {
+    return this.executeApi("listMembers", (store) => listMembersOp(store, page));
   }
 
-  async getMemberActivitySummary(memberId: string): Promise<MemberActivitySummary> {
-    await this.tick();
-    return getMemberActivitySummaryOp(this.repo.load(), memberId);
+  getMemberActivitySummary(memberId: string): Promise<MemberActivitySummary> {
+    return this.executeApi("getMemberActivitySummary", (store) =>
+      getMemberActivitySummaryOp(store, memberId),
+    );
   }
 
-  async inviteMember(req: InviteMemberRequest): Promise<OrganizationMember> {
-    await this.tick();
-    const store = this.repo.load();
-    const invited = inviteMemberOp(store, req);
-    this.repo.save(store);
-    return invited;
+  inviteMember(req: InviteMemberRequest): Promise<OrganizationMember> {
+    return this.executeApi("inviteMember", (store) => inviteMemberOp(store, req), {
+      save: true,
+      requiredPermission: "team.manage",
+    });
   }
 
-  async updateMember(id: string, req: UpdateMemberRequest): Promise<OrganizationMember> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = updateMemberOp(store, id, req);
-    this.repo.save(store);
-    return updated;
+  updateMember(id: string, req: UpdateMemberRequest): Promise<OrganizationMember> {
+    return this.executeApi("updateMember", (store) => updateMemberOp(store, id, req), {
+      save: true,
+      requiredPermission: "team.manage",
+    });
   }
 
-  async toggleMemberStatus(id: string): Promise<OrganizationMember> {
-    await this.tick();
-    const store = this.repo.load();
-    const toggled = toggleMemberStatusOp(store, id);
-    this.repo.save(store);
-    return toggled;
+  toggleMemberStatus(id: string): Promise<OrganizationMember> {
+    return this.executeApi("toggleMemberStatus", (store) => toggleMemberStatusOp(store, id), {
+      save: true,
+      requiredPermission: "team.manage",
+    });
   }
 
-  async listFreezeWindows(): Promise<FreezeWindowEntity[]> {
-    await this.tick();
-    return listFreezeWindowsOp(this.repo.load());
+  listFreezeWindows(): Promise<FreezeWindowEntity[]> {
+    return this.executeApi("listFreezeWindows", (store) => listFreezeWindowsOp(store));
   }
 
-  async upsertFreezeWindow(req: UpsertFreezeWindowRequest): Promise<FreezeWindowEntity> {
-    await this.tick();
-    const store = this.repo.load();
-    const saved = upsertFreezeWindowOp(store, req);
-    this.repo.save(store);
-    return saved;
+  upsertFreezeWindow(req: UpsertFreezeWindowRequest): Promise<FreezeWindowEntity> {
+    return this.executeApi("upsertFreezeWindow", (store) => upsertFreezeWindowOp(store, req), {
+      save: true,
+      requiredPermission: "settings.manage",
+    });
   }
 
-  async deleteFreezeWindow(id: string): Promise<void> {
-    await this.tick();
-    const store = this.repo.load();
-    deleteFreezeWindowOp(store, id);
-    this.repo.save(store);
+  deleteFreezeWindow(id: string): Promise<void> {
+    return this.executeApi(
+      "deleteFreezeWindow",
+      (store) => {
+        deleteFreezeWindowOp(store, id);
+      },
+      { save: true, requiredPermission: "settings.manage" },
+    );
   }
 
-  async getOrgSecuritySettings(): Promise<OrgSecuritySettings> {
-    await this.tick();
-    return getOrgSecuritySettingsOp(this.repo.load());
+  getOrgSecuritySettings(): Promise<OrgSecuritySettings> {
+    return this.executeApi("getOrgSecuritySettings", (store) => getOrgSecuritySettingsOp(store));
   }
 
-  async saveOrgSecuritySettings(req: SaveOrgSecuritySettingsRequest): Promise<OrgSecuritySettings> {
-    await this.tick();
-    const store = this.repo.load();
-    const saved = saveOrgSecuritySettingsOp(store, req);
-    this.repo.save(store);
-    return saved;
+  saveOrgSecuritySettings(req: SaveOrgSecuritySettingsRequest): Promise<OrgSecuritySettings> {
+    return this.executeApi(
+      "saveOrgSecuritySettings",
+      (store) => saveOrgSecuritySettingsOp(store, req),
+      { save: true, requiredPermission: "settings.manage" },
+    );
   }
 
   /* ── Templates Multi-Segmento, Notificações & Cotas/Telemetria ─────────── */
 
-  async listTemplates(kind?: TemplateKind, segment?: TemplateSegment): Promise<TemplateItem[]> {
-    await this.tick();
-    return listTemplatesOp(kind, segment);
+  listTemplates(kind?: TemplateKind, segment?: TemplateSegment): Promise<TemplateItem[]> {
+    return this.executeApi("listTemplates", () => listTemplatesOp(kind, segment));
   }
 
-  async installTemplate(templateId: string): Promise<InstalledTemplateResult> {
-    await this.tick();
-    const store = this.repo.load();
-    const installed = installTemplateOp(store, templateId);
-    this.repo.save(store);
-    return installed;
+  installTemplate(templateId: string): Promise<InstalledTemplateResult> {
+    const templateKind = listTemplatesOp().find((t) => t.id === templateId)?.kind;
+    return this.executeApi("installTemplate", (store) => installTemplateOp(store, templateId), {
+      save: true,
+      requiredPermission: templateKind === "agent" ? "agents.manage" : "workflows.edit",
+    });
   }
 
-  async listNotifications(page?: PageRequest): Promise<PaginatedResponse<NotificationItem>> {
-    await this.tick();
-    return listNotificationsOp(this.repo.load(), page);
+  listNotifications(page?: PageRequest): Promise<PaginatedResponse<NotificationItem>> {
+    return this.executeApi("listNotifications", (store) => listNotificationsOp(store, page));
   }
 
-  async markNotificationRead(id: string): Promise<NotificationItem> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = markNotificationReadOp(store, id);
-    this.repo.save(store);
-    return updated;
+  markNotificationRead(id: string): Promise<NotificationItem> {
+    return this.executeApi("markNotificationRead", (store) => markNotificationReadOp(store, id), {
+      save: true,
+    });
   }
 
-  async markAllNotificationsRead(): Promise<NotificationItem[]> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = markAllNotificationsReadOp(store);
-    this.repo.save(store);
-    return updated;
+  markAllNotificationsRead(): Promise<NotificationItem[]> {
+    return this.executeApi(
+      "markAllNotificationsRead",
+      (store) => markAllNotificationsReadOp(store),
+      {
+        save: true,
+      },
+    );
   }
 
-  async getOrganizationUsage(): Promise<OrganizationUsageSummary> {
-    await this.tick();
-    return getOrganizationUsageOp(this.repo.load());
+  getOrganizationUsage(): Promise<OrganizationUsageSummary> {
+    return this.executeApi("getOrganizationUsage", (store) => getOrganizationUsageOp(store));
   }
 
-  async requestCapacityRevision(
-    req: CreateCapacityRevisionRequest,
-  ): Promise<CapacityRevisionRequest> {
-    await this.tick();
-    const store = this.repo.load();
-    const created = requestCapacityRevisionOp(store, req);
-    this.repo.save(store);
-    return created;
+  requestCapacityRevision(req: CreateCapacityRevisionRequest): Promise<CapacityRevisionRequest> {
+    return this.executeApi(
+      "requestCapacityRevision",
+      (store) => requestCapacityRevisionOp(store, req),
+      { save: true, requiredPermission: "billing.view" },
+    );
   }
 
-  async listCapacityRevisionRequests(orgId?: string): Promise<CapacityRevisionRequest[]> {
-    await this.tick();
-    return listCapacityRevisionRequestsOp(this.repo.load(), orgId);
+  listCapacityRevisionRequests(orgId?: string): Promise<CapacityRevisionRequest[]> {
+    return this.executeApi("listCapacityRevisionRequests", (store) =>
+      listCapacityRevisionRequestsOp(store, orgId),
+    );
   }
 
-  async updateOrganizationEntitlements(
+  updateOrganizationEntitlements(
     orgId: string,
     req: UpdateOrganizationEntitlementsRequest,
   ): Promise<OrganizationEntitlements> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = updateOrganizationEntitlementsOp(store, orgId, req);
-    this.repo.save(store);
-    return updated;
+    return this.executeApi(
+      "updateOrganizationEntitlements",
+      (store) => updateOrganizationEntitlementsOp(store, orgId, req),
+      { save: true, requireSuperAdmin: true },
+    );
   }
 
   /* ── Painel Executivo Vértice Multi-Tenant (LV-15 / LV-16) ─────────────── */
 
-  async getPlatformOverview(): Promise<PlatformOverviewMetrics> {
-    await this.tick();
-    return getPlatformOverviewOp(this.repo.load());
+  getPlatformOverview(): Promise<PlatformOverviewMetrics> {
+    return this.executeApi("getPlatformOverview", (store) => getPlatformOverviewOp(store), {
+      requireSuperAdmin: true,
+    });
   }
 
-  async getPlatformAdminDetails(): Promise<PlatformAdminDetails> {
-    await this.tick();
-    return getPlatformAdminDetailsOp(this.repo.load());
+  getPlatformAdminDetails(): Promise<PlatformAdminDetails> {
+    return this.executeApi("getPlatformAdminDetails", (store) => getPlatformAdminDetailsOp(store), {
+      requireSuperAdmin: true,
+    });
   }
 
-  async createOrganization(req: CreateOrganizationRequest): Promise<OrganizationSummary> {
-    await this.tick();
-    const store = this.repo.load();
-    const created = createOrganizationOp(store, req);
-    this.repo.save(store);
-    return created;
+  createOrganization(req: CreateOrganizationRequest): Promise<OrganizationSummary> {
+    return this.executeApi("createOrganization", (store) => createOrganizationOp(store, req), {
+      save: true,
+      requireSuperAdmin: true,
+    });
   }
 
-  async updateOrganizationAdmin(
+  updateOrganizationAdmin(
     orgId: string,
     req: UpdateOrganizationAdminRequest,
   ): Promise<OrganizationSummary> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = updateOrganizationAdminOp(store, orgId, req);
-    this.repo.save(store);
-    return updated;
+    return this.executeApi(
+      "updateOrganizationAdmin",
+      (store) => updateOrganizationAdminOp(store, orgId, req),
+      { save: true, requireSuperAdmin: true },
+    );
   }
 
-  async updateGlobalConnectorAvailability(
+  updateGlobalConnectorAvailability(
     slug: string,
     availability: ConnectorAvailability,
   ): Promise<ConnectorDefinition> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = updateGlobalConnectorAvailabilityOp(store, slug, availability);
-    this.repo.save(store);
-    return updated;
+    return this.executeApi(
+      "updateGlobalConnectorAvailability",
+      (store) => updateGlobalConnectorAvailabilityOp(store, slug, availability),
+      { save: true, requireSuperAdmin: true },
+    );
   }
 
-  async listGlobalSupportTickets(): Promise<SupportTicket[]> {
-    await this.tick();
-    return listGlobalSupportTicketsOp(this.repo.load());
+  listGlobalSupportTickets(): Promise<SupportTicket[]> {
+    return this.executeApi(
+      "listGlobalSupportTickets",
+      (store) => listGlobalSupportTicketsOp(store),
+      { requireSuperAdmin: true },
+    );
   }
 
-  async resolveSupportTicket(
+  resolveSupportTicket(
     ticketId: string,
     nextStatus: "in_progress" | "resolved" = "resolved",
   ): Promise<SupportTicket> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = resolveSupportTicketDemoOp(store, ticketId, nextStatus);
-    this.repo.save(store);
-    return updated;
+    return this.executeApi(
+      "resolveSupportTicket",
+      (store) => resolveSupportTicketDemoOp(store, ticketId, nextStatus),
+      { save: true, requireSuperAdmin: true },
+    );
   }
 
   /* ── Visão Executiva ───────────────────────────────────────────────────── */
 
-  async getOperationsOverview(filter: OverviewFilter) {
-    await this.tick();
-    const store = this.repo.load();
-    return computeOverview(scopeStoreForOrg(store, getActiveOrgId(store)), filter);
+  getOperationsOverview(filter: OverviewFilter): Promise<OperationsOverview> {
+    return this.executeApi("getOperationsOverview", (store) =>
+      computeOverview(scopeStoreForOrg(store, getActiveOrgId(store)), filter),
+    );
   }
 
-  async getNavigationCounts(): Promise<NavigationCounts> {
-    await this.tick();
-    const store = this.repo.load();
-    return computeNavigationCounts(scopeStoreForOrg(store, getActiveOrgId(store)));
+  getNavigationCounts(): Promise<NavigationCounts> {
+    return this.executeApi("getNavigationCounts", (store) =>
+      computeNavigationCounts(scopeStoreForOrg(store, getActiveOrgId(store))),
+    );
   }
 
-  /* ── IPrototypeTools (Exclusivo Modo Protótipo Local) ──────────────────── */
+  /* ── IPrototypeTools (Exclusivo Modo Protótipo Local — isento de 401/failureMode) ── */
 
   async switchDemoRole(role: PlatformRole): Promise<SessionState> {
     await this.tick();
@@ -1122,7 +1177,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
       store.members,
     );
     this.repo.save(store);
-    return next;
+    return isolateSerialized(next);
   }
 
   async unlockCeoTestMode(passcode: string): Promise<SessionState> {
@@ -1130,16 +1185,16 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     const store = this.repo.load();
     const next = unlockCeoTestModeOp(store.organizations, store.session, passcode);
     this.repo.save(store);
-    return next;
+    return isolateSerialized(next);
   }
 
   async getDemoAccessHints(): Promise<DemoAccessHints> {
-    return getDemoAccessHintsOp();
+    return isolateSerialized(getDemoAccessHintsOp());
   }
 
   async getLatestPasswordResetToken(email: string): Promise<string | null> {
     await this.tick();
-    return getLatestPasswordResetTokenOp(this.repo.load(), email);
+    return isolateSerialized(getLatestPasswordResetTokenOp(this.repo.load(), email));
   }
 
   async setSimulatedMfaEnrolled(enrolled: boolean): Promise<UserProfile> {
@@ -1147,7 +1202,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     const store = this.repo.load();
     const updated = setSimulatedMfaEnrolledOp(store, enrolled);
     this.repo.save(store);
-    return updated;
+    return isolateSerialized(updated);
   }
 
   async simulateMcpDrift(
@@ -1158,7 +1213,11 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     const store = this.repo.load();
     const updated = simulateMcpDriftOp(store, connectionId, kind);
     this.repo.save(store);
-    return updated;
+    return isolateSerialized(updated);
+  }
+
+  async setMockFailureMode(config: MockFailureModeConfig | null): Promise<void> {
+    this.failureMode = config ? isolateSerialized(config) : null;
   }
 
   async requestPlanChangeDemo(newPlan: OrganizationPlan): Promise<OrganizationSummary> {
@@ -1166,7 +1225,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     const store = this.repo.load();
     const updated = requestPlanChangeDemoOp(store, newPlan);
     this.repo.save(store);
-    return updated;
+    return isolateSerialized(updated);
   }
 
   async exportPrototypeSnapshot(): Promise<PrototypeSnapshot> {
@@ -1174,7 +1233,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     const store = this.repo.load();
     const activeOrgId = getActiveOrgId(store);
     const scoped = scopeStoreForOrg(store, activeOrgId);
-    return {
+    return isolateSerialized({
       mock_prototype: true,
       schema_version: store.version,
       storage_key: MOCK_STORE_KEY,
@@ -1195,7 +1254,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
         quarantine: clone(scoped.quarantine),
         external_ops: clone(scoped.external_ops),
       },
-    };
+    });
   }
 
   async resetPrototypeStore(): Promise<void> {

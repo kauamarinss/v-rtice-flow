@@ -1,5 +1,17 @@
+import type * as z from "zod";
 import { VerticeApiError, type IPrototypeTools, type IVerticeApiClient } from "@/types/verticeApi";
 import { HttpVerticeApiClient, type HttpVerticeApiClientOptions } from "./httpVerticeApiClient";
+import {
+  authenticatedSessionSchema,
+  customRoleEntitySchema,
+  customRoleListSchema,
+  freezeWindowEntitySchema,
+  freezeWindowListSchema,
+  orgSecuritySettingsSchema,
+  paginatedRunsSchema,
+  paginatedWorkflowsSchema,
+  sessionStateSchema,
+} from "./schemas";
 
 /**
  * Controla o adaptador ativo de `IVerticeApiClient`:
@@ -41,13 +53,50 @@ function loadMockClient(): Promise<MockClientInstance> {
 type AsyncApiMethodKey = Exclude<keyof IVerticeApiClient, "isMockMode">;
 type PrototypeToolKey = keyof IPrototypeTools;
 
+type ResponseSchemaMap = {
+  [K in AsyncApiMethodKey]?: z.ZodType<Awaited<ReturnType<IVerticeApiClient[K]>>>;
+};
+
+const MOCK_RESPONSE_SCHEMAS: ResponseSchemaMap = {
+  getSession: sessionStateSchema,
+  switchOrganization: sessionStateSchema,
+  enterCeoSupportMode: sessionStateSchema,
+  exitCeoSupportMode: sessionStateSchema,
+  login: authenticatedSessionSchema,
+  logout: sessionStateSchema,
+  acceptInvite: sessionStateSchema,
+  listWorkflows: paginatedWorkflowsSchema,
+  listRuns: paginatedRunsSchema,
+  listRoles: customRoleListSchema,
+  upsertRole: customRoleEntitySchema,
+  listFreezeWindows: freezeWindowListSchema,
+  upsertFreezeWindow: freezeWindowEntitySchema,
+  getOrgSecuritySettings: orgSecuritySettingsSchema,
+  saveOrgSecuritySettings: orgSecuritySettingsSchema,
+};
+
 function forwardApi<K extends AsyncApiMethodKey>(method: K): IVerticeApiClient[K] {
   return (async (...args: Parameters<IVerticeApiClient[K]>) => {
     const instance = await loadMockClient();
     const fn = instance[method] as (
       ...params: Parameters<IVerticeApiClient[K]>
     ) => ReturnType<IVerticeApiClient[K]>;
-    return fn.apply(instance, args);
+    const result = await fn.apply(instance, args);
+    if (import.meta.env.DEV || import.meta.env.MODE === "test") {
+      const schema = MOCK_RESPONSE_SCHEMAS[method] as
+        z.ZodType<Awaited<ReturnType<IVerticeApiClient[K]>>> | undefined;
+      if (schema) {
+        const parsed = schema.safeParse(result);
+        if (!parsed.success) {
+          console.error(`[MockVerticeApiClient] Resposta fora do contrato em "${method}":`, {
+            issues: parsed.error.issues,
+          });
+          throw new VerticeApiError("INTERNAL_ERROR", 502, "Resposta da API fora do contrato.");
+        }
+        return parsed.data;
+      }
+    }
+    return result;
   }) as IVerticeApiClient[K];
 }
 
@@ -194,6 +243,7 @@ function createLazyPrototypeTools(): IPrototypeTools {
     getLatestPasswordResetToken: forwardPrototype("getLatestPasswordResetToken"),
     setSimulatedMfaEnrolled: forwardPrototype("setSimulatedMfaEnrolled"),
     simulateMcpDrift: forwardPrototype("simulateMcpDrift"),
+    setMockFailureMode: forwardPrototype("setMockFailureMode"),
     exportPrototypeSnapshot: forwardPrototype("exportPrototypeSnapshot"),
     resetPrototypeStore: forwardPrototype("resetPrototypeStore"),
     requestPlanChangeDemo: forwardPrototype("requestPlanChangeDemo"),

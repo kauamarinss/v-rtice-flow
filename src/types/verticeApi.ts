@@ -1121,6 +1121,13 @@ export interface DemoAccessHints {
   ceoPasscode: string;
 }
 
+export interface MockFailureModeConfig {
+  method?: keyof IVerticeApiClient;
+  status: number;
+  code: ApiErrorCode;
+  message?: string;
+}
+
 /**
  * Ferramentas exclusivas do ambiente local de demonstração/protótipo (`VITE_USE_MOCK_API=true`).
  * Nunca expostas no contrato de produção FastAPI (`IVerticeApiClient`).
@@ -1135,6 +1142,8 @@ export interface IPrototypeTools {
   setSimulatedMfaEnrolled(enrolled: boolean): Promise<UserProfile>;
   /** Simula localmente uma alteração de descrição ou schema_hash de ferramenta MCP. */
   simulateMcpDrift(connectionId: string, kind: McpToolChangeKind): Promise<ConnectorConnection>;
+  /** Injeta falha simulada em chamadas de `IVerticeApiClient` no mock (ou limpa com `null`). */
+  setMockFailureMode(config: MockFailureModeConfig | null): Promise<void>;
   exportPrototypeSnapshot(): Promise<PrototypeSnapshot>;
   resetPrototypeStore(): Promise<void>;
   /** Atalho demonstrativo legado para alternar perfil de cotas de referência no protótipo. */

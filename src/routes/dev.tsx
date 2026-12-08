@@ -32,6 +32,7 @@ import { PLATFORM_ROLE_LABELS } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { apiBaseUrl, getPrototypeTools, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
+import type { ApiErrorCode, IVerticeApiClient, MockFailureModeConfig } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/dev")({
   head: () => ({
@@ -177,11 +178,65 @@ function triggerJsonDownload(filename: string, payload: unknown) {
   URL.revokeObjectURL(url);
 }
 
+const FAILURE_PRESETS: ReadonlyArray<{
+  id: string;
+  label: string;
+  status: number;
+  code: ApiErrorCode;
+  message: string;
+}> = [
+  {
+    id: "500",
+    label: "500 · INTERNAL_ERROR",
+    status: 500,
+    code: "INTERNAL_ERROR",
+    message: "Falha interna simulada via modo de teste.",
+  },
+  {
+    id: "503",
+    label: "503 · SERVICE_UNAVAILABLE",
+    status: 503,
+    code: "SERVICE_UNAVAILABLE",
+    message: "Serviço temporariamente indisponível (simulação).",
+  },
+  {
+    id: "403",
+    label: "403 · FORBIDDEN",
+    status: 403,
+    code: "FORBIDDEN",
+    message: "Permissão negada simulada via modo de teste.",
+  },
+  {
+    id: "401",
+    label: "401 · UNAUTHORIZED",
+    status: 401,
+    code: "UNAUTHORIZED",
+    message: "Sessão expirada simulada via modo de teste.",
+  },
+];
+
+const FAILURE_TARGET_OPTIONS: ReadonlyArray<{
+  value: "" | Exclude<keyof IVerticeApiClient, "isMockMode">;
+  label: string;
+}> = [
+  { value: "", label: "Todas as chamadas da API" },
+  { value: "listWorkflows", label: "listWorkflows" },
+  { value: "listRuns", label: "listRuns" },
+  { value: "getOperationsOverview", label: "getOperationsOverview" },
+  { value: "decideApproval", label: "decideApproval" },
+  { value: "saveOrgSecuritySettings", label: "saveOrgSecuritySettings" },
+];
+
 export function DevToolsPage() {
   const navigate = useNavigate();
   const session = useOptionalSession();
   const qc = useQueryClient();
   const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [failurePresetId, setFailurePresetId] = useState("500");
+  const [failureMethod, setFailureMethod] = useState<
+    "" | Exclude<keyof IVerticeApiClient, "isMockMode">
+  >("listWorkflows");
+  const [activeFailure, setActiveFailure] = useState<MockFailureModeConfig | null>(null);
 
   const user = session?.user;
   const activeOrgId = useActiveOrgId();
@@ -211,11 +266,30 @@ export function DevToolsPage() {
     mutationFn: () => getPrototypeTools().resetPrototypeStore(),
     onSuccess: async () => {
       setResetModalOpen(false);
+      setActiveFailure(null);
       await qc.invalidateQueries();
       toast.success("Dados de exemplo restaurados para o seed oficial da Vértice.");
     },
     onError: (err: Error) => {
       toast.error(err.message || "Não foi possível restaurar os dados de exemplo.");
+    },
+  });
+
+  const failureModeMutation = useMutation({
+    mutationFn: (config: MockFailureModeConfig | null) =>
+      getPrototypeTools().setMockFailureMode(config),
+    onSuccess: (_data, config) => {
+      setActiveFailure(config);
+      if (config) {
+        toast.warning(
+          `Injeção de falha ativa: ${config.status} ${config.code}${config.method ? ` em ${config.method}` : " (global)"}.`,
+        );
+      } else {
+        toast.success("Injeção de falha simulada desativada.");
+      }
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Não foi possível atualizar o modo de falha simulada.");
     },
   });
 
@@ -332,6 +406,81 @@ export function DevToolsPage() {
               </code>
               .
             </p>
+          </div>
+
+          <div
+            data-testid="dev-failure-injection-bar"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3.5"
+          >
+            <div className="space-y-0.5">
+              <p className="text-xs font-semibold text-vt-graphite">
+                Simulação de falhas da API (setMockFailureMode)
+              </p>
+              <p className="text-xs text-vt-muted-text">
+                {activeFailure
+                  ? `Ativa: ${activeFailure.status} ${activeFailure.code}${activeFailure.method ? ` em ${activeFailure.method}` : " em todas as chamadas"}.`
+                  : "Injete erros HTTP controlados no mock local para validar tratamento de falhas."}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Alvo da falha simulada"
+                value={failureMethod}
+                onChange={(e) =>
+                  setFailureMethod(
+                    e.target.value as "" | Exclude<keyof IVerticeApiClient, "isMockMode">,
+                  )
+                }
+                className="min-h-9 rounded-control border border-vt-border-subtle bg-vt-surface px-2.5 text-xs font-medium text-vt-graphite"
+              >
+                {FAILURE_TARGET_OPTIONS.map((opt) => (
+                  <option key={opt.value || "all"} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Tipo de erro simulado"
+                value={failurePresetId}
+                onChange={(e) => setFailurePresetId(e.target.value)}
+                className="min-h-9 rounded-control border border-vt-border-subtle bg-vt-surface px-2.5 text-xs font-medium text-vt-graphite"
+              >
+                {FAILURE_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.label}
+                  </option>
+                ))}
+              </select>
+              <VtButton
+                size="sm"
+                variant="secondary"
+                disabled={failureModeMutation.isPending}
+                data-testid="dev-enable-failure-btn"
+                onClick={() => {
+                  const preset =
+                    FAILURE_PRESETS.find((p) => p.id === failurePresetId) ?? FAILURE_PRESETS[0]!;
+                  failureModeMutation.mutate({
+                    ...(failureMethod ? { method: failureMethod } : {}),
+                    status: preset.status,
+                    code: preset.code,
+                    message: preset.message,
+                  });
+                }}
+              >
+                Simular falha
+              </VtButton>
+              {activeFailure && (
+                <VtButton
+                  size="sm"
+                  variant="ghost"
+                  disabled={failureModeMutation.isPending}
+                  data-testid="dev-clear-failure-btn"
+                  onClick={() => failureModeMutation.mutate(null)}
+                >
+                  Limpar
+                </VtButton>
+              )}
+            </div>
           </div>
         </OpaqueSurface>
 

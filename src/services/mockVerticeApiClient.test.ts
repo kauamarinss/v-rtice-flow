@@ -1850,6 +1850,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
       expect(productKeys).not.toContain("resetPrototypeStore");
       expect(productKeys).not.toContain("requestPlanChangeDemo");
       expect(productKeys).not.toContain("simulateMcpDrift");
+      expect(productKeys).not.toContain("setMockFailureMode");
 
       const protoKeys = Object.keys(protoTools).sort();
       expect(protoKeys).toEqual(
@@ -1859,6 +1860,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
           "getLatestPasswordResetToken",
           "requestPlanChangeDemo",
           "resetPrototypeStore",
+          "setMockFailureMode",
           "setSimulatedMfaEnrolled",
           "simulateMcpDrift",
           "switchDemoRole",

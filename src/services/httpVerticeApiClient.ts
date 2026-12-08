@@ -1,3 +1,4 @@
+import type * as z from "zod";
 import {
   VerticeApiError,
   type AcceptInviteRequest,
@@ -99,6 +100,17 @@ import {
   type WorkflowGraph,
   type WorkflowSummary,
 } from "@/types/verticeApi";
+import {
+  authenticatedSessionSchema,
+  customRoleEntitySchema,
+  customRoleListSchema,
+  freezeWindowEntitySchema,
+  freezeWindowListSchema,
+  orgSecuritySettingsSchema,
+  paginatedRunsSchema,
+  paginatedWorkflowsSchema,
+  sessionStateSchema,
+} from "./schemas";
 
 export const DEFAULT_HTTP_TIMEOUT_MS = 30_000;
 export const API_V1_PREFIX = "/api/v1";
@@ -120,7 +132,7 @@ type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 type QueryParamValue = string | number | boolean | null | undefined;
 
-interface HttpRequestOptions {
+interface HttpRequestOptions<T = unknown> {
   method: HttpMethod;
   path: string;
   query?: Record<string, QueryParamValue>;
@@ -137,6 +149,8 @@ interface HttpRequestOptions {
   timeoutMs?: number;
   /** Indica resposta sem corpo esperado (ex.: 204 No Content). */
   expectVoid?: boolean;
+  /** Schema Zod opcional para validação em runtime da resposta JSON. */
+  schema?: z.ZodType<T>;
 }
 
 const KNOWN_ERROR_CODES: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([
@@ -398,7 +412,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return qs ? `${fullPath}?${qs}` : fullPath;
   }
 
-  private async request<T>(options: HttpRequestOptions): Promise<T> {
+  private async request<T>(options: HttpRequestOptions<T>): Promise<T> {
     const url = this.buildUrl(options.path, options.query);
     const headers: Record<string, string> = {
       Accept: "application/json",
@@ -470,9 +484,40 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
 
       const text = await response.text();
       if (!text.trim()) {
+        if (options.schema) {
+          const emptyParsed = options.schema.safeParse(undefined);
+          if (!emptyParsed.success) {
+            if (!import.meta.env.PROD) {
+              console.error("[HttpVerticeApiClient] Resposta vazia fora do contrato:", {
+                method: options.method,
+                path: options.path,
+                issues: emptyParsed.error.issues,
+              });
+            }
+            throw new VerticeApiError("INTERNAL_ERROR", 502, "Resposta da API fora do contrato.");
+          }
+          return emptyParsed.data;
+        }
         return undefined as T;
       }
-      return JSON.parse(text) as T;
+
+      const payload = JSON.parse(text) as unknown;
+      if (options.schema) {
+        const parsed = options.schema.safeParse(payload);
+        if (!parsed.success) {
+          if (!import.meta.env.PROD) {
+            console.error("[HttpVerticeApiClient] Resposta da API fora do contrato:", {
+              method: options.method,
+              path: options.path,
+              issues: parsed.error.issues,
+            });
+          }
+          throw new VerticeApiError("INTERNAL_ERROR", 502, "Resposta da API fora do contrato.");
+        }
+        return parsed.data;
+      }
+
+      return payload as T;
     } catch (error: unknown) {
       if (error instanceof VerticeApiError) {
         throw error;
@@ -515,6 +560,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     const session = await this.request<SessionState>({
       method: "GET",
       path: "/session",
+      schema: sessionStateSchema,
     });
     return this.syncOrgFromSession(session);
   }
@@ -524,6 +570,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "POST",
       path: "/session/organization",
       body: { organization_id: orgId },
+      schema: sessionStateSchema,
     });
     return this.syncOrgFromSession(session);
   }
@@ -533,6 +580,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "POST",
       path: "/session/support-mode",
       body: { organization_id: orgId, reason },
+      schema: sessionStateSchema,
     });
     return this.syncOrgFromSession(session);
   }
@@ -541,6 +589,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     const session = await this.request<SessionState>({
       method: "DELETE",
       path: "/session/support-mode",
+      schema: sessionStateSchema,
     });
     return this.syncOrgFromSession(session);
   }
@@ -551,6 +600,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       path: "/auth/login",
       includeOrgHeader: false,
       body: { email, password },
+      schema: authenticatedSessionSchema,
     });
     return this.syncOrgFromSession(session);
   }
@@ -559,6 +609,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     const session = await this.request<SessionState>({
       method: "POST",
       path: "/auth/logout",
+      schema: sessionStateSchema,
     });
     return this.syncOrgFromSession(session);
   }
@@ -597,6 +648,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       path: `/auth/invites/${encodeSegment(token)}/accept`,
       includeOrgHeader: false,
       body: req,
+      schema: sessionStateSchema,
     });
     return this.syncOrgFromSession(session);
   }
@@ -649,6 +701,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
         status: filter?.status,
         department: filter?.department,
       },
+      schema: paginatedWorkflowsSchema,
     });
   }
 
@@ -742,6 +795,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
         from: filter?.from,
         to: filter?.to,
       },
+      schema: paginatedRunsSchema,
     });
   }
 
@@ -1273,6 +1327,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<CustomRoleEntity[]>({
       method: "GET",
       path: "/roles",
+      schema: customRoleListSchema,
     });
   }
 
@@ -1282,12 +1337,14 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
         method: "PUT",
         path: `/roles/${encodeSegment(req.id)}`,
         body: req,
+        schema: customRoleEntitySchema,
       });
     }
     return this.request<CustomRoleEntity>({
       method: "POST",
       path: "/roles",
       body: req,
+      schema: customRoleEntitySchema,
     });
   }
 
@@ -1333,6 +1390,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<FreezeWindowEntity[]>({
       method: "GET",
       path: "/governance/freeze-windows",
+      schema: freezeWindowListSchema,
     });
   }
 
@@ -1342,12 +1400,14 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
         method: "PUT",
         path: `/governance/freeze-windows/${encodeSegment(req.id)}`,
         body: req,
+        schema: freezeWindowEntitySchema,
       });
     }
     return this.request<FreezeWindowEntity>({
       method: "POST",
       path: "/governance/freeze-windows",
       body: req,
+      schema: freezeWindowEntitySchema,
     });
   }
 
@@ -1363,6 +1423,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<OrgSecuritySettings>({
       method: "GET",
       path: "/governance/security-settings",
+      schema: orgSecuritySettingsSchema,
     });
   }
 
@@ -1371,6 +1432,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "PUT",
       path: "/governance/security-settings",
       body: req,
+      schema: orgSecuritySettingsSchema,
     });
   }
 
