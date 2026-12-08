@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
 import {
   Outlet,
   RouterProvider,
@@ -7,10 +7,11 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { FlowEditorPage } from "@/routes/flows.$id";
 import { MOCK_STORE_KEY, MockVerticeApiClient } from "@/services/mockVerticeApiClient";
+import { renderWithSession } from "@/test/renderWithSession";
 
 function renderEditorV2(workflowId: string) {
   const queryClient = new QueryClient({
@@ -82,12 +83,7 @@ function renderEditorV2(workflowId: string) {
 
   return {
     router,
-    queryClient,
-    ...render(
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>,
-    ),
+    ...renderWithSession(<RouterProvider router={router} />, { queryClient }),
   };
 }
 

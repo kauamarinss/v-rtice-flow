@@ -251,7 +251,8 @@ export function QuarantineDrawer({
                         Resolução de Quarentena bloqueada por permissão RBAC
                       </p>
                       <p className="leading-relaxed text-vt-graphite">
-                        O papel ativo (<strong>{perms.roleName}</strong>) não possui a permissão{" "}
+                        O papel ativo (<strong>{perms.roleName ?? "Sessão não autenticada"}</strong>
+                        ) não possui a permissão{" "}
                         <code className="font-mono text-[11px]">quarantine.resolve</code> para
                         liberar ou descartar linhas retidas.
                       </p>

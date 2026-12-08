@@ -1,6 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { BatchApprovalDrawer } from "./BatchApprovalDrawer";
 import { QuarantineDrawer } from "./QuarantineDrawer";
@@ -15,13 +14,11 @@ import {
   largestRemainderPercentages,
 } from "@/lib/format";
 import { MOCK_STORE_KEY } from "@/services/mockVerticeApiClient";
+import { renderWithSession } from "@/test/renderWithSession";
 import type { QuarantineRecord } from "@/types/verticeApi";
 
-function renderWithQuery(ui: ReactNode) {
-  const qc = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+function renderWithQuery(ui: ReactElement) {
+  return renderWithSession(ui);
 }
 
 describe("Aritmética exata em centavos, Maior Resto e proteção CSV contra fórmulas", () => {

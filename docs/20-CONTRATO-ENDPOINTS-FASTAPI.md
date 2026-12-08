@@ -106,16 +106,22 @@ Total mapeado: **104 métodos** de `IVerticeApiClient` (distribuídos em 8 domí
 
 ### 5.1 Sessão & Multi-Tenant (9 métodos)
 
+**Contrato da união discriminada `SessionState` (`AuthenticatedSession | AnonymousSession`):**
+
+- **Estado autenticado (`AuthenticatedSession`):** `{ authenticated: true, ceo_session_unlocked?, support_session?, user: SessionUser, active_organization: OrganizationSummary, available_organizations: OrganizationSummary[] }`.
+  - `SessionUser` inclui obrigatoriamente `role_id: string` (identificador do papel de sistema ou personalizado atribuído ao usuário na matriz RBAC da organização), além de `platform_role`, `approval_ceiling_cents`, `organization_ids`, `active_organization_id` e `department_ids`.
+- **Estado anônimo / encerrado (`AnonymousSession`):** `{ authenticated: false }` (sem `user`, `active_organization` ou `available_organizations`). Deve ser retornado por `POST /api/v1/auth/logout` e por `GET /api/v1/session` quando não houver cookie válido (ou `401 UNAUTHORIZED`, que o cliente normaliza para `{ authenticated: false }`).
+
 | # | Método `IVerticeApiClient` | HTTP & Path | Headers | Query / Body / Retorno |
 | --- | --- | --- | --- | --- |
-| 1 | `getSession()` | `GET /api/v1/session` | Cookie, `X-Organization-Id` (opcional) | Retorna `SessionState` e sincroniza `X-Organization-Id` no cliente. |
-| 2 | `switchOrganization(orgId)` | `POST /api/v1/session/organization` | Cookie, `X-Organization-Id` | Body `{ organization_id }`. Retorna `SessionState`. |
-| 3 | `enterCeoSupportMode(orgId, reason)` | `POST /api/v1/session/support-mode` | Cookie, `X-Organization-Id` | Restrito ao Fundador & CEO. Body `{ organization_id, reason }`. Retorna `SessionState`. |
-| 4 | `exitCeoSupportMode()` | `DELETE /api/v1/session/support-mode` | Cookie, `X-Organization-Id` | Encerra sessão de suporte executivo. Retorna `SessionState`. |
-| 5 | `login(email, password?)` | `POST /api/v1/auth/login` | — (público) | Body `{ email, password? }`. Emite cookie `HttpOnly` e retorna `SessionState`. |
-| 6 | `logout()` | `POST /api/v1/auth/logout` | Cookie | Revoga sessão e limpa cookie `HttpOnly`. Retorna `SessionState` (`authenticated: false`). |
+| 1 | `getSession()` | `GET /api/v1/session` | Cookie, `X-Organization-Id` (opcional) | Retorna `SessionState` (`AuthenticatedSession` com `user.role_id` e `available_organizations`, ou `AnonymousSession` `{ authenticated: false }`) e sincroniza `X-Organization-Id` no cliente. |
+| 2 | `switchOrganization(orgId)` | `POST /api/v1/session/organization` | Cookie, `X-Organization-Id` | Body `{ organization_id }`. Retorna `AuthenticatedSession` (atualizando `user.active_organization_id` e `user.role_id` na organização destino). |
+| 3 | `enterCeoSupportMode(orgId, reason)` | `POST /api/v1/session/support-mode` | Cookie, `X-Organization-Id` | Restrito ao Fundador & CEO. Body `{ organization_id, reason }`. Retorna `AuthenticatedSession`. |
+| 4 | `exitCeoSupportMode()` | `DELETE /api/v1/session/support-mode` | Cookie, `X-Organization-Id` | Encerra sessão de suporte executivo. Retorna `AuthenticatedSession`. |
+| 5 | `login(email, password?)` | `POST /api/v1/auth/login` | — (público) | Body `{ email, password? }`. Emite cookie `HttpOnly` e retorna `AuthenticatedSession` (incluindo `user.role_id`). |
+| 6 | `logout()` | `POST /api/v1/auth/logout` | Cookie | Revoga sessão e limpa cookie `HttpOnly`. Retorna `AnonymousSession` (`{ authenticated: false }`). |
 | 7 | `resolveInviteToken(token)` | `GET /api/v1/auth/invites/{token}` | — (público) | Retorna `InviteTokenResolution` (`valid \| invalid \| expired \| used`). |
-| 8 | `acceptInvite(token, req)` | `POST /api/v1/auth/invites/{token}/accept` | — (público) | Body `AcceptInviteRequest`. Emite cookie e retorna `SessionState`. |
+| 8 | `acceptInvite(token, req)` | `POST /api/v1/auth/invites/{token}/accept` | — (público) | Body `AcceptInviteRequest`. Emite cookie e retorna `AuthenticatedSession` (com `user.role_id` do papel atribuído ao convite). |
 | 9 | `listOrganizations()` | `GET /api/v1/organizations` | Cookie, `X-Organization-Id` | Retorna `OrganizationSummary[]` visíveis ao ator. |
 
 ### 5.2 Automações / Workflows (9 métodos)

@@ -35,7 +35,10 @@ export function AccessDeniedView({
                 `A seção "${areaLabel}" exige permissão específica na matriz RBAC da organização. Seu perfil ativo no momento é `}
               {!description && (
                 <>
-                  <strong className="font-semibold text-vt-graphite">{perms.roleName}</strong>.
+                  <strong className="font-semibold text-vt-graphite">
+                    {perms.roleName ?? "Sessão não autenticada"}
+                  </strong>
+                  .
                 </>
               )}
             </p>

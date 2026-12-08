@@ -192,12 +192,13 @@ describe("Etapa 16 — Fundação, CEO Kauã Marins, Proteção de Rascunho, Dad
     // 3. UI parity: /ai-providers vs /billing and Sidebar /runs badge vs /runs KPI
     const { router } = renderFoundationApp("/ai-providers");
 
-    const aiSpendKpi = await screen.findByTestId("kpi-estimated-spend-30d", undefined, {
-      timeout: 5000,
-    });
-    const aiBudgetKpi = screen.getByTestId("kpi-remaining-budget");
-    expect(aiSpendKpi).toHaveTextContent("9.885,00");
-    expect(aiBudgetKpi).toHaveTextContent("15.000,00");
+    await waitFor(
+      () => {
+        expect(screen.getByTestId("kpi-estimated-spend-30d")).toHaveTextContent("9.885,00");
+        expect(screen.getByTestId("kpi-remaining-budget")).toHaveTextContent("15.000,00");
+      },
+      { timeout: 5000 },
+    );
 
     // Navigate to /billing and confirm identical spend & budget
     await act(async () => {
@@ -290,6 +291,7 @@ describe("Etapa 16 — Fundação, CEO Kauã Marins, Proteção de Rascunho, Dad
 
     const ceoSession = await proto.unlockCeoTestMode(CEO_DEMO_PASSCODE);
     expect(ceoSession.authenticated).toBe(true);
+    if (!ceoSession.authenticated) throw new Error("Expected authenticated CEO session");
     expect(ceoSession.ceo_session_unlocked).toBe(true);
     expect(ceoSession.user.name).toBe(CEO_DEMO_NAME);
     expect(ceoSession.user.email).toBe(CEO_DEMO_EMAIL);
@@ -310,6 +312,7 @@ describe("Etapa 16 — Fundação, CEO Kauã Marins, Proteção de Rascunho, Dad
       email: "camila.nogueira@atlasvarejo.com.br",
     });
     expect(acceptedSession.authenticated).toBe(true);
+    if (!acceptedSession.authenticated) throw new Error("Expected authenticated invite session");
     expect(acceptedSession.user.email).toBe("camila.nogueira@atlasvarejo.com.br");
     expect((await client.resolveInviteToken("atlas-camila-2026")).status).toBe("used");
   });

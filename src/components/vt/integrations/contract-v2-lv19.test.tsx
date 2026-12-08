@@ -1,4 +1,3 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   RouterProvider,
@@ -7,18 +6,15 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { FlowEditorPage } from "@/routes/flows.$id";
 import { IntegrationDetailPage } from "@/routes/integrations.$slug";
 import { getApiClient } from "@/services/apiClient";
 import { MOCK_STORE_KEY } from "@/services/mockVerticeApiClient";
+import { renderWithSession } from "@/test/renderWithSession";
 
 function renderLv19Router(initialPath: string) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-
   const rootRoute = createRootRoute({
     component: () => <Outlet />,
   });
@@ -102,11 +98,7 @@ function renderLv19Router(initialPath: string) {
 
   return {
     router,
-    ...render(
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>,
-    ),
+    ...renderWithSession(<RouterProvider router={router} />),
   };
 }
 

@@ -23,6 +23,9 @@ export interface SessionContextValue {
   ceoUnlocked: boolean;
   supportSession: SupportSessionState | null;
   isLoading: boolean;
+  isFetching: boolean;
+  isError: boolean;
+  error: unknown;
   isSwitchingOrganization: boolean;
   isSwitchingRole: boolean;
   switchOrganization: (orgId: string) => Promise<SessionState>;
@@ -33,6 +36,7 @@ export interface SessionContextValue {
   login: (email: string, password?: string) => Promise<SessionState>;
   logout: () => Promise<SessionState>;
   refreshSession: () => Promise<void>;
+  refetchSession: () => Promise<unknown>;
 }
 
 const SESSION_CTX_KEY = Symbol.for("vertice.SessionCtx");
@@ -152,30 +156,32 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await qc.invalidateQueries({ queryKey: SESSION_QUERY_KEY });
   }, [qc]);
 
+  const refetchSession = useCallback(() => sessionQuery.refetch(), [sessionQuery]);
+
   const value = useMemo<SessionContextValue>(() => {
     const session = sessionQuery.data ?? null;
-    const authenticated = session !== null ? session.authenticated : false;
+    const authenticated = session?.authenticated === true;
     const ceoUnlocked = Boolean(
-      session &&
-      session.authenticated &&
+      authenticated &&
       (session.ceo_session_unlocked || session.user.platform_role === "super_admin"),
     );
 
     const supportSession =
-      session && session.authenticated && session.support_session?.active
-        ? session.support_session
-        : null;
+      authenticated && session.support_session?.active ? session.support_session : null;
 
     return {
       session,
-      user: session?.user ?? null,
-      activeOrganization: session?.active_organization ?? null,
-      availableOrganizations: session?.available_organizations ?? [],
-      activeOrgId: session?.active_organization.id ?? DEFAULT_ORG_ID,
+      user: authenticated ? session.user : null,
+      activeOrganization: authenticated ? session.active_organization : null,
+      availableOrganizations: authenticated ? session.available_organizations : [],
+      activeOrgId: authenticated ? session.active_organization.id : DEFAULT_ORG_ID,
       authenticated,
       ceoUnlocked,
       supportSession,
       isLoading: sessionQuery.isLoading,
+      isFetching: sessionQuery.isFetching,
+      isError: sessionQuery.isError,
+      error: sessionQuery.error ?? null,
       isSwitchingOrganization:
         switchOrgMutation.isPending ||
         enterSupportMutation.isPending ||
@@ -189,10 +195,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       refreshSession,
+      refetchSession,
     };
   }, [
     sessionQuery.data,
     sessionQuery.isLoading,
+    sessionQuery.isFetching,
+    sessionQuery.isError,
+    sessionQuery.error,
     switchOrgMutation.isPending,
     enterSupportMutation.isPending,
     exitSupportMutation.isPending,
@@ -206,6 +216,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     login,
     logout,
     refreshSession,
+    refetchSession,
   ]);
 
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;

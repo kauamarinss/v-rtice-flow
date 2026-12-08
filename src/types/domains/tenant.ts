@@ -96,6 +96,8 @@ export interface SessionUser {
   id: string;
   name: string;
   email: string;
+  /** Identificador do papel atribuído ao usuário (sistema ou personalizado na matriz RBAC). */
+  role_id: string;
   platform_role: PlatformRole;
   /** Teto de alçada em centavos inteiros, ou `null` para ilimitado. */
   approval_ceiling_cents: number | null;
@@ -113,8 +115,8 @@ export interface SupportSessionState {
   started_at: string;
 }
 
-export interface SessionState {
-  authenticated: boolean;
+export interface AuthenticatedSession {
+  authenticated: true;
   /** Indica se o modo de avaliação multi-perfil do Fundador & CEO (Kauã Marins) foi desbloqueado no ambiente de teste. */
   ceo_session_unlocked?: boolean;
   /** Sessão de Modo Suporte Executivo ativa quando o CEO atua em uma empresa cliente. */
@@ -123,6 +125,12 @@ export interface SessionState {
   active_organization: OrganizationSummary;
   available_organizations: OrganizationSummary[];
 }
+
+export interface AnonymousSession {
+  authenticated: false;
+}
+
+export type SessionState = AuthenticatedSession | AnonymousSession;
 
 export type InviteTokenStatus = "valid" | "invalid" | "expired" | "used";
 

@@ -1148,7 +1148,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
               title={
                 canEditWorkflows
                   ? undefined
-                  : `O papel ativo (${perms.roleName}) não possui permissão workflows.edit para salvar rascunhos.`
+                  : `O papel ativo (${perms.roleName ?? "Sessão não autenticada"}) não possui permissão workflows.edit para salvar rascunhos.`
               }
             >
               <Save aria-hidden className="size-3.5" />
@@ -1162,7 +1162,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
               title={
                 canChangeStage
                   ? undefined
-                  : `O papel ativo (${perms.roleName}) não possui permissão workflows.edit ou workflows.publish.`
+                  : `O papel ativo (${perms.roleName ?? "Sessão não autenticada"}) não possui permissão workflows.edit ou workflows.publish.`
               }
               onClick={() => {
                 setStageError(null);
@@ -1289,7 +1289,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
                   title={
                     canEditWorkflows
                       ? undefined
-                      : `O papel ativo (${perms.roleName}) não possui permissão workflows.edit para salvar rascunhos.`
+                      : `O papel ativo (${perms.roleName ?? "Sessão não autenticada"}) não possui permissão workflows.edit para salvar rascunhos.`
                   }
                 >
                   <Save aria-hidden className="size-3.5" />
@@ -1303,7 +1303,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
                   title={
                     canChangeStage
                       ? undefined
-                      : `O papel ativo (${perms.roleName}) não possui permissão workflows.edit ou workflows.publish.`
+                      : `O papel ativo (${perms.roleName ?? "Sessão não autenticada"}) não possui permissão workflows.edit ou workflows.publish.`
                   }
                   onClick={() => {
                     setStageError(null);
@@ -1370,7 +1370,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
           <Lock aria-hidden className="size-3.5 shrink-0 text-vt-warning" />
           <span>
             <strong className="font-semibold text-vt-graphite">
-              Modo leitura ({perms.roleName}):
+              Modo leitura ({perms.roleName ?? "Sessão não autenticada"}):
             </strong>{" "}
             você pode inspecionar etapas e simular execuções, mas salvar rascunhos e publicar exigem{" "}
             <code className="font-mono text-[11px]">workflows.edit</code> /{" "}

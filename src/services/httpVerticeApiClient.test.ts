@@ -45,6 +45,7 @@ const SAMPLE_SESSION: SessionState = {
     id: "usr_admin",
     name: "Ricardo Almeida",
     email: "ricardo.almeida@atlasvarejo.com.br",
+    role_id: "role_atlas_org_admin",
     platform_role: "org_admin",
     approval_ceiling_cents: null,
     organization_ids: ["org_atlas_varejo"],
@@ -87,6 +88,8 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
     expect(client.isMockMode).toBe(false);
 
     const session = await client.getSession();
+    expect(session.authenticated).toBe(true);
+    if (!session.authenticated) throw new Error("Expected authenticated session");
     expect(session.active_organization.id).toBe("org_atlas_varejo");
     expect(client.getActiveOrganizationId()).toBe("org_atlas_varejo");
 

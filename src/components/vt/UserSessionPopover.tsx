@@ -43,10 +43,11 @@ export function UserSessionPopover({
   const [open, setOpen] = useState(false);
   const [ceoModalOpen, setCeoModalOpen] = useState(false);
 
-  const displayName = user?.name ?? "Ricardo Almeida";
-  const displayEmail = user?.email ?? "ricardo.almeida@atlasvarejo.com.br";
-  const activeRole: PlatformRole = user?.platform_role ?? "org_admin";
-  const activeRoleLabel = perms.roleName || PLATFORM_ROLE_LABELS[activeRole];
+  const displayName = user?.name ?? "Sessão não autenticada";
+  const displayEmail = user?.email ?? "";
+  const activeRole: PlatformRole | null = user?.platform_role ?? null;
+  const activeRoleLabel =
+    perms.roleName ?? (activeRole ? PLATFORM_ROLE_LABELS[activeRole] : "Sessão não autenticada");
   const shortRoleLabel =
     activeRole === "super_admin" ? ROLE_DEMO_META.super_admin.shortLabel : activeRoleLabel;
   const activeCeiling = formatApprovalCeiling(perms.approvalCeilingCents);

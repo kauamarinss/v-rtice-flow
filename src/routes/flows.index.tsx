@@ -245,7 +245,7 @@ export function FlowsPage() {
             title={
               canEditWorkflows
                 ? undefined
-                : `O papel ativo (${perms.roleName}) não possui permissão workflows.edit para criar automações.`
+                : `O papel ativo (${perms.roleName ?? "Sessão não autenticada"}) não possui permissão workflows.edit para criar automações.`
             }
             onClick={() => setCreateModalOpen(true)}
           >
@@ -274,7 +274,7 @@ export function FlowsPage() {
           <Lock aria-hidden className="size-3.5 shrink-0 text-vt-warning" />
           <span>
             <strong className="font-semibold text-vt-graphite">
-              Modo leitura ({perms.roleName}):
+              Modo leitura ({perms.roleName ?? "Sessão não autenticada"}):
             </strong>{" "}
             você pode inspecionar fluxos (
             <code className="font-mono text-[11px]">workflows.view</code>), mas criação e duplicação

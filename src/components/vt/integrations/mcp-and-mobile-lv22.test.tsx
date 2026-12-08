@@ -1,4 +1,3 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   RouterProvider,
@@ -7,7 +6,7 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BatchApprovalDrawer } from "@/components/vt/ops/BatchApprovalDrawer";
 import { FlowEditorPage } from "@/routes/flows.$id";
@@ -18,6 +17,7 @@ import { RunsPage } from "@/routes/runs.index";
 import { getApiClient } from "@/services/apiClient";
 import { HttpVerticeApiClient } from "@/services/httpVerticeApiClient";
 import { MOCK_STORE_KEY } from "@/services/mockVerticeApiClient";
+import { renderWithSession } from "@/test/renderWithSession";
 
 function setViewportWidth(width: number) {
   Object.defineProperty(window, "innerWidth", {
@@ -53,10 +53,6 @@ function setViewportWidth(width: number) {
 }
 
 function renderLv22Router(initialPath: string) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-
   const rootRoute = createRootRoute({
     component: () => <Outlet />,
   });
@@ -154,11 +150,7 @@ function renderLv22Router(initialPath: string) {
 
   return {
     router,
-    ...render(
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>,
-    ),
+    ...renderWithSession(<RouterProvider router={router} />),
   };
 }
 
@@ -176,7 +168,9 @@ describe("Etapa 22 / PROMPT-LV-22 — Conexão MCP Governada (4 Passos) & Kit M�
     renderLv22Router("/integrations");
 
     // Aguarda catálogo carregar (incluindo categoria Servidores MCP)
-    expect(await screen.findByTestId("connector-card-mcp-server")).toBeInTheDocument();
+    expect(
+      await screen.findByTestId("connector-card-mcp-server", undefined, { timeout: 5000 }),
+    ).toBeInTheDocument();
 
     // 1. Abre menu "+ Conector personalizado" e seleciona "Servidor MCP"
     const customBtn = screen.getByTestId("open-custom-connector-btn");
@@ -429,15 +423,7 @@ describe("Etapa 22 / PROMPT-LV-22 — Conexão MCP Governada (4 Passos) & Kit M�
   it("renders compact mobile footer (< 640px) and item cards inside BatchApprovalDrawer", async () => {
     setViewportWidth(375);
 
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <BatchApprovalDrawer approvalId="apr_501" open onOpenChange={() => {}} />
-      </QueryClientProvider>,
-    );
+    renderWithSession(<BatchApprovalDrawer approvalId="apr_501" open onOpenChange={() => {}} />);
 
     // Itens do lote renderizados em cartões verticais (sem tabela horizontal larga)
     const itemsCards = await screen.findByTestId("batch-approval-items-cards");

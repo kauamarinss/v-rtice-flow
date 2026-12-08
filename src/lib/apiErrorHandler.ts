@@ -237,17 +237,8 @@ export function handleGlobalApiError(
 
   // 1. 401 UNAUTHORIZED — limpa sessão e redireciona com motivo de sessão expirada
   if (isUnauthorizedError(error)) {
-    const previousSession = options.queryClient.getQueryData<SessionState | null>(SESSION_KEY);
-    if (previousSession) {
-      options.queryClient.setQueryData<SessionState>(SESSION_KEY, {
-        ...previousSession,
-        authenticated: false,
-        ceo_session_unlocked: false,
-        support_session: null,
-      });
-    } else {
-      options.queryClient.setQueryData<SessionState | null>(SESSION_KEY, null);
-    }
+    const anonymousSession: SessionState = { authenticated: false };
+    options.queryClient.setQueryData<SessionState>(SESSION_KEY, anonymousSession);
 
     void options.queryClient.cancelQueries();
 

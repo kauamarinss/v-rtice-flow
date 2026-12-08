@@ -660,6 +660,7 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
     // 1. Default organization: Grupo Atlas Varejo (exact Phase 1 counts)
     const initialSession = await api.getSession();
     expect(initialSession.authenticated).toBe(true);
+    if (!initialSession.authenticated) throw new Error("Expected authenticated session");
     expect(initialSession.active_organization.id).toBe("org_atlas_varejo");
     expect((await api.listWorkflows()).items).toHaveLength(4);
     expect((await api.listRuns()).items).toHaveLength(7);
@@ -672,6 +673,7 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
 
     // 2. Switch to Contabilidade Prisma Ltda.
     const prismaSession = await api.switchOrganization("org_prisma_contabil");
+    if (!prismaSession.authenticated) throw new Error("Expected authenticated session");
     expect(prismaSession.active_organization.name).toBe("Contabilidade Prisma Ltda.");
     const prismaWorkflows = (await api.listWorkflows()).items;
     expect(prismaWorkflows).toHaveLength(2);
@@ -696,6 +698,7 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
 
     // 3. Switch to Vanguarda Comercial B2B (0 pending items -> empty inbox state)
     const vanguardaSession = await api.switchOrganization("org_vanguarda_comercial");
+    if (!vanguardaSession.authenticated) throw new Error("Expected authenticated session");
     expect(vanguardaSession.active_organization.segment).toBe("comercial");
     const vanguardaWorkflows = (await api.listWorkflows()).items;
     expect(vanguardaWorkflows).toHaveLength(2);
@@ -717,6 +720,7 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
     // Fresh instance simulates browser F5 reload
     const reloaded = new MockVerticeApiClient(0);
     const persistedSession = await reloaded.getSession();
+    if (!persistedSession.authenticated) throw new Error("Expected authenticated session");
     expect(persistedSession.active_organization.id).toBe("org_prisma_contabil");
     const prismaWfs = (await reloaded.listWorkflows()).items;
     expect(prismaWfs.some((w) => w.id === createdInPrisma.id)).toBe(true);
@@ -753,26 +757,31 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
 
   it("switches demo role with exact integer approval ceiling and persists login/logout state", async () => {
     const managerSession = await api.switchDemoRole("manager");
+    if (!managerSession.authenticated) throw new Error("Expected authenticated session");
     expect(managerSession.user.platform_role).toBe("manager");
     expect(managerSession.user.approval_ceiling_cents).toBe(25_000_000);
 
     const operatorSession = await api.switchDemoRole("operator");
+    if (!operatorSession.authenticated) throw new Error("Expected authenticated session");
     expect(operatorSession.user.platform_role).toBe("operator");
     expect(operatorSession.user.approval_ceiling_cents).toBe(1_000_000);
 
     // Survives reload
     const reloaded = new MockVerticeApiClient(0);
-    expect((await reloaded.getSession()).user.platform_role).toBe("operator");
+    const reloadedSession = await reloaded.getSession();
+    if (!reloadedSession.authenticated) throw new Error("Expected authenticated session");
+    expect(reloadedSession.user.platform_role).toBe("operator");
 
     // Logout & login
     const loggedOut = await reloaded.logout();
-    expect(loggedOut.authenticated).toBe(false);
+    expect(loggedOut).toEqual({ authenticated: false });
 
     const reloadedAfterLogout = new MockVerticeApiClient(0);
-    expect((await reloadedAfterLogout.getSession()).authenticated).toBe(false);
+    expect(await reloadedAfterLogout.getSession()).toEqual({ authenticated: false });
 
     const loggedIn = await reloadedAfterLogout.login("kaua.marins@vertice.ai");
     expect(loggedIn.authenticated).toBe(true);
+    if (!loggedIn.authenticated) throw new Error("Expected authenticated session");
     expect(loggedIn.user.platform_role).toBe("super_admin");
     expect(loggedIn.user.name).toBe("Kauã Marins");
     expect(loggedIn.user.approval_ceiling_cents).toBeNull();
@@ -1736,6 +1745,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
 
     // Both appear immediately in available_organizations
     const session = await api.getSession();
+    if (!session.authenticated) throw new Error("Expected authenticated session");
     expect(session.available_organizations.some((o) => o.id === varejoOrg.id)).toBe(true);
     expect(session.available_organizations.some((o) => o.id === contabilOrg.id)).toBe(true);
 
@@ -2205,6 +2215,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
         ]);
 
       expect(session.authenticated).toBe(true);
+      if (!session.authenticated) throw new Error("Expected authenticated session");
       expect(session.active_organization.id).toBe("org_atlas_varejo");
       expect(connectors.length).toBeGreaterThanOrEqual(36);
       expect(connections.length).toBeGreaterThan(0);

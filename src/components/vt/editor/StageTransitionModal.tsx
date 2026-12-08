@@ -272,7 +272,8 @@ export function StageTransitionModal({
                     Publicação em produção bloqueada por permissão RBAC
                   </p>
                   <p className="leading-relaxed text-vt-graphite">
-                    O papel ativo (<strong>{perms.roleName}</strong>) não possui a permissão{" "}
+                    O papel ativo (<strong>{perms.roleName ?? "Sessão não autenticada"}</strong>)
+                    não possui a permissão{" "}
                     <code className="font-mono text-[11px]">workflows.publish</code>. Solicite a
                     publicação a um Gestor ou Admin da Empresa.
                   </p>

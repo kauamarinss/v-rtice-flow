@@ -3,9 +3,11 @@ import {
   type AcceptInviteRequest,
   type AdminAuditLogEntry,
   type AiBillingMode,
+  type AuthenticatedSession,
   type CapacityRevisionRequest,
   type CreateCapacityRevisionRequest,
   type CreateOrganizationRequest,
+  type CustomRoleEntity,
   type DepartmentEntity,
   type EnabledPlatformModule,
   type FieldValidationError,
@@ -152,6 +154,43 @@ export function buildSeedOrganizations(): OrganizationSummary[] {
   }));
 }
 
+export function resolveRoleIdForOrg(
+  roles: readonly CustomRoleEntity[] | undefined,
+  members: readonly OrganizationMember[] | undefined,
+  orgId: string,
+  platformRole: PlatformRole,
+  email?: string,
+): string {
+  if (platformRole === "super_admin") {
+    return "role_platform_super_admin";
+  }
+  if (email && members) {
+    const normalized = email.trim().toLowerCase();
+    const matchedMember = members.find(
+      (m) =>
+        m.organization_id === orgId &&
+        m.email.toLowerCase() === normalized &&
+        m.platform_role === platformRole,
+    );
+    if (matchedMember?.role_id) {
+      return matchedMember.role_id;
+    }
+  }
+  if (roles) {
+    const matchedSystemRole = roles.find(
+      (r) => r.organization_id === orgId && r.is_system && r.base_role === platformRole,
+    );
+    if (matchedSystemRole) {
+      return matchedSystemRole.id;
+    }
+  }
+  if (orgId === DEFAULT_ORG_ID) return `role_atlas_${platformRole}`;
+  if (orgId === PRISMA_ORG_ID) return `role_prisma_${platformRole}`;
+  if (orgId === VANGUARDA_ORG_ID) return `role_vanguarda_${platformRole}`;
+  const orgSuffix = orgId.replace(/^org_/, "");
+  return `role_${orgSuffix}_${platformRole}`;
+}
+
 export function buildDefaultSession(): StoredSession {
   const preset = ROLE_DEMO_META.org_admin;
   return {
@@ -161,6 +200,7 @@ export function buildDefaultSession(): StoredSession {
       id: "usr_demo_01",
       name: preset.demoName,
       email: preset.demoEmail,
+      role_id: "role_atlas_org_admin",
       platform_role: "org_admin",
       approval_ceiling_cents: preset.approvalCeilingCents,
       organization_ids: [DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID],
@@ -201,27 +241,38 @@ function findRoleByDemoEmail(email: string): PlatformRole | null {
 export function resolveSessionState(
   organizations: OrganizationSummary[],
   session: StoredSession,
+  roles?: readonly CustomRoleEntity[],
+  members?: readonly OrganizationMember[],
 ): SessionState {
+  if (!session.authenticated) {
+    return { authenticated: false };
+  }
+
   const available = organizations.filter((org) => session.user.organization_ids.includes(org.id));
   const fallbackList = available.length > 0 ? available : organizations;
   const active =
     fallbackList.find((org) => org.id === session.user.active_organization_id) ?? fallbackList[0]!;
 
-  return cloneValue({
-    authenticated: session.authenticated,
+  const roleId =
+    session.user.role_id ||
+    resolveRoleIdForOrg(roles, members, active.id, session.user.platform_role, session.user.email);
+
+  const authenticatedSession: AuthenticatedSession = {
+    authenticated: true,
     ceo_session_unlocked: Boolean(
-      session.authenticated &&
-      (session.ceo_session_unlocked || session.user.platform_role === "super_admin"),
+      session.ceo_session_unlocked || session.user.platform_role === "super_admin",
     ),
-    support_session:
-      session.authenticated && session.support_session?.active ? session.support_session : null,
+    support_session: session.support_session?.active ? session.support_session : null,
     user: {
       ...session.user,
+      role_id: roleId,
       active_organization_id: active.id,
     },
     active_organization: active,
     available_organizations: fallbackList,
-  });
+  };
+
+  return cloneValue(authenticatedSession);
 }
 
 export function listOrganizationsOp(organizations: OrganizationSummary[]): OrganizationSummary[] {
@@ -232,6 +283,8 @@ export function switchOrganizationOp(
   organizations: OrganizationSummary[],
   session: StoredSession,
   orgId: string,
+  roles?: readonly CustomRoleEntity[],
+  members?: readonly OrganizationMember[],
 ): SessionState {
   const target = organizations.find((org) => org.id === orgId);
   if (!target) {
@@ -245,13 +298,22 @@ export function switchOrganizationOp(
     );
   }
   session.user.active_organization_id = target.id;
-  return resolveSessionState(organizations, session);
+  session.user.role_id = resolveRoleIdForOrg(
+    roles,
+    members,
+    target.id,
+    session.user.platform_role,
+    session.user.email,
+  );
+  return resolveSessionState(organizations, session, roles, members);
 }
 
 export function switchDemoRoleOp(
   organizations: OrganizationSummary[],
   session: StoredSession,
   role: PlatformRole,
+  roles?: readonly CustomRoleEntity[],
+  members?: readonly OrganizationMember[],
 ): SessionState {
   const preset = ROLE_DEMO_META[role];
   if (!preset) {
@@ -268,7 +330,14 @@ export function switchDemoRoleOp(
     session.user.name = preset.demoName;
     session.user.email = preset.demoEmail;
   }
-  return resolveSessionState(organizations, session);
+  session.user.role_id = resolveRoleIdForOrg(
+    roles,
+    members,
+    session.user.active_organization_id || DEFAULT_ORG_ID,
+    role,
+    session.user.email,
+  );
+  return resolveSessionState(organizations, session, roles, members);
 }
 
 export function unlockCeoTestModeOp(
@@ -287,6 +356,7 @@ export function unlockCeoTestModeOp(
   session.ceo_session_unlocked = true;
   session.user.name = CEO_DEMO_NAME;
   session.user.email = CEO_DEMO_EMAIL;
+  session.user.role_id = "role_platform_super_admin";
   session.user.platform_role = "super_admin";
   session.user.approval_ceiling_cents = null;
   session.user.organization_ids = organizations.map((o) => o.id);
@@ -297,6 +367,8 @@ export function loginDemoOp(
   organizations: OrganizationSummary[],
   session: StoredSession,
   email: string,
+  roles?: readonly CustomRoleEntity[],
+  members?: readonly OrganizationMember[],
 ): SessionState {
   const trimmed = email.trim().toLowerCase();
   if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
@@ -327,7 +399,14 @@ export function loginDemoOp(
     session.ceo_session_unlocked = false;
     session.user.name = deriveNameFromEmail(trimmed);
   }
-  return resolveSessionState(organizations, session);
+  session.user.role_id = resolveRoleIdForOrg(
+    roles,
+    members,
+    session.user.active_organization_id || DEFAULT_ORG_ID,
+    session.user.platform_role,
+    trimmed,
+  );
+  return resolveSessionState(organizations, session, roles, members);
 }
 
 export function logoutDemoOp(
@@ -402,7 +481,7 @@ export function enterCeoSupportModeOp(
     `Modo Suporte Executivo iniciado por ${CEO_DEMO_NAME}. Motivo: "${reason}".`,
   );
 
-  return resolveSessionState(store.organizations, store.session);
+  return resolveSessionState(store.organizations, store.session, store.roles, store.members);
 }
 
 export function exitCeoSupportModeOp(store: MockStore): SessionState {
@@ -418,11 +497,12 @@ export function exitCeoSupportModeOp(store: MockStore): SessionState {
   store.session.support_session = null;
   if (store.session.ceo_session_unlocked) {
     store.session.user.platform_role = "super_admin";
+    store.session.user.role_id = "role_platform_super_admin";
     store.session.user.name = CEO_DEMO_NAME;
     store.session.user.email = CEO_DEMO_EMAIL;
     store.session.user.approval_ceiling_cents = null;
   }
-  return resolveSessionState(store.organizations, store.session);
+  return resolveSessionState(store.organizations, store.session, store.roles, store.members);
 }
 
 export function resolveInviteTokenOp(store: MockStore, rawToken: string): InviteTokenResolution {
@@ -594,10 +674,13 @@ export function acceptInviteDemoOp(
   store.session.user.name = trimmedName;
   store.session.user.email = trimmedEmail;
   store.session.user.platform_role = resolution.role;
+  store.session.user.role_id =
+    matchedMember?.role_id ??
+    resolveRoleIdForOrg(store.roles, store.members, orgId, resolution.role, trimmedEmail);
   store.session.user.approval_ceiling_cents =
     resolution.approval_ceiling_cents ?? ROLE_DEMO_META[resolution.role].approvalCeilingCents;
 
-  return resolveSessionState(store.organizations, store.session);
+  return resolveSessionState(store.organizations, store.session, store.roles, store.members);
 }
 
 /* ── Painel Executivo Vértice Multi-Tenant (Fundador & CEO · Kauã Marins) ─── */

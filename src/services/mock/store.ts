@@ -30,7 +30,7 @@ import type {
 import { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY } from "@/lib/storage";
 import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { createSeedStore } from "./seed";
-import { buildDefaultEntitlementsForOrg, type StoredSession } from "./tenants";
+import { buildDefaultEntitlementsForOrg, resolveRoleIdForOrg, type StoredSession } from "./tenants";
 
 export { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY };
 
@@ -374,6 +374,17 @@ function normalizeStoreLegacyValues(store: MockStore): { store: MockStore; chang
       org.entitlements = buildDefaultEntitlementsForOrg(org);
       changed = true;
     }
+  }
+
+  if (store.session?.user && !store.session.user.role_id) {
+    store.session.user.role_id = resolveRoleIdForOrg(
+      store.roles,
+      store.members,
+      store.session.user.active_organization_id || DEFAULT_ORG_ID,
+      store.session.user.platform_role,
+      store.session.user.email,
+    );
+    changed = true;
   }
 
   return { store, changed };

@@ -250,7 +250,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   async getSession(): Promise<SessionState> {
     await this.tick();
     const store = this.repo.load();
-    return resolveSessionState(store.organizations, store.session);
+    return resolveSessionState(store.organizations, store.session, store.roles, store.members);
   }
 
   async listOrganizations(): Promise<OrganizationSummary[]> {
@@ -262,7 +262,13 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   async switchOrganization(orgId: string): Promise<SessionState> {
     await this.tick();
     const store = this.repo.load();
-    const next = switchOrganizationOp(store.organizations, store.session, orgId);
+    const next = switchOrganizationOp(
+      store.organizations,
+      store.session,
+      orgId,
+      store.roles,
+      store.members,
+    );
     this.repo.save(store);
     return next;
   }
@@ -286,7 +292,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   async login(email: string, _password?: string): Promise<SessionState> {
     await this.tick();
     const store = this.repo.load();
-    const next = loginDemoOp(store.organizations, store.session, email);
+    const next = loginDemoOp(store.organizations, store.session, email, store.roles, store.members);
     this.repo.save(store);
     return next;
   }
@@ -1029,7 +1035,13 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   async switchDemoRole(role: PlatformRole): Promise<SessionState> {
     await this.tick();
     const store = this.repo.load();
-    const next = switchDemoRoleOp(store.organizations, store.session, role);
+    const next = switchDemoRoleOp(
+      store.organizations,
+      store.session,
+      role,
+      store.roles,
+      store.members,
+    );
     this.repo.save(store);
     return next;
   }
@@ -1092,6 +1104,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
       fresh.session.ceo_session_unlocked = true;
       fresh.session.user.name = prev.session.user.name;
       fresh.session.user.email = prev.session.user.email;
+      fresh.session.user.role_id = "role_platform_super_admin";
       fresh.session.user.platform_role = "super_admin";
       fresh.session.user.approval_ceiling_cents = null;
       fresh.session.user.organization_ids = fresh.organizations.map((o) => o.id);

@@ -28,6 +28,7 @@ import { TemplatesPage } from "@/routes/templates";
 import { VariablesPage } from "@/routes/variables";
 import { MOCK_STORE_KEY } from "@/lib/storage";
 import { getApiClient, getPrototypeTools } from "@/services/apiClient";
+import { renderWithSession } from "@/test/renderWithSession";
 
 function renderLv18App(initialPath = "/inbox") {
   const queryClient = new QueryClient({
@@ -248,11 +249,8 @@ describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personifi
   }, 15_000);
 
   it("supports audited release action in QuarantineDrawer without 'porta quarantined' jargon", async () => {
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={qc}>
-        <QuarantineDrawer quarantineId="qtn_301" open={true} onOpenChange={() => {}} />
-      </QueryClientProvider>,
+    renderWithSession(
+      <QuarantineDrawer quarantineId="qtn_301" open={true} onOpenChange={() => {}} />,
     );
 
     const drawer = await screen.findByTestId("quarantine-drawer");
@@ -307,11 +305,8 @@ describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personifi
   }, 15_000);
 
   it("blocks authorize_single_retry in ReconciliationModal until verify_remote has been executed", async () => {
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={qc}>
-        <ReconciliationModal externalOpOrRunId="ext_901" open={true} onOpenChange={() => {}} />
-      </QueryClientProvider>,
+    renderWithSession(
+      <ReconciliationModal externalOpOrRunId="ext_901" open={true} onOpenChange={() => {}} />,
     );
 
     const retryOption = await screen.findByTestId("reconcile-option-authorize_single_retry");

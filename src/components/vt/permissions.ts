@@ -1,17 +1,11 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { resolveEffectivePermissions } from "@/domain/permissions";
+import { formatCentsBRL } from "@/lib/format";
+import { DEFAULT_ORG_ID } from "@/lib/tenant";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
-import { DEFAULT_ORG_ID, PLATFORM_ROLE_LABELS } from "@/lib/tenant";
-import { formatCentsBRL } from "@/lib/format";
-import {
-  ALL_PERMISSION_KEYS,
-  DEFAULT_RBAC_CEILING_CENTS,
-  DEFAULT_ROLE_PERMISSIONS,
-  isFreezeWindowCurrentlyActive,
-} from "@/lib/team";
 import type {
-  CustomRoleEntity,
   Department,
   FreezeWindowEntity,
   PermissionKey,
@@ -26,8 +20,8 @@ export interface ApprovalRestrictionResult {
 }
 
 export interface PermissionsContextValue {
-  platformRole: PlatformRole;
-  roleName: string;
+  platformRole: PlatformRole | null;
+  roleName: string | null;
   userEmail: string | null;
   permissions: ReadonlySet<PermissionKey>;
   approvalCeilingCents: number | null;
@@ -50,83 +44,66 @@ const FINANCIAL_DEPARTMENT_SLUGS = new Set([
   "controladoria",
 ]);
 
-function resolveMatchedRole(
-  roles: readonly CustomRoleEntity[],
-  platformRole: PlatformRole,
-): CustomRoleEntity | null {
-  if (platformRole === "super_admin") return null;
-  return (
-    roles.find((r) => r.is_system && r.base_role === platformRole) ??
-    roles.find((r) => r.base_role === platformRole) ??
-    null
-  );
-}
-
 /**
- * Hook central de controle visual de permissões RBAC, alçadas em centavos inteiros,
+ * Hook de permissões efetivas RBAC, alçadas em centavos inteiros,
  * Segregação de Funções (SoD) e Janelas de Congelamento (Freeze Windows).
- * Em testes sem SessionProvider, assume `org_admin` com alçada ilimitada para preservar
- * compatibilidade integral com os fluxos anteriores (LV-01 a LV-12).
+ *
+ * Opera em modo **fail-closed** delegando o cálculo puro para `resolveEffectivePermissions`:
+ * sem sessão autenticada, retorna conjunto vazio de permissões e `platformRole: null`.
  */
 export function usePermissions(): PermissionsContextValue {
-  const session = useOptionalSession();
-  const activeOrgId = session?.activeOrgId ?? DEFAULT_ORG_ID;
-  const platformRole: PlatformRole = session?.user?.platform_role ?? "org_admin";
-  const userEmail = session?.user?.email ?? null;
+  const sessionCtx = useOptionalSession();
+  const session = sessionCtx?.session ?? null;
+  const isAuthenticated = session?.authenticated === true;
+  const activeOrgId = isAuthenticated ? session.active_organization.id : DEFAULT_ORG_ID;
+  const userEmail = isAuthenticated ? session.user.email : null;
 
   const rolesQuery = useQuery({
     queryKey: queryKeys.team.roles(activeOrgId),
     queryFn: () => getApiClient().listRoles(),
+    enabled: isAuthenticated,
     placeholderData: (prev) => prev,
   });
 
   const securityQuery = useQuery({
     queryKey: queryKeys.settings.security(activeOrgId),
     queryFn: () => getApiClient().getOrgSecuritySettings(),
+    enabled: isAuthenticated,
     placeholderData: (prev) => prev,
   });
 
   const freezeQuery = useQuery({
     queryKey: queryKeys.settings.freezeWindows(activeOrgId),
     queryFn: () => getApiClient().listFreezeWindows(),
+    enabled: isAuthenticated,
     placeholderData: (prev) => prev,
   });
 
   return useMemo<PermissionsContextValue>(() => {
-    const roles = rolesQuery.data ?? [];
-    const matchedRole = resolveMatchedRole(roles, platformRole);
+    const resolved = resolveEffectivePermissions({
+      session,
+      roles: rolesQuery.data ?? [],
+      securitySettings: securityQuery.data ?? null,
+      freezeWindows: freezeQuery.data ?? [],
+    });
 
-    const permissionList: readonly PermissionKey[] =
-      platformRole === "super_admin"
-        ? ALL_PERMISSION_KEYS
-        : matchedRole
-          ? matchedRole.permissions
-          : DEFAULT_ROLE_PERMISSIONS[platformRole];
+    const {
+      platformRole,
+      roleName,
+      permissions,
+      approvalCeilingCents,
+      isSodEnforced,
+      activeFreezeWindows,
+    } = resolved;
 
-    const permissions = new Set<PermissionKey>(permissionList);
-
-    const approvalCeilingCents: number | null =
-      platformRole === "super_admin"
-        ? null
-        : matchedRole
-          ? matchedRole.default_approval_ceiling_cents
-          : DEFAULT_RBAC_CEILING_CENTS[platformRole];
-
-    const roleName =
-      platformRole === "super_admin"
-        ? PLATFORM_ROLE_LABELS.super_admin
-        : (matchedRole?.name ?? PLATFORM_ROLE_LABELS[platformRole]);
-
-    const isSodEnforced = securityQuery.data?.sod_enforced_demo ?? false;
-    const nowMs = Date.now();
-    const activeFreezeWindows = (freezeQuery.data ?? []).filter((fw) =>
-      isFreezeWindowCurrentlyActive(fw.starts_at, fw.ends_at, fw.active, nowMs),
-    );
+    const displayRoleName = roleName ?? "Sessão não autenticada";
 
     const can = (permission: PermissionKey): boolean => permissions.has(permission);
 
-    const canAny = (required: readonly PermissionKey[]): boolean =>
-      required.length === 0 || required.some((perm) => permissions.has(perm));
+    const canAny = (required: readonly PermissionKey[]): boolean => {
+      if (!isAuthenticated) return false;
+      return required.length === 0 || required.some((perm) => permissions.has(perm));
+    };
 
     const canApproveAmountCents = (amountCents: number): boolean => {
       if (!permissions.has("approvals.decide")) return false;
@@ -139,14 +116,14 @@ export function usePermissions(): PermissionsContextValue {
         return {
           allowed: false,
           kind: "permission",
-          reason: `O papel ativo (${roleName}) não possui a permissão "approvals.decide" para decidir lotes de aprovação.`,
+          reason: `O papel ativo (${displayRoleName}) não possui a permissão "approvals.decide" para decidir lotes de aprovação.`,
         };
       }
       if (approvalCeilingCents !== null && amountCents > approvalCeilingCents) {
         return {
           allowed: false,
           kind: "ceiling",
-          reason: `Alçada financeira insuficiente para o papel ${roleName}: o lote soma ${formatCentsBRL(amountCents)}, acima do teto configurado de ${formatCentsBRL(approvalCeilingCents)}.`,
+          reason: `Alçada financeira insuficiente para o papel ${displayRoleName}: o lote soma ${formatCentsBRL(amountCents)}, acima do teto configurado de ${formatCentsBRL(approvalCeilingCents)}.`,
         };
       }
       return { allowed: true, kind: null, reason: null };
@@ -181,15 +158,20 @@ export function usePermissions(): PermissionsContextValue {
       canApproveAmountCents,
       getApprovalRestriction,
       getPublishFreezeBlock,
-      isLoading: rolesQuery.isLoading || securityQuery.isLoading,
+      isLoading: Boolean(
+        sessionCtx?.isLoading ||
+        (isAuthenticated && (rolesQuery.isLoading || securityQuery.isLoading)),
+      ),
     };
   }, [
+    session,
+    isAuthenticated,
+    sessionCtx?.isLoading,
     rolesQuery.data,
     rolesQuery.isLoading,
     securityQuery.data,
     securityQuery.isLoading,
     freezeQuery.data,
-    platformRole,
     userEmail,
   ]);
 }

@@ -41,7 +41,7 @@ export interface MembersTableProps {
   onPrevPage?: () => void;
   onNextPage?: () => void;
   departments: readonly DepartmentEntity[];
-  activePlatformRole?: PlatformRole;
+  activePlatformRole?: PlatformRole | null;
   onEditMember: (member: OrganizationMember) => void;
   onInspectActivity?: (member: OrganizationMember) => void;
   onInviteClick: () => void;
@@ -57,7 +57,8 @@ const ROLE_HIERARCHY_RANK: Record<PlatformRole, number> = {
   operator: 0,
 };
 
-function canSuperviseMember(viewerRole: PlatformRole, targetRole: PlatformRole): boolean {
+function canSuperviseMember(viewerRole: PlatformRole | null, targetRole: PlatformRole): boolean {
+  if (!viewerRole) return false;
   if (viewerRole !== "super_admin" && viewerRole !== "org_admin") return false;
   return ROLE_HIERARCHY_RANK[viewerRole] > ROLE_HIERARCHY_RANK[targetRole];
 }
@@ -70,7 +71,7 @@ export function MembersTable({
   onPrevPage,
   onNextPage,
   departments,
-  activePlatformRole = "org_admin",
+  activePlatformRole = null,
   onEditMember,
   onInspectActivity,
   onInviteClick,
