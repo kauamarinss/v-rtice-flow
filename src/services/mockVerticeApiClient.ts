@@ -26,6 +26,7 @@ import {
   type CreateWorkflowRequest,
   type CustomRoleEntity,
   type DecideApprovalRequest,
+  type DeletionResult,
   type DemoAccessHints,
   type DepartmentEntity,
   type DiscoverMcpServerRequest,
@@ -121,6 +122,7 @@ import {
   acceptInviteDemoOp,
   confirmPasswordResetOp,
   createOrganizationOp,
+  deleteOrganizationOp,
   enterCeoSupportModeOp,
   exitCeoSupportModeOp,
   getLatestPasswordResetTokenOp,
@@ -149,6 +151,7 @@ import {
 } from "./mock/tenants";
 import {
   createWorkflowOp,
+  deleteWorkflowOp,
   duplicateWorkflowOp,
   getWorkflowOp,
   listWorkflowsOp,
@@ -180,6 +183,7 @@ import {
   createConnectionOp,
   createMcpConnectionOp,
   deleteMcpDomainRuleOp,
+  deleteMcpServerOp,
   deleteVariableOp,
   disconnectConnectionOp,
   discoverMcpServerOp,
@@ -205,6 +209,8 @@ import {
 import {
   addAiProviderKeyOp,
   createAgentOp,
+  deleteAgentOp,
+  deleteAiProviderOp,
   duplicateAgentOp,
   getAgentOp,
   getAiFallbackPolicyOp,
@@ -230,6 +236,7 @@ import {
   listMembersOp,
   listRolesOp,
   listTeamsOp,
+  removeTeamMemberOp,
   saveOrgSecuritySettingsOp,
   toggleMemberStatusOp,
   updateMemberOp,
@@ -556,6 +563,13 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     );
   }
 
+  deleteWorkflow(workflowId: string): Promise<DeletionResult> {
+    return this.executeApi("deleteWorkflow", (store) => deleteWorkflowOp(store, workflowId), {
+      save: true,
+      requiredPermission: "workflows.edit",
+    });
+  }
+
   /* ── Execuções, Aprovações, Quarentena e Reconciliação ─────────────────── */
 
   listRuns(filter: RunFilter = {}): Promise<PaginatedResponse<RunSummary>> {
@@ -785,6 +799,13 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     );
   }
 
+  deleteAiProvider(providerId: string): Promise<DeletionResult> {
+    return this.executeApi("deleteAiProvider", (store) => deleteAiProviderOp(store, providerId), {
+      save: true,
+      requiredPermission: "ai_providers.manage",
+    });
+  }
+
   /* ── Cofre de Variáveis e Segredos ─────────────────────────────────────── */
 
   listVariables(env?: VariableEnvironment): Promise<EnvironmentVariable[]> {
@@ -846,6 +867,13 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
       (store) => checkMcpServerChangesOp(store, connectionId),
       { save: true, requiredPermission: "integrations.manage" },
     );
+  }
+
+  deleteMcpServer(connectionId: string): Promise<DeletionResult> {
+    return this.executeApi("deleteMcpServer", (store) => deleteMcpServerOp(store, connectionId), {
+      save: true,
+      requiredPermission: "integrations.manage",
+    });
   }
 
   listMcpDomainRules(): Promise<McpDomainAllowlistRule[]> {
@@ -914,6 +942,13 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi("runAgentPlayground", (store) =>
       runAgentPlaygroundDemoOp(store, id, prompt),
     );
+  }
+
+  deleteAgent(agentId: string): Promise<DeletionResult> {
+    return this.executeApi("deleteAgent", (store) => deleteAgentOp(store, agentId), {
+      save: true,
+      requiredPermission: "agents.manage",
+    });
   }
 
   /* ── Gestão de Equipe, Departamentos Dinâmicos, RBAC, Freeze & Segurança (LV-13) ── */
@@ -987,6 +1022,13 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
 
   toggleMemberStatus(id: string): Promise<OrganizationMember> {
     return this.executeApi("toggleMemberStatus", (store) => toggleMemberStatusOp(store, id), {
+      save: true,
+      requiredPermission: "team.manage",
+    });
+  }
+
+  removeTeamMember(memberId: string): Promise<DeletionResult> {
+    return this.executeApi("removeTeamMember", (store) => removeTeamMemberOp(store, memberId), {
       save: true,
       requiredPermission: "team.manage",
     });
@@ -1116,6 +1158,14 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "updateOrganizationAdmin",
       (store) => updateOrganizationAdminOp(store, orgId, req),
+      { save: true, requireSuperAdmin: true },
+    );
+  }
+
+  deleteOrganization(organizationId: string): Promise<DeletionResult> {
+    return this.executeApi(
+      "deleteOrganization",
+      (store) => deleteOrganizationOp(store, organizationId),
       { save: true, requireSuperAdmin: true },
     );
   }

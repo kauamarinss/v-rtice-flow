@@ -131,7 +131,9 @@ export function getActiveOrgId(store: MockStore): string {
 export function scopeStoreForOrg(store: MockStore, orgId = getActiveOrgId(store)): ScopedOrgStore {
   return {
     organization_id: orgId,
-    workflows: store.workflows.filter((w) => (w.organization_id ?? DEFAULT_ORG_ID) === orgId),
+    workflows: store.workflows.filter(
+      (w) => (w.organization_id ?? DEFAULT_ORG_ID) === orgId && w.deleted_at == null,
+    ),
     runs: store.runs.filter((r) => (r.organization_id ?? DEFAULT_ORG_ID) === orgId),
     approvals: store.approvals.filter((a) => (a.organization_id ?? DEFAULT_ORG_ID) === orgId),
     quarantine: store.quarantine.filter((q) => (q.organization_id ?? DEFAULT_ORG_ID) === orgId),

@@ -190,6 +190,8 @@ export interface AgentEntity {
   /** Automações vinculadas resolvidas diretamente pela camada de dados (sem listagem truncada no cliente). */
   linked_workflows?: AgentLinkedWorkflow[];
   updated_at: string;
+  /** Timestamp ISO-8601 quando excluído via soft delete; omitido ou `null` quando ativo. */
+  deleted_at?: string | null;
 }
 
 export interface AgentPlaygroundSimulatedToolCall {

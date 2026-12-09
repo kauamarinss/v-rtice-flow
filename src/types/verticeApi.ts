@@ -424,8 +424,12 @@ export interface WorkflowSummary {
   /** Taxa de sucesso 7d em décimos inteiros (ex.: 984 = 98,4%), sem float; null se sem execuções 7d */
   success_rate_7d_tenths: number | null;
   runs_7d_count: number;
+  /** Verdadeiro se existir ao menos uma execução registrada para esta automação em qualquer período. */
+  has_run_history: boolean;
   /** Série diária 7d (7 pontos inteiros) para mini-sparkline */
   spark_7d: number[];
+  /** Timestamp ISO-8601 quando excluída via soft delete; omitido ou `null` quando ativa. */
+  deleted_at?: string | null;
 }
 
 export interface WorkflowDetail extends WorkflowSummary {
@@ -738,11 +742,29 @@ export interface FieldValidationError {
   code?: string;
 }
 
+export interface BlockingDependency {
+  id: string;
+  label: string;
+  type: string;
+}
+
+export interface ApiErrorDetails {
+  blocking_dependencies?: BlockingDependency[];
+}
+
+export interface DeletionResult {
+  id: string;
+  deletion_mode: "hard" | "soft";
+  /** `null` quando `deletion_mode === "hard"`, ou timestamp ISO-8601 quando `deletion_mode === "soft"`. */
+  deleted_at: string | null;
+}
+
 export type ApiErrorCode =
   | "UNAUTHORIZED"
   | "FORBIDDEN"
   | "NOT_FOUND"
   | "REVISION_CONFLICT"
+  | "DEPENDENCY_CONFLICT"
   | "INVALID_STATE"
   | "VALIDATION_FAILED"
   | "VALIDATION_ERROR"
@@ -757,6 +779,8 @@ export class VerticeApiError extends Error {
   public readonly request_id: string | undefined;
   /** Lista de erros por campo (contrato snake_case FastAPI; espelha `fieldErrors`). */
   public readonly field_errors: FieldValidationError[];
+  /** Detalhes estruturados opcionais (ex.: `blocking_dependencies` em `409 DEPENDENCY_CONFLICT`). */
+  public readonly details?: ApiErrorDetails;
 
   constructor(
     public readonly code: ApiErrorCode,
@@ -764,11 +788,15 @@ export class VerticeApiError extends Error {
     message: string,
     public readonly fieldErrors: FieldValidationError[] = [],
     requestId?: string,
+    details?: ApiErrorDetails,
   ) {
     super(message);
     this.name = "VerticeApiError";
     this.field_errors = fieldErrors;
     this.request_id = requestId;
+    if (details !== undefined) {
+      this.details = details;
+    }
   }
 }
 
@@ -992,6 +1020,7 @@ export interface IVerticeApiClient {
     nodeId: string,
     draftGraph: WorkflowGraph,
   ): Promise<NodeTestResult>;
+  deleteWorkflow(workflowId: string): Promise<DeletionResult>;
 
   /* ── Execuções, Aprovações, Quarentena e Reconciliação ─────────────────── */
   listRuns(filter?: RunFilter): Promise<PaginatedResponse<RunSummary>>;
@@ -1044,6 +1073,7 @@ export interface IVerticeApiClient {
   ): Promise<ConnectorConnection>;
   approveMcpToolChange(connectionId: string, toolKey: string): Promise<ConnectorConnection>;
   checkMcpServerChanges(connectionId: string): Promise<ConnectorConnection>;
+  deleteMcpServer(connectionId: string): Promise<DeletionResult>;
   listMcpDomainRules(): Promise<McpDomainAllowlistRule[]>;
   upsertMcpDomainRule(req: UpsertMcpDomainRuleRequest): Promise<McpDomainAllowlistRule>;
   deleteMcpDomainRule(id: string): Promise<void>;
@@ -1057,6 +1087,7 @@ export interface IVerticeApiClient {
   setDefaultAiModel(providerId: string, modelId: string): Promise<AiProviderConfig>;
   getAiFallbackPolicy(): Promise<AiFallbackPolicy>;
   saveAiFallbackPolicy(policy: SaveAiFallbackPolicyRequest): Promise<AiFallbackPolicy>;
+  deleteAiProvider(providerId: string): Promise<DeletionResult>;
   listAgents(): Promise<AgentEntity[]>;
   getAgent(id: string): Promise<AgentEntity>;
   createAgent(req: CreateAgentRequest): Promise<AgentEntity>;
@@ -1064,6 +1095,7 @@ export interface IVerticeApiClient {
   duplicateAgent(id: string): Promise<AgentEntity>;
   restoreAgentVersion(id: string, version: number): Promise<AgentEntity>;
   runAgentPlayground(id: string, prompt: string): Promise<AgentPlaygroundMessage>;
+  deleteAgent(agentId: string): Promise<DeletionResult>;
 
   /* ── Equipe, Governança, Notificações & Cotas/Telemetria ───────────────── */
   listDepartments(): Promise<DepartmentEntity[]>;
@@ -1078,6 +1110,7 @@ export interface IVerticeApiClient {
   inviteMember(req: InviteMemberRequest): Promise<OrganizationMember>;
   updateMember(id: string, req: UpdateMemberRequest): Promise<OrganizationMember>;
   toggleMemberStatus(id: string): Promise<OrganizationMember>;
+  removeTeamMember(memberId: string): Promise<DeletionResult>;
   listFreezeWindows(): Promise<FreezeWindowEntity[]>;
   upsertFreezeWindow(req: UpsertFreezeWindowRequest): Promise<FreezeWindowEntity>;
   deleteFreezeWindow(id: string): Promise<void>;
@@ -1104,6 +1137,7 @@ export interface IVerticeApiClient {
     orgId: string,
     req: UpdateOrganizationAdminRequest,
   ): Promise<OrganizationSummary>;
+  deleteOrganization(organizationId: string): Promise<DeletionResult>;
   updateGlobalConnectorAvailability(
     slug: string,
     availability: ConnectorAvailability,

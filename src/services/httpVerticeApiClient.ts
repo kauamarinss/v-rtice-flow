@@ -9,9 +9,11 @@ import {
   type AiKeyFormatValidationResult,
   type AiProviderConfig,
   type ApiErrorCode,
+  type ApiErrorDetails,
   type Approval,
   type ApprovalStatus,
   type AuthenticatedSession,
+  type BlockingDependency,
   type CapacityRevisionRequest,
   type CompleteConnectionOAuthRequest,
   type ConnectionTestResult,
@@ -28,6 +30,7 @@ import {
   type CreateWorkflowRequest,
   type CustomRoleEntity,
   type DecideApprovalRequest,
+  type DeletionResult,
   type DepartmentEntity,
   type DiscoverMcpServerRequest,
   type EnvironmentVariable,
@@ -104,6 +107,7 @@ import {
   authenticatedSessionSchema,
   customRoleEntitySchema,
   customRoleListSchema,
+  deletionResultSchema,
   freezeWindowEntitySchema,
   freezeWindowListSchema,
   orgSecuritySettingsSchema,
@@ -158,6 +162,7 @@ const KNOWN_ERROR_CODES: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([
   "FORBIDDEN",
   "NOT_FOUND",
   "REVISION_CONFLICT",
+  "DEPENDENCY_CONFLICT",
   "INVALID_STATE",
   "VALIDATION_FAILED",
   "VALIDATION_ERROR",
@@ -264,6 +269,35 @@ function parseFieldValidationErrors(raw: unknown): FieldValidationError[] {
   return parsed;
 }
 
+function parseBlockingDependencies(raw: unknown): BlockingDependency[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const parsed: BlockingDependency[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    if (
+      typeof item["id"] === "string" &&
+      typeof item["label"] === "string" &&
+      typeof item["type"] === "string"
+    ) {
+      parsed.push({
+        id: item["id"],
+        label: item["label"],
+        type: item["type"],
+      });
+    }
+  }
+  return parsed;
+}
+
+function parseErrorDetails(raw: unknown): ApiErrorDetails | undefined {
+  if (!isRecord(raw)) return undefined;
+  const blockingDependencies = parseBlockingDependencies(raw["blocking_dependencies"]);
+  if (blockingDependencies !== undefined) {
+    return { blocking_dependencies: blockingDependencies };
+  }
+  return undefined;
+}
+
 function parseErrorCode(candidate: unknown, status: number): ApiErrorCode {
   if (typeof candidate === "string") {
     const upper = candidate.trim().toUpperCase() as ApiErrorCode;
@@ -308,6 +342,7 @@ export async function normalizeHttpErrorResponse(response: Response): Promise<Ve
   let messageCandidate: string | undefined;
   let requestId: string | undefined = headerRequestId;
   let fieldErrors: FieldValidationError[] = [];
+  let errorDetails: ApiErrorDetails | undefined;
 
   if (isRecord(rawBody)) {
     const detail = rawBody["detail"];
@@ -337,6 +372,7 @@ export async function normalizeHttpErrorResponse(response: Response): Promise<Ve
       (Array.isArray(detail) ? detail : undefined);
 
     fieldErrors = parseFieldValidationErrors(rawFieldErrors);
+    errorDetails = parseErrorDetails(source["details"] ?? rawBody["details"]);
   } else if (plainText) {
     messageCandidate = plainText;
   }
@@ -344,7 +380,7 @@ export async function normalizeHttpErrorResponse(response: Response): Promise<Ve
   const code = parseErrorCode(codeCandidate, status);
   const message = messageCandidate ?? defaultMessageForStatus(status);
 
-  return new VerticeApiError(code, status, message, fieldErrors, requestId);
+  return new VerticeApiError(code, status, message, fieldErrors, requestId, errorDetails);
 }
 
 /**
@@ -781,6 +817,14 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     });
   }
 
+  deleteWorkflow(workflowId: string): Promise<DeletionResult> {
+    return this.request<DeletionResult>({
+      method: "DELETE",
+      path: `/workflows/${encodeSegment(workflowId)}`,
+      schema: deletionResultSchema,
+    });
+  }
+
   /* ── Execuções, Aprovações, Quarentena e Reconciliação (15 endpoints) ──── */
 
   listRuns(filter?: RunFilter): Promise<PaginatedResponse<RunSummary>> {
@@ -1117,6 +1161,14 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     });
   }
 
+  deleteMcpServer(connectionId: string): Promise<DeletionResult> {
+    return this.request<DeletionResult>({
+      method: "DELETE",
+      path: `/mcp/connections/${encodeSegment(connectionId)}`,
+      schema: deletionResultSchema,
+    });
+  }
+
   listMcpDomainRules(): Promise<McpDomainAllowlistRule[]> {
     return this.request<McpDomainAllowlistRule[]>({
       method: "GET",
@@ -1216,6 +1268,14 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     });
   }
 
+  deleteAiProvider(providerId: string): Promise<DeletionResult> {
+    return this.request<DeletionResult>({
+      method: "DELETE",
+      path: `/ai/providers/${encodeSegment(providerId)}`,
+      schema: deletionResultSchema,
+    });
+  }
+
   listAgents(): Promise<AgentEntity[]> {
     return this.request<AgentEntity[]>({
       method: "GET",
@@ -1266,6 +1326,14 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "POST",
       path: `/agents/${encodeSegment(id)}/playground`,
       body: { prompt },
+    });
+  }
+
+  deleteAgent(agentId: string): Promise<DeletionResult> {
+    return this.request<DeletionResult>({
+      method: "DELETE",
+      path: `/agents/${encodeSegment(agentId)}`,
+      schema: deletionResultSchema,
     });
   }
 
@@ -1383,6 +1451,14 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<OrganizationMember>({
       method: "POST",
       path: `/members/${encodeSegment(id)}/toggle-status`,
+    });
+  }
+
+  removeTeamMember(memberId: string): Promise<DeletionResult> {
+    return this.request<DeletionResult>({
+      method: "DELETE",
+      path: `/members/${encodeSegment(memberId)}`,
+      schema: deletionResultSchema,
     });
   }
 
@@ -1540,6 +1616,14 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "PATCH",
       path: `/admin/organizations/${encodeSegment(orgId)}`,
       body: req,
+    });
+  }
+
+  deleteOrganization(organizationId: string): Promise<DeletionResult> {
+    return this.request<DeletionResult>({
+      method: "DELETE",
+      path: `/admin/organizations/${encodeSegment(organizationId)}`,
+      schema: deletionResultSchema,
     });
   }
 

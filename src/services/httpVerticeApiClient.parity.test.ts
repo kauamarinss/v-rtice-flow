@@ -3,6 +3,7 @@ import { HttpVerticeApiClient } from "@/services/httpVerticeApiClient";
 import {
   VerticeApiError,
   type CustomRoleEntity,
+  type DeletionResult,
   type FreezeWindowEntity,
   type IVerticeApiClient,
   type OrgSecuritySettings,
@@ -94,6 +95,7 @@ const VALID_WORKFLOW_PAGE: PaginatedResponse<WorkflowSummary> = {
       ai_node_count: 1,
       success_rate_7d_tenths: 984,
       runs_7d_count: 142,
+      has_run_history: true,
       spark_7d: [18, 22, 19, 24, 21, 20, 18],
     },
   ],
@@ -175,14 +177,27 @@ interface ParityCase {
   expectedIdempotencyKey?: string | null;
   expectedIfMatch?: string | null;
   expectedBody?: unknown;
+  expectedResponse?: unknown;
 }
 
 const ORG_ID = "org_atlas_varejo";
 const GEN_IDEM = "idem-parity-uuid-01";
 
+const VALID_HARD_DELETE = (id: string): DeletionResult => ({
+  id,
+  deletion_mode: "hard",
+  deleted_at: null,
+});
+
+const VALID_SOFT_DELETE = (id: string): DeletionResult => ({
+  id,
+  deletion_mode: "soft",
+  deleted_at: "2026-12-08T20:00:00Z",
+});
+
 /**
- * Tabela de paridade 100% dos 112 métodos de `IVerticeApiClient` contra
- * `docs/20-CONTRATO-ENDPOINTS-FASTAPI.md` (incluindo variantes POST/PUT e 204).
+ * Tabela de paridade 100% dos 118 métodos de `IVerticeApiClient` contra
+ * `docs/20-CONTRATO-ENDPOINTS-FASTAPI.md` (incluindo variantes POST/PUT, 204 e 200 DeletionResult).
  */
 const PARITY_CASES: readonly ParityCase[] = [
   // ── 5.1 Sessão, Conta Pessoal & Multi-Tenant (15 métodos) ────────────────
@@ -444,6 +459,16 @@ const PARITY_CASES: readonly ParityCase[] = [
     expectedPath: "/api/v1/workflows/wf_auto_01/nodes/src_nfe_xml/test",
     expectedOrgHeader: ORG_ID,
     expectedBody: { draft_graph: EMPTY_GRAPH },
+  },
+  {
+    label: "deleteWorkflow (200 JSON DeletionResult)",
+    methodName: "deleteWorkflow",
+    invoke: (c) => c.deleteWorkflow("wf_auto_02"),
+    mockResponse: () => jsonResponse(VALID_SOFT_DELETE("wf_auto_02"), { status: 200 }),
+    expectedMethod: "DELETE",
+    expectedPath: "/api/v1/workflows/wf_auto_02",
+    expectedOrgHeader: ORG_ID,
+    expectedResponse: VALID_SOFT_DELETE("wf_auto_02"),
   },
 
   // ── 5.3 Execuções, Aprovações, Quarentena, Reconciliação & Overview (15 métodos) ─
@@ -929,6 +954,16 @@ const PARITY_CASES: readonly ParityCase[] = [
     expectedBody: {},
   },
   {
+    label: "deleteMcpServer (200 JSON DeletionResult)",
+    methodName: "deleteMcpServer",
+    invoke: (c) => c.deleteMcpServer("conn_mcp_1"),
+    mockResponse: () => jsonResponse(VALID_HARD_DELETE("conn_mcp_1"), { status: 200 }),
+    expectedMethod: "DELETE",
+    expectedPath: "/api/v1/mcp/connections/conn_mcp_1",
+    expectedOrgHeader: ORG_ID,
+    expectedResponse: VALID_HARD_DELETE("conn_mcp_1"),
+  },
+  {
     label: "listMcpDomainRules",
     methodName: "listMcpDomainRules",
     invoke: (c) => c.listMcpDomainRules(),
@@ -1069,6 +1104,16 @@ const PARITY_CASES: readonly ParityCase[] = [
     expectedOrgHeader: ORG_ID,
   },
   {
+    label: "deleteAiProvider (200 JSON DeletionResult)",
+    methodName: "deleteAiProvider",
+    invoke: (c) => c.deleteAiProvider("aip_1"),
+    mockResponse: () => jsonResponse(VALID_HARD_DELETE("aip_1"), { status: 200 }),
+    expectedMethod: "DELETE",
+    expectedPath: "/api/v1/ai/providers/aip_1",
+    expectedOrgHeader: ORG_ID,
+    expectedResponse: VALID_HARD_DELETE("aip_1"),
+  },
+  {
     label: "listAgents",
     methodName: "listAgents",
     invoke: (c) => c.listAgents(),
@@ -1132,6 +1177,16 @@ const PARITY_CASES: readonly ParityCase[] = [
     expectedPath: "/api/v1/agents/agt_01/playground",
     expectedOrgHeader: ORG_ID,
     expectedBody: { prompt: "Analisar NFe 123" },
+  },
+  {
+    label: "deleteAgent (200 JSON DeletionResult)",
+    methodName: "deleteAgent",
+    invoke: (c) => c.deleteAgent("agt_01"),
+    mockResponse: () => jsonResponse(VALID_SOFT_DELETE("agt_01"), { status: 200 }),
+    expectedMethod: "DELETE",
+    expectedPath: "/api/v1/agents/agt_01",
+    expectedOrgHeader: ORG_ID,
+    expectedResponse: VALID_SOFT_DELETE("agt_01"),
   },
 
   // ── 5.6 Equipe, Governança, Templates, Notificações & Cotas (26 métodos) ─
@@ -1281,6 +1336,16 @@ const PARITY_CASES: readonly ParityCase[] = [
     expectedMethod: "POST",
     expectedPath: "/api/v1/members/mem_1/toggle-status",
     expectedOrgHeader: ORG_ID,
+  },
+  {
+    label: "removeTeamMember (200 JSON DeletionResult)",
+    methodName: "removeTeamMember",
+    invoke: (c) => c.removeTeamMember("mem_1"),
+    mockResponse: () => jsonResponse(VALID_HARD_DELETE("mem_1"), { status: 200 }),
+    expectedMethod: "DELETE",
+    expectedPath: "/api/v1/members/mem_1",
+    expectedOrgHeader: ORG_ID,
+    expectedResponse: VALID_HARD_DELETE("mem_1"),
   },
   {
     label: "listFreezeWindows",
@@ -1490,6 +1555,16 @@ const PARITY_CASES: readonly ParityCase[] = [
     expectedBody: { status: "active" },
   },
   {
+    label: "deleteOrganization (200 JSON DeletionResult)",
+    methodName: "deleteOrganization",
+    invoke: (c) => c.deleteOrganization(ORG_ID),
+    mockResponse: () => jsonResponse(VALID_SOFT_DELETE(ORG_ID), { status: 200 }),
+    expectedMethod: "DELETE",
+    expectedPath: `/api/v1/admin/organizations/${ORG_ID}`,
+    expectedOrgHeader: ORG_ID,
+    expectedResponse: VALID_SOFT_DELETE(ORG_ID),
+  },
+  {
     label: "updateGlobalConnectorAvailability",
     methodName: "updateGlobalConnectorAvailability",
     invoke: (c) => c.updateGlobalConnectorAvailability("bigquery", "beta_preview"),
@@ -1552,7 +1627,7 @@ describe("LV-34 (A21) — Paridade 100% do HttpVerticeApiClient contra o contrat
     const coveredMethods = [...new Set(PARITY_CASES.map((c) => c.methodName))].sort();
 
     expect(coveredMethods).toEqual(adapterMethods);
-    expect(coveredMethods).toHaveLength(112);
+    expect(coveredMethods).toHaveLength(118);
   });
 
   it.each(PARITY_CASES)(
@@ -1567,6 +1642,7 @@ describe("LV-34 (A21) — Paridade 100% do HttpVerticeApiClient contra o contrat
       expectedIdempotencyKey,
       expectedIfMatch,
       expectedBody,
+      expectedResponse,
     }) => {
       const fetchMock = vi
         .fn<typeof fetch>()
@@ -1579,7 +1655,7 @@ describe("LV-34 (A21) — Paridade 100% do HttpVerticeApiClient contra o contrat
         generateIdempotencyKey: () => GEN_IDEM,
       });
 
-      await invoke(client);
+      const actualResponse = await invoke(client);
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const [rawUrl, init] = fetchMock.mock.calls[0]!;
@@ -1608,6 +1684,10 @@ describe("LV-34 (A21) — Paridade 100% do HttpVerticeApiClient contra o contrat
       if (expectedBody !== undefined) {
         expect(getHeader(init, "Content-Type")).toBe("application/json");
         expect(JSON.parse(String(init?.body))).toEqual(expectedBody);
+      }
+
+      if (expectedResponse !== undefined) {
+        expect(actualResponse).toEqual(expectedResponse);
       }
     },
   );

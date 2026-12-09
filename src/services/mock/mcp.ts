@@ -1,9 +1,11 @@
 import {
   VerticeApiError,
+  type BlockingDependency,
   type CapabilityRiskProfile,
   type ConnectorCapability,
   type ConnectorConnection,
   type CreateMcpConnectionRequest,
+  type DeletionResult,
   type DiscoverMcpServerRequest,
   type FieldValidationError,
   type McpAuthMethod,
@@ -994,6 +996,60 @@ export function approveMcpToolChangeOp(
   conn.last_test_note = `Alteração da ferramenta "${change.tool_label}" aprovada; schema_hash atualizado para ${policy.approved_schema_hash}.`;
 
   return clone(conn);
+}
+
+export function deleteMcpServerOp(store: MockStore, connectionId: string): DeletionResult {
+  const conn = findOrgMcpConnectionOrThrow(store, connectionId);
+  const activeOrgId = getActiveOrgId(store);
+
+  const blockingMap = new Map<string, BlockingDependency>();
+  for (const wf of store.workflows) {
+    if ((wf.organization_id ?? DEFAULT_ORG_ID) !== activeOrgId || wf.deleted_at != null) continue;
+    if (wf.status !== "published" && wf.status !== "shadow") continue;
+
+    const usesDirectly = wf.graph.nodes.some((node) => node.connection_id === conn.id);
+    if (usesDirectly) {
+      blockingMap.set(wf.id, {
+        id: wf.id,
+        label: `${wf.code} · ${wf.name}`,
+        type: "workflow",
+      });
+    }
+  }
+
+  if (blockingMap.size > 0) {
+    throw new VerticeApiError(
+      "DEPENDENCY_CONFLICT",
+      409,
+      "Desvincule este servidor MCP das automações ativas (publicadas ou em modo sombra) antes de excluí-lo.",
+      [],
+      undefined,
+      {
+        blocking_dependencies: [...blockingMap.values()],
+      },
+    );
+  }
+
+  const idx = store.connections.findIndex(
+    (c) => c.id === conn.id && c.organization_id === activeOrgId,
+  );
+  if (idx !== -1) {
+    store.connections.splice(idx, 1);
+  }
+  delete store.connection_capabilities[conn.id];
+
+  // Remove eventuais tool_bindings órfãos nos agentes da organização
+  for (const agent of store.agents) {
+    if (agent.organization_id === activeOrgId) {
+      agent.tool_bindings = agent.tool_bindings.filter((b) => b.connection_id !== conn.id);
+    }
+  }
+
+  return {
+    id: conn.id,
+    deletion_mode: "hard",
+    deleted_at: null,
+  };
 }
 
 /* ── Allowlist / Blocklist Global de Domínios MCP (CEO) ─────────────────── */

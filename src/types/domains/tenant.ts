@@ -90,6 +90,8 @@ export interface OrganizationSummary {
   entitlements?: OrganizationEntitlements;
   /** ISO-8601 UTC string */
   created_at: string;
+  /** Timestamp ISO-8601 quando excluída via soft delete; omitido ou `null` quando ativa. */
+  deleted_at?: string | null;
 }
 
 export interface SessionUser {

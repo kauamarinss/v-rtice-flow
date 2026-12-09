@@ -64,8 +64,16 @@ export function isForbiddenError(error: unknown): boolean {
   return isVerticeApiError(error) && (error.status === 403 || error.code === "FORBIDDEN");
 }
 
+export function isDependencyConflictError(error: unknown): boolean {
+  return isVerticeApiError(error) && error.code === "DEPENDENCY_CONFLICT";
+}
+
 export function isRevisionConflictError(error: unknown): boolean {
-  return isVerticeApiError(error) && (error.status === 409 || error.code === "REVISION_CONFLICT");
+  return (
+    isVerticeApiError(error) &&
+    !isDependencyConflictError(error) &&
+    (error.code === "REVISION_CONFLICT" || error.status === 409)
+  );
 }
 
 export function isValidationError(error: unknown): boolean {

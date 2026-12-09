@@ -72,6 +72,7 @@ export const organizationSummarySchema = z.object({
   monthly_ai_budget_cents: intCentsSchema,
   entitlements: organizationEntitlementsSchema.exactOptional(),
   created_at: z.string(),
+  deleted_at: z.string().nullable().exactOptional(),
 }) satisfies z.ZodType<OrganizationSummary>;
 
 export const sessionUserSchema = z.object({

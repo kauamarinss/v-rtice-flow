@@ -1,6 +1,8 @@
 import {
   VerticeApiError,
+  type BlockingDependency,
   type CustomRoleEntity,
+  type DeletionResult,
   type DepartmentEntity,
   type FreezeWindowEntity,
   type InviteMemberRequest,
@@ -540,7 +542,10 @@ export function deleteDepartmentOp(store: MockStore, id: string): void {
   }
   const target = store.departments[idx]!;
   const usedByWorkflow = store.workflows.some(
-    (wf) => (wf.organization_id ?? DEFAULT_ORG_ID) === orgId && wf.department === target.slug,
+    (wf) =>
+      (wf.organization_id ?? DEFAULT_ORG_ID) === orgId &&
+      wf.deleted_at == null &&
+      wf.department === target.slug,
   );
   if (usedByWorkflow) {
     throw new VerticeApiError(
@@ -880,6 +885,82 @@ export function toggleMemberStatusOp(store: MockStore, id: string): Organization
     member.status = "disabled";
   }
   return clone(member);
+}
+
+export function removeTeamMemberOp(store: MockStore, memberId: string): DeletionResult {
+  const orgId = getActiveOrgId(store);
+  const idx = store.members.findIndex((m) => m.id === memberId && m.organization_id === orgId);
+  if (idx === -1) {
+    throw new VerticeApiError("NOT_FOUND", 404, `Colaborador ${memberId} não encontrado.`);
+  }
+
+  const member = store.members[idx]!;
+  const blockingDependencies: BlockingDependency[] = [];
+
+  const sessionEmail = store.session.user.email.trim().toLowerCase();
+  const isSelf =
+    member.id === store.session.user.id || member.email.trim().toLowerCase() === sessionEmail;
+  if (isSelf) {
+    blockingDependencies.push({
+      id: member.id,
+      label: `${member.name} (Usuário da sessão ativa)`,
+      type: "self_member",
+    });
+  }
+
+  const isActiveAdmin =
+    member.status === "active" &&
+    (member.platform_role === "org_admin" || member.platform_role === "super_admin");
+  if (isActiveAdmin) {
+    const otherActiveAdmins = store.members.filter(
+      (m) =>
+        m.organization_id === orgId &&
+        m.id !== member.id &&
+        m.status === "active" &&
+        (m.platform_role === "org_admin" || m.platform_role === "super_admin"),
+    );
+    if (otherActiveAdmins.length === 0) {
+      blockingDependencies.push({
+        id: member.id,
+        label: `${member.name} (Último administrador ativo da organização)`,
+        type: "last_active_admin",
+      });
+    }
+  }
+
+  if (blockingDependencies.length > 0) {
+    const message = isSelf
+      ? "Você não pode remover sua própria conta da organização."
+      : "Não é possível remover o último administrador ativo da organização.";
+    throw new VerticeApiError("DEPENDENCY_CONFLICT", 409, message, [], undefined, {
+      blocking_dependencies: blockingDependencies,
+    });
+  }
+
+  store.members.splice(idx, 1);
+
+  // Limpa referências de equipes, chefias de departamento e delegações
+  for (const team of store.teams) {
+    if (team.organization_id === orgId) {
+      team.member_ids = team.member_ids.filter((id) => id !== member.id);
+    }
+  }
+  for (const dept of store.departments) {
+    if (dept.organization_id === orgId && dept.manager_member_id === member.id) {
+      dept.manager_member_id = null;
+    }
+  }
+  for (const other of store.members) {
+    if (other.organization_id === orgId && other.delegate_member_id === member.id) {
+      other.delegate_member_id = null;
+    }
+  }
+
+  return {
+    id: member.id,
+    deletion_mode: "hard",
+    deleted_at: null,
+  };
 }
 
 /* ── Janelas de Congelamento (Freeze Windows) ─────────────────────────────── */

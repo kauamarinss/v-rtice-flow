@@ -1,6 +1,7 @@
 import {
   VerticeApiError,
   type CreateWorkflowRequest,
+  type DeletionResult,
   type Department,
   type FieldValidationError,
   type GraphNode,
@@ -148,8 +149,20 @@ function computeNextActiveVersion(
   return `v${major}.${nextMinor}`;
 }
 
-function toWorkflowSummary(w: WorkflowDetail): WorkflowSummary {
+function computeWorkflowHasRunHistory(
+  store: MockStore,
+  workflowId: string,
+  orgId: string,
+): boolean {
+  return store.runs.some(
+    (r) => r.workflow_id === workflowId && (r.organization_id ?? DEFAULT_ORG_ID) === orgId,
+  );
+}
+
+function toWorkflowSummary(store: MockStore, w: WorkflowDetail): WorkflowSummary {
   const synced = syncWorkflowGraphCounts(clone(w));
+  const orgId = synced.organization_id ?? DEFAULT_ORG_ID;
+  synced.has_run_history = computeWorkflowHasRunHistory(store, synced.id, orgId);
   const {
     graph: _g,
     budget_cap_cents: _b,
@@ -234,7 +247,7 @@ function summarizePatchOps(ops: PatchDraftRequest["ops"]): string {
 function findScopedWorkflow(store: MockStore, id: string): WorkflowDetail | undefined {
   const orgId = getActiveOrgId(store);
   return store.workflows.find(
-    (w) => w.id === id && (w.organization_id ?? DEFAULT_ORG_ID) === orgId,
+    (w) => w.id === id && (w.organization_id ?? DEFAULT_ORG_ID) === orgId && w.deleted_at == null,
   );
 }
 
@@ -244,8 +257,8 @@ export function listWorkflowsOp(
 ): PaginatedResponse<WorkflowSummary> {
   const orgId = getActiveOrgId(store);
   const all = store.workflows
-    .filter((w) => (w.organization_id ?? DEFAULT_ORG_ID) === orgId)
-    .map(toWorkflowSummary);
+    .filter((w) => (w.organization_id ?? DEFAULT_ORG_ID) === orgId && w.deleted_at == null)
+    .map((w) => toWorkflowSummary(store, w));
   const orgDepartments = store.departments.filter((d) => d.organization_id === orgId);
 
   // Calcula status_counts sobre o conjunto filtrado por busca e departamento ANTES da aba `status` e paginação
@@ -275,7 +288,13 @@ export function getWorkflowOp(store: MockStore, id: string): WorkflowDetail {
   const wf = findScopedWorkflow(store, id);
   if (!wf) throw new VerticeApiError("NOT_FOUND", 404, `Fluxo ${id} não encontrado.`);
   ensureWorkflowVersions(wf);
-  return syncWorkflowGraphCounts(clone(wf));
+  const result = syncWorkflowGraphCounts(clone(wf));
+  result.has_run_history = computeWorkflowHasRunHistory(
+    store,
+    result.id,
+    result.organization_id ?? DEFAULT_ORG_ID,
+  );
+  return result;
 }
 
 export function createWorkflowOp(store: MockStore, req: CreateWorkflowRequest): WorkflowDetail {
@@ -315,6 +334,7 @@ export function createWorkflowOp(store: MockStore, req: CreateWorkflowRequest): 
         ai_node_count: 0,
         success_rate_7d_tenths: null,
         runs_7d_count: 0,
+        has_run_history: false,
         spark_7d: [0, 0, 0, 0, 0, 0, 0],
         created_from: "blank_assistant",
         ...(trimmedPrompt ? { assistant_starter_prompt: trimmedPrompt } : {}),
@@ -345,6 +365,7 @@ export function createWorkflowOp(store: MockStore, req: CreateWorkflowRequest): 
         ai_node_count: 0,
         success_rate_7d_tenths: null,
         runs_7d_count: 0,
+        has_run_history: false,
         spark_7d: [0, 0, 0, 0, 0, 0, 0],
         created_from: "template_three_way_match",
         graph: buildThreeWayMatchGraph(),
@@ -374,6 +395,7 @@ export function createWorkflowOp(store: MockStore, req: CreateWorkflowRequest): 
         ai_node_count: 0,
         success_rate_7d_tenths: null,
         runs_7d_count: 0,
+        has_run_history: false,
         spark_7d: [0, 0, 0, 0, 0, 0, 0],
         created_from: "template_anti_rupture_curve_a",
         graph: buildAntiRuptureCurveAGraph(),
@@ -408,6 +430,7 @@ export function duplicateWorkflowOp(store: MockStore, id: string): WorkflowDetai
     updated_at: now,
     success_rate_7d_tenths: null,
     runs_7d_count: 0,
+    has_run_history: false,
     spark_7d: [0, 0, 0, 0, 0, 0, 0],
   });
   ensureWorkflowVersions(duplicated);
@@ -820,7 +843,9 @@ export function testWorkflowNodeDemoOp(
 
   if (node.kind === "ai_agent" || node.category === "ai") {
     if (node.agent_id) {
-      const agt = store.agents.find((a) => a.id === node.agent_id && a.organization_id === orgId);
+      const agt = store.agents.find(
+        (a) => a.id === node.agent_id && a.organization_id === orgId && a.deleted_at == null,
+      );
       if (agt) {
         outputPayload["agent_code"] = agt.code;
         outputPayload["agent_name"] = agt.name;
@@ -909,5 +934,70 @@ export function validateWorkflowOp(
     valid: !issues.some((i) => i.severity === "error"),
     issues,
     checked_at: new Date().toISOString(),
+  };
+}
+
+export function deleteWorkflowOp(store: MockStore, workflowId: string): DeletionResult {
+  const orgId = getActiveOrgId(store);
+  const idx = store.workflows.findIndex(
+    (w) =>
+      w.id === workflowId &&
+      (w.organization_id ?? DEFAULT_ORG_ID) === orgId &&
+      w.deleted_at == null,
+  );
+  if (idx === -1) {
+    throw new VerticeApiError("NOT_FOUND", 404, `Fluxo ${workflowId} não encontrado.`);
+  }
+
+  const wf = store.workflows[idx]!;
+  if (wf.status === "published" || wf.status === "shadow") {
+    const statusLabel =
+      wf.status === "published" ? "Publicada em produção" : "Ativa em modo sombra";
+    throw new VerticeApiError(
+      "DEPENDENCY_CONFLICT",
+      409,
+      "Mova a automação para rascunho (draft_only) ou arquive antes de excluir.",
+      [],
+      undefined,
+      {
+        blocking_dependencies: [
+          {
+            id: wf.id,
+            label: `${wf.code} · ${wf.name} (${statusLabel})`,
+            type: "workflow_status",
+          },
+        ],
+      },
+    );
+  }
+
+  const hasHistory = computeWorkflowHasRunHistory(store, wf.id, orgId);
+  if (hasHistory) {
+    const now = new Date().toISOString();
+    wf.deleted_at = now;
+    wf.updated_at = now;
+    return {
+      id: wf.id,
+      deletion_mode: "soft",
+      deleted_at: now,
+    };
+  }
+
+  store.workflows.splice(idx, 1);
+  for (const agent of store.agents) {
+    if (agent.organization_id === orgId && agent.used_in_workflow_ids.includes(wf.id)) {
+      agent.used_in_workflow_ids = agent.used_in_workflow_ids.filter((id) => id !== wf.id);
+    }
+  }
+  for (const variable of store.environment_variables) {
+    if (variable.organization_id === orgId && variable.used_in_workflow_ids.includes(wf.id)) {
+      variable.used_in_workflow_ids = variable.used_in_workflow_ids.filter((id) => id !== wf.id);
+    }
+  }
+
+  return {
+    id: wf.id,
+    deletion_mode: "hard",
+    deleted_at: null,
   };
 }

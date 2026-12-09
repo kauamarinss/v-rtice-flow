@@ -1,4 +1,9 @@
-export { intCentsSchema, paginatedResponseSchema, platformRoleSchema } from "./common";
+export {
+  deletionResultSchema,
+  intCentsSchema,
+  paginatedResponseSchema,
+  platformRoleSchema,
+} from "./common";
 export {
   aiBillingModeSchema,
   anonymousSessionSchema,

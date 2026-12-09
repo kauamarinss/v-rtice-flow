@@ -42,6 +42,7 @@ export {
   checkMcpServerChangesOp,
   createMcpConnectionOp,
   deleteMcpDomainRuleOp,
+  deleteMcpServerOp,
   discoverMcpServerOp,
   listMcpDomainRulesOp,
   simulateMcpDriftOp,
@@ -615,7 +616,7 @@ function deriveConnectionBindings(
 ): { workflowIds: string[]; agentIds: string[] } {
   const workflowIdSet = new Set<string>();
   for (const wf of store.workflows) {
-    if ((wf.organization_id ?? DEFAULT_ORG_ID) !== activeOrgId) continue;
+    if ((wf.organization_id ?? DEFAULT_ORG_ID) !== activeOrgId || wf.deleted_at != null) continue;
     if (wf.graph.nodes.some((node) => node.connection_id === connectionId)) {
       workflowIdSet.add(wf.id);
     }
@@ -623,7 +624,13 @@ function deriveConnectionBindings(
 
   const agentIdSet = new Set<string>();
   for (const agt of store.agents) {
-    if (agt.organization_id !== activeOrgId || agt.status === "archived") continue;
+    if (
+      agt.organization_id !== activeOrgId ||
+      agt.deleted_at != null ||
+      agt.status === "archived"
+    ) {
+      continue;
+    }
     if (agt.tool_bindings.some((binding) => binding.connection_id === connectionId)) {
       agentIdSet.add(agt.id);
     }
@@ -1288,7 +1295,7 @@ export function listConnectionUsageOp(
 
   // 1. Deriva dinamicamente a partir dos nós reais nos grafos da organização (Fix I8)
   for (const wf of store.workflows) {
-    if ((wf.organization_id ?? DEFAULT_ORG_ID) !== activeOrgId) continue;
+    if ((wf.organization_id ?? DEFAULT_ORG_ID) !== activeOrgId || wf.deleted_at != null) continue;
     for (const node of wf.graph.nodes) {
       if (node.connection_id !== existing.id) continue;
       const capKey =
@@ -1315,7 +1322,13 @@ export function listConnectionUsageOp(
 
   // 2. Deriva dinamicamente a partir dos vínculos reais de ferramentas nos agentes ativos da organização
   for (const agent of store.agents) {
-    if (agent.organization_id !== activeOrgId || agent.status === "archived") continue;
+    if (
+      agent.organization_id !== activeOrgId ||
+      agent.deleted_at != null ||
+      agent.status === "archived"
+    ) {
+      continue;
+    }
     for (const binding of agent.tool_bindings) {
       if (binding.connection_id !== existing.id) continue;
       const dedupeKey = `agt::${agent.id}::${binding.capability_key}`;
@@ -1506,7 +1519,7 @@ function resolveVariableWorkflowRefs(
   if (workflowIds.length === 0) return [];
   const workflowById = new Map(
     store.workflows
-      .filter((w) => (w.organization_id ?? DEFAULT_ORG_ID) === activeOrgId)
+      .filter((w) => (w.organization_id ?? DEFAULT_ORG_ID) === activeOrgId && w.deleted_at == null)
       .map((w) => [w.id, w]),
   );
   const refs: EnvironmentVariableWorkflowRef[] = [];

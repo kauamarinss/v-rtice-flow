@@ -273,7 +273,10 @@ export function getRunOp(store: MockStore, id: string): RunDetail {
 export function startRunOp(store: MockStore, req: StartRunRequest): RunDetail {
   const orgId = getActiveOrgId(store);
   const wf = store.workflows.find(
-    (w) => w.id === req.workflow_id && (w.organization_id ?? DEFAULT_ORG_ID) === orgId,
+    (w) =>
+      w.id === req.workflow_id &&
+      (w.organization_id ?? DEFAULT_ORG_ID) === orgId &&
+      w.deleted_at == null,
   );
   if (!wf) throw new VerticeApiError("NOT_FOUND", 404, "Fluxo não encontrado.");
   if (req.mode === "production" && wf.status !== "published") {

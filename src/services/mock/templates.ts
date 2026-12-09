@@ -1263,6 +1263,7 @@ export function installTemplateOp(store: MockStore, templateId: string): Install
       ai_node_count: 0,
       success_rate_7d_tenths: null,
       runs_7d_count: 0,
+      has_run_history: false,
       spark_7d: [0, 0, 0, 0, 0, 0, 0],
       graph,
       last_edited_by_email: store.session.user.email,
@@ -1295,6 +1296,7 @@ export function installTemplateOp(store: MockStore, templateId: string): Install
           .filter(
             (a) =>
               a.organization_id === orgId &&
+              a.deleted_at == null &&
               a.role_kind === "specialist" &&
               a.status !== "archived",
           )

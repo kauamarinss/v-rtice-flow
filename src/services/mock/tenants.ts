@@ -8,6 +8,7 @@ import {
   type CreateCapacityRevisionRequest,
   type CreateOrganizationRequest,
   type CustomRoleEntity,
+  type DeletionResult,
   type DepartmentEntity,
   type EnabledPlatformModule,
   type FieldValidationError,
@@ -248,8 +249,11 @@ export function resolveSessionState(
     return { authenticated: false };
   }
 
-  const available = organizations.filter((org) => session.user.organization_ids.includes(org.id));
-  const fallbackList = available.length > 0 ? available : organizations;
+  const activeOrganizations = organizations.filter((org) => org.deleted_at == null);
+  const available = activeOrganizations.filter((org) =>
+    session.user.organization_ids.includes(org.id),
+  );
+  const fallbackList = available.length > 0 ? available : activeOrganizations;
   const active =
     fallbackList.find((org) => org.id === session.user.active_organization_id) ?? fallbackList[0]!;
 
@@ -276,7 +280,7 @@ export function resolveSessionState(
 }
 
 export function listOrganizationsOp(organizations: OrganizationSummary[]): OrganizationSummary[] {
-  return cloneValue(organizations);
+  return cloneValue(organizations.filter((org) => org.deleted_at == null));
 }
 
 export function switchOrganizationOp(
@@ -286,7 +290,7 @@ export function switchOrganizationOp(
   roles?: readonly CustomRoleEntity[],
   members?: readonly OrganizationMember[],
 ): SessionState {
-  const target = organizations.find((org) => org.id === orgId);
+  const target = organizations.find((org) => org.id === orgId && org.deleted_at == null);
   if (!target) {
     throw new VerticeApiError("NOT_FOUND", 404, `Organização ${orgId} não encontrada.`);
   }
@@ -325,7 +329,9 @@ export function switchDemoRoleOp(
     session.user.name = CEO_DEMO_NAME;
     session.user.email = CEO_DEMO_EMAIL;
     session.ceo_session_unlocked = true;
-    session.user.organization_ids = organizations.map((o) => o.id);
+    session.user.organization_ids = organizations
+      .filter((o) => o.deleted_at == null)
+      .map((o) => o.id);
   } else if (session.ceo_session_unlocked) {
     session.user.name = preset.demoName;
     session.user.email = preset.demoEmail;
@@ -359,7 +365,9 @@ export function unlockCeoTestModeOp(
   session.user.role_id = "role_platform_super_admin";
   session.user.platform_role = "super_admin";
   session.user.approval_ceiling_cents = null;
-  session.user.organization_ids = organizations.map((o) => o.id);
+  session.user.organization_ids = organizations
+    .filter((o) => o.deleted_at == null)
+    .map((o) => o.id);
   return resolveSessionState(organizations, session);
 }
 
@@ -395,7 +403,9 @@ export function loginDemoOp(
     session.user.platform_role = "super_admin";
     session.user.name = preset.demoName;
     session.user.approval_ceiling_cents = preset.approvalCeilingCents;
-    session.user.organization_ids = organizations.map((o) => o.id);
+    session.user.organization_ids = organizations
+      .filter((o) => o.deleted_at == null)
+      .map((o) => o.id);
   } else if (matchedRole) {
     const preset = ROLE_DEMO_META[matchedRole];
     session.ceo_session_unlocked = false;
@@ -656,7 +666,7 @@ export function enterCeoSupportModeOp(
       "Informe uma justificativa de suporte com pelo menos 5 caracteres.",
     );
   }
-  const target = store.organizations.find((o) => o.id === orgId);
+  const target = store.organizations.find((o) => o.id === orgId && o.deleted_at == null);
   if (!target) {
     throw new VerticeApiError("NOT_FOUND", 404, `Organização ${orgId} não encontrada.`);
   }
@@ -1034,7 +1044,8 @@ export function getPlatformOverviewOp(store: MockStore): PlatformOverviewMetrics
   let totalRuns30d = 0;
   let totalAiSpendCents = 0;
 
-  for (const org of store.organizations) {
+  const activeOrgs = store.organizations.filter((org) => org.deleted_at == null);
+  for (const org of activeOrgs) {
     if (org.status === "active") active += 1;
     else if (org.status === "trial") trial += 1;
     else if (org.status === "suspended") suspended += 1;
@@ -1052,7 +1063,7 @@ export function getPlatformOverviewOp(store: MockStore): PlatformOverviewMetrics
   ).length;
 
   return {
-    total_organizations: store.organizations.length,
+    total_organizations: activeOrgs.length,
     active_organizations: active,
     trial_organizations: trial,
     suspended_organizations: suspended,
@@ -1065,8 +1076,9 @@ export function getPlatformOverviewOp(store: MockStore): PlatformOverviewMetrics
 
 export function getPlatformAdminDetailsOp(store: MockStore): PlatformAdminDetails {
   const orgNameById = new Map(store.organizations.map((o) => [o.id, o.name]));
+  const activeOrgs = store.organizations.filter((org) => org.deleted_at == null);
 
-  const orgUsage: OrganizationAdminUsageRow[] = store.organizations.map((org) => {
+  const orgUsage: OrganizationAdminUsageRow[] = activeOrgs.map((org) => {
     const totals = computeQuotaTotalsForOrg(store, org.id);
     const orgRuns = store.runs.filter((r) => (r.organization_id ?? DEFAULT_ORG_ID) === org.id);
     const failedRuns = orgRuns.filter(
@@ -1084,6 +1096,7 @@ export function getPlatformAdminDetailsOp(store: MockStore): PlatformAdminDetail
     const activeWorkflows = store.workflows.filter(
       (w) =>
         (w.organization_id ?? DEFAULT_ORG_ID) === org.id &&
+        w.deleted_at == null &&
         (w.status === "shadow" || w.status === "published"),
     ).length;
     const openReconciliations = store.external_ops.filter(
@@ -1328,7 +1341,7 @@ export function updateOrganizationAdminOp(
   orgId: string,
   req: UpdateOrganizationAdminRequest,
 ): OrganizationSummary {
-  const org = store.organizations.find((o) => o.id === orgId);
+  const org = store.organizations.find((o) => o.id === orgId && o.deleted_at == null);
   if (!org) {
     throw new VerticeApiError("NOT_FOUND", 404, `Organização "${orgId}" não encontrada.`);
   }
@@ -1570,7 +1583,7 @@ export function updateOrganizationEntitlementsOp(
   orgId: string,
   req: UpdateOrganizationEntitlementsRequest,
 ): OrganizationEntitlements {
-  const org = store.organizations.find((o) => o.id === orgId);
+  const org = store.organizations.find((o) => o.id === orgId && o.deleted_at == null);
   if (!org) {
     throw new VerticeApiError("NOT_FOUND", 404, `Organização "${orgId}" não encontrada.`);
   }
@@ -1679,4 +1692,71 @@ export function updateOrganizationEntitlementsOp(
   );
 
   return cloneValue(next);
+}
+
+export function deleteOrganizationOp(store: MockStore, organizationId: string): DeletionResult {
+  const org = store.organizations.find((o) => o.id === organizationId && o.deleted_at == null);
+  if (!org) {
+    throw new VerticeApiError("NOT_FOUND", 404, `Organização "${organizationId}" não encontrada.`);
+  }
+
+  const remainingOrgs = store.organizations.filter((o) => o.deleted_at == null && o.id !== org.id);
+  const hasAnotherActiveOrg = remainingOrgs.some((o) => o.status === "active");
+
+  if (remainingOrgs.length === 0 || (org.status === "active" && !hasAnotherActiveOrg)) {
+    throw new VerticeApiError(
+      "DEPENDENCY_CONFLICT",
+      409,
+      "Não é possível excluir a última empresa ativa da plataforma.",
+      [],
+      undefined,
+      {
+        blocking_dependencies: [
+          {
+            id: org.id,
+            label: `${org.name} (Última empresa ativa da plataforma)`,
+            type: "last_active_organization",
+          },
+        ],
+      },
+    );
+  }
+
+  const now = new Date().toISOString();
+  org.deleted_at = now;
+
+  store.session.user.organization_ids = store.session.user.organization_ids.filter(
+    (id) => id !== org.id,
+  );
+  if (store.session.support_session?.organization_id === org.id) {
+    store.session.support_session = null;
+  }
+
+  if (store.session.user.active_organization_id === org.id) {
+    const nextOrg = remainingOrgs.find((o) => o.status === "active") ?? remainingOrgs[0]!;
+    store.session.user.active_organization_id = nextOrg.id;
+    if (!store.session.user.organization_ids.includes(nextOrg.id)) {
+      store.session.user.organization_ids.push(nextOrg.id);
+    }
+    store.session.user.role_id = resolveRoleIdForOrg(
+      store.roles,
+      store.members,
+      nextOrg.id,
+      store.session.user.platform_role,
+      store.session.user.email,
+    );
+  }
+
+  appendAdminAudit(
+    store,
+    "org_suspended",
+    org.name,
+    `Organização "${org.name}" excluída via soft delete (histórico e auditoria preservados).`,
+  );
+
+  return {
+    id: org.id,
+    deletion_mode: "soft",
+    deleted_at: now,
+  };
 }

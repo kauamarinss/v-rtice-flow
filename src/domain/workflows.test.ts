@@ -24,6 +24,7 @@ function makeWorkflow(overrides: Partial<WorkflowSummary> = {}): WorkflowSummary
     ai_node_count: 1,
     success_rate_7d_tenths: 950,
     runs_7d_count: 120,
+    has_run_history: true,
     spark_7d: [10, 12, 15, 18, 20, 22, 23],
     ...overrides,
   };

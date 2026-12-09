@@ -596,6 +596,7 @@ function createAtlasVarejoSeed(): {
     ai_node_count: 0,
     success_rate_7d_tenths: 946,
     runs_7d_count: 184,
+    has_run_history: true,
     spark_7d: [22, 26, 25, 29, 27, 31, 24],
     created_from: "template_three_way_match",
     graph: buildThreeWayMatchGraph(),
@@ -621,6 +622,7 @@ function createAtlasVarejoSeed(): {
     ai_node_count: 0,
     success_rate_7d_tenths: 929,
     runs_7d_count: 14,
+    has_run_history: true,
     spark_7d: [1, 2, 2, 3, 1, 3, 2],
     created_from: "template_anti_rupture_curve_a",
     graph: buildAntiRuptureCurveAGraph(),
@@ -646,6 +648,7 @@ function createAtlasVarejoSeed(): {
     ai_node_count: 0,
     success_rate_7d_tenths: 984,
     runs_7d_count: 312,
+    has_run_history: true,
     spark_7d: [41, 44, 46, 43, 49, 45, 44],
     graph: {
       nodes: [
@@ -811,6 +814,7 @@ function createAtlasVarejoSeed(): {
     ai_node_count: 0,
     success_rate_7d_tenths: 978,
     runs_7d_count: 228,
+    has_run_history: true,
     spark_7d: [29, 34, 31, 36, 35, 33, 30],
     graph: {
       nodes: [
@@ -1833,6 +1837,7 @@ function createPrismaContabilSeed(): {
     ai_node_count: 0,
     success_rate_7d_tenths: 991,
     runs_7d_count: 68,
+    has_run_history: true,
     spark_7d: [8, 10, 9, 11, 10, 12, 8],
     graph: {
       nodes: [
@@ -1968,6 +1973,7 @@ function createPrismaContabilSeed(): {
     ai_node_count: 0,
     success_rate_7d_tenths: 952,
     runs_7d_count: 42,
+    has_run_history: true,
     spark_7d: [5, 6, 7, 5, 6, 7, 6],
     graph: {
       nodes: [
@@ -2273,6 +2279,7 @@ function createVanguardaComercialSeed(): {
     ai_node_count: 0,
     success_rate_7d_tenths: 989,
     runs_7d_count: 54,
+    has_run_history: true,
     spark_7d: [6, 8, 7, 9, 8, 9, 7],
     graph: {
       nodes: [
@@ -2409,6 +2416,7 @@ function createVanguardaComercialSeed(): {
     ai_node_count: 0,
     success_rate_7d_tenths: null,
     runs_7d_count: 0,
+    has_run_history: false,
     spark_7d: [0, 0, 0, 0, 0, 0, 0],
     graph: {
       nodes: [

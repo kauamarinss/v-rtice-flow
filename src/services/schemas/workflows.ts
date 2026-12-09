@@ -26,7 +26,9 @@ export const workflowSummarySchema = z.object({
   ai_node_count: z.number().int(),
   success_rate_7d_tenths: z.number().int().nullable(),
   runs_7d_count: z.number().int(),
+  has_run_history: z.boolean(),
   spark_7d: z.array(z.number().int()),
+  deleted_at: z.string().nullable().exactOptional(),
 }) satisfies z.ZodType<WorkflowSummary>;
 
 export const paginatedWorkflowsSchema = paginatedResponseSchema(

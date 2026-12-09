@@ -66,7 +66,9 @@ function getOrgCycleBaseRuns(orgId: string, activityCount30d: number): number {
 
 export function getOrganizationUsageOp(store: MockStore): OrganizationUsageSummary {
   const activeOrgId = getActiveOrgId(store);
-  const org = store.organizations.find((o) => o.id === activeOrgId) ?? store.organizations[0]!;
+  const activeOrgs = store.organizations.filter((o) => o.deleted_at == null);
+  const org =
+    activeOrgs.find((o) => o.id === activeOrgId) ?? activeOrgs[0] ?? store.organizations[0]!;
   const planSpec = PLAN_TIER_SPECS[org.plan];
   const scoped = scopeStoreForOrg(store, activeOrgId);
 
@@ -182,7 +184,7 @@ export function getOrganizationUsageOp(store: MockStore): OrganizationUsageSumma
 
   const entitlements = org.entitlements ?? buildDefaultEntitlementsForOrg(org);
   const activeAgents = store.agents.filter(
-    (a) => a.organization_id === activeOrgId && a.status !== "archived",
+    (a) => a.organization_id === activeOrgId && a.deleted_at == null && a.status !== "archived",
   ).length;
   const capacityRequests = store.capacity_revision_requests
     .filter((r) => r.organization_id === activeOrgId)
@@ -224,7 +226,7 @@ export function requestPlanChangeDemoOp(
   }
 
   const activeOrgId = getActiveOrgId(store);
-  const org = store.organizations.find((o) => o.id === activeOrgId);
+  const org = store.organizations.find((o) => o.id === activeOrgId && o.deleted_at == null);
   if (!org) {
     throw new VerticeApiError("NOT_FOUND", 404, "Organização ativa não encontrada.");
   }

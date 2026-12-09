@@ -20,7 +20,9 @@ import {
   type AiModelOption,
   type AiProviderConfig,
   type AiProviderKind,
+  type BlockingDependency,
   type CreateAgentRequest,
+  type DeletionResult,
   type SaveAiFallbackPolicyRequest,
   type UpdateAgentRequest,
   type UpsertAiProviderRequest,
@@ -1245,6 +1247,78 @@ export function saveAiFallbackPolicyOp(
   return clone(saved);
 }
 
+export function deleteAiProviderOp(store: MockStore, providerId: string): DeletionResult {
+  const activeOrgId = getActiveOrgId(store);
+  const provider = findOrgProviderOrThrow(store, providerId);
+  const blockingDependencies: BlockingDependency[] = [];
+
+  if (provider.is_default_provider) {
+    blockingDependencies.push({
+      id: provider.id,
+      label: `${provider.display_name} (Provedor padrão da organização)`,
+      type: "default_ai_provider",
+    });
+  }
+
+  const activeAgents = store.agents.filter(
+    (a) => a.organization_id === activeOrgId && a.deleted_at == null && a.status !== "archived",
+  );
+  const otherActiveProviders = store.ai_providers.filter(
+    (p) => p.organization_id === activeOrgId && p.id !== provider.id && p.status === "active",
+  );
+
+  for (const agent of activeAgents) {
+    const pinnedToProvider = agent.provider_id === provider.id;
+    const reliesAsSoleActive =
+      agent.provider_id === null &&
+      provider.status === "active" &&
+      otherActiveProviders.length === 0;
+    if (pinnedToProvider || reliesAsSoleActive) {
+      blockingDependencies.push({
+        id: agent.id,
+        label: `${agent.code} · ${agent.name}`,
+        type: "agent",
+      });
+    }
+  }
+
+  if (blockingDependencies.length > 0) {
+    throw new VerticeApiError(
+      "DEPENDENCY_CONFLICT",
+      409,
+      "Defina outro provedor padrão da organização e desvincule agentes ativos antes de excluir este provedor de IA.",
+      [],
+      undefined,
+      {
+        blocking_dependencies: blockingDependencies,
+      },
+    );
+  }
+
+  const idx = store.ai_providers.findIndex(
+    (p) => p.id === provider.id && p.organization_id === activeOrgId,
+  );
+  if (idx !== -1) {
+    store.ai_providers.splice(idx, 1);
+  }
+
+  const fallback = store.ai_fallback_policies[activeOrgId];
+  if (fallback) {
+    fallback.ordered_chain = fallback.ordered_chain.filter(
+      (entry) => entry.provider_id !== provider.id,
+    );
+    if (fallback.ordered_chain.length < 2) {
+      fallback.enabled = false;
+    }
+  }
+
+  return {
+    id: provider.id,
+    deletion_mode: "hard",
+    deleted_at: null,
+  };
+}
+
 /* ── Estúdio de Agentes de IA & Orquestração Multi-Agente (LV-11) ────────── */
 
 const VALID_AGENT_ROLES: ReadonlySet<AgentRoleKind> = new Set(["specialist", "coordinator"]);
@@ -1727,7 +1801,9 @@ export function buildSeedAgents(): AgentEntity[] {
 
 function findOrgAgentOrThrow(store: MockStore, agentId: string): AgentEntity {
   const activeOrgId = getActiveOrgId(store);
-  const found = store.agents.find((a) => a.id === agentId && a.organization_id === activeOrgId);
+  const found = store.agents.find(
+    (a) => a.id === agentId && a.organization_id === activeOrgId && a.deleted_at == null,
+  );
   if (!found) {
     throw new VerticeApiError(
       "NOT_FOUND",
@@ -1913,7 +1989,9 @@ function validateDelegatedAgents(
     return [];
   }
   const orgAgents = new Map(
-    store.agents.filter((a) => a.organization_id === orgId).map((a) => [a.id, a]),
+    store.agents
+      .filter((a) => a.organization_id === orgId && a.deleted_at == null)
+      .map((a) => [a.id, a]),
   );
   const uniqueIds = Array.from(new Set(delegatedIds));
   for (const targetId of uniqueIds) {
@@ -2073,7 +2151,10 @@ function synthesizeAgentFromNaturalLanguage(
     ? store.agents
         .filter(
           (a) =>
-            a.organization_id === orgId && a.role_kind === "specialist" && a.status !== "archived",
+            a.organization_id === orgId &&
+            a.deleted_at == null &&
+            a.role_kind === "specialist" &&
+            a.status !== "archived",
         )
         .slice(0, 2)
         .map((a) => a.id)
@@ -2094,10 +2175,12 @@ function synthesizeAgentFromNaturalLanguage(
 
 function resolveAgentLinkedWorkflows(store: MockStore, agent: AgentEntity): AgentLinkedWorkflow[] {
   const idSet = new Set(agent.used_in_workflow_ids);
-  if (idSet.size === 0) return [];
   return store.workflows
     .filter(
-      (w) => (w.organization_id ?? DEFAULT_ORG_ID) === agent.organization_id && idSet.has(w.id),
+      (w) =>
+        (w.organization_id ?? DEFAULT_ORG_ID) === agent.organization_id &&
+        w.deleted_at == null &&
+        (idSet.has(w.id) || w.graph.nodes.some((n) => n.agent_id === agent.id)),
     )
     .map((w) => ({
       id: w.id,
@@ -2116,7 +2199,9 @@ function withLinkedWorkflows(store: MockStore, agent: AgentEntity): AgentEntity 
 
 export function listAgentsOp(store: MockStore): AgentEntity[] {
   const activeOrgId = getActiveOrgId(store);
-  const scoped = store.agents.filter((a) => a.organization_id === activeOrgId);
+  const scoped = store.agents.filter(
+    (a) => a.organization_id === activeOrgId && a.deleted_at == null,
+  );
   scoped.sort((a, b) => a.code.localeCompare(b.code, "pt-BR"));
   return scoped.map((agent) => withLinkedWorkflows(store, agent));
 }
@@ -2539,7 +2624,9 @@ export function runAgentPlaygroundDemoOp(
   const simulatedDelegation: string[] = [];
   if (agent.role_kind === "coordinator" && agent.delegated_agent_ids.length > 0) {
     for (const subId of agent.delegated_agent_ids) {
-      const sub = store.agents.find((a) => a.id === subId && a.organization_id === activeOrgId);
+      const sub = store.agents.find(
+        (a) => a.id === subId && a.organization_id === activeOrgId && a.deleted_at == null,
+      );
       if (sub) {
         simulatedDelegation.push(
           `${sub.code} · ${sub.name} (${sub.department_label}) — análise especializada delegada`,
@@ -2618,5 +2705,86 @@ export function runAgentPlaygroundDemoOp(
     estimated_tokens: totalTokens,
     estimated_cost_cents: estimatedCostCents,
     created_at: new Date().toISOString(),
+  };
+}
+
+export function deleteAgentOp(store: MockStore, agentId: string): DeletionResult {
+  const activeOrgId = getActiveOrgId(store);
+  const agent = findOrgAgentOrThrow(store, agentId);
+
+  const blockingWorkflows: BlockingDependency[] = [];
+  const seenWfIds = new Set<string>();
+  const usedWorkflowIdSet = new Set(agent.used_in_workflow_ids);
+
+  for (const wf of store.workflows) {
+    if ((wf.organization_id ?? DEFAULT_ORG_ID) !== activeOrgId || wf.deleted_at != null) continue;
+    const referencedInGraph = wf.graph.nodes.some((node) => node.agent_id === agent.id);
+    if (referencedInGraph || usedWorkflowIdSet.has(wf.id)) {
+      if (!seenWfIds.has(wf.id)) {
+        seenWfIds.add(wf.id);
+        blockingWorkflows.push({
+          id: wf.id,
+          label: `${wf.code} · ${wf.name}`,
+          type: "workflow",
+        });
+      }
+    }
+  }
+
+  if (blockingWorkflows.length > 0) {
+    throw new VerticeApiError(
+      "DEPENDENCY_CONFLICT",
+      409,
+      "Remova o agente das automações vinculadas antes de excluí-lo.",
+      [],
+      undefined,
+      {
+        blocking_dependencies: blockingWorkflows,
+      },
+    );
+  }
+
+  // Verifica histórico operacional: versões adicionais, estágio diferente de rascunho ou execuções em workflows históricos
+  const workflowsWithAgent = new Set<string>(agent.used_in_workflow_ids);
+  for (const wf of store.workflows) {
+    if ((wf.organization_id ?? DEFAULT_ORG_ID) !== activeOrgId) continue;
+    if (wf.graph.nodes.some((node) => node.agent_id === agent.id)) {
+      workflowsWithAgent.add(wf.id);
+    }
+  }
+  const hasHistoricalRuns = store.runs.some(
+    (r) =>
+      (r.organization_id ?? DEFAULT_ORG_ID) === activeOrgId &&
+      workflowsWithAgent.has(r.workflow_id),
+  );
+  const hasHistory = agent.versions.length > 1 || agent.status !== "draft" || hasHistoricalRuns;
+
+  // Limpa referências em coordenadores da organização
+  for (const other of store.agents) {
+    if (other.organization_id === activeOrgId && other.delegated_agent_ids.includes(agent.id)) {
+      other.delegated_agent_ids = other.delegated_agent_ids.filter((id) => id !== agent.id);
+    }
+  }
+
+  if (hasHistory) {
+    const now = new Date().toISOString();
+    agent.deleted_at = now;
+    agent.updated_at = now;
+    return {
+      id: agent.id,
+      deletion_mode: "soft",
+      deleted_at: now,
+    };
+  }
+
+  const idx = store.agents.findIndex((a) => a.id === agent.id && a.organization_id === activeOrgId);
+  if (idx !== -1) {
+    store.agents.splice(idx, 1);
+  }
+
+  return {
+    id: agent.id,
+    deletion_mode: "hard",
+    deleted_at: null,
   };
 }
