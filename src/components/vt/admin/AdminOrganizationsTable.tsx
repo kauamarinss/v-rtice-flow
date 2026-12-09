@@ -7,26 +7,32 @@ import {
   Ban,
   CheckCircle2,
   Loader2,
+  MoreHorizontal,
   Search,
   ShieldCheck,
   SlidersHorizontal,
+  Trash2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ConfirmDeleteModal } from "@/components/vt/ConfirmDeleteModal";
+import { usePermissions } from "@/components/vt/permissions";
 import { SESSION_QUERY_KEY } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
-import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
+import { GlassPopover, OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { computeUsagePercentInt, getBudgetThresholdTone } from "@/lib/ai";
 import { formatCentsBRL } from "@/lib/format";
 import { ORGANIZATION_SEGMENT_LABELS } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
-import type {
-  OrganizationAdminUsageRow,
-  OrganizationSegment,
-  OrganizationStatus,
-  OrganizationSummary,
+import {
+  VerticeApiError,
+  type BlockingDependency,
+  type OrganizationAdminUsageRow,
+  type OrganizationSegment,
+  type OrganizationStatus,
+  type OrganizationSummary,
 } from "@/types/verticeApi";
 
 export interface AdminOrganizationsTableProps {
@@ -53,10 +59,15 @@ export function AdminOrganizationsTable({
   onEditLimits,
 }: AdminOrganizationsTableProps) {
   const qc = useQueryClient();
+  const perms = usePermissions();
+  const isSuperAdmin = perms.platformRole === "super_admin";
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<OrganizationStatus | "all">("all");
   const [segmentFilter, setSegmentFilter] = useState<OrganizationSegment | "all">("all");
   const [confirmToggleOrg, setConfirmToggleOrg] = useState<OrganizationSummary | null>(null);
+  const [deletingOrg, setDeletingOrg] = useState<OrganizationSummary | null>(null);
+  const [deleteOrgError, setDeleteOrgError] = useState<string | null>(null);
+  const [deleteOrgServerBlocking, setDeleteOrgServerBlocking] = useState<BlockingDependency[]>([]);
   const [supportTargetOrg, setSupportTargetOrg] = useState<OrganizationSummary | null>(null);
   const [supportReason, setSupportReason] = useState("");
   const [supportReasonError, setSupportReasonError] = useState<string | null>(null);
@@ -104,6 +115,56 @@ export function AdminOrganizationsTable({
       toast.error(err.message || "Não foi possível alterar o status da organização.");
     },
   });
+
+  const deleteOrgMutation = useMutation({
+    mutationFn: (orgId: string) => getApiClient().deleteOrganization(orgId),
+    onSuccess: async () => {
+      const removed = deletingOrg;
+      setDeletingOrg(null);
+      setDeleteOrgError(null);
+      setDeleteOrgServerBlocking([]);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: SESSION_QUERY_KEY }),
+        qc.invalidateQueries({ queryKey: queryKeys.platform.all() }),
+      ]);
+      toast.success(
+        removed
+          ? `Empresa "${removed.name}" arquivada (soft delete) com trilha auditável preservada.`
+          : "Empresa arquivada com sucesso.",
+      );
+    },
+    onError: (err: unknown) => {
+      if (err instanceof VerticeApiError) {
+        setDeleteOrgServerBlocking(err.details?.blocking_dependencies ?? []);
+        setDeleteOrgError(err.message || "Não foi possível excluir a empresa.");
+      } else {
+        setDeleteOrgServerBlocking([]);
+        setDeleteOrgError(
+          err instanceof Error ? err.message : "Não foi possível excluir a empresa.",
+        );
+      }
+    },
+  });
+
+  const deleteOrgBlockingDependencies = useMemo<BlockingDependency[]>(() => {
+    const map = new Map<string, BlockingDependency>();
+    if (deletingOrg) {
+      const remaining = organizations.filter((o) => o.id !== deletingOrg.id);
+      const hasAnotherActive = remaining.some((o) => o.status === "active");
+      if (remaining.length === 0 || (deletingOrg.status === "active" && !hasAnotherActive)) {
+        const dep: BlockingDependency = {
+          id: deletingOrg.id,
+          label: `${deletingOrg.name} (Última empresa ativa da plataforma)`,
+          type: "last_active_organization",
+        };
+        map.set(`${dep.type}:${dep.id}`, dep);
+      }
+    }
+    for (const dep of deleteOrgServerBlocking) {
+      map.set(`${dep.type}:${dep.id}`, dep);
+    }
+    return [...map.values()];
+  }, [deletingOrg, organizations, deleteOrgServerBlocking]);
 
   const openSupportModal = (org: OrganizationSummary) => {
     setSupportTargetOrg(org);
@@ -347,6 +408,16 @@ export function AdminOrganizationsTable({
                               </>
                             )}
                           </VtButton>
+                          {isSuperAdmin && (
+                            <AdminOrgActionsMenu
+                              org={org}
+                              onRequestDelete={() => {
+                                setDeleteOrgError(null);
+                                setDeleteOrgServerBlocking([]);
+                                setDeletingOrg(org);
+                              }}
+                            />
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -561,6 +632,83 @@ export function AdminOrganizationsTable({
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+
+      {/* Modal 100% opaco de exclusão governada (soft delete) de empresa cliente — exclusivo CEO */}
+      <ConfirmDeleteModal
+        open={deletingOrg !== null}
+        onClose={() => {
+          setDeletingOrg(null);
+          setDeleteOrgError(null);
+          setDeleteOrgServerBlocking([]);
+        }}
+        onConfirm={() => {
+          if (!deletingOrg) return;
+          deleteOrgMutation.mutate(deletingOrg.id);
+        }}
+        isPending={deleteOrgMutation.isPending}
+        mode="archive"
+        requireTypedConfirmation={deletingOrg?.slug}
+        title="Excluir empresa cliente"
+        description="Esta empresa será arquivada (soft delete) e removida das listagens ativas da plataforma, preservando o histórico operacional e a trilha de auditoria."
+        entityName={deletingOrg?.name ?? ""}
+        entityCode={deletingOrg?.slug}
+        warnings={
+          deletingOrg?.id === activeOrgId
+            ? [
+                "Esta empresa está selecionada na sua sessão atual. Após a confirmação, a sessão será alternada automaticamente para outra organização ativa.",
+              ]
+            : undefined
+        }
+        blockingDependencies={deleteOrgBlockingDependencies}
+        errorMessage={deleteOrgError}
+        confirmLabel="Excluir empresa"
+      />
     </div>
+  );
+}
+
+function AdminOrgActionsMenu({
+  org,
+  onRequestDelete,
+}: {
+  org: OrganizationSummary;
+  onRequestDelete: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <GlassPopover
+      open={open}
+      onOpenChange={setOpen}
+      align="end"
+      ariaLabel={`Mais ações da empresa ${org.name}`}
+      className="min-w-[184px]"
+      trigger={
+        <VtButton
+          size="icon"
+          variant="ghost"
+          data-testid={`admin-org-more-actions-${org.id}`}
+          aria-label={`Mais ações de ${org.name}`}
+          className="size-8 rounded-[10px] text-vt-muted-text hover:text-vt-graphite"
+        >
+          <MoreHorizontal aria-hidden className="size-4" />
+        </VtButton>
+      }
+    >
+      <div role="menu" aria-label={`Ações de ${org.name}`} className="flex flex-col gap-0.5">
+        <button
+          type="button"
+          role="menuitem"
+          data-testid={`admin-delete-org-${org.id}`}
+          onClick={() => {
+            setOpen(false);
+            onRequestDelete();
+          }}
+          className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-[13px] font-medium text-vt-danger transition-colors duration-150 hover:bg-vt-danger-bg"
+        >
+          <Trash2 aria-hidden className="size-3.5 shrink-0" />
+          <span>Excluir empresa</span>
+        </button>
+      </div>
+    </GlassPopover>
   );
 }

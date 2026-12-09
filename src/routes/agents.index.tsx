@@ -6,13 +6,14 @@ import {
   Bot,
   Copy,
   Cpu,
-  FlaskConical,
   LayoutGrid,
   List,
+  MoreHorizontal,
   Network,
   RotateCcw,
   Search,
   Share2,
+  Trash2,
   Workflow,
   Wrench,
   X,
@@ -20,6 +21,7 @@ import {
 import { toast } from "sonner";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { CreateAgentModal } from "@/components/vt/agents/CreateAgentModal";
+import { ConfirmDeleteModal } from "@/components/vt/ConfirmDeleteModal";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { QueryErrorState } from "@/components/vt/QueryErrorState";
@@ -28,7 +30,7 @@ import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useActiveOrgId } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { VtCardsSkeleton } from "@/components/vt/Skeletons";
-import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
+import { GlassPopover, OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import {
   AGENT_ROLE_KIND_LABELS,
   AGENT_SHARE_SCOPE_LABELS,
@@ -37,7 +39,12 @@ import {
 import { formatDateTime } from "@/lib/format";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
-import type { AgentEntity, AiProviderConfig } from "@/types/verticeApi";
+import {
+  VerticeApiError,
+  type AgentEntity,
+  type AiProviderConfig,
+  type BlockingDependency,
+} from "@/types/verticeApi";
 
 export const Route = createFileRoute("/agents/")({
   head: () => ({
@@ -115,6 +122,9 @@ export function AgentsPage() {
   const [filter, setFilter] = useState<AgentFilter>("all");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<AgentEntity | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteServerBlocking, setDeleteServerBlocking] = useState<BlockingDependency[]>([]);
 
   const {
     data: agents = [],
@@ -148,6 +158,72 @@ export function AgentsPage() {
       toast.error(err.message || "Não foi possível duplicar o agente.");
     },
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: (agentId: string) => getApiClient().deleteAgent(agentId),
+    onSuccess: async (result) => {
+      const removed = deleteTarget;
+      setDeleteTarget(null);
+      setDeleteError(null);
+      setDeleteServerBlocking([]);
+      await qc.invalidateQueries({ queryKey: queryKeys.agents.all(activeOrgId) });
+      const actionVerb = result.deletion_mode === "soft" ? "arquivado" : "excluído";
+      toast.success(
+        removed
+          ? `${removed.code} · "${removed.name}" ${actionVerb} com sucesso.`
+          : `Agente ${actionVerb} com sucesso.`,
+      );
+    },
+    onError: (err: unknown) => {
+      if (err instanceof VerticeApiError) {
+        setDeleteServerBlocking(err.details?.blocking_dependencies ?? []);
+        setDeleteError(err.message || "Não foi possível excluir o agente.");
+      } else {
+        setDeleteServerBlocking([]);
+        setDeleteError(err instanceof Error ? err.message : "Não foi possível excluir o agente.");
+      }
+    },
+  });
+
+  const openDeleteModal = (agent: AgentEntity) => {
+    setDeleteError(null);
+    setDeleteServerBlocking([]);
+    setDeleteTarget(agent);
+  };
+
+  const deleteBlockingDependencies = useMemo<BlockingDependency[]>(() => {
+    const map = new Map<string, BlockingDependency>();
+    if (deleteTarget) {
+      const linked = deleteTarget.linked_workflows ?? [];
+      if (linked.length > 0) {
+        for (const wf of linked) {
+          const dep: BlockingDependency = {
+            id: wf.id,
+            label: `${wf.code} · ${wf.name}`,
+            type: "workflow",
+          };
+          map.set(`${dep.type}:${dep.id}`, dep);
+        }
+      } else if (deleteTarget.used_in_workflow_ids.length > 0) {
+        for (const wfId of deleteTarget.used_in_workflow_ids) {
+          const dep: BlockingDependency = {
+            id: wfId,
+            label: wfId,
+            type: "workflow",
+          };
+          map.set(`${dep.type}:${dep.id}`, dep);
+        }
+      }
+    }
+    for (const dep of deleteServerBlocking) {
+      map.set(`${dep.type}:${dep.id}`, dep);
+    }
+    return [...map.values()];
+  }, [deleteTarget, deleteServerBlocking]);
+
+  const deleteTargetUsesArchive = Boolean(
+    deleteTarget && (deleteTarget.versions.length > 1 || deleteTarget.status !== "draft"),
+  );
 
   const visibleAgents = useMemo(() => agents.filter((a) => a.status !== "archived"), [agents]);
 
@@ -324,6 +400,7 @@ export function AgentsPage() {
               }
               onOpenStudio={() => openStudio(agent.id)}
               onDuplicate={() => duplicateMutation.mutate(agent.id)}
+              onRequestDelete={() => openDeleteModal(agent)}
             />
           ))}
         </div>
@@ -353,6 +430,7 @@ export function AgentsPage() {
                     }
                     onOpenStudio={() => openStudio(agent.id)}
                     onDuplicate={() => duplicateMutation.mutate(agent.id)}
+                    onRequestDelete={() => openDeleteModal(agent)}
                   />
                 ))}
               </tbody>
@@ -365,6 +443,34 @@ export function AgentsPage() {
         open={createModalOpen}
         onOpenChange={setCreateModalOpen}
         onCreated={(created) => openStudio(created.id)}
+      />
+
+      <ConfirmDeleteModal
+        open={deleteTarget !== null}
+        onClose={() => {
+          setDeleteTarget(null);
+          setDeleteError(null);
+          setDeleteServerBlocking([]);
+        }}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          deleteMutation.mutate(deleteTarget.id);
+        }}
+        isPending={deleteMutation.isPending}
+        mode={deleteTargetUsesArchive ? "archive" : "delete"}
+        title={deleteTargetUsesArchive ? "Arquivar e remover agente" : "Excluir agente"}
+        description={
+          deleteBlockingDependencies.length > 0
+            ? "Remova o agente das automações vinculadas antes de excluí-lo."
+            : deleteTargetUsesArchive
+              ? "Este agente possui histórico de versões ou estágio ativo. Ao confirmar, ele será arquivado (soft delete) e ocultado das listas ativas."
+              : "Este agente em rascunho não possui histórico operacional e será excluído definitivamente."
+        }
+        entityName={deleteTarget?.name ?? ""}
+        entityCode={deleteTarget?.code}
+        blockingDependencies={deleteBlockingDependencies}
+        errorMessage={deleteError}
+        confirmLabel={deleteTargetUsesArchive ? "Arquivar agente" : "Excluir agente"}
       />
     </>
   );
@@ -380,6 +486,52 @@ function AgentRoleBadge({ roleKind }: { roleKind: AgentEntity["role_kind"] }) {
   );
 }
 
+function AgentActionsMenu({
+  agent,
+  onRequestDelete,
+}: {
+  agent: AgentEntity;
+  onRequestDelete: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <GlassPopover
+      open={open}
+      onOpenChange={setOpen}
+      align="end"
+      ariaLabel={`Mais ações do agente ${agent.name}`}
+      className="min-w-[184px]"
+      trigger={
+        <VtButton
+          size="icon"
+          variant="ghost"
+          data-testid={`agent-actions-menu-${agent.id}`}
+          aria-label={`Mais ações de ${agent.name}`}
+          className="size-8 rounded-[10px] text-vt-muted-text hover:text-vt-graphite"
+        >
+          <MoreHorizontal aria-hidden className="size-4" />
+        </VtButton>
+      }
+    >
+      <div role="menu" aria-label={`Ações de ${agent.name}`} className="flex flex-col gap-0.5">
+        <button
+          type="button"
+          role="menuitem"
+          data-testid={`delete-agent-action-${agent.id}`}
+          onClick={() => {
+            setOpen(false);
+            onRequestDelete();
+          }}
+          className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-[13px] font-medium text-vt-danger transition-colors duration-150 hover:bg-vt-danger-bg"
+        >
+          <Trash2 aria-hidden className="size-3.5 shrink-0" />
+          <span>Excluir agente</span>
+        </button>
+      </div>
+    </GlassPopover>
+  );
+}
+
 function AgentCard({
   agent,
   provider,
@@ -387,6 +539,7 @@ function AgentCard({
   isDuplicating,
   onOpenStudio,
   onDuplicate,
+  onRequestDelete,
 }: {
   agent: AgentEntity;
   provider: AiProviderConfig | null;
@@ -394,6 +547,7 @@ function AgentCard({
   isDuplicating: boolean;
   onOpenStudio: () => void;
   onDuplicate: () => void;
+  onRequestDelete: () => void;
 }) {
   const uniqueToolSlugs = Array.from(
     new Set(agent.tool_bindings.map((b) => b.connector_slug)),
@@ -503,10 +657,13 @@ function AgentCard({
             <Copy aria-hidden className="size-3.5" />
             Duplicar
           </VtButton>
-          <VtButton size="sm" variant="secondary" onClick={onOpenStudio}>
-            Abrir estúdio
-            <ArrowUpRight aria-hidden className="size-3.5" />
-          </VtButton>
+          <div className="flex items-center gap-1">
+            <VtButton size="sm" variant="secondary" onClick={onOpenStudio}>
+              Abrir estúdio
+              <ArrowUpRight aria-hidden className="size-3.5" />
+            </VtButton>
+            <AgentActionsMenu agent={agent} onRequestDelete={onRequestDelete} />
+          </div>
         </div>
       </div>
     </OpaqueSurface>
@@ -520,6 +677,7 @@ function AgentListRow({
   isDuplicating,
   onOpenStudio,
   onDuplicate,
+  onRequestDelete,
 }: {
   agent: AgentEntity;
   provider: AiProviderConfig | null;
@@ -527,6 +685,7 @@ function AgentListRow({
   isDuplicating: boolean;
   onOpenStudio: () => void;
   onDuplicate: () => void;
+  onRequestDelete: () => void;
 }) {
   return (
     <tr className="transition-colors hover:bg-vt-surface-subtle/70">
@@ -594,6 +753,7 @@ function AgentListRow({
             Abrir estúdio
             <ArrowUpRight aria-hidden className="size-3.5" />
           </VtButton>
+          <AgentActionsMenu agent={agent} onRequestDelete={onRequestDelete} />
         </div>
       </td>
     </tr>

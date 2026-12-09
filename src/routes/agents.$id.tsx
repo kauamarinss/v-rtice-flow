@@ -10,6 +10,7 @@ import {
   Cpu,
   FlaskConical,
   History,
+  MoreHorizontal,
   Network,
   Plus,
   RefreshCw,
@@ -17,6 +18,7 @@ import {
   Save,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Workflow,
   Wrench,
   X,
@@ -25,13 +27,14 @@ import { toast } from "sonner";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { AgentPlaygroundPanel } from "@/components/vt/agents/AgentPlaygroundPanel";
 import { AgentToolsBinding } from "@/components/vt/agents/AgentToolsBinding";
+import { ConfirmDeleteModal } from "@/components/vt/ConfirmDeleteModal";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useActiveOrgId } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
-import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
+import { GlassPopover, OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { VtResponsiveSplit } from "@/components/vt/VtResizableSplit";
 import { UnsavedChangesDialog } from "@/components/vt/UnsavedChangesDialog";
 import { Switch } from "@/components/ui/switch";
@@ -63,6 +66,7 @@ import {
   type AgentStatus,
   type AgentTone,
   type AgentToolBinding,
+  type BlockingDependency,
 } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/agents/$id")({
@@ -157,6 +161,10 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
   const [activeTab, setActiveTab] = useState<StudioTab>("identity");
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
   const [isReloadingLatest, setIsReloadingLatest] = useState(false);
+  const [moreActionsOpen, setMoreActionsOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteServerBlocking, setDeleteServerBlocking] = useState<BlockingDependency[]>([]);
 
   // Draft form state
   const [draftName, setDraftName] = useState("");
@@ -186,6 +194,7 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
   const [versionSummary, setVersionSummary] = useState("");
 
   const hydratedIdRef = useRef<string | null>(null);
+  const bypassBlockerRef = useRef(false);
 
   const hydrateFromAgent = useCallback((agt: AgentEntity) => {
     setSavedSnapshot(agt);
@@ -259,9 +268,9 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
   ]);
 
   const navigationBlocker = useBlocker({
-    shouldBlockFn: () => hasUnsavedChanges,
+    shouldBlockFn: () => hasUnsavedChanges && !bypassBlockerRef.current,
     withResolver: true,
-    enableBeforeUnload: () => hasUnsavedChanges,
+    enableBeforeUnload: () => hasUnsavedChanges && !bypassBlockerRef.current,
   });
 
   useEffect(() => {
@@ -394,6 +403,67 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
       toast.error(err.message || "Não foi possível restaurar a versão.");
     },
   });
+
+  const deleteAgentMutation = useMutation({
+    mutationFn: () => getApiClient().deleteAgent(agentId),
+    onSuccess: async (result) => {
+      bypassBlockerRef.current = true;
+      setDeleteModalOpen(false);
+      setDeleteError(null);
+      setDeleteServerBlocking([]);
+      await qc.invalidateQueries({ queryKey: queryKeys.agents.all(activeOrgId) });
+      const actionVerb = result.deletion_mode === "soft" ? "arquivado" : "excluído";
+      toast.success(
+        savedSnapshot
+          ? `${savedSnapshot.code} · "${savedSnapshot.name}" ${actionVerb} com sucesso.`
+          : `Agente ${actionVerb} com sucesso.`,
+      );
+      void navigate({ to: "/agents" });
+    },
+    onError: (err: unknown) => {
+      if (err instanceof VerticeApiError) {
+        setDeleteServerBlocking(err.details?.blocking_dependencies ?? []);
+        setDeleteError(err.message || "Não foi possível excluir o agente.");
+      } else {
+        setDeleteServerBlocking([]);
+        setDeleteError(err instanceof Error ? err.message : "Não foi possível excluir o agente.");
+      }
+    },
+  });
+
+  const deleteBlockingDependencies = useMemo<BlockingDependency[]>(() => {
+    const map = new Map<string, BlockingDependency>();
+    for (const wf of usedInWorkflows) {
+      const dep: BlockingDependency = {
+        id: wf.id,
+        label: `${wf.code} · ${wf.name}`,
+        type: "workflow",
+      };
+      map.set(`${dep.type}:${dep.id}`, dep);
+    }
+    if (
+      usedInWorkflows.length === 0 &&
+      savedSnapshot &&
+      savedSnapshot.used_in_workflow_ids.length > 0
+    ) {
+      for (const wfId of savedSnapshot.used_in_workflow_ids) {
+        const dep: BlockingDependency = {
+          id: wfId,
+          label: wfId,
+          type: "workflow",
+        };
+        map.set(`${dep.type}:${dep.id}`, dep);
+      }
+    }
+    for (const dep of deleteServerBlocking) {
+      map.set(`${dep.type}:${dep.id}`, dep);
+    }
+    return [...map.values()];
+  }, [usedInWorkflows, savedSnapshot, deleteServerBlocking]);
+
+  const deleteUsesArchive = Boolean(
+    savedSnapshot && (savedSnapshot.versions.length > 1 || savedSnapshot.status !== "draft"),
+  );
 
   const handleReloadLatest = async () => {
     setIsReloadingLatest(true);
@@ -574,6 +644,43 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
               <Save aria-hidden className="size-4" />
               {saveMutation.isPending ? "Salvando…" : "Salvar versão"}
             </VtButton>
+
+            <GlassPopover
+              open={moreActionsOpen}
+              onOpenChange={setMoreActionsOpen}
+              align="end"
+              ariaLabel="Mais ações do agente"
+              className="min-w-[188px]"
+              trigger={
+                <VtButton
+                  size="icon"
+                  variant="ghost"
+                  data-testid="studio-agent-more-actions-btn"
+                  aria-label="Mais ações do agente"
+                  className="text-vt-muted-text hover:text-vt-graphite"
+                >
+                  <MoreHorizontal aria-hidden className="size-4" />
+                </VtButton>
+              }
+            >
+              <div role="menu" aria-label="Ações do agente" className="flex flex-col gap-0.5">
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="studio-delete-agent-action"
+                  onClick={() => {
+                    setMoreActionsOpen(false);
+                    setDeleteError(null);
+                    setDeleteServerBlocking([]);
+                    setDeleteModalOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-[13px] font-medium text-vt-danger transition-colors duration-150 hover:bg-vt-danger-bg"
+                >
+                  <Trash2 aria-hidden className="size-3.5 shrink-0" />
+                  <span>Excluir agente</span>
+                </button>
+              </div>
+            </GlassPopover>
           </div>
         </div>
       </OpaqueSurface>
@@ -1417,6 +1524,32 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
             />
           </div>
         }
+      />
+
+      {/* Modal 100% opaco de exclusão / arquivamento governado */}
+      <ConfirmDeleteModal
+        open={deleteModalOpen}
+        onClose={() => {
+          setDeleteModalOpen(false);
+          setDeleteError(null);
+          setDeleteServerBlocking([]);
+        }}
+        onConfirm={() => deleteAgentMutation.mutate()}
+        isPending={deleteAgentMutation.isPending}
+        mode={deleteUsesArchive ? "archive" : "delete"}
+        title={deleteUsesArchive ? "Arquivar e remover agente" : "Excluir agente"}
+        description={
+          deleteBlockingDependencies.length > 0
+            ? "Remova o agente das automações vinculadas antes de excluí-lo."
+            : deleteUsesArchive
+              ? "Este agente possui histórico de versões ou estágio ativo. Ao confirmar, ele será arquivado (soft delete) e ocultado das listas ativas."
+              : "Este agente em rascunho não possui histórico operacional e será excluído definitivamente."
+        }
+        entityName={savedSnapshot.name}
+        entityCode={savedSnapshot.code}
+        blockingDependencies={deleteBlockingDependencies}
+        errorMessage={deleteError}
+        confirmLabel={deleteUsesArchive ? "Arquivar agente" : "Excluir agente"}
       />
 
       {/* Diálogo 100% opaco contra perda acidental de alterações não salvas */}

@@ -7,30 +7,36 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  MoreHorizontal,
   PencilLine,
   Search,
   ShieldCheck,
   ShieldOff,
+  Trash2,
   UserCheck,
   Users,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ConfirmDeleteModal } from "@/components/vt/ConfirmDeleteModal";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { CursorPaginationBar } from "@/components/vt/PaginationBar";
-import { useActiveOrgId } from "@/components/vt/session";
-import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
+import { usePermissions } from "@/components/vt/permissions";
+import { useActiveOrgId, useOptionalSession } from "@/components/vt/session";
+import { GlassPopover, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { formatDateTime } from "@/lib/format";
 import { formatApprovalCeiling, getUserInitials } from "@/lib/tenant";
 import { MEMBER_STATUS_LABELS } from "@/lib/team";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
-import type {
-  DepartmentEntity,
-  OrganizationMember,
-  OrganizationMemberStatus,
-  PlatformRole,
+import {
+  VerticeApiError,
+  type BlockingDependency,
+  type DepartmentEntity,
+  type OrganizationMember,
+  type OrganizationMemberStatus,
+  type PlatformRole,
 } from "@/types/verticeApi";
 
 export interface MembersTableProps {
@@ -78,10 +84,16 @@ export function MembersTable({
 }: MembersTableProps) {
   const qc = useQueryClient();
   const activeOrgId = useActiveOrgId();
+  const session = useOptionalSession();
+  const perms = usePermissions();
+  const canManageTeam = perms.can("team.manage");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [departmentFilter, setDepartmentFilter] = useState<string>("all");
   const [hierarchyFilter, setHierarchyFilter] = useState<HierarchyFilter>("all");
+  const [removingMember, setRemovingMember] = useState<OrganizationMember | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const [removeServerBlocking, setRemoveServerBlocking] = useState<BlockingDependency[]>([]);
 
   const deptById = useMemo(() => new Map(departments.map((d) => [d.id, d])), [departments]);
   const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
@@ -98,6 +110,78 @@ export function MembersTable({
       toast.error(err.message || "Não foi possível alterar o status do colaborador.");
     },
   });
+
+  const removeMemberMutation = useMutation({
+    mutationFn: (memberId: string) => getApiClient().removeTeamMember(memberId),
+    onSuccess: async () => {
+      const removed = removingMember;
+      setRemovingMember(null);
+      setRemoveError(null);
+      setRemoveServerBlocking([]);
+      await qc.invalidateQueries({ queryKey: queryKeys.team.all(activeOrgId) });
+      toast.success(
+        removed
+          ? `Colaborador "${removed.name}" removido da organização.`
+          : "Colaborador removido com sucesso.",
+      );
+    },
+    onError: (err: unknown) => {
+      if (err instanceof VerticeApiError) {
+        setRemoveServerBlocking(err.details?.blocking_dependencies ?? []);
+        setRemoveError(err.message || "Não foi possível remover o colaborador.");
+      } else {
+        setRemoveServerBlocking([]);
+        setRemoveError(
+          err instanceof Error ? err.message : "Não foi possível remover o colaborador.",
+        );
+      }
+    },
+  });
+
+  const removeBlockingDependencies = useMemo<BlockingDependency[]>(() => {
+    const map = new Map<string, BlockingDependency>();
+    if (removingMember) {
+      const sessionUser = session?.user ?? null;
+      const sessionEmail = sessionUser?.email.trim().toLowerCase() ?? "";
+      const isSelf =
+        Boolean(sessionUser) &&
+        (removingMember.id === sessionUser!.id ||
+          removingMember.email.trim().toLowerCase() === sessionEmail);
+      if (isSelf) {
+        const dep: BlockingDependency = {
+          id: removingMember.id,
+          label: `${removingMember.name} (Usuário da sessão ativa)`,
+          type: "self_member",
+        };
+        map.set(`${dep.type}:${dep.id}`, dep);
+      }
+
+      const isActiveAdmin =
+        removingMember.status === "active" &&
+        (removingMember.platform_role === "org_admin" ||
+          removingMember.platform_role === "super_admin");
+      if (isActiveAdmin) {
+        const otherActiveAdmins = members.filter(
+          (m) =>
+            m.id !== removingMember.id &&
+            m.status === "active" &&
+            (m.platform_role === "org_admin" || m.platform_role === "super_admin"),
+        );
+        if (otherActiveAdmins.length === 0) {
+          const dep: BlockingDependency = {
+            id: removingMember.id,
+            label: `${removingMember.name} (Último administrador ativo da organização)`,
+            type: "last_active_admin",
+          };
+          map.set(`${dep.type}:${dep.id}`, dep);
+        }
+      }
+    }
+    for (const dep of removeServerBlocking) {
+      map.set(`${dep.type}:${dep.id}`, dep);
+    }
+    return [...map.values()];
+  }, [removingMember, session?.user, members, removeServerBlocking]);
 
   const handleCopyInviteLink = async (member: OrganizationMember) => {
     const token = member.invite_token || `demo-${member.id}`;
@@ -404,6 +488,16 @@ export function MembersTable({
                             </>
                           )}
                         </VtButton>
+                        {canManageTeam && (
+                          <MemberRowActionsMenu
+                            member={member}
+                            onRequestRemove={() => {
+                              setRemoveError(null);
+                              setRemoveServerBlocking([]);
+                              setRemovingMember(member);
+                            }}
+                          />
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -430,7 +524,78 @@ export function MembersTable({
           />
         </div>
       )}
+
+      <ConfirmDeleteModal
+        open={removingMember !== null}
+        onClose={() => {
+          setRemovingMember(null);
+          setRemoveError(null);
+          setRemoveServerBlocking([]);
+        }}
+        onConfirm={() => {
+          if (!removingMember) return;
+          removeMemberMutation.mutate(removingMember.id);
+        }}
+        isPending={removeMemberMutation.isPending}
+        title="Remover membro da equipe"
+        description={
+          removeBlockingDependencies.length > 0
+            ? "Esta remoção está bloqueada pelas regras de governança de acesso da organização."
+            : "Remove o colaborador desta organização e limpa seus vínculos em equipes, chefias de departamento e substituições de SLA."
+        }
+        entityName={removingMember?.name ?? ""}
+        entityCode={removingMember?.email}
+        blockingDependencies={removeBlockingDependencies}
+        errorMessage={removeError}
+        confirmLabel="Remover membro"
+      />
     </div>
+  );
+}
+
+function MemberRowActionsMenu({
+  member,
+  onRequestRemove,
+}: {
+  member: OrganizationMember;
+  onRequestRemove: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <GlassPopover
+      open={open}
+      onOpenChange={setOpen}
+      align="end"
+      ariaLabel={`Mais ações de ${member.name}`}
+      className="min-w-[184px]"
+      trigger={
+        <VtButton
+          size="icon"
+          variant="ghost"
+          data-testid={`member-actions-menu-${member.id}`}
+          aria-label={`Mais ações de ${member.name}`}
+          className="size-8 rounded-[10px] text-vt-muted-text hover:text-vt-graphite"
+        >
+          <MoreHorizontal aria-hidden className="size-4" />
+        </VtButton>
+      }
+    >
+      <div role="menu" aria-label={`Ações de ${member.name}`} className="flex flex-col gap-0.5">
+        <button
+          type="button"
+          role="menuitem"
+          data-testid={`remove-member-action-${member.id}`}
+          onClick={() => {
+            setOpen(false);
+            onRequestRemove();
+          }}
+          className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-[13px] font-medium text-vt-danger transition-colors duration-150 hover:bg-vt-danger-bg"
+        >
+          <Trash2 aria-hidden className="size-3.5 shrink-0" />
+          <span>Remover membro</span>
+        </button>
+      </div>
+    </GlassPopover>
   );
 }
 

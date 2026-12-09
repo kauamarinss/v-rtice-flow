@@ -12,8 +12,10 @@ import {
   LayoutGrid,
   List,
   Lock,
+  MoreHorizontal,
   RotateCcw,
   Search,
+  Trash2,
   Workflow,
   X,
 } from "lucide-react";
@@ -22,6 +24,7 @@ import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import { GlassPopover, OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
+import { ConfirmDeleteModal } from "@/components/vt/ConfirmDeleteModal";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
@@ -41,7 +44,13 @@ import {
   resolveDepartmentLabel,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { Department, WorkflowFilter, WorkflowSummary } from "@/types/verticeApi";
+import {
+  VerticeApiError,
+  type BlockingDependency,
+  type Department,
+  type WorkflowFilter,
+  type WorkflowSummary,
+} from "@/types/verticeApi";
 
 export const Route = createFileRoute("/flows/")({
   head: () => ({
@@ -84,6 +93,9 @@ export function FlowsPage() {
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [deptPopoverOpen, setDeptPopoverOpen] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<WorkflowSummary | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteServerBlocking, setDeleteServerBlocking] = useState<BlockingDependency[]>([]);
 
   const filterSignature = `${activeOrgId ?? ""}|${debouncedSearch}|${statusFilter}|${departmentFilter}`;
   const [paginationState, setPaginationState] = useState<{
@@ -162,6 +174,63 @@ export function FlowsPage() {
       toast.error(err.message || "Não foi possível duplicar a automação.");
     },
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: (workflowId: string) => getApiClient().deleteWorkflow(workflowId),
+    onSuccess: async (result) => {
+      const removed = deleteTarget;
+      setDeleteTarget(null);
+      setDeleteError(null);
+      setDeleteServerBlocking([]);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.workflows.all(activeOrgId) }),
+        qc.invalidateQueries({ queryKey: queryKeys.inbox.counts(activeOrgId) }),
+      ]);
+      const actionVerb = result.deletion_mode === "soft" ? "arquivada" : "excluída";
+      toast.success(
+        removed
+          ? `${removed.code} · "${removed.name}" ${actionVerb} com sucesso${
+              result.deletion_mode === "soft" ? " (histórico preservado em /runs)" : ""
+            }.`
+          : `Automação ${actionVerb} com sucesso.`,
+      );
+    },
+    onError: (err: unknown) => {
+      if (err instanceof VerticeApiError) {
+        setDeleteServerBlocking(err.details?.blocking_dependencies ?? []);
+        setDeleteError(err.message || "Não foi possível excluir a automação.");
+      } else {
+        setDeleteServerBlocking([]);
+        setDeleteError(
+          err instanceof Error ? err.message : "Não foi possível excluir a automação.",
+        );
+      }
+    },
+  });
+
+  const openDeleteModal = (wf: WorkflowSummary) => {
+    setDeleteError(null);
+    setDeleteServerBlocking([]);
+    setDeleteTarget(wf);
+  };
+
+  const deleteBlockingDependencies = useMemo<BlockingDependency[]>(() => {
+    const map = new Map<string, BlockingDependency>();
+    if (deleteTarget && (deleteTarget.status === "published" || deleteTarget.status === "shadow")) {
+      const statusLabel =
+        deleteTarget.status === "published" ? "Publicada em produção" : "Ativa em modo sombra";
+      const dep: BlockingDependency = {
+        id: deleteTarget.id,
+        label: `${deleteTarget.code} · ${deleteTarget.name} (${statusLabel})`,
+        type: "workflow_status",
+      };
+      map.set(`${dep.type}:${dep.id}`, dep);
+    }
+    for (const dep of deleteServerBlocking) {
+      map.set(`${dep.type}:${dep.id}`, dep);
+    }
+    return [...map.values()];
+  }, [deleteTarget, deleteServerBlocking]);
 
   const apiStatusCounts = workflowsPage?.status_counts;
   const statusCounts = {
@@ -409,6 +478,7 @@ export function FlowsPage() {
               isDuplicating={duplicateMutation.isPending && duplicateMutation.variables === wf.id}
               onOpenEditor={() => openEditor(wf.id)}
               onDuplicate={() => duplicateMutation.mutate(wf.id)}
+              onRequestDelete={() => openDeleteModal(wf)}
             />
           ))}
         </div>
@@ -438,6 +508,7 @@ export function FlowsPage() {
                     }
                     onOpenEditor={() => openEditor(wf.id)}
                     onDuplicate={() => duplicateMutation.mutate(wf.id)}
+                    onRequestDelete={() => openDeleteModal(wf)}
                   />
                 ))}
               </tbody>
@@ -479,6 +550,34 @@ export function FlowsPage() {
         open={createModalOpen}
         onOpenChange={setCreateModalOpen}
         onCreated={(created) => openEditor(created.id)}
+      />
+
+      <ConfirmDeleteModal
+        open={deleteTarget !== null}
+        onClose={() => {
+          setDeleteTarget(null);
+          setDeleteError(null);
+          setDeleteServerBlocking([]);
+        }}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          deleteMutation.mutate(deleteTarget.id);
+        }}
+        isPending={deleteMutation.isPending}
+        mode={deleteTarget?.has_run_history ? "archive" : "delete"}
+        title={deleteTarget?.has_run_history ? "Arquivar e remover automação" : "Excluir automação"}
+        description={
+          deleteTarget && (deleteTarget.status === "published" || deleteTarget.status === "shadow")
+            ? "Mova a automação para rascunho (draft_only) ou arquive antes de excluir."
+            : deleteTarget?.has_run_history
+              ? "Esta automação possui histórico de execuções registrado. Ao confirmar, ela será arquivada (soft delete) e ocultada das listas ativas, preservando o histórico em /runs."
+              : "Esta automação não possui execuções registradas e será excluída definitivamente da organização."
+        }
+        entityName={deleteTarget?.name ?? ""}
+        entityCode={deleteTarget?.code}
+        blockingDependencies={deleteBlockingDependencies}
+        errorMessage={deleteError}
+        confirmLabel={deleteTarget?.has_run_history ? "Arquivar automação" : "Excluir automação"}
       />
     </>
   );
@@ -549,6 +648,56 @@ function HybridNodeBadges({
   );
 }
 
+function WorkflowActionsMenu({
+  workflow,
+  canEdit,
+  onRequestDelete,
+}: {
+  workflow: WorkflowSummary;
+  canEdit: boolean;
+  onRequestDelete: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <GlassPopover
+      open={open}
+      onOpenChange={setOpen}
+      align="end"
+      ariaLabel={`Mais ações da automação ${workflow.name}`}
+      className="min-w-[196px]"
+      trigger={
+        <VtButton
+          size="icon"
+          variant="ghost"
+          data-testid={`workflow-actions-menu-${workflow.id}`}
+          aria-label={`Mais ações de ${workflow.name}`}
+          className="size-8 rounded-[10px] text-vt-muted-text hover:text-vt-graphite"
+        >
+          <MoreHorizontal aria-hidden className="size-4" />
+        </VtButton>
+      }
+    >
+      <div role="menu" aria-label={`Ações de ${workflow.name}`} className="flex flex-col gap-0.5">
+        <button
+          type="button"
+          role="menuitem"
+          disabled={!canEdit}
+          data-testid={`delete-workflow-action-${workflow.id}`}
+          title={canEdit ? undefined : "Requer permissão workflows.edit para excluir automações."}
+          onClick={() => {
+            setOpen(false);
+            onRequestDelete();
+          }}
+          className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-[13px] font-medium text-vt-danger transition-colors duration-150 hover:bg-vt-danger-bg disabled:cursor-not-allowed disabled:text-vt-disabled-text disabled:hover:bg-transparent"
+        >
+          <Trash2 aria-hidden className="size-3.5 shrink-0" />
+          <span>Excluir automação</span>
+        </button>
+      </div>
+    </GlassPopover>
+  );
+}
+
 function WorkflowCard({
   workflow: wf,
   departmentLabel,
@@ -556,6 +705,7 @@ function WorkflowCard({
   isDuplicating,
   onOpenEditor,
   onDuplicate,
+  onRequestDelete,
 }: {
   workflow: WorkflowSummary;
   departmentLabel: string;
@@ -563,6 +713,7 @@ function WorkflowCard({
   isDuplicating: boolean;
   onOpenEditor: () => void;
   onDuplicate: () => void;
+  onRequestDelete: () => void;
 }) {
   return (
     <OpaqueSurface
@@ -644,7 +795,7 @@ function WorkflowCard({
           <Sparkline data={wf.spark_7d} />
         </div>
 
-        {/* Ações: Duplicar / Abrir editor */}
+        {/* Ações: Duplicar / Abrir editor / Menu ⋯ */}
         <div className="flex items-center justify-between gap-2 border-t border-vt-border-subtle pt-3">
           <VtButton
             size="sm"
@@ -658,10 +809,17 @@ function WorkflowCard({
             <Copy aria-hidden className="size-3.5" />
             Duplicar
           </VtButton>
-          <VtButton size="sm" variant="secondary" onClick={onOpenEditor}>
-            Abrir editor
-            <ArrowUpRight aria-hidden className="size-3.5" />
-          </VtButton>
+          <div className="flex items-center gap-1">
+            <VtButton size="sm" variant="secondary" onClick={onOpenEditor}>
+              Abrir editor
+              <ArrowUpRight aria-hidden className="size-3.5" />
+            </VtButton>
+            <WorkflowActionsMenu
+              workflow={wf}
+              canEdit={canEdit}
+              onRequestDelete={onRequestDelete}
+            />
+          </div>
         </div>
       </div>
     </OpaqueSurface>
@@ -675,6 +833,7 @@ function WorkflowListRow({
   isDuplicating,
   onOpenEditor,
   onDuplicate,
+  onRequestDelete,
 }: {
   workflow: WorkflowSummary;
   departmentLabel: string;
@@ -682,6 +841,7 @@ function WorkflowListRow({
   isDuplicating: boolean;
   onOpenEditor: () => void;
   onDuplicate: () => void;
+  onRequestDelete: () => void;
 }) {
   return (
     <tr className="transition-colors hover:bg-vt-surface-subtle/70">
@@ -752,6 +912,7 @@ function WorkflowListRow({
             Abrir editor
             <ArrowUpRight aria-hidden className="size-3.5" />
           </VtButton>
+          <WorkflowActionsMenu workflow={wf} canEdit={canEdit} onRequestDelete={onRequestDelete} />
         </div>
       </td>
     </tr>

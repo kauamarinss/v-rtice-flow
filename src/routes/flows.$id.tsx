@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Group, Panel, useDefaultLayout } from "react-resizable-panels";
@@ -14,6 +14,7 @@ import {
   History,
   Lock,
   Minimize2,
+  MoreHorizontal,
   PanelLeftOpen,
   PanelRightOpen,
   Play,
@@ -24,6 +25,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Terminal,
+  Trash2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -31,12 +33,14 @@ import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { useViewportLayout } from "@/hooks/use-mobile";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
+import { ConfirmDeleteModal } from "@/components/vt/ConfirmDeleteModal";
 import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { usePermissions } from "@/components/vt/permissions";
 import { FLOW_DEV_MODE_KEY, useOptionalPreferences } from "@/components/vt/preferences";
 import { useActiveOrgId } from "@/components/vt/session";
 import {
   DrawerResizeHandle,
+  GlassPopover,
   OpaqueSurface,
   SegmentedControl,
   VtButton,
@@ -53,6 +57,7 @@ import { formatCentsBRL, resolveDepartmentLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   VerticeApiError,
+  type BlockingDependency,
   type GraphNode,
   type RunDetail,
   type ValidationReport,
@@ -122,6 +127,7 @@ function isEditableElement(target: EventTarget | null): boolean {
 }
 
 export function FlowEditorPage({ workflowId }: { workflowId: string }) {
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const activeOrgId = useActiveOrgId();
   const prefs = useOptionalPreferences();
@@ -233,6 +239,10 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   const [versionsModalOpen, setVersionsModalOpen] = useState(false);
   const [stageModalOpen, setStageModalOpen] = useState(false);
   const [stageError, setStageError] = useState<string | null>(null);
+  const [moreActionsOpen, setMoreActionsOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteServerBlocking, setDeleteServerBlocking] = useState<BlockingDependency[]>([]);
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
   const [validationReport, setValidationReport] = useState<ValidationReport | null>(null);
   const [simulatedRun, setSimulatedRun] = useState<RunDetail | null>(null);
@@ -240,6 +250,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   const [isReloadingLatest, setIsReloadingLatest] = useState(false);
 
   const hydratedWorkflowIdRef = useRef<string | null>(null);
+  const bypassBlockerRef = useRef(false);
   const draftGraph = graphHistory.present;
   const canUndo = graphHistory.past.length > 0;
   const canRedo = graphHistory.future.length > 0;
@@ -408,9 +419,9 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   }, [savedSnapshot, draftName, draftDescription, draftGraph]);
 
   const navigationBlocker = useBlocker({
-    shouldBlockFn: () => hasUnsavedChanges,
+    shouldBlockFn: () => hasUnsavedChanges && !bypassBlockerRef.current,
     withResolver: true,
-    enableBeforeUnload: () => hasUnsavedChanges,
+    enableBeforeUnload: () => hasUnsavedChanges && !bypassBlockerRef.current,
   });
 
   useEffect(() => {
@@ -569,6 +580,61 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
       setStageError(message);
     },
   });
+
+  const deleteWorkflowMutation = useMutation({
+    mutationFn: () => getApiClient().deleteWorkflow(workflowId),
+    onSuccess: async (result) => {
+      bypassBlockerRef.current = true;
+      setDeleteModalOpen(false);
+      setDeleteError(null);
+      setDeleteServerBlocking([]);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.workflows.all(activeOrgId) }),
+        qc.invalidateQueries({ queryKey: queryKeys.inbox.counts(activeOrgId) }),
+      ]);
+      const actionVerb = result.deletion_mode === "soft" ? "arquivada" : "excluída";
+      toast.success(
+        savedSnapshot
+          ? `${savedSnapshot.code} · "${savedSnapshot.name}" ${actionVerb} com sucesso${
+              result.deletion_mode === "soft" ? " (histórico preservado em /runs)" : ""
+            }.`
+          : `Automação ${actionVerb} com sucesso.`,
+      );
+      void navigate({ to: "/flows" });
+    },
+    onError: (err: unknown) => {
+      if (err instanceof VerticeApiError) {
+        setDeleteServerBlocking(err.details?.blocking_dependencies ?? []);
+        setDeleteError(err.message || "Não foi possível excluir a automação.");
+      } else {
+        setDeleteServerBlocking([]);
+        setDeleteError(
+          err instanceof Error ? err.message : "Não foi possível excluir a automação.",
+        );
+      }
+    },
+  });
+
+  const deleteBlockingDependencies = useMemo<BlockingDependency[]>(() => {
+    const map = new Map<string, BlockingDependency>();
+    if (
+      savedSnapshot &&
+      (savedSnapshot.status === "published" || savedSnapshot.status === "shadow")
+    ) {
+      const statusLabel =
+        savedSnapshot.status === "published" ? "Publicada em produção" : "Ativa em modo sombra";
+      const dep: BlockingDependency = {
+        id: savedSnapshot.id,
+        label: `${savedSnapshot.code} · ${savedSnapshot.name} (${statusLabel})`,
+        type: "workflow_status",
+      };
+      map.set(`${dep.type}:${dep.id}`, dep);
+    }
+    for (const dep of deleteServerBlocking) {
+      map.set(`${dep.type}:${dep.id}`, dep);
+    }
+    return [...map.values()];
+  }, [savedSnapshot, deleteServerBlocking]);
 
   const handleReloadLatest = async () => {
     setIsReloadingLatest(true);
@@ -1204,6 +1270,49 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
               <Minimize2 aria-hidden className="size-3.5" />
               Sair do Modo Desenvolvedor
             </VtButton>
+
+            <GlassPopover
+              open={moreActionsOpen}
+              onOpenChange={setMoreActionsOpen}
+              align="end"
+              ariaLabel="Mais ações da automação"
+              className="min-w-[200px]"
+              trigger={
+                <VtButton
+                  size="icon"
+                  variant="ghost"
+                  data-testid="flow-editor-more-actions-btn"
+                  aria-label="Mais ações da automação"
+                  className="size-8 rounded-[10px] text-vt-muted-text hover:text-vt-graphite"
+                >
+                  <MoreHorizontal aria-hidden className="size-4" />
+                </VtButton>
+              }
+            >
+              <div role="menu" aria-label="Ações da automação" className="flex flex-col gap-0.5">
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!canEditWorkflows}
+                  data-testid="editor-delete-workflow-action"
+                  title={
+                    canEditWorkflows
+                      ? undefined
+                      : "Requer permissão workflows.edit para excluir automações."
+                  }
+                  onClick={() => {
+                    setMoreActionsOpen(false);
+                    setDeleteError(null);
+                    setDeleteServerBlocking([]);
+                    setDeleteModalOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-[13px] font-medium text-vt-danger transition-colors duration-150 hover:bg-vt-danger-bg disabled:cursor-not-allowed disabled:text-vt-disabled-text disabled:hover:bg-transparent"
+                >
+                  <Trash2 aria-hidden className="size-3.5 shrink-0" />
+                  <span>Excluir automação</span>
+                </button>
+              </div>
+            </GlassPopover>
           </div>
         </OpaqueSurface>
       ) : (
@@ -1333,6 +1442,53 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
                     Inspetor
                   </VtButton>
                 )}
+
+                <GlassPopover
+                  open={moreActionsOpen}
+                  onOpenChange={setMoreActionsOpen}
+                  align="end"
+                  ariaLabel="Mais ações da automação"
+                  className="min-w-[200px]"
+                  trigger={
+                    <VtButton
+                      size="icon"
+                      variant="ghost"
+                      data-testid="flow-editor-more-actions-btn"
+                      aria-label="Mais ações da automação"
+                      className="size-8 rounded-[10px] text-vt-muted-text hover:text-vt-graphite"
+                    >
+                      <MoreHorizontal aria-hidden className="size-4" />
+                    </VtButton>
+                  }
+                >
+                  <div
+                    role="menu"
+                    aria-label="Ações da automação"
+                    className="flex flex-col gap-0.5"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!canEditWorkflows}
+                      data-testid="editor-delete-workflow-action"
+                      title={
+                        canEditWorkflows
+                          ? undefined
+                          : "Requer permissão workflows.edit para excluir automações."
+                      }
+                      onClick={() => {
+                        setMoreActionsOpen(false);
+                        setDeleteError(null);
+                        setDeleteServerBlocking([]);
+                        setDeleteModalOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-[13px] font-medium text-vt-danger transition-colors duration-150 hover:bg-vt-danger-bg disabled:cursor-not-allowed disabled:text-vt-disabled-text disabled:hover:bg-transparent"
+                    >
+                      <Trash2 aria-hidden className="size-3.5 shrink-0" />
+                      <span>Excluir automação</span>
+                    </button>
+                  </div>
+                </GlassPopover>
               </div>
             </div>
 
@@ -1605,6 +1761,32 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
         onConfirmTransition={(targetStatus, note) =>
           transitionStageMutation.mutate({ targetStatus, note })
         }
+      />
+
+      {/* Modal 100% opaco de exclusão / arquivamento governado */}
+      <ConfirmDeleteModal
+        open={deleteModalOpen}
+        onClose={() => {
+          setDeleteModalOpen(false);
+          setDeleteError(null);
+          setDeleteServerBlocking([]);
+        }}
+        onConfirm={() => deleteWorkflowMutation.mutate()}
+        isPending={deleteWorkflowMutation.isPending}
+        mode={savedSnapshot.has_run_history ? "archive" : "delete"}
+        title={savedSnapshot.has_run_history ? "Arquivar e remover automação" : "Excluir automação"}
+        description={
+          savedSnapshot.status === "published" || savedSnapshot.status === "shadow"
+            ? "Mova a automação para rascunho (draft_only) ou arquive antes de excluir."
+            : savedSnapshot.has_run_history
+              ? "Esta automação possui histórico de execuções registrado. Ao confirmar, ela será arquivada (soft delete) e ocultada das listas ativas, preservando o histórico em /runs."
+              : "Esta automação não possui execuções registradas e será excluída definitivamente da organização."
+        }
+        entityName={savedSnapshot.name}
+        entityCode={savedSnapshot.code}
+        blockingDependencies={deleteBlockingDependencies}
+        errorMessage={deleteError}
+        confirmLabel={savedSnapshot.has_run_history ? "Arquivar automação" : "Excluir automação"}
       />
 
       {/* Diálogo 100% opaco contra perda acidental de alterações não salvas */}

@@ -181,11 +181,11 @@ describe("Central de Integrações (/integrations e /integrations/$slug — PROM
       );
     });
 
-    // Disconnect via opaque confirmation modal
+    // Disconnect via opaque ConfirmDeleteModal
     fireEvent.click(within(finCard).getByTestId(`connection-disconnect-${finConnId}`));
-    const confirmModal = await screen.findByTestId(`disconnect-confirm-modal-${finConnId}`);
+    const confirmModal = await screen.findByTestId("confirm-delete-modal");
     expect(confirmModal.className).toContain("vt-surface-opaque");
-    fireEvent.click(within(confirmModal).getByTestId(`confirm-disconnect-${finConnId}`));
+    fireEvent.click(within(confirmModal).getByTestId("confirm-delete-confirm-btn"));
 
     await waitFor(() => {
       expect(within(finCard).getByText("Desativada")).toBeInTheDocument();

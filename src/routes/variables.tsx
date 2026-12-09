@@ -1,9 +1,7 @@
-import * as Dialog from "@radix-ui/react-dialog";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
-  AlertTriangle,
   Braces,
   Check,
   Copy,
@@ -20,6 +18,7 @@ import {
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
+import { ConfirmDeleteModal } from "@/components/vt/ConfirmDeleteModal";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
@@ -31,7 +30,12 @@ import { VariableSecretModal } from "@/components/vt/variables/VariableSecretMod
 import { formatDateTime } from "@/lib/format";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
-import type { EnvironmentVariable, VariableEnvironment } from "@/types/verticeApi";
+import {
+  VerticeApiError,
+  type BlockingDependency,
+  type EnvironmentVariable,
+  type VariableEnvironment,
+} from "@/types/verticeApi";
 
 export const Route = createFileRoute("/variables")({
   head: () => ({
@@ -76,6 +80,8 @@ export function VariablesPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingVar, setEditingVar] = useState<EnvironmentVariable | null>(null);
   const [deletingVar, setDeletingVar] = useState<EnvironmentVariable | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteServerBlocking, setDeleteServerBlocking] = useState<BlockingDependency[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const { data: variables = [], isLoading } = useQuery({
@@ -102,6 +108,8 @@ export function VariablesPage() {
     onSuccess: async () => {
       const deletedKey = deletingVar?.key;
       setDeletingVar(null);
+      setDeleteError(null);
+      setDeleteServerBlocking([]);
       await qc.invalidateQueries({ queryKey: queryKeys.variables.all(activeOrgId) });
       toast.success(
         deletedKey
@@ -109,10 +117,45 @@ export function VariablesPage() {
           : "Variável excluída com sucesso.",
       );
     },
-    onError: (err: Error) => {
-      toast.error(err.message || "Não foi possível excluir a variável.");
+    onError: (err: unknown) => {
+      if (err instanceof VerticeApiError) {
+        setDeleteServerBlocking(err.details?.blocking_dependencies ?? []);
+        setDeleteError(err.message || "Não foi possível excluir a variável.");
+      } else {
+        setDeleteServerBlocking([]);
+        setDeleteError(err instanceof Error ? err.message : "Não foi possível excluir a variável.");
+      }
     },
   });
+
+  const deleteWarnings = useMemo<string[] | undefined>(() => {
+    if (!deletingVar) return undefined;
+    const refs =
+      deletingVar.used_in_workflows && deletingVar.used_in_workflows.length > 0
+        ? deletingVar.used_in_workflows.map((wf) => `${wf.code} · ${wf.name}`)
+        : deletingVar.used_in_workflow_ids;
+    if (refs.length === 0) return undefined;
+    return refs.map((label) => `Referenciada na automação ${label}.`);
+  }, [deletingVar]);
+
+  const deleteBlockingDependencies = useMemo<BlockingDependency[]>(() => {
+    const map = new Map<string, BlockingDependency>();
+    if (deletingVar && (deletingVar.used_in_connection_ids?.length ?? 0) > 0) {
+      for (const connId of deletingVar.used_in_connection_ids!) {
+        const label = connectionById.get(connId)?.account_label ?? connId;
+        const dep: BlockingDependency = {
+          id: connId,
+          label: `Conexão (secret_ref): ${label}`,
+          type: "connection_secret_ref",
+        };
+        map.set(`${dep.type}:${dep.id}`, dep);
+      }
+    }
+    for (const dep of deleteServerBlocking) {
+      map.set(`${dep.type}:${dep.id}`, dep);
+    }
+    return [...map.values()];
+  }, [deletingVar, connectionById, deleteServerBlocking]);
 
   const filteredVariables = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -460,7 +503,11 @@ export function VariablesPage() {
                             size="sm"
                             variant="ghost"
                             data-testid={`delete-var-btn-${item.key}`}
-                            onClick={() => setDeletingVar(item)}
+                            onClick={() => {
+                              setDeleteError(null);
+                              setDeleteServerBlocking([]);
+                              setDeletingVar(item);
+                            }}
                             className="text-vt-danger hover:bg-vt-danger-bg hover:text-vt-danger"
                           >
                             <Trash2 aria-hidden className="size-3.5" />
@@ -480,94 +527,31 @@ export function VariablesPage() {
       {/* Modal Criar / Editar */}
       <VariableSecretModal open={modalOpen} onOpenChange={setModalOpen} editing={editingVar} />
 
-      {/* Modal 100% opaco de confirmação de exclusão */}
-      <Dialog.Root
+      {/* Modal 100% opaco de confirmação de exclusão (ConfirmDeleteModal) */}
+      <ConfirmDeleteModal
         open={deletingVar !== null}
-        onOpenChange={(next) => {
-          if (!next) setDeletingVar(null);
+        onClose={() => {
+          setDeletingVar(null);
+          setDeleteError(null);
+          setDeleteServerBlocking([]);
         }}
-      >
-        <Dialog.Portal>
-          <Dialog.Overlay className="vt-scrim vt-scrim-motion fixed inset-0 z-50" />
-          <Dialog.Content
-            aria-describedby="delete-var-desc"
-            data-testid="delete-variable-modal"
-            className="vt-surface-opaque vt-modal-panel fixed left-1/2 top-1/2 z-50 w-[min(460px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-modal border border-vt-border bg-vt-surface p-0 text-vt-graphite shadow-vt-overlay outline-none"
-          >
-            <div className="flex items-start justify-between gap-4 border-b border-vt-border-subtle px-6 py-5">
-              <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-vt-danger-bg text-vt-danger">
-                  <AlertTriangle aria-hidden className="size-4" />
-                </span>
-                <div>
-                  <Dialog.Title className="font-brand text-lg font-bold tracking-h3 text-vt-graphite">
-                    Excluir {deletingVar?.is_secret ? "segredo" : "variável"}?
-                  </Dialog.Title>
-                  <p className="mt-0.5 font-mono text-xs font-semibold text-vt-danger">
-                    {deletingVar?.key}
-                  </p>
-                </div>
-              </div>
-              <Dialog.Close asChild>
-                <VtButton size="icon" variant="ghost" aria-label="Fechar confirmação">
-                  <X className="size-4" />
-                </VtButton>
-              </Dialog.Close>
-            </div>
-
-            <div className="space-y-3 px-6 py-5">
-              <Dialog.Description
-                id="delete-var-desc"
-                className="text-sm leading-relaxed text-vt-muted-text"
-              >
-                Esta ação remove{" "}
-                <code className="rounded bg-vt-surface-subtle px-1.5 py-0.5 font-mono text-xs text-vt-graphite">
-                  {deletingVar ? `{{env.${deletingVar.key}}}` : ""}
-                </code>{" "}
-                do cofre da organização ativa. Automações que dependem dessa chave poderão falhar na
-                próxima execução.
-              </Dialog.Description>
-              {deletingVar && (deletingVar.used_in_connection_ids?.length ?? 0) > 0 && (
-                <div
-                  role="alert"
-                  data-testid="delete-variable-secret-ref-warning"
-                  className="rounded-inner-card border border-vt-danger/40 bg-vt-danger-bg px-3.5 py-2.5 text-xs text-vt-danger"
-                >
-                  <strong>Exclusão bloqueada por referência cruzada (`secret_ref`):</strong> esta
-                  variável está vinculada a{" "}
-                  {deletingVar
-                    .used_in_connection_ids!.map(
-                      (id) => connectionById.get(id)?.account_label ?? id,
-                    )
-                    .join(", ")}
-                  . Remova o vínculo em Integrações antes de excluir.
-                </div>
-              )}
-            </div>
-
-            <div className="flex items-center justify-end gap-2 border-t border-vt-border-subtle px-6 py-4">
-              <VtButton
-                variant="ghost"
-                disabled={deleteMutation.isPending}
-                onClick={() => setDeletingVar(null)}
-              >
-                Cancelar
-              </VtButton>
-              <VtButton
-                variant="destructive"
-                disabled={deleteMutation.isPending}
-                data-testid="confirm-delete-variable-btn"
-                onClick={() => {
-                  if (deletingVar) deleteMutation.mutate(deletingVar.id);
-                }}
-              >
-                <Trash2 aria-hidden className="size-4" />
-                Confirmar exclusão
-              </VtButton>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+        onConfirm={() => {
+          if (deletingVar) deleteMutation.mutate(deletingVar.id);
+        }}
+        isPending={deleteMutation.isPending}
+        title={`Excluir ${deletingVar?.is_secret ? "segredo" : "variável"}?`}
+        description={
+          deletingVar
+            ? `Esta ação remove {{env.${deletingVar.key}}} do cofre da organização ativa. Automações que dependem dessa chave poderão falhar na próxima execução.`
+            : ""
+        }
+        entityName={deletingVar?.key ?? ""}
+        entityCode={deletingVar ? `{{env.${deletingVar.key}}}` : undefined}
+        warnings={deleteWarnings}
+        blockingDependencies={deleteBlockingDependencies}
+        errorMessage={deleteError}
+        confirmLabel="Confirmar exclusão"
+      />
     </div>
   );
 }

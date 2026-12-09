@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -9,19 +9,23 @@ import {
   Gauge,
   GitBranch,
   KeyRound,
+  MoreHorizontal,
   Plus,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
   Wallet,
 } from "lucide-react";
+import { toast } from "sonner";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
+import { ConfirmDeleteModal } from "@/components/vt/ConfirmDeleteModal";
 import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import { StatusBadge } from "@/components/vt/StatusBadge";
-import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
+import { GlassPopover, OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { useActiveOrgId, useOptionalSession } from "@/components/vt/session";
 import { AddProviderModal } from "@/components/vt/ai/AddProviderModal";
 import { FallbackPolicyCard } from "@/components/vt/ai/FallbackPolicyCard";
@@ -37,7 +41,11 @@ import { formatCentsBRL, formatDurationMs } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
-import type { AiProviderConfig } from "@/types/verticeApi";
+import {
+  VerticeApiError,
+  type AiProviderConfig,
+  type BlockingDependency,
+} from "@/types/verticeApi";
 
 export const Route = createFileRoute("/ai-providers")({
   head: () => ({
@@ -62,6 +70,7 @@ export const Route = createFileRoute("/ai-providers")({
 });
 
 export function AiProvidersPage() {
+  const qc = useQueryClient();
   const session = useOptionalSession();
   const perms = usePermissions();
   const canManageAiProviders = perms.can("ai_providers.manage");
@@ -69,6 +78,9 @@ export function AiProvidersPage() {
 
   const [selectedProviderId, setSelectedProviderId] = useState<string | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [deletingProvider, setDeletingProvider] = useState<AiProviderConfig | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteServerBlocking, setDeleteServerBlocking] = useState<BlockingDependency[]>([]);
 
   const { data: providers = [], isLoading: loadingProviders } = useQuery({
     queryKey: queryKeys.aiProviders.list(activeOrgId),
@@ -95,6 +107,55 @@ export function AiProvidersPage() {
     () => providers.find((p) => p.id === selectedProviderId) ?? null,
     [providers, selectedProviderId],
   );
+
+  const deleteProviderMutation = useMutation({
+    mutationFn: (providerId: string) => getApiClient().deleteAiProvider(providerId),
+    onSuccess: async () => {
+      const removed = deletingProvider;
+      setDeletingProvider(null);
+      setDeleteError(null);
+      setDeleteServerBlocking([]);
+      if (removed && selectedProviderId === removed.id) {
+        setSelectedProviderId(null);
+      }
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.aiProviders.all(activeOrgId) }),
+        qc.invalidateQueries({ queryKey: queryKeys.billing.usage(activeOrgId) }),
+      ]);
+      toast.success(
+        removed
+          ? `Provedor "${removed.display_name}" removido da organização.`
+          : "Provedor removido com sucesso.",
+      );
+    },
+    onError: (err: unknown) => {
+      if (err instanceof VerticeApiError) {
+        setDeleteServerBlocking(err.details?.blocking_dependencies ?? []);
+        setDeleteError(err.message || "Não foi possível remover o provedor de IA.");
+      } else {
+        setDeleteServerBlocking([]);
+        setDeleteError(
+          err instanceof Error ? err.message : "Não foi possível remover o provedor de IA.",
+        );
+      }
+    },
+  });
+
+  const deleteBlockingDependencies = useMemo<BlockingDependency[]>(() => {
+    const map = new Map<string, BlockingDependency>();
+    if (deletingProvider?.is_default_provider) {
+      const dep: BlockingDependency = {
+        id: deletingProvider.id,
+        label: `${deletingProvider.display_name} (Provedor padrão da organização)`,
+        type: "default_ai_provider",
+      };
+      map.set(`${dep.type}:${dep.id}`, dep);
+    }
+    for (const dep of deleteServerBlocking) {
+      map.set(`${dep.type}:${dep.id}`, dep);
+    }
+    return [...map.values()];
+  }, [deletingProvider, deleteServerBlocking]);
 
   const defaultProvider = useMemo(
     () =>
@@ -342,6 +403,11 @@ export function AiProvidersPage() {
                 key={provider.id}
                 provider={provider}
                 onManage={() => setSelectedProviderId(provider.id)}
+                onRequestDelete={() => {
+                  setDeleteError(null);
+                  setDeleteServerBlocking([]);
+                  setDeletingProvider(provider);
+                }}
               />
             ))}
           </div>
@@ -368,6 +434,32 @@ export function AiProvidersPage() {
         onOpenChange={setAddModalOpen}
         existingProviders={providers}
         onConfigured={(saved) => setSelectedProviderId(saved.id)}
+      />
+
+      {/* Modal 100% opaco de remoção governada de provedor de IA */}
+      <ConfirmDeleteModal
+        open={deletingProvider !== null}
+        onClose={() => {
+          setDeletingProvider(null);
+          setDeleteError(null);
+          setDeleteServerBlocking([]);
+        }}
+        onConfirm={() => {
+          if (!deletingProvider) return;
+          deleteProviderMutation.mutate(deletingProvider.id);
+        }}
+        isPending={deleteProviderMutation.isPending}
+        title="Remover provedor de IA"
+        description={
+          deletingProvider?.is_default_provider
+            ? "Defina outro provedor padrão da organização antes de remover este provedor de IA."
+            : "Remove este provedor BYOK, suas chaves mascaradas e eventuais referências na cadeia de fallback da organização."
+        }
+        entityName={deletingProvider?.display_name ?? ""}
+        entityCode={deletingProvider?.default_model_id}
+        blockingDependencies={deleteBlockingDependencies}
+        errorMessage={deleteError}
+        confirmLabel="Remover provedor"
       />
     </div>
   );
@@ -436,10 +528,13 @@ function SummaryKpiCard({
 function ProviderCard({
   provider,
   onManage,
+  onRequestDelete,
 }: {
   provider: AiProviderConfig;
   onManage: () => void;
+  onRequestDelete: () => void;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const isPlanned = provider.status === "planned_local" || provider.kind === "local_self_hosted";
   const activeKeys = provider.keys.filter((k) => k.status === "active").length;
   const revokedKeys = provider.keys.filter((k) => k.status === "revoked").length;
@@ -482,6 +577,44 @@ function ProviderCard({
               </p>
             </div>
           </div>
+          <GlassPopover
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
+            align="end"
+            ariaLabel={`Mais ações de ${provider.display_name}`}
+            className="min-w-[192px]"
+            trigger={
+              <VtButton
+                size="icon"
+                variant="ghost"
+                data-testid={`provider-actions-menu-${provider.kind}`}
+                aria-label={`Mais ações de ${provider.display_name}`}
+                className="size-8 shrink-0 rounded-[10px] text-vt-muted-text hover:text-vt-graphite"
+              >
+                <MoreHorizontal aria-hidden className="size-4" />
+              </VtButton>
+            }
+          >
+            <div
+              role="menu"
+              aria-label={`Ações de ${provider.display_name}`}
+              className="flex flex-col gap-0.5"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                data-testid={`delete-provider-action-${provider.kind}`}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onRequestDelete();
+                }}
+                className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-[13px] font-medium text-vt-danger transition-colors duration-150 hover:bg-vt-danger-bg"
+              >
+                <Trash2 aria-hidden className="size-3.5 shrink-0" />
+                <span>Remover provedor</span>
+              </button>
+            </div>
+          </GlassPopover>
         </div>
 
         {/* Status e Padrão da organização */}

@@ -240,12 +240,12 @@ describe("Central de Provedores de IA (/ai-providers) e Cofre de Variáveis (/va
     const deleteBtn = await screen.findByTestId("delete-var-btn-WEBHOOK_SIGNING_SECRET_HOMOLOG");
     fireEvent.click(deleteBtn);
 
-    const confirmModal = await screen.findByTestId("delete-variable-modal");
+    const confirmModal = await screen.findByTestId("confirm-delete-modal");
     expect(confirmModal.className).toContain("vt-surface-opaque");
-    fireEvent.click(within(confirmModal).getByTestId("confirm-delete-variable-btn"));
+    fireEvent.click(within(confirmModal).getByTestId("confirm-delete-confirm-btn"));
 
     await waitFor(() => {
-      expect(screen.queryByTestId("delete-variable-modal")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("confirm-delete-modal")).not.toBeInTheDocument();
       expect(
         screen.queryByTestId("variable-row-WEBHOOK_SIGNING_SECRET_HOMOLOG"),
       ).not.toBeInTheDocument();

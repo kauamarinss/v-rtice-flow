@@ -16,6 +16,7 @@ import {
   Save,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
   Wrench,
   Zap,
 } from "lucide-react";
@@ -23,6 +24,7 @@ import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
+import { ConfirmDeleteModal } from "@/components/vt/ConfirmDeleteModal";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
@@ -51,11 +53,13 @@ import {
   getCredentialDaysRemaining,
 } from "@/lib/integrations";
 import { formatDateTime } from "@/lib/format";
-import type {
-  ConnectionUsageLog,
-  ConnectorCapability,
-  ConnectorConnection,
-  McpToolPolicy,
+import {
+  VerticeApiError,
+  type BlockingDependency,
+  type ConnectionUsageLog,
+  type ConnectorCapability,
+  type ConnectorConnection,
+  type McpToolPolicy,
 } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/integrations/$slug")({
@@ -105,6 +109,11 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [mcpModalOpen, setMcpModalOpen] = useState(false);
   const [editingConnection, setEditingConnection] = useState<ConnectorConnection | null>(null);
+  const [removingMcpConnection, setRemovingMcpConnection] = useState<ConnectorConnection | null>(
+    null,
+  );
+  const [deleteMcpError, setDeleteMcpError] = useState<string | null>(null);
+  const [deleteMcpBlocking, setDeleteMcpBlocking] = useState<BlockingDependency[]>([]);
 
   const {
     data: connector,
@@ -229,6 +238,39 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
       toast.success(`Políticas MCP de "${updated.account_label}" salvas com sucesso.`);
     },
     onError: (err: Error) => toast.error(err.message || "Falha ao salvar políticas MCP."),
+  });
+
+  const deleteMcpServerMutation = useMutation({
+    mutationFn: (connectionId: string) => getApiClient().deleteMcpServer(connectionId),
+    onSuccess: async () => {
+      const removed = removingMcpConnection;
+      setRemovingMcpConnection(null);
+      setDeleteMcpError(null);
+      setDeleteMcpBlocking([]);
+      if (removed && selectedMcpConnId === removed.id) {
+        setSelectedMcpConnId("");
+      }
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) }),
+        qc.invalidateQueries({ queryKey: queryKeys.agents.all(activeOrgId) }),
+      ]);
+      toast.success(
+        removed
+          ? `Servidor MCP "${removed.account_label}" removido da organização.`
+          : "Servidor MCP removido com sucesso.",
+      );
+    },
+    onError: (err: unknown) => {
+      if (err instanceof VerticeApiError) {
+        setDeleteMcpBlocking(err.details?.blocking_dependencies ?? []);
+        setDeleteMcpError(err.message || "Não foi possível remover o servidor MCP.");
+      } else {
+        setDeleteMcpBlocking([]);
+        setDeleteMcpError(
+          err instanceof Error ? err.message : "Não foi possível remover o servidor MCP.",
+        );
+      }
+    },
   });
 
   const mcpToolRows: McpToolPolicyRowItem[] = useMemo(() => {
@@ -470,12 +512,30 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
                   )}
                 </div>
 
-                {activeMcpConnection?.mcp_metadata && (
-                  <span className="font-mono text-[11px] text-vt-muted-text">
-                    {activeMcpConnection.mcp_metadata.endpoint_url} · MCP{" "}
-                    {activeMcpConnection.mcp_metadata.protocol_version}
-                  </span>
-                )}
+                <div className="flex flex-wrap items-center gap-3">
+                  {activeMcpConnection?.mcp_metadata && (
+                    <span className="font-mono text-[11px] text-vt-muted-text">
+                      {activeMcpConnection.mcp_metadata.endpoint_url} · MCP{" "}
+                      {activeMcpConnection.mcp_metadata.protocol_version}
+                    </span>
+                  )}
+                  {activeMcpConnection && (
+                    <VtButton
+                      size="sm"
+                      variant="ghost"
+                      data-testid="mcp-remove-server-btn"
+                      onClick={() => {
+                        setDeleteMcpError(null);
+                        setDeleteMcpBlocking([]);
+                        setRemovingMcpConnection(activeMcpConnection);
+                      }}
+                      className="text-vt-muted-text hover:bg-vt-danger-bg/60 hover:text-vt-danger"
+                    >
+                      <Trash2 aria-hidden className="size-3.5" />
+                      Remover servidor MCP
+                    </VtButton>
+                  )}
+                </div>
               </OpaqueSurface>
 
               {/* 4 Abas MCP: Ferramentas, Alterações detectadas, Histórico de uso, Saúde */}
@@ -1040,6 +1100,34 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
         open={mcpModalOpen}
         onOpenChange={setMcpModalOpen}
         onSaved={(saved) => setSelectedMcpConnId(saved.id)}
+      />
+
+      <ConfirmDeleteModal
+        open={removingMcpConnection !== null}
+        onClose={() => {
+          setRemovingMcpConnection(null);
+          setDeleteMcpError(null);
+          setDeleteMcpBlocking([]);
+        }}
+        onConfirm={() => {
+          if (!removingMcpConnection) return;
+          deleteMcpServerMutation.mutate(removingMcpConnection.id);
+        }}
+        isPending={deleteMcpServerMutation.isPending}
+        title="Remover servidor MCP"
+        description="Esta ação remove o servidor MCP, suas capacidades descobertas e eventuais vínculos órfãos de ferramentas em agentes da organização."
+        entityName={removingMcpConnection?.account_label ?? ""}
+        entityCode={removingMcpConnection?.mcp_metadata?.server_name ?? removingMcpConnection?.id}
+        warnings={
+          removingMcpConnection && removingMcpConnection.usage_workflow_ids.length > 0
+            ? [
+                `Este servidor possui referência em ${removingMcpConnection.usage_workflow_ids.length} ${removingMcpConnection.usage_workflow_ids.length === 1 ? "automação" : "automações"}. Automações publicadas ou em modo sombra bloqueiam a remoção.`,
+              ]
+            : undefined
+        }
+        blockingDependencies={deleteMcpBlocking}
+        errorMessage={deleteMcpError}
+        confirmLabel="Remover servidor MCP"
       />
     </div>
   );
