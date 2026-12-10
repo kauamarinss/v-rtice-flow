@@ -1134,7 +1134,7 @@ const TEMPLATE_RECIPES: readonly TemplateRecipe[] = [
   },
 ];
 
-export const TEMPLATE_CATALOG: readonly TemplateItem[] = TEMPLATE_RECIPES.map((r) => r.item);
+const TEMPLATE_CATALOG: readonly TemplateItem[] = TEMPLATE_RECIPES.map((r) => r.item);
 
 function nextWorkflowIdentifiers(store: MockStore): { id: string; code: string } {
   let maxSeq = store.workflows.length;

@@ -116,14 +116,6 @@ export const CUSTOM_CONNECTOR_SLUGS: readonly string[] = [
   "mcp-server",
 ];
 
-export function isConnectionActive(status: ConnectionStatus): boolean {
-  return status === "active";
-}
-
-export function isConnectionDisabled(status: ConnectionStatus): boolean {
-  return status === "disabled";
-}
-
 export function connectionNeedsReauth(status: ConnectionStatus): boolean {
   return (
     status === "needs_reauth" ||

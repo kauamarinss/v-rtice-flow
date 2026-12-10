@@ -31,7 +31,7 @@ function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-export function toIsoLocalDate(d: Date): string {
+function toIsoLocalDate(d: Date): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
@@ -48,13 +48,13 @@ function parseIsoLocalDate(iso: string): Date | null {
   return d;
 }
 
-export function formatIsoDatePtBr(iso: string, includeYear = true): string {
+function formatIsoDatePtBr(iso: string, includeYear = true): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
   if (!match) return iso;
   return includeYear ? `${match[3]}/${match[2]}/${match[1]}` : `${match[3]}/${match[2]}`;
 }
 
-export function countInclusiveDays(startIso: string, endIso: string): number {
+function countInclusiveDays(startIso: string, endIso: string): number {
   const start = parseIsoLocalDate(startIso);
   const end = parseIsoLocalDate(endIso);
   if (!start || !end) return 1;
@@ -110,7 +110,7 @@ export function mapDateRangeToOverviewPeriod(range: VtDateRangeValue): OverviewP
   return "30d";
 }
 
-export function formatDateRangeTriggerLabel(range: VtDateRangeValue): string {
+function formatDateRangeTriggerLabel(range: VtDateRangeValue): string {
   if (range.preset === "all") {
     return "Todo o período";
   }

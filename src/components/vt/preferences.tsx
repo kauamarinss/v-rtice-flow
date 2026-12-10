@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
-export const REDUCE_TRANSPARENCY_KEY = "vertice_reduce_transparency";
+const REDUCE_TRANSPARENCY_KEY = "vertice_reduce_transparency";
 export const SIDEBAR_COLLAPSED_KEY = "vertice_sidebar_collapsed";
 export const FLOW_DEV_MODE_KEY = "vertice_flow_developer_mode";
 

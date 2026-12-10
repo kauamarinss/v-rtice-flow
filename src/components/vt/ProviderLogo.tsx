@@ -211,7 +211,7 @@ const SIZE_STYLES: Record<
   },
 };
 
-export function normalizeBrandKey(brandKey: string): string {
+function normalizeBrandKey(brandKey: string): string {
   return brandKey.trim().toLowerCase();
 }
 

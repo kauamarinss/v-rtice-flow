@@ -15,7 +15,7 @@ import type {
 } from "@/types/verticeApi";
 import { intCentsSchema, platformRoleSchema } from "./common";
 
-export const enabledPlatformModuleSchema = z.enum([
+const enabledPlatformModuleSchema = z.enum([
   "core_governance",
   "enterprise_security_sso",
   "freeze_windows_sod",
@@ -23,12 +23,9 @@ export const enabledPlatformModuleSchema = z.enum([
   "mcp_connectors",
 ]) satisfies z.ZodType<EnabledPlatformModule>;
 
-export const aiBillingModeSchema = z.enum([
-  "byok",
-  "managed_quota",
-]) satisfies z.ZodType<AiBillingMode>;
+const aiBillingModeSchema = z.enum(["byok", "managed_quota"]) satisfies z.ZodType<AiBillingMode>;
 
-export const organizationEntitlementsSchema = z.object({
+const organizationEntitlementsSchema = z.object({
   contract_label: z.string(),
   external_contract_ref: z.string().exactOptional(),
   monthly_run_limit: z.number().int(),
@@ -40,7 +37,7 @@ export const organizationEntitlementsSchema = z.object({
   updated_at: z.string(),
 }) satisfies z.ZodType<OrganizationEntitlements>;
 
-export const organizationSegmentSchema = z.enum([
+const organizationSegmentSchema = z.enum([
   "varejo",
   "contabil",
   "comercial",
@@ -48,19 +45,19 @@ export const organizationSegmentSchema = z.enum([
   "servicos",
 ]) satisfies z.ZodType<OrganizationSegment>;
 
-export const organizationStatusSchema = z.enum([
+const organizationStatusSchema = z.enum([
   "active",
   "trial",
   "suspended",
 ]) satisfies z.ZodType<OrganizationStatus>;
 
-export const organizationPlanSchema = z.enum([
+const organizationPlanSchema = z.enum([
   "starter",
   "growth",
   "enterprise",
 ]) satisfies z.ZodType<OrganizationPlan>;
 
-export const organizationSummarySchema = z.object({
+const organizationSummarySchema = z.object({
   id: z.string(),
   slug: z.string(),
   name: z.string(),
@@ -75,7 +72,7 @@ export const organizationSummarySchema = z.object({
   deleted_at: z.string().nullable().exactOptional(),
 }) satisfies z.ZodType<OrganizationSummary>;
 
-export const sessionUserSchema = z.object({
+const sessionUserSchema = z.object({
   id: z.string(),
   name: z.string(),
   email: z.string(),
@@ -87,7 +84,7 @@ export const sessionUserSchema = z.object({
   department_ids: z.array(z.string()),
 }) satisfies z.ZodType<SessionUser>;
 
-export const supportSessionStateSchema = z.object({
+const supportSessionStateSchema = z.object({
   active: z.boolean(),
   actor_name: z.string(),
   organization_id: z.string(),
@@ -105,7 +102,7 @@ export const authenticatedSessionSchema = z.object({
   available_organizations: z.array(organizationSummarySchema),
 }) satisfies z.ZodType<AuthenticatedSession>;
 
-export const anonymousSessionSchema = z.object({
+const anonymousSessionSchema = z.object({
   authenticated: z.literal(false),
 }) satisfies z.ZodType<AnonymousSession>;
 

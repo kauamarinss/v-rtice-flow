@@ -8,7 +8,6 @@ import type {
   AiApiKeyScope,
   AiFallbackTrigger,
   AiProviderKind,
-  AiProviderStatus,
   VariableEnvironment,
 } from "@/types/verticeApi";
 
@@ -38,13 +37,6 @@ export const AI_PROVIDER_KIND_SUBTITLES: Record<AiProviderKind, string> = {
   openrouter: "Gateway unificado multi-provedor compatível com endpoint OpenAI.",
   local_self_hosted:
     "Execução privada em vLLM ou Ollama na infraestrutura do cliente (Suporte planejado).",
-};
-
-export const AI_PROVIDER_STATUS_LABELS: Record<AiProviderStatus, string> = {
-  active: "Ativo",
-  degraded: "Degradado",
-  disabled: "Desativado",
-  planned_local: "Suporte planejado",
 };
 
 export const AI_KEY_SCOPE_LABELS: Record<AiApiKeyScope, string> = {

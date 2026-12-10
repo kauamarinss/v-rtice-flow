@@ -111,10 +111,6 @@ export const VtButton = React.forwardRef<HTMLButtonElement | HTMLAnchorElement, 
 VtButton.displayName = "VtButton";
 
 /* GlassPopover — Liquid Glass restrito a menus flutuantes e filtros (16px raio, 4px padding, itens 12px). */
-export const GlassPopoverRoot = PopoverPrimitive.Root;
-export const GlassPopoverTrigger = PopoverPrimitive.Trigger;
-export const GlassPopoverClose = PopoverPrimitive.Close;
-
 export interface GlassPopoverProps {
   trigger: React.ReactNode;
   children: React.ReactNode;

@@ -55,14 +55,14 @@ const tones: Record<Tone, string> = {
   ai: "text-vt-ai bg-vt-ai-bg",
 };
 
-export const WORKFLOW_STATUS: Record<WorkflowStatus, Spec> = {
+const WORKFLOW_STATUS: Record<WorkflowStatus, Spec> = {
   draft_only: { label: "Rascunho", icon: PencilLine, tone: "draft" },
   shadow: { label: "Modo sombra", icon: Eye, tone: "shadow" },
   published: { label: "Publicado", icon: Rocket, tone: "success" },
   archived: { label: "Arquivado", icon: Archive, tone: "draft" },
 };
 
-export const RUN_STATUS: Record<RunStatus, Spec> = {
+const RUN_STATUS: Record<RunStatus, Spec> = {
   queued: { label: "Na fila", icon: Clock, tone: "draft" },
   running: { label: "Em execução", icon: Loader2, tone: "info", spin: true },
   waiting_approval: { label: "Aguardando aprovação", icon: Hourglass, tone: "warning" },
@@ -73,19 +73,19 @@ export const RUN_STATUS: Record<RunStatus, Spec> = {
   expired: { label: "Expirado", icon: TimerOff, tone: "danger" },
 };
 
-export const RUN_MODE: Record<RunMode, Spec> = {
+const RUN_MODE: Record<RunMode, Spec> = {
   simulation: { label: "Simulação", icon: FlaskConical, tone: "draft" },
   shadow: { label: "Modo sombra", icon: CircleDashed, tone: "shadow" },
   production: { label: "Produção", icon: Rocket, tone: "success" },
 };
 
-export const CONNECTOR_AVAILABILITY: Record<ConnectorAvailability, Spec> = {
+const CONNECTOR_AVAILABILITY: Record<ConnectorAvailability, Spec> = {
   available: { label: "Disponível", icon: CheckCircle2, tone: "success" },
   beta_preview: { label: "Prévia Beta", icon: Sparkles, tone: "info" },
   planned: { label: "Planejado", icon: Clock, tone: "draft" },
 };
 
-export const CONNECTION_STATUS: Record<ConnectionStatus, Spec> = {
+const CONNECTION_STATUS: Record<ConnectionStatus, Spec> = {
   active: { label: "Ativa", icon: CheckCircle2, tone: "success" },
   pending_authorization: { label: "Aguardando autorização", icon: Hourglass, tone: "info" },
   needs_reauth: { label: "Requer reautorização", icon: AlertTriangle, tone: "warning" },
@@ -95,46 +95,46 @@ export const CONNECTION_STATUS: Record<ConnectionStatus, Spec> = {
   disabled: { label: "Desativada", icon: Unplug, tone: "draft" },
 };
 
-export const CONNECTION_ENVIRONMENT: Record<ConnectionEnvironment, Spec> = {
+const CONNECTION_ENVIRONMENT: Record<ConnectionEnvironment, Spec> = {
   production: { label: "Produção", icon: Rocket, tone: "success" },
   shadow: { label: "Modo sombra", icon: CircleDashed, tone: "shadow" },
   draft: { label: "Rascunho", icon: PencilLine, tone: "draft" },
 };
 
-export const AI_PROVIDER_STATUS: Record<AiProviderStatus, Spec> = {
+const AI_PROVIDER_STATUS: Record<AiProviderStatus, Spec> = {
   active: { label: "Ativo", icon: CheckCircle2, tone: "success" },
   degraded: { label: "Degradado", icon: AlertTriangle, tone: "warning" },
   disabled: { label: "Desativado", icon: Ban, tone: "draft" },
   planned_local: { label: "Suporte planejado", icon: Clock, tone: "draft" },
 };
 
-export const VARIABLE_ENVIRONMENT: Record<VariableEnvironment, Spec> = {
+const VARIABLE_ENVIRONMENT: Record<VariableEnvironment, Spec> = {
   all: { label: "Todos os ambientes", icon: Layers, tone: "info" },
   production: { label: "Produção", icon: Rocket, tone: "success" },
   shadow: { label: "Modo sombra", icon: CircleDashed, tone: "shadow" },
   draft: { label: "Rascunho", icon: PencilLine, tone: "draft" },
 };
 
-export const AGENT_STATUS: Record<AgentStatus, Spec> = {
+const AGENT_STATUS: Record<AgentStatus, Spec> = {
   draft: { label: "Rascunho", icon: PencilLine, tone: "draft" },
   shadow: { label: "Modo sombra", icon: Eye, tone: "shadow" },
   active: { label: "Ativo", icon: CheckCircle2, tone: "success" },
   archived: { label: "Arquivado", icon: Archive, tone: "draft" },
 };
 
-export const ORGANIZATION_STATUS: Record<OrganizationStatus, Spec> = {
+const ORGANIZATION_STATUS: Record<OrganizationStatus, Spec> = {
   active: { label: "Ativa", icon: CheckCircle2, tone: "success" },
   trial: { label: "Trial", icon: Clock, tone: "info" },
   suspended: { label: "Suspensa", icon: AlertTriangle, tone: "danger" },
 };
 
-export const TICKET_STATUS: Record<SupportTicketStatus, Spec> = {
+const TICKET_STATUS: Record<SupportTicketStatus, Spec> = {
   open: { label: "Aberto", icon: AlertTriangle, tone: "warning" },
   in_progress: { label: "Em andamento", icon: Loader2, tone: "info" },
   resolved: { label: "Resolvido", icon: CheckCircle2, tone: "success" },
 };
 
-export const TICKET_SEVERITY: Record<SupportTicketSeverity, Spec> = {
+const TICKET_SEVERITY: Record<SupportTicketSeverity, Spec> = {
   high: { label: "Alta", icon: AlertTriangle, tone: "danger" },
   medium: { label: "Média", icon: Clock, tone: "warning" },
   low: { label: "Baixa", icon: CheckCircle2, tone: "info" },

@@ -11,7 +11,7 @@ import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type { EnvironmentVariable, VariableEnvironment } from "@/types/verticeApi";
 
-export function normalizeVariableKeyInput(raw: string): string {
+function normalizeVariableKeyInput(raw: string): string {
   return raw
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

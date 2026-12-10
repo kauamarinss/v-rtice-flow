@@ -50,7 +50,7 @@ import type { MockStore } from "./store";
 import { buildSystemRolesForOrg } from "./team";
 import { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID } from "./tenantIds";
 
-export { DEFAULT_ORG_ID, PRISMA_ORG_ID, SEGMENT_DEFAULT_DEPARTMENTS, VANGUARDA_ORG_ID };
+export { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID };
 
 export interface StoredSession {
   authenticated: boolean;

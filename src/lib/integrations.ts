@@ -47,8 +47,6 @@ export {
   connectionNeedsReauth,
   getCredentialDaysRemaining,
   inferOutputSchemaFromJsonSample,
-  isConnectionActive,
-  isConnectionDisabled,
 } from "./integrationsDomain";
 
 const CONNECTOR_ICON_REGISTRY: Record<string, LucideIcon> = {

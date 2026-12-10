@@ -1,11 +1,3 @@
-import { toIsoLocalDate, type VtDateRangeValue } from "@/components/vt/VtDateRangePicker";
-import {
-  countPendingAttentionRuns,
-  isRunPendingAttention,
-  matchesRunSearch,
-  matchesRunStatusFilter,
-} from "@/domain/runs";
-import { computeCompletionRateTenths } from "@/lib/format";
 import type {
   Approval,
   ExternalOp,
@@ -13,19 +5,11 @@ import type {
   RunDetail,
   RunMode,
   RunStatusFilter,
-  RunSummary,
 } from "@/types/verticeApi";
 
-export {
-  countPendingAttentionRuns,
-  isRunPendingAttention,
-  matchesRunSearch,
-  matchesRunStatusFilter,
-};
 export type { RunStatusFilter };
 
 export type RunModeFilter = "all" | RunMode;
-export type RunPeriodFilter = "today" | "7d" | "30d" | "all";
 
 export const RUN_MODE_FILTER_LABELS: Record<RunModeFilter, string> = {
   all: "Todos os modos",
@@ -33,80 +17,6 @@ export const RUN_MODE_FILTER_LABELS: Record<RunModeFilter, string> = {
   shadow: "Modo sombra",
   simulation: "Simulação",
 };
-
-const PERIOD_WINDOW_MS: Record<Exclude<RunPeriodFilter, "all">, number> = {
-  today: 24 * 60 * 60 * 1000,
-  "7d": 7 * 24 * 60 * 60 * 1000,
-  "30d": 30 * 24 * 60 * 60 * 1000,
-};
-
-export function matchesRunPeriodFilter(
-  run: RunSummary,
-  period: RunPeriodFilter,
-  referenceMs: number,
-): boolean {
-  if (period === "all") return true;
-  const startedMs = Date.parse(run.started_at);
-  if (Number.isNaN(startedMs)) return true;
-  return referenceMs - startedMs <= PERIOD_WINDOW_MS[period];
-}
-
-export function matchesRunDateRange(run: RunSummary, range: VtDateRangeValue): boolean {
-  if (range.preset === "all") return true;
-  const startedMs = Date.parse(run.started_at);
-  if (Number.isNaN(startedMs)) return true;
-  const runDateIso = toIsoLocalDate(new Date(startedMs));
-  if (range.startDate && runDateIso < range.startDate) return false;
-  if (range.endDate && runDateIso > range.endDate) return false;
-  return true;
-}
-
-export interface RunsMetrics {
-  total: number;
-  pendingAttention: number;
-  inProgressOrWaiting: number;
-  waitingApproval: number;
-  runningOrQueued: number;
-  reconciliation: number;
-  succeeded: number;
-  completionRateTenths: number | null;
-  byMode: Record<RunMode, number>;
-}
-
-/** Deriva métricas de resumo de `/runs` sem aritmética de float. */
-export function computeRunsMetrics(runs: readonly RunSummary[]): RunsMetrics {
-  let waitingApproval = 0;
-  let runningOrQueued = 0;
-  let reconciliation = 0;
-  let succeeded = 0;
-  const byMode: Record<RunMode, number> = {
-    production: 0,
-    shadow: 0,
-    simulation: 0,
-  };
-
-  for (const run of runs) {
-    byMode[run.mode] += 1;
-    if (run.status === "waiting_approval") waitingApproval += 1;
-    if (run.status === "running" || run.status === "queued") runningOrQueued += 1;
-    if (run.status === "requires_reconciliation") reconciliation += 1;
-    if (run.status === "succeeded") succeeded += 1;
-  }
-
-  const pendingAttention = waitingApproval + reconciliation;
-
-  return {
-    total: runs.length,
-    pendingAttention,
-    inProgressOrWaiting: pendingAttention + runningOrQueued,
-    waitingApproval,
-    runningOrQueued,
-    reconciliation,
-    succeeded,
-    completionRateTenths: computeCompletionRateTenths(succeeded, runs.length),
-    byMode,
-  };
-}
 
 export interface AuditableRunExportReport {
   schema_version: "vertice_run_audit_v2_1_1";

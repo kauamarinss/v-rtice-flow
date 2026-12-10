@@ -33,7 +33,7 @@ import { clone, getActiveOrgId, type MockStore } from "./store";
 import { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID } from "./tenants";
 
 /** Catálogo demonstrativo de modelos por provedor com custos em centavos inteiros por 1M tokens. */
-export const AI_PROVIDER_MODEL_CATALOG: Record<AiProviderKind, readonly AiModelOption[]> = {
+const AI_PROVIDER_MODEL_CATALOG: Record<AiProviderKind, readonly AiModelOption[]> = {
   openai: [
     {
       id: "gpt-4.1",
@@ -187,7 +187,7 @@ export const AI_PROVIDER_MODEL_CATALOG: Record<AiProviderKind, readonly AiModelO
  * Mascara a chave de API preservando apenas o prefixo de formato (para checagem local)
  * e os 4 caracteres finais — o segredo completo nunca é armazenado.
  */
-export function maskApiKey(rawKey: string): string {
+function maskApiKey(rawKey: string): string {
   const trimmed = rawKey.trim();
   if (trimmed.length <= 8) {
     return `••••${trimmed.slice(-4)}`;

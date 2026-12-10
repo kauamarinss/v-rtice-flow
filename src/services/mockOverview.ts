@@ -17,8 +17,8 @@ const DEPTS: { department: Department; label: string }[] = [
 ];
 
 /** Premissas demonstrativas — não são economia homologada. */
-export const MINUTES_PER_RUN_ESTIMATE = 12;
-export const AI_COST_CENTS_PER_AI_RUN = 38;
+const MINUTES_PER_RUN_ESTIMATE = 12;
+const AI_COST_CENTS_PER_AI_RUN = 38;
 const SLA_NEAR_MINUTES = 24 * 60;
 const BRT_OFFSET_MIN = -180;
 const DAY_MINUTES = 1440;

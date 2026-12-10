@@ -2,14 +2,14 @@ import * as z from "zod";
 import type { PaginatedResponse, WorkflowStatus, WorkflowSummary } from "@/types/verticeApi";
 import { paginatedResponseSchema } from "./common";
 
-export const workflowStatusSchema = z.enum([
+const workflowStatusSchema = z.enum([
   "draft_only",
   "shadow",
   "published",
   "archived",
 ]) satisfies z.ZodType<WorkflowStatus>;
 
-export const workflowSummarySchema = z.object({
+const workflowSummarySchema = z.object({
   id: z.string(),
   organization_id: z.string().exactOptional(),
   code: z.string(),

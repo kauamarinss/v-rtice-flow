@@ -26,7 +26,7 @@ import { clone, getActiveOrgId, type MockStore } from "./store";
 import { DEFAULT_ORG_ID } from "./tenants";
 
 /** Hash determinístico FNV-1a (8 hex chars) para rastreamento de alteração de descrição (proteção contra tool poisoning). */
-export function computeDescriptionHash(toolKey: string, description: string): string {
+function computeDescriptionHash(toolKey: string, description: string): string {
   const payload = `${toolKey}::${description.trim()}`;
   let hash = 0x811c9dc5;
   for (let i = 0; i < payload.length; i++) {
@@ -81,7 +81,7 @@ function extractHostnameOrThrow(endpointUrl: string): string {
   }
 }
 
-export function assertMcpDomainAllowed(store: MockStore, endpointUrl: string): string {
+function assertMcpDomainAllowed(store: MockStore, endpointUrl: string): string {
   const hostname = extractHostnameOrThrow(endpointUrl);
   const blockedRule = store.mcp_domain_rules.find(
     (rule) => rule.status === "blocked" && matchesDomainPattern(hostname, rule.domain_pattern),

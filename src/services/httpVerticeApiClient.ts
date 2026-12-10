@@ -116,8 +116,8 @@ import {
   sessionStateSchema,
 } from "./schemas";
 
-export const DEFAULT_HTTP_TIMEOUT_MS = 30_000;
-export const API_V1_PREFIX = "/api/v1";
+const DEFAULT_HTTP_TIMEOUT_MS = 30_000;
+const API_V1_PREFIX = "/api/v1";
 
 export interface HttpVerticeApiClientOptions {
   /** URL base do backend FastAPI (ex.: `http://localhost:8000`). Vazio = mesma origem. */

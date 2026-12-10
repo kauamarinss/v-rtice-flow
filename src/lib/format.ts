@@ -201,11 +201,6 @@ export function maxAllowanceQty(suggestedQty: number): number {
   return Number(scaledMax);
 }
 
-/** Verifica se a quantidade aprovada inteira ultrapassa o teto de alçada (+20%) usando apenas inteiros. */
-export function exceedsAllowanceCeiling(approvedQty: number, suggestedQty: number): boolean {
-  return BigInt(Math.trunc(approvedQty)) * 100n > BigInt(Math.trunc(suggestedQty)) * 120n;
-}
-
 /** Verifica se uma string decimal exata ultrapassa o teto de alçada (+20%) sem float. */
 export function exceedsAllowanceCeilingDecimal(
   approvedDecimal: string,

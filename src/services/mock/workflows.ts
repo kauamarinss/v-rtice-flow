@@ -69,7 +69,7 @@ function deriveAssistantTitle(prompt: string): string {
   return capitalized.length > 64 ? `${capitalized.slice(0, 61).trimEnd()}…` : capitalized;
 }
 
-export function runLocalStructuralCheck(graph: WorkflowGraph): ValidationIssue[] {
+function runLocalStructuralCheck(graph: WorkflowGraph): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   if (graph.nodes.length === 0) {
     issues.push({

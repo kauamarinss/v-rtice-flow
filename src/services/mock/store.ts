@@ -204,9 +204,7 @@ function hasValidCoreEntities(parsed: {
   return true;
 }
 
-export function isStoreSchemaCurrent(
-  parsed: Partial<MockStore> | null | undefined,
-): parsed is MockStore {
+function isStoreSchemaCurrent(parsed: Partial<MockStore> | null | undefined): parsed is MockStore {
   if (!parsed || parsed.version !== "2.2.0") return false;
   if (!Array.isArray(parsed.organizations) || parsed.organizations.length === 0) return false;
   if (

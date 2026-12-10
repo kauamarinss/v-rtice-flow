@@ -62,7 +62,7 @@ export function isUnauthorizedError(error: unknown): boolean {
   return isVerticeApiError(error) && (error.status === 401 || error.code === "UNAUTHORIZED");
 }
 
-export function isForbiddenError(error: unknown): boolean {
+function isForbiddenError(error: unknown): boolean {
   return isVerticeApiError(error) && (error.status === 403 || error.code === "FORBIDDEN");
 }
 
@@ -78,7 +78,7 @@ export function isRevisionConflictError(error: unknown): boolean {
   );
 }
 
-export function isValidationError(error: unknown): boolean {
+function isValidationError(error: unknown): boolean {
   return (
     isVerticeApiError(error) &&
     (error.status === 422 ||
@@ -111,7 +111,7 @@ function escapeCssIdentifier(value: string): string {
  * Localiza e foca o primeiro controle de formulário correspondente ao nome do campo inválido.
  * Aceita seletores por `name`, `id`, `data-field` e sufixo `-<campo>` (incluindo campos aninhados `a.b`).
  */
-export function focusFirstInvalidField(fieldName: string, container?: ParentNode | null): boolean {
+function focusFirstInvalidField(fieldName: string, container?: ParentNode | null): boolean {
   if (typeof document === "undefined") return false;
   const root: ParentNode = container ?? document;
   const trimmed = fieldName.trim();

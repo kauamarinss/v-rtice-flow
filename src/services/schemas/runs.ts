@@ -2,13 +2,9 @@ import * as z from "zod";
 import type { PaginatedResponse, RunMode, RunStatus, RunSummary } from "@/types/verticeApi";
 import { intCentsSchema, paginatedResponseSchema } from "./common";
 
-export const runModeSchema = z.enum([
-  "simulation",
-  "shadow",
-  "production",
-]) satisfies z.ZodType<RunMode>;
+const runModeSchema = z.enum(["simulation", "shadow", "production"]) satisfies z.ZodType<RunMode>;
 
-export const runStatusSchema = z.enum([
+const runStatusSchema = z.enum([
   "queued",
   "running",
   "waiting_approval",
@@ -19,7 +15,7 @@ export const runStatusSchema = z.enum([
   "expired",
 ]) satisfies z.ZodType<RunStatus>;
 
-export const runSummarySchema = z.object({
+const runSummarySchema = z.object({
   id: z.string(),
   organization_id: z.string().exactOptional(),
   workflow_id: z.string(),

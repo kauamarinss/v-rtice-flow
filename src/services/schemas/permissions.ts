@@ -10,7 +10,7 @@ import type {
 } from "@/types/verticeApi";
 import { intCentsSchema, platformRoleSchema } from "./common";
 
-export const permissionKeySchema = z.enum([
+const permissionKeySchema = z.enum([
   "inbox.view",
   "approvals.decide",
   "quarantine.resolve",
@@ -41,13 +41,13 @@ export const customRoleListSchema = z.array(customRoleEntitySchema) satisfies z.
   CustomRoleEntity[]
 >;
 
-export const mfaPolicySchema = z.enum([
+const mfaPolicySchema = z.enum([
   "optional",
   "admins_only",
   "required_all",
 ]) satisfies z.ZodType<MfaPolicy>;
 
-export const ssoProviderSchema = z.enum([
+const ssoProviderSchema = z.enum([
   "none",
   "okta",
   "microsoft_entra",
@@ -64,7 +64,7 @@ export const orgSecuritySettingsSchema = z.object({
   session_timeout_minutes: z.number().int(),
 }) satisfies z.ZodType<OrgSecuritySettings>;
 
-export const freezeWindowScopeSchema = z.enum([
+const freezeWindowScopeSchema = z.enum([
   "all_production",
   "financial_only",
   "selected_departments",

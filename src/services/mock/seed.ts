@@ -53,10 +53,10 @@ const e = (source: string, target: string, condition?: string): GraphEdge => ({
   ...(condition ? { condition } : {}),
 });
 
-export const DEMO_REFERENCE_AT = "2026-11-29T15:00:00Z";
+const DEMO_REFERENCE_AT = "2026-11-29T15:00:00Z";
 
 /** Gera 60 dias de atividade determinística (PRNG fixo) para os gráficos demonstrativos. */
-export function createActivity(
+function createActivity(
   referenceAt: string,
   initialSeed = 20261129,
   volumeFactor = 1,
