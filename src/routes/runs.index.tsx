@@ -37,11 +37,8 @@ import { StatusBadge } from "@/components/vt/StatusBadge";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { CursorPaginationBar } from "@/components/vt/PaginationBar";
 import { VtDataTable, type VtDataTableColumn } from "@/components/vt/VtDataTable";
-import {
-  VtDateRangePicker,
-  createPresetDateRange,
-  type VtDateRangeValue,
-} from "@/components/vt/VtDateRangePicker";
+import { VtDateRangePicker } from "@/components/vt/VtDateRangePicker";
+import { createPresetDateRange, type VtDateRangeValue } from "@/components/vt/dateRange";
 import { usePermissions } from "@/components/vt/permissions";
 import { useActiveOrgId } from "@/components/vt/session";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";

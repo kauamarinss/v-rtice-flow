@@ -17,10 +17,8 @@ import {
 } from "@/components/vt/preferences";
 import { SessionProvider } from "@/components/vt/session";
 import { SegmentedControl } from "@/components/vt/surfaces";
-import {
-  NodeCatalogDrawer,
-  formatCatalogConnectionLabel,
-} from "@/components/vt/editor/NodeCatalogDrawer";
+import { NodeCatalogDrawer } from "@/components/vt/editor/NodeCatalogDrawer";
+import { formatCatalogConnectionLabel } from "@/components/vt/editor/nodeCatalog";
 import { MOCK_STORE_KEY } from "@/lib/storage";
 import { FlowEditorPage } from "@/routes/flows.$id";
 import type { ConnectorConnection, ConnectorDefinition } from "@/types/verticeApi";

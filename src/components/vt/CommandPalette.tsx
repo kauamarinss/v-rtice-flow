@@ -53,6 +53,8 @@ import type {
   AiProviderStatus,
   ConnectionStatus,
   ConnectorAvailability,
+  OrganizationMember,
+  OrganizationSummary,
   RunSummary,
   VariableEnvironment,
   WorkflowSummary,
@@ -137,6 +139,10 @@ const NAV_SUBTITLES: Record<(typeof NAV_ITEMS)[number]["to"], string> = {
 };
 
 const COMMAND_PALETTE_SEARCH_DEBOUNCE_MS = 300;
+const EMPTY_ORGANIZATIONS: readonly OrganizationSummary[] = [];
+const EMPTY_WORKFLOWS: readonly WorkflowSummary[] = [];
+const EMPTY_RUNS: readonly RunSummary[] = [];
+const EMPTY_MEMBERS: readonly OrganizationMember[] = [];
 
 export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: CommandPaletteProps) {
   const navigate = useNavigate();
@@ -145,7 +151,7 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
   const session = useOptionalSession();
   const perms = usePermissions();
   const activeOrgId = useActiveOrgId();
-  const availableOrganizations = session?.availableOrganizations ?? [];
+  const availableOrganizations = session?.availableOrganizations ?? EMPTY_ORGANIZATIONS;
 
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -182,7 +188,7 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
       }),
     enabled: open && activeOrgId !== null,
   });
-  const workflows = workflowsPage?.items ?? [];
+  const workflows = workflowsPage?.items ?? EMPTY_WORKFLOWS;
 
   const { data: runsPage, isLoading: isLoadingRuns } = useQuery({
     queryKey: queryKeys.runs.list(activeOrgId, { search: remoteSearch, limit: 10 }),
@@ -194,7 +200,7 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
     staleTime: STALE_TIMES.OPERATIONAL,
     enabled: open && activeOrgId !== null,
   });
-  const runs = runsPage?.items ?? [];
+  const runs = runsPage?.items ?? EMPTY_RUNS;
 
   const { data: connectors = [] } = useQuery({
     queryKey: queryKeys.integrations.catalog(),
@@ -232,7 +238,7 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
     queryFn: () => getApiClient().listMembers(remoteSearch ? { search: remoteSearch } : undefined),
     enabled: open && activeOrgId !== null,
   });
-  const members = membersPage?.items ?? [];
+  const members = membersPage?.items ?? EMPTY_MEMBERS;
 
   const { data: departments = [] } = useQuery({
     queryKey: queryKeys.team.departments(activeOrgId),

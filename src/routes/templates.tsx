@@ -22,10 +22,8 @@ import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useActiveOrgId } from "@/components/vt/session";
 import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
-import {
-  TemplatePreviewModal,
-  evaluateTemplateDependencies,
-} from "@/components/vt/templates/TemplatePreviewModal";
+import { TemplatePreviewModal } from "@/components/vt/templates/TemplatePreviewModal";
+import { evaluateTemplateDependencies } from "@/components/vt/templates/templateDependencies";
 import {
   TEMPLATE_KIND_LABELS,
   TEMPLATE_SEGMENT_BADGE_CLASSES,

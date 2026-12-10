@@ -42,6 +42,8 @@ const SEVERITY_LABEL: Record<NotificationSeverity, string> = {
   info: "Informativo",
 };
 
+const EMPTY_NOTIFICATIONS: readonly NotificationItem[] = [];
+
 export function NotificationCenterPopover() {
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -56,7 +58,7 @@ export function NotificationCenterPopover() {
     enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
-  const notifications = notificationsPage?.items ?? [];
+  const notifications = notificationsPage?.items ?? EMPTY_NOTIFICATIONS;
 
   const markReadMutation = useMutation({
     mutationFn: (id: string) => getApiClient().markNotificationRead(id),

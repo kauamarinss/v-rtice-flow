@@ -2,12 +2,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import {
   PROVIDER_MONOGRAM_FALLBACKS,
   PROVIDER_SVG_ASSETS,
-  ProviderLogo,
   getProviderLogoPath,
-} from "@/components/vt/ProviderLogo";
+} from "@/components/vt/providerLogoRegistry";
 import { AI_PROVIDER_KIND_ORDER } from "@/lib/ai";
 import { CONNECTOR_CATALOG } from "@/services/mock/connectorsCatalog";
 

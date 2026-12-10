@@ -1392,3 +1392,25 @@ export function generateFlowSopMarkdown(params: {
 
   return lines.join("\n");
 }
+
+/** Evita duplicação de prefixo quando `account_label` já inicia com o nome do conector. */
+export function formatCatalogConnectionLabel(connectorName: string, accountLabel: string): string {
+  const trimmedConnector = connectorName.trim();
+  const trimmedAccount = accountLabel.trim();
+  if (!trimmedConnector) return trimmedAccount;
+  if (!trimmedAccount) return trimmedConnector;
+
+  const lowerConnector = trimmedConnector.toLowerCase();
+  const lowerAccount = trimmedAccount.toLowerCase();
+  if (
+    lowerAccount === lowerConnector ||
+    lowerAccount.startsWith(`${lowerConnector} `) ||
+    lowerAccount.startsWith(`${lowerConnector}·`) ||
+    lowerAccount.startsWith(`${lowerConnector}-`) ||
+    lowerAccount.startsWith(`${lowerConnector}:`) ||
+    lowerAccount.startsWith(`${lowerConnector}/`)
+  ) {
+    return trimmedAccount;
+  }
+  return `${trimmedConnector} · ${trimmedAccount}`;
+}

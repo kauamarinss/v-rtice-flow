@@ -164,7 +164,7 @@ export function AgentToolsBinding({
   useEffect(() => {
     if (!selectedMcpPolicy) return;
     setSelectedPermission(selectedMcpPolicy.permission_mode);
-  }, [selectedMcpPolicy?.tool_key, selectedMcpPolicy?.permission_mode]);
+  }, [selectedMcpPolicy]);
 
   const alreadyBound = useMemo(
     () =>

@@ -10,7 +10,6 @@ import {
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { AppShell } from "@/components/vt/AppShell";
-import { BatchApprovalDrawer } from "@/components/vt/ops/BatchApprovalDrawer";
 import { QuarantineDrawer } from "@/components/vt/ops/QuarantineDrawer";
 import { ReconciliationModal } from "@/components/vt/ops/ReconciliationModal";
 import { SuperAdminPage } from "@/routes/admin";

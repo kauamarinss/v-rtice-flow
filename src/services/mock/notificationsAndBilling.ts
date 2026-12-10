@@ -87,7 +87,6 @@ export function getOrganizationUsageOp(store: MockStore): OrganizationUsageSumma
   }
 
   const runsUsed = getOrgCycleBaseRuns(activeOrgId, activity30d) + scoped.runs.length;
-  const runsLimit = org.monthly_run_limit;
 
   // Consumo exato de tokens e gasto de IA (centavos inteiros) — fonte única de verdade
   // sincronizada com `/ai-providers` e `/admin` (sem dupla contagem de execuções avulsas).
@@ -97,7 +96,6 @@ export function getOrganizationUsageOp(store: MockStore): OrganizationUsageSumma
     (acc, p) => acc + Math.trunc(p.estimated_spend_cents),
     0,
   );
-  const aiBudgetCents = org.monthly_ai_budget_cents;
 
   const orgMembers = store.members.filter((m) => m.organization_id === activeOrgId);
   const activeMembers = orgMembers.filter((m) => m.status === "active").length;

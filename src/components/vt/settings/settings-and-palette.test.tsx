@@ -120,9 +120,11 @@ describe("Etapa 7 — CommandPalette (⌘K / Ctrl+K) e Configurações (/setting
     expect(dialog.className).toContain("vt-glass-popover");
     expect(screen.getByTestId("command-palette-scrim").className).toContain("vt-scrim");
 
-    const input = screen.getByRole("combobox", {
-      name: /Buscar navegação, automações, execuções e ações/i,
-    });
+    expect(
+      screen.getByRole("combobox", {
+        name: /Buscar navegação, automações, execuções e ações/i,
+      }),
+    ).toBeInTheDocument();
 
     // Wait for workflows & runs to populate from IVerticeApiClient
     expect(await screen.findByTestId("command-item-wf-wf_auto_01")).toBeInTheDocument();

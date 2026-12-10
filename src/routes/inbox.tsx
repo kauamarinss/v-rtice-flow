@@ -25,13 +25,13 @@ import { usePermissions } from "@/components/vt/permissions";
 import { useActiveOrgId } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { VtDataTable, type VtDataTableColumn } from "@/components/vt/VtDataTable";
+import { VtDateRangePicker } from "@/components/vt/VtDateRangePicker";
 import {
-  VtDateRangePicker,
   createPresetDateRange,
   formatDateRangeComparisonLabel,
   mapDateRangeToOverviewPeriod,
   type VtDateRangeValue,
-} from "@/components/vt/VtDateRangePicker";
+} from "@/components/vt/dateRange";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   ActivityHeatmap,

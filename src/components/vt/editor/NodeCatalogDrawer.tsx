@@ -17,6 +17,7 @@ import {
   NODE_CATEGORY_META,
   NODE_CATEGORY_ORDER,
   STATIC_NODE_CATALOG,
+  formatCatalogConnectionLabel,
   type CatalogNodeTemplate,
 } from "./nodeCatalog";
 
@@ -28,28 +29,6 @@ export interface NodeCatalogDrawerProps {
   agents: readonly AgentEntity[];
   aiProviders?: readonly AiProviderConfig[];
   onSelectTemplate: (template: CatalogNodeTemplate) => void;
-}
-
-/** Evita duplicação de prefixo quando `account_label` já inicia com o nome do conector. */
-export function formatCatalogConnectionLabel(connectorName: string, accountLabel: string): string {
-  const trimmedConnector = connectorName.trim();
-  const trimmedAccount = accountLabel.trim();
-  if (!trimmedConnector) return trimmedAccount;
-  if (!trimmedAccount) return trimmedConnector;
-
-  const lowerConnector = trimmedConnector.toLowerCase();
-  const lowerAccount = trimmedAccount.toLowerCase();
-  if (
-    lowerAccount === lowerConnector ||
-    lowerAccount.startsWith(`${lowerConnector} `) ||
-    lowerAccount.startsWith(`${lowerConnector}·`) ||
-    lowerAccount.startsWith(`${lowerConnector}-`) ||
-    lowerAccount.startsWith(`${lowerConnector}:`) ||
-    lowerAccount.startsWith(`${lowerConnector}/`)
-  ) {
-    return trimmedAccount;
-  }
-  return `${trimmedConnector} · ${trimmedAccount}`;
 }
 
 export function NodeCatalogDrawer({
