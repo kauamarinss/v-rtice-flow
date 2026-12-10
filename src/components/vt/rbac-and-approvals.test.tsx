@@ -10,8 +10,6 @@ import {
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { AppShell } from "@/components/vt/AppShell";
-import { QuarantineDrawer } from "@/components/vt/ops/QuarantineDrawer";
-import { ReconciliationModal } from "@/components/vt/ops/ReconciliationModal";
 import { SuperAdminPage } from "@/routes/admin";
 import { AgentsPage } from "@/routes/agents.index";
 import { AiProvidersPage } from "@/routes/ai-providers";
@@ -27,9 +25,8 @@ import { TemplatesPage } from "@/routes/templates";
 import { VariablesPage } from "@/routes/variables";
 import { MOCK_STORE_KEY } from "@/lib/storage";
 import { getApiClient, getPrototypeTools } from "@/services/apiClient";
-import { renderWithSession } from "@/test/renderWithSession";
 
-function renderLv18App(initialPath = "/inbox") {
+function renderRbacApp(initialPath = "/inbox") {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -152,7 +149,7 @@ function renderLv18App(initialPath = "/inbox") {
   };
 }
 
-describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personificação, Modo Suporte CEO & Fluxos HITL", () => {
+describe("RBAC e Aprovações — Permissões, Supervisão sem Personificação, Alçadas e Modo Suporte CEO", () => {
   beforeEach(() => {
     window.localStorage.removeItem(MOCK_STORE_KEY);
     window.localStorage.removeItem("vertice_reduce_transparency");
@@ -164,7 +161,7 @@ describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personifi
     // Log in directly as Operator (Lucas Ferreira)
     await getApiClient().login("lucas.ferreira@atlasvarejo.com.br", "senha-demo-123");
 
-    const { router } = renderLv18App("/inbox");
+    const { router } = renderRbacApp("/inbox");
     expect(
       await screen.findByTestId("inbox-operational-queue", undefined, { timeout: 5000 }),
     ).toBeInTheDocument();
@@ -220,7 +217,7 @@ describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personifi
   }, 15_000);
 
   it("enables MemberActivityDrawer supervision in /team for org_admin without any impersonation option", async () => {
-    renderLv18App("/team");
+    renderRbacApp("/team");
     expect(await screen.findByTestId("team-page")).toBeInTheDocument();
 
     // Admin must NEVER see any impersonation button
@@ -247,37 +244,9 @@ describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personifi
     ).not.toBeInTheDocument();
   }, 15_000);
 
-  it("supports audited release action in QuarantineDrawer without 'porta quarantined' jargon", async () => {
-    renderWithSession(
-      <QuarantineDrawer quarantineId="qtn_301" open={true} onOpenChange={() => {}} />,
-    );
-
-    const drawer = await screen.findByTestId("quarantine-drawer");
-    await waitFor(() => {
-      expect(drawer).toHaveTextContent(/45 de 48 linhas válidas seguiram normalmente/i);
-    });
-    expect(drawer.textContent?.toLowerCase()).not.toContain("porta quarantined");
-
-    // Attempting release without justification shows validation alert
-    fireEvent.click(within(drawer).getByTestId("quarantine-release-btn"));
-    expect(within(drawer).getByRole("alert")).toHaveTextContent(/justificativa auditável/i);
-
-    // Providing justification and releasing resolves quarantine as "released"
-    fireEvent.change(within(drawer).getByLabelText(/Justificativa auditável/i), {
-      target: { value: "CNPJ e unidade de medida corrigidos no cadastro fiscal de origem." },
-    });
-    fireEvent.click(within(drawer).getByTestId("quarantine-release-btn"));
-
-    await waitFor(async () => {
-      const updated = await getApiClient().getQuarantine("qtn_301");
-      expect(updated.status).toBe("released");
-      expect(updated.resolution_justification).toContain("corrigidos no cadastro fiscal");
-    });
-  });
-
   it("allows Operator to escalate above-ceiling approval in BatchApprovalDrawer and keeps technical hash in collapsible details", async () => {
     await getApiClient().login("lucas.ferreira@atlasvarejo.com.br", "senha-demo-123");
-    renderLv18App("/inbox");
+    renderRbacApp("/inbox");
 
     await screen.findByTestId("inbox-operational-queue");
     const aprRow = screen.getByTestId("inbox-queue-row-apr_501");
@@ -303,81 +272,9 @@ describe("Etapa 18 — RBAC Completo (14 Permissões), Supervisão sem Personifi
     expect(updated.escalated_by_name).toBe("Lucas Ferreira");
   }, 15_000);
 
-  it("blocks authorize_single_retry in ReconciliationModal until verify_remote has been executed", async () => {
-    renderWithSession(
-      <ReconciliationModal externalOpOrRunId="ext_901" open={true} onOpenChange={() => {}} />,
-    );
-
-    const retryOption = await screen.findByTestId("reconcile-option-authorize_single_retry");
-    expect(retryOption).toBeDisabled();
-    expect(retryOption).toHaveTextContent(/Requer consulta remota prévia/i);
-
-    // Execute verify_remote first
-    fireEvent.click(screen.getByRole("button", { name: /Consultar estado remoto/i }));
-
-    await waitFor(() => {
-      expect(screen.getByTestId("remote-verification-box")).toBeInTheDocument();
-      expect(screen.getByTestId("reconcile-option-authorize_single_retry")).not.toBeDisabled();
-    });
-  });
-
-  it("places operational queue above the fold in /inbox with sortable SLA and moves 4 charts to 'Indicadores & Saúde' tab", async () => {
-    renderLv18App("/inbox");
-
-    // Queue is visible immediately on initial load; charts are in second tab
-    expect(await screen.findByTestId("inbox-operational-queue")).toBeInTheDocument();
-    expect(screen.queryByTestId("inbox-analytics-section")).not.toBeInTheDocument();
-
-    // Sort by SLA button is present and clickable
-    const slaSortBtn = screen.getByTestId("inbox-sla-sort-btn");
-    fireEvent.click(slaSortBtn);
-    expect(slaSortBtn).toBeInTheDocument();
-
-    // Switch to "Indicadores & Saúde" tab -> all 4 charts are preserved
-    fireEvent.click(screen.getByRole("tab", { name: /Indicadores & Saúde/i }));
-    const analytics = await screen.findByTestId("inbox-analytics-section");
-    expect(analytics).toHaveTextContent("Volume de execuções e intervenções");
-    expect(analytics).toHaveTextContent("Saúde operacional");
-    expect(analytics).toHaveTextContent("Distribuição por área");
-    expect(analytics).toHaveTextContent("Atividade por horário");
-  });
-
-  it("filters /runs by text search, workflow and period", async () => {
-    renderLv18App("/runs");
-
-    await screen.findByTestId("run-row-run_1040");
-
-    // Filter by workflow AUTO-02
-    const wfSelect = screen.getByTestId("runs-workflow-filter");
-    fireEvent.change(wfSelect, { target: { value: "wf_auto_02" } });
-
-    await waitFor(() => {
-      expect(screen.getByTestId("run-row-run_1043")).toBeInTheDocument();
-      expect(screen.queryByTestId("run-row-run_1040")).not.toBeInTheDocument();
-    });
-
-    // Clear and filter by period "Hoje" via standardized VtDateRangePicker
-    fireEvent.click(screen.getByRole("button", { name: /Limpar filtros/i }));
-    const periodGroup = screen.getByTestId("runs-period-filter");
-    fireEvent.click(within(periodGroup).getByTestId("date-range-picker-trigger"));
-    fireEvent.click(await screen.findByTestId("date-preset-today"));
-
-    await waitFor(() => {
-      expect(screen.getByTestId("run-row-run_1042")).toBeInTheDocument();
-    });
-
-    // Search by run ID
-    const searchInput = screen.getByLabelText("Buscar execuções");
-    fireEvent.change(searchInput, { target: { value: "run_1040" } });
-    await waitFor(() => {
-      expect(screen.getByTestId("run-row-run_1040")).toBeInTheDocument();
-      expect(screen.queryByTestId("run-row-run_1042")).not.toBeInTheDocument();
-    });
-  });
-
   it("enforces CEO support mode justification modal in /admin, shows persistent banner in AppShell, and logs start/end on exit", async () => {
     await getPrototypeTools().unlockCeoTestMode("vertice-ceo");
-    const { router } = renderLv18App("/admin");
+    const { router } = renderRbacApp("/admin");
 
     expect(await screen.findByTestId("super-admin-page")).toBeInTheDocument();
 

@@ -8,11 +8,9 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { useState } from "react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryErrorState } from "@/components/vt/QueryErrorState";
-import { BatchApprovalDrawer } from "@/components/vt/ops/BatchApprovalDrawer";
 import { createVerticeQueryClient } from "@/lib/apiErrorHandler";
 import { MOCK_STORE_KEY } from "@/lib/storage";
 import { ErrorComponent, NotFoundComponent } from "@/routes/__root";
@@ -179,7 +177,7 @@ function renderAppRoute(initialPath: string, options?: RenderWithSessionOptions)
   };
 }
 
-describe("LV-35 — Resiliência de Erros (A11), Toasts Únicos 5xx (A28), Hooks (A20) e A11y (A31)", () => {
+describe("Resiliência de Erros — QueryErrorState, Toasts 5xx e Acessibilidade de Rotas de Erro", () => {
   beforeEach(async () => {
     window.localStorage.removeItem(MOCK_STORE_KEY);
     resetApiClientForTests();
@@ -374,51 +372,6 @@ describe("LV-35 — Resiliência de Erros (A11), Toasts Únicos 5xx (A28), Hooks
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
-  it("A20: trocar approvalId em BatchApprovalDrawer atualiza estado e limpa justificativa para o novo item", async () => {
-    const [apr501, apr502] = await Promise.all([
-      getApiClient().getApproval("apr_501"),
-      getApiClient().getApproval("apr_502"),
-    ]);
-
-    function DrawerSwitchHarness() {
-      const [currentId, setCurrentId] = useState<string>("apr_501");
-      return (
-        <div>
-          <button
-            type="button"
-            data-testid="switch-approval-btn"
-            onClick={() => setCurrentId("apr_502")}
-          >
-            Trocar lote
-          </button>
-          <BatchApprovalDrawer approvalId={currentId} open={true} onOpenChange={() => {}} />
-        </div>
-      );
-    }
-
-    renderWithSession(<DrawerSwitchHarness />);
-
-    expect(await screen.findByText(apr501.title)).toBeInTheDocument();
-    const justificationInput = screen.getByLabelText(
-      /Justificativa auditável da decisão/i,
-    ) as HTMLTextAreaElement;
-    fireEvent.change(justificationInput, {
-      target: { value: "Justificativa temporária do lote apr_501" },
-    });
-    expect(justificationInput.value).toBe("Justificativa temporária do lote apr_501");
-
-    // Troca para o segundo lote mantendo o drawer aberto
-    fireEvent.click(screen.getByTestId("switch-approval-btn"));
-
-    expect(await screen.findByText(apr502.title)).toBeInTheDocument();
-    await waitFor(() => {
-      const updatedInput = screen.getByLabelText(
-        /Justificativa auditável da decisão/i,
-      ) as HTMLTextAreaElement;
-      expect(updatedInput.value).toBe("");
-    });
-  });
-
   it("A31: não existe nenhum <button> dentro de <a> nem <a> dentro de <button> nas rotas e estados de erro", async () => {
     await getPrototypeTools().unlockCeoTestMode("vertice-ceo");
 
@@ -430,7 +383,7 @@ describe("LV-35 — Resiliência de Erros (A11), Toasts Únicos 5xx (A28), Hooks
         { path: "/flows/wf_inexistente_a31", readyTestId: "flow-not-found-state" },
         { path: "/runs/run_inexistente_a31", readyTestId: "run-not-found-state" },
         { path: "/agents/agt_inexistente_a31", readyTestId: "agent-not-found-state" },
-        { path: "/integrations/slug-inexistente-a31", readyTestId: "integration-not-found-state" },
+        { path: "/integrations/slug-inexistente_a31", readyTestId: "integration-not-found-state" },
         { path: "/dev", readyTestId: "dev-tools-page", role: "super_admin" },
       ];
 

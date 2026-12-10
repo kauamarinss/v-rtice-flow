@@ -31,8 +31,13 @@ use the editor.
 
 ## Project rules
 - Este arquivo (`AGENTS.md`) é a **única fonte de instruções de engenharia** do repositório para o fluxo de desenvolvimento no **Antigravity**.
-- Data access goes **strictly** through `IVerticeApiClient` (`src/types/verticeApi.ts`) for production FastAPI contracts, and `IPrototypeTools` (`getPrototypeTools()` in `src/services/apiClient.ts`) exclusively for local prototype/demo utilities (`switchDemoRole`, `unlockCeoTestMode`, `exportPrototypeSnapshot`, `resetPrototypeStore`). `getApiClient()` lazy-loads `MockVerticeApiClient` via dynamic `import()` while mock mode is on — keeps the initial bundle lean and the UI swappable for the future FastAPI backend.
+- Data access goes **strictly** through `IVerticeApiClient` (`src/types/verticeApi.ts`) for production FastAPI contracts, and `IPrototypeTools` (`getPrototypeTools()` in `src/services/apiClient.ts`) exclusively for local prototype/demo utilities (`switchDemoRole`, `unlockCeoTestMode`, `exportPrototypeSnapshot`, `resetPrototypeStore`, `setMockFailureMode`). `getApiClient()` lazy-loads `MockVerticeApiClient` via dynamic `import()` while mock mode is on — keeps the initial bundle lean and the UI swappable for the future FastAPI backend.
 - **PROIBIDO importar `src/services/mock/*` ou `src/services/mockVerticeApiClient` em `src/routes/*` ou `src/components/*`.** Constantes compartilhadas de domínio (IDs padrão, departamentos por segmento, chaves de storage, rótulos de papéis/planos) vivem exclusivamente em `src/lib/*`.
+- **Camada `src/domain/` (`@migrate-to-backend`):** regras de negócio puras (`password.ts`, `permissions.ts`, `runs.ts`, `workflows.ts`) ficam isoladas em `src/domain/` com a anotação `@migrate-to-backend` e testes unitários dedicados, prontas para reimplementação no backend FastAPI com os mesmos casos de teste.
+- **Fábrica de Query Keys (`src/services/queryKeys.ts`):** toda chave do TanStack Query deve vir exclusivamente de `queryKeys` (escopadas por `orgId` quando multi-tenant) respeitando a política central de `STALE_TIMES` (`DEFAULT`, `CATALOG`, `OPERATIONAL`, `SESSION`).
+- **Validação em runtime (`src/services/schemas/`):** respostas da API são validadas com Zod em `src/services/schemas/` (no `HttpVerticeApiClient` e no mock). Por conta de `exactOptionalPropertyTypes: true`, propriedades opcionais `campo?: T` devem usar **`.exactOptional()`** (nunca `.optional()`).
+- **Mudança de contrato exige aviso:** qualquer alteração em endpoints, payloads, headers ou códigos de erro exige aviso prévio explícito e atualização sincronizada das camadas (`src/types/`, `src/services/schemas/`, `MockVerticeApiClient`, `HttpVerticeApiClient`) e de `docs/20-CONTRATO-ENDPOINTS-FASTAPI.md`.
+- **Arquivos protegidos (PROIBIDO editar):** `vite.config.ts`, `src/server.ts` e `.lovable/project.json`.
 - Design tokens live in `src/styles/tokens.css` inside `@layer base`, mapped to Tailwind in `src/styles.css` `@theme inline` — unlayered globals would override utilities.
 - Glass classes (`vt-glass-*`) only on nav/header/toolbar/popovers; data surfaces use `OpaqueSurface` — per the project's visual constitution.
 - Never hand-write `-webkit-backdrop-filter` next to the standard property — the production CSS build drops the standard one.
@@ -77,8 +82,8 @@ Inspire-se na clareza óptica, fluidez cinética, hierarquia espacial, raios con
   - Rascunho (`#62645F` / `#EFEFEC`)
   - Modo sombra (`#245A8D` / `#EAF3FA` com contorno tracejado)
 
-## 2. Arquitetura Real de Rotas (19 Rotas Navegáveis)
-Mantenha todas as **19 rotas oficiais** da plataforma organizadas por grupo de navegação e escopo de autenticação (`/` redireciona para `/inbox`):
+## 2. Arquitetura Real de Rotas (21 Rotas Navegáveis)
+O diretório `src/routes/` possui **23 arquivos `.tsx`**: o layout raiz `__root.tsx`, o redirecionamento `index.tsx` (`/` → `/inbox`) e todas as **21 rotas navegáveis** oficiais da plataforma organizadas por grupo de navegação e escopo de autenticação:
 
 | Grupo | Rota | Rótulo / Função |
 | --- | --- | --- |
@@ -92,12 +97,14 @@ Mantenha todas as **19 rotas oficiais** da plataforma organizadas por grupo de n
 | **Construção & Ecossistema** | `/templates` | **Templates** — hub multi-segmento com prévia de conectores e instalação em 1 clique |
 | **Construção & Ecossistema** | `/integrations` | **Integrações** — catálogo extensível de conectores e contas conectadas |
 | **Construção & Ecossistema** | `/integrations/$slug` | **Detalhe da Integração** — contas multi-tenant, capacidades e uso derivado dos grafos/agentes |
+| **Construção & Ecossistema** | `/integrations/oauth/callback` | **Callback OAuth 2.0** — validação de `code`/`state` e ativação segura de conexão corporativa |
 | **Organização & Governança** | `/ai-providers` | **Provedores de IA** — central BYOK, chaves mascaradas, fallback e orçamento unificado |
 | **Organização & Governança** | `/variables` | **Variáveis e segredos** — cofre por ambiente (`all`, `production`, `shadow`, `draft`) |
 | **Organização & Governança** | `/team` | **Equipe e permissões** — colaboradores, departamentos dinâmicos, equipes, RBAC e SoD |
 | **Organização & Governança** | `/billing` | **Consumo e plano** — cotas do ciclo, ROI simulado e comparação comercial |
-| **Organização & Governança** | `/settings` | **Configurações** — acessibilidade visual, MFA/SSO, Freeze Windows, backup e prontidão |
+| **Organização & Governança** | `/settings` | **Configurações** — acessibilidade visual, MFA/SSO, Freeze Windows e preferências |
 | **Plataforma Vértice** | `/admin` | **Painel Executivo Vértice** — exclusivo do Fundador & CEO (Kauã Marins) |
+| **Plataforma Vértice** | `/dev` | **Ferramentas de protótipo** — backup/restauração do mock, injeção de falhas e prontidão FastAPI (exclusivo do Fundador & CEO) |
 | **Acesso Público** | `/login` | **Entrar** — autenticação corporativa e portal de acesso de teste CEO |
 | **Acesso Público** | `/reset-password` | **Redefinir senha** — etapas 1 (solicitação) e 2 (nova senha com validação de força) |
 | **Acesso Público** | `/invite/$token` | **Aceitar convite** — validação de token (`valid`, `invalid`, `expired`, `used`) e onboarding |
@@ -118,6 +125,11 @@ Mantenha todas as **19 rotas oficiais** da plataforma organizadas por grupo de n
 
 ## 4. Regras de Contratos FastAPI, Precisão e Honestidade de Simulação (`UI-HONESTY-01`)
 - **Camada de serviço única:** toda leitura e mutação deve passar exclusivamente pela interface tipada `IVerticeApiClient` (`VITE_USE_MOCK_API=true` por padrão), com carregamento lazy do `MockVerticeApiClient` em `src/services/apiClient.ts` e persistência em `localStorage` sob `MOCK_STORE_KEY` (`vertice_mock_store_v2_2_0`, com migração segura da chave legada `vertice_mock_store_v2_1_1`).
+- **Arquitetura de domínio, cache e validação:**
+  - `src/domain/`: funções puras de regra de negócio com a anotação `@migrate-to-backend` (`password.ts`, `permissions.ts`, `runs.ts`, `workflows.ts`), garantindo paridade entre mock atual e backend futuro.
+  - `src/services/queryKeys.ts`: fábrica central de Query Keys escopadas por `orgId` e constantes `STALE_TIMES` para o TanStack Query.
+  - `src/services/schemas/`: validação Zod em runtime para payloads de resposta da API; toda propriedade opcional `campo?: T` deve usar **`.exactOptional()`** (compatível com `exactOptionalPropertyTypes: true`).
+  - **Governança de contrato:** qualquer alteração em endpoints, payloads, headers ou códigos de erro exige **aviso prévio** e atualização obrigatória de `docs/20-CONTRATO-ENDPOINTS-FASTAPI.md` junto com `src/types/`, `src/services/schemas/`, `MockVerticeApiClient` e `HttpVerticeApiClient`.
 - **Aritmética exata e tipagem estrita:** **PROIBIDO `float`** para cálculos monetários, porcentagens financeiras ou quantidades fiscais (use centavos inteiros, `BigInt` ou strings decimais exatas). **Zero `any`** explícito ou implícito.
 - **Proteção de sessão e rascunhos:**
   - Logout (`logout`) persiste `authenticated: false` e o guarda de autenticação redireciona rotas privadas para `/login?redirect=<rota>`.
@@ -139,10 +151,10 @@ Mantenha todas as **19 rotas oficiais** da plataforma organizadas por grupo de n
 ## 5. Regras de Sincronização Local ↔ GitHub ↔ Lovable
 - **Proibido backend paralelo:** não ative Lovable Cloud, Supabase, chaves reais de LLM nem mova regras de negócio/mocks para `src/server.ts`.
 - **Arquivos estruturais protegidos:** não altere `vite.config.ts`, `src/server.ts` nem `.lovable/project.json`. Mantenha `bun` como gerenciador de pacotes para preservar compatibilidade com `bun.lock`.
-- **Licenças e validação:** use apenas dependências sob licenças permissivas (`MIT`, `Apache-2.0` pura, `BSD`, `ISC`). Ao concluir cada etapa, rode em sequência `bunx tsc --noEmit`, `bun run test` e `bun run build` e corrija qualquer erro antes de encerrar.
+- **Licenças e validação:** use apenas dependências sob licenças permissivas (`MIT`, `Apache-2.0` pura, `BSD`, `ISC`). Ao concluir cada etapa, rode em sequência `bun run lint`, `bunx tsc --noEmit`, `bun run test` e `bun run build` e corrija qualquer erro antes de encerrar.
 
 ## 6. Protocolo Obrigatório de Encerramento (Git / GitHub)
-Ao finalizar **toda** tarefa ou etapa concluída com sucesso (`bunx tsc --noEmit`, `bun run test` e `bun run build` verdes), é **OBRIGATÓRIO** encerrar o relatório de conclusão com a seção **"Comandos Git para subir ao GitHub"** contendo um bloco **PowerShell** pronto para copiar e colar, utilizando a branch real ativa do repositório (verificada via `git branch --show-current`) e uma mensagem seguindo **Conventional Commits** (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`) que resuma objetivamente a entrega:
+Ao finalizar **toda** tarefa ou etapa concluída com sucesso (`bun run lint`, `bunx tsc --noEmit`, `bun run test` e `bun run build` verdes), é **OBRIGATÓRIO** encerrar o relatório de conclusão com a seção **"Comandos Git para subir ao GitHub"** contendo um bloco **PowerShell** pronto para copiar e colar, utilizando a branch real ativa do repositório (verificada via `git branch --show-current`) e uma mensagem seguindo **Conventional Commits** (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`) que resuma objetivamente a entrega:
 
 ```powershell
 git status --short --branch
