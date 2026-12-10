@@ -22,6 +22,7 @@ import { GlobalConnectorsManager } from "@/components/vt/admin/GlobalConnectorsM
 import { PlatformHealthView } from "@/components/vt/admin/PlatformHealthView";
 import { SupportTicketsView } from "@/components/vt/admin/SupportTicketsView";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { useSession } from "@/components/vt/session";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
@@ -66,36 +67,74 @@ export function SuperAdminPage() {
 
   const isExecutiveCeo = user?.platform_role === "super_admin";
 
-  const { data: overview, isLoading: loadingOverview } = useQuery({
+  const {
+    data: overview,
+    isLoading: loadingOverview,
+    isError: isErrorOverview,
+    error: errorOverview,
+    refetch: refetchOverview,
+  } = useQuery({
     queryKey: queryKeys.platform.overview(),
     queryFn: () => getApiClient().getPlatformOverview(),
     enabled: isExecutiveCeo,
   });
 
-  const { data: organizations = [] } = useQuery({
+  const {
+    data: organizations = [],
+    isLoading: loadingOrgs,
+    isError: isErrorOrgs,
+    error: errorOrgs,
+    refetch: refetchOrgs,
+  } = useQuery({
     queryKey: queryKeys.platform.organizations(),
     queryFn: () => getApiClient().listOrganizations(),
     enabled: isExecutiveCeo,
   });
 
-  const { data: details } = useQuery({
+  const {
+    data: details,
+    isError: isErrorDetails,
+    error: errorDetails,
+    refetch: refetchDetails,
+  } = useQuery({
     queryKey: queryKeys.platform.details(),
     queryFn: () => getApiClient().getPlatformAdminDetails(),
     enabled: isExecutiveCeo,
   });
 
-  const { data: connectors = [] } = useQuery({
+  const {
+    data: connectors = [],
+    isError: isErrorConnectors,
+    error: errorConnectors,
+    refetch: refetchConnectors,
+  } = useQuery({
     queryKey: queryKeys.integrations.catalog(),
     queryFn: () => getApiClient().listConnectors(),
     staleTime: STALE_TIMES.CATALOG,
     enabled: isExecutiveCeo,
   });
 
-  const { data: tickets = [] } = useQuery({
+  const {
+    data: tickets = [],
+    isError: isErrorTickets,
+    error: errorTickets,
+    refetch: refetchTickets,
+  } = useQuery({
     queryKey: queryKeys.platform.supportTickets(),
     queryFn: () => getApiClient().listGlobalSupportTickets(),
     enabled: isExecutiveCeo,
   });
+
+  const hasAdminError =
+    isErrorOverview || isErrorOrgs || isErrorDetails || isErrorConnectors || isErrorTickets;
+  const adminError = errorOverview ?? errorOrgs ?? errorDetails ?? errorConnectors ?? errorTickets;
+  const handleRetryAdmin = () => {
+    void refetchOverview();
+    void refetchOrgs();
+    void refetchDetails();
+    void refetchConnectors();
+    void refetchTickets();
+  };
 
   const handleAccessEnvironment = async (org: OrganizationSummary, reason: string) => {
     try {
@@ -208,6 +247,15 @@ export function SuperAdminPage() {
         }
       />
 
+      {hasAdminError && (
+        <QueryErrorState
+          title="Não foi possível carregar os dados do Painel Executivo"
+          error={adminError}
+          onRetry={handleRetryAdmin}
+          testId="admin-error-state"
+        />
+      )}
+
       {/* 4 Cards KPI globais opacos (.vt-num, zero float) */}
       <div className="grid grid-cols-12 gap-4">
         <OpaqueSurface
@@ -314,15 +362,16 @@ export function SuperAdminPage() {
       />
 
       {/* Conteúdo da aba selecionada */}
-      {activeTab === "organizations" && (
-        <AdminOrganizationsTable
-          organizations={organizations}
-          usageRows={details?.org_usage ?? []}
-          activeOrgId={activeOrgId}
-          onAccessEnvironment={handleAccessEnvironment}
-          onEditLimits={(org) => setEditingOrg(org)}
-        />
-      )}
+      {activeTab === "organizations" &&
+        !(isErrorOrgs && !loadingOrgs && organizations.length === 0) && (
+          <AdminOrganizationsTable
+            organizations={organizations}
+            usageRows={details?.org_usage ?? []}
+            activeOrgId={activeOrgId}
+            onAccessEnvironment={handleAccessEnvironment}
+            onEditLimits={(org) => setEditingOrg(org)}
+          />
+        )}
 
       {activeTab === "connectors" && (
         <GlobalConnectorsManager

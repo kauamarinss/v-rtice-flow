@@ -7,6 +7,7 @@ import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { formatDateTime } from "@/lib/format";
 import { FREEZE_SCOPE_LABELS, isFreezeWindowCurrentlyActive } from "@/lib/team";
 import { cn } from "@/lib/utils";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type {
@@ -82,6 +83,7 @@ export function FreezeWindowsSection({ activeOrgId }: FreezeWindowsSectionProps)
       toast.success("Janela de Congelamento removida.");
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível remover a Janela de Congelamento.");
     },
   });

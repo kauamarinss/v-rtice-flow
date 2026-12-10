@@ -6,6 +6,7 @@ import { useActiveOrgId } from "@/components/vt/session";
 import { VtButton } from "@/components/vt/surfaces";
 import { DEPARTMENT_COLOR_OPTIONS, getDepartmentColorSpec, slugifyDepartment } from "@/lib/team";
 import { cn } from "@/lib/utils";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type {
@@ -70,6 +71,7 @@ export function DepartmentsTeamsManager({
       toast.success("Departamento removido.");
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível remover o departamento.");
     },
   });

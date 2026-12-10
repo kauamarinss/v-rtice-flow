@@ -24,6 +24,7 @@ import { computeUsagePercentInt, getBudgetThresholdTone } from "@/lib/ai";
 import { formatCentsBRL } from "@/lib/format";
 import { ORGANIZATION_SEGMENT_LABELS } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import {
@@ -112,6 +113,7 @@ export function AdminOrganizationsTable({
       setConfirmToggleOrg(null);
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível alterar o status da organização.");
     },
   });
@@ -134,6 +136,7 @@ export function AdminOrganizationsTable({
       );
     },
     onError: (err: unknown) => {
+      if (isServerOrNetworkError(err)) return;
       if (err instanceof VerticeApiError) {
         setDeleteOrgServerBlocking(err.details?.blocking_dependencies ?? []);
         setDeleteOrgError(err.message || "Não foi possível excluir a empresa.");

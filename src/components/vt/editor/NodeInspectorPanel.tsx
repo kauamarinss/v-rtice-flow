@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
@@ -168,15 +168,22 @@ export function NodeInspectorPanel({
     enabled: activeOrgId !== null && Boolean(selectedConnIdForQuery),
   });
 
+  const hydratedNodeIdRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!node) return;
+    if (!node) {
+      hydratedNodeIdRef.current = null;
+      return;
+    }
+    if (hydratedNodeIdRef.current === node.id) return;
+    hydratedNodeIdRef.current = node.id;
     setCeilingDraft(formatCentsForInput(getApprovalCeilingCents(node)));
     setCeilingError(null);
     setTargetToConnect("");
     setEdgeCondition("");
     setAiMode(node.agent_id ? "agent" : node.provider_id ? "direct" : "agent");
     setLastTestResult(null);
-  }, [node?.id]);
+  }, [node]);
 
   const draftGraphForTest = useMemo<WorkflowGraph>(
     () => ({

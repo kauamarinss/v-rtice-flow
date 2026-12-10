@@ -301,18 +301,17 @@ export function ResetPasswordPage() {
                 "O link de redefinição de senha está ausente, inválido ou já expirou. Solicite um novo link para definir uma nova senha."}
             </p>
           </div>
-          <Link
-            to="/reset-password"
-            search={{}}
-            data-testid="reset-password-request-new-link"
-            onClick={handleRestartFlow}
-            className="inline-block w-full"
-          >
-            <VtButton type="button" variant="primary" size="sm" className="w-full">
+          <VtButton asChild variant="primary" size="sm" className="w-full">
+            <Link
+              to="/reset-password"
+              search={{}}
+              data-testid="reset-password-request-new-link"
+              onClick={handleRestartFlow}
+            >
               <Send aria-hidden className="size-3.5" />
               Solicitar novo link de redefinição
-            </VtButton>
-          </Link>
+            </Link>
+          </VtButton>
         </div>
       ) : step === "confirm" ? (
         <form
@@ -482,16 +481,12 @@ export function ResetPasswordPage() {
               atualização criptográfica da senha ocorrerá exclusivamente no servidor FastAPI.
             </p>
           </div>
-          <Link to="/login" search={{}}>
-            <VtButton
-              variant="primary"
-              data-testid="reset-password-back-login-btn"
-              className="w-full"
-            >
+          <VtButton asChild variant="primary" className="w-full">
+            <Link to="/login" search={{}} data-testid="reset-password-back-login-btn">
               Ir para o login
               <ArrowRight aria-hidden className="size-4" />
-            </VtButton>
-          </Link>
+            </Link>
+          </VtButton>
         </div>
       ) : (
         <form onSubmit={handleRequestSubmit} noValidate className="space-y-4">

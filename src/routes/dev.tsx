@@ -25,8 +25,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { useActiveOrgId, useOptionalSession } from "@/components/vt/session";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { MOCK_STORE_KEY } from "@/lib/storage";
 import { PLATFORM_ROLE_LABELS } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
@@ -243,7 +245,13 @@ export function DevToolsPage() {
   const isExecutiveCeo = user?.platform_role === "super_admin";
   const canAccessDevTools = isExecutiveCeo && isMockMode;
 
-  const { data: snapshot, isLoading: isLoadingSnapshot } = useQuery({
+  const {
+    data: snapshot,
+    isLoading: isLoadingSnapshot,
+    isError: isErrorSnapshot,
+    error: snapshotError,
+    refetch: refetchSnapshot,
+  } = useQuery({
     queryKey: queryKeys.prototype.snapshot(activeOrgId),
     queryFn: () => getPrototypeTools().exportPrototypeSnapshot(),
     enabled: activeOrgId !== null && canAccessDevTools,
@@ -258,6 +266,7 @@ export function DevToolsPage() {
       toast.success("Snapshot do protótipo exportado em JSON.");
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível exportar o snapshot do protótipo.");
     },
   });
@@ -271,6 +280,7 @@ export function DevToolsPage() {
       toast.success("Dados de exemplo restaurados para o seed oficial da Vértice.");
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível restaurar os dados de exemplo.");
     },
   });
@@ -289,6 +299,7 @@ export function DevToolsPage() {
       }
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível atualizar o modo de falha simulada.");
     },
   });
@@ -344,14 +355,25 @@ export function DevToolsPage() {
         title="Ferramentas de protótipo e integração"
         description="Backup/restauração do ambiente local de demonstração e prontidão para o backend FastAPI — exclusivo do CEO Kauã Marins."
         actions={
-          <Link to="/admin">
-            <VtButton variant="secondary">
+          <VtButton asChild variant="secondary">
+            <Link to="/admin">
               <ArrowLeft aria-hidden className="size-4" />
               Voltar ao Painel Executivo
-            </VtButton>
-          </Link>
+            </Link>
+          </VtButton>
         }
       />
+
+      {isErrorSnapshot && (
+        <QueryErrorState
+          title="Não foi possível carregar o diagnóstico do protótipo"
+          error={snapshotError}
+          onRetry={() => {
+            void refetchSnapshot();
+          }}
+          testId="dev-error-state"
+        />
+      )}
 
       <div className="grid max-w-5xl gap-5">
         {/* Seção 1 — Dados do Protótipo (Backup e Restauração) */}

@@ -1,5 +1,6 @@
 import * as React from "react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
+import { Slot } from "@radix-ui/react-slot";
 import { ChevronDown, type LucideIcon } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
@@ -54,6 +55,7 @@ export function GlassChrome({ as: Tag = "div", layer, className, ...props }: Gla
 export interface VtButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "ghost" | "destructive";
   size?: "sm" | "md" | "icon";
+  asChild?: boolean;
 }
 
 const btnVariant: Record<NonNullable<VtButtonProps["variant"]>, string> = {
@@ -71,23 +73,40 @@ const btnSize: Record<NonNullable<VtButtonProps["size"]>, string> = {
   icon: "size-10 rounded-control",
 };
 
-export const VtButton = React.forwardRef<HTMLButtonElement, VtButtonProps>(
-  ({ variant = "secondary", size = "md", className, type = "button", ...props }, ref) => (
-    <button
-      ref={ref}
-      type={type}
-      className={cn(
-        "inline-flex items-center justify-center gap-2 font-semibold select-none",
-        "transition-[background-color,transform,box-shadow,opacity] duration-150 ease-vt-fluid",
-        "active:scale-[0.985] motion-reduce:active:scale-100",
-        "disabled:bg-vt-disabled-bg disabled:text-vt-disabled-text disabled:border-transparent disabled:shadow-none disabled:pointer-events-none",
-        btnVariant[variant],
-        btnSize[size],
-        className,
-      )}
-      {...props}
-    />
-  ),
+export const VtButton = React.forwardRef<HTMLButtonElement | HTMLAnchorElement, VtButtonProps>(
+  (
+    { variant = "secondary", size = "md", asChild = false, className, type = "button", ...props },
+    ref,
+  ) => {
+    const classes = cn(
+      "inline-flex items-center justify-center gap-2 font-semibold select-none",
+      "transition-[background-color,transform,box-shadow,opacity] duration-150 ease-vt-fluid",
+      "active:scale-[0.985] motion-reduce:active:scale-100",
+      "disabled:bg-vt-disabled-bg disabled:text-vt-disabled-text disabled:border-transparent disabled:shadow-none disabled:pointer-events-none",
+      btnVariant[variant],
+      btnSize[size],
+      className,
+    );
+
+    if (asChild) {
+      return (
+        <Slot
+          ref={ref as React.Ref<HTMLElement>}
+          className={classes}
+          {...(props as React.HTMLAttributes<HTMLElement>)}
+        />
+      );
+    }
+
+    return (
+      <button
+        ref={ref as React.Ref<HTMLButtonElement>}
+        type={type}
+        className={classes}
+        {...props}
+      />
+    );
+  },
 );
 VtButton.displayName = "VtButton";
 

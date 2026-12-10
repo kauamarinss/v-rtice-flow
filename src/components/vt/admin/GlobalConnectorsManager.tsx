@@ -13,6 +13,7 @@ import {
 } from "@/lib/integrations";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type {
@@ -67,7 +68,10 @@ export function GlobalConnectorsManager({
         `Domínio MCP "${saved.domain_pattern}" salvo como ${saved.status === "allowed" ? "Permitido" : "Bloqueado"}.`,
       );
     },
-    onError: (err: Error) => toast.error(err.message || "Falha ao salvar regra de domínio MCP."),
+    onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
+      toast.error(err.message || "Falha ao salvar regra de domínio MCP.");
+    },
   });
 
   const deleteDomainMutation = useMutation({
@@ -76,7 +80,10 @@ export function GlobalConnectorsManager({
       await Promise.all([qc.invalidateQueries({ queryKey: queryKeys.platform.all() })]);
       toast.success("Regra de domínio MCP removida.");
     },
-    onError: (err: Error) => toast.error(err.message || "Não foi possível remover regra MCP."),
+    onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
+      toast.error(err.message || "Não foi possível remover regra MCP.");
+    },
   });
 
   const categories = useMemo(() => {
@@ -117,6 +124,7 @@ export function GlobalConnectorsManager({
       );
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível alterar a disponibilidade do conector.");
     },
     onSettled: () => {

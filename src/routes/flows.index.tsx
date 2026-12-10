@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import { VtCardsSkeleton } from "@/components/vt/Skeletons";
@@ -171,6 +172,7 @@ export function FlowsPage() {
       );
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível duplicar a automação.");
     },
   });
@@ -196,6 +198,7 @@ export function FlowsPage() {
       );
     },
     onError: (err: unknown) => {
+      if (isServerOrNetworkError(err)) return;
       if (err instanceof VerticeApiError) {
         setDeleteServerBlocking(err.details?.blocking_dependencies ?? []);
         setDeleteError(err.message || "Não foi possível excluir a automação.");

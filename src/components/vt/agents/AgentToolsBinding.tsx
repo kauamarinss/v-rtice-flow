@@ -244,12 +244,12 @@ export function AgentToolsBinding({
               title="Nenhuma conexão ativa nesta organização"
               description="Cadastre ou reconecte uma conta na Central de Integrações para disponibilizar ferramentas ao agente."
               action={
-                <Link to="/integrations">
-                  <VtButton variant="secondary" size="sm">
+                <VtButton asChild variant="secondary" size="sm">
+                  <Link to="/integrations">
                     Ir para Integrações
                     <ArrowUpRight aria-hidden className="size-3.5" />
-                  </VtButton>
-                </Link>
+                  </Link>
+                </VtButton>
               }
             />
           </div>

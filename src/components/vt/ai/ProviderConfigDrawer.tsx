@@ -32,6 +32,7 @@ import {
 } from "@/lib/ai";
 import { formatCentsBRL, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type { AiApiKeyScope, AiProviderConfig, AiProviderStatus } from "@/types/verticeApi";
@@ -126,6 +127,7 @@ export function ProviderConfigDrawer({ open, onOpenChange, provider }: ProviderC
       }
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível validar o formato da chave.");
     },
   });
@@ -138,6 +140,7 @@ export function ProviderConfigDrawer({ open, onOpenChange, provider }: ProviderC
       toast.success("Chave revogada e preservada no histórico local de auditoria.");
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível revogar a chave.");
     },
   });
@@ -152,6 +155,7 @@ export function ProviderConfigDrawer({ open, onOpenChange, provider }: ProviderC
       );
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível alterar o modelo padrão.");
     },
   });

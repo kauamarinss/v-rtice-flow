@@ -28,6 +28,7 @@ import { formatDateTime } from "@/lib/format";
 import { formatApprovalCeiling, getUserInitials } from "@/lib/tenant";
 import { MEMBER_STATUS_LABELS } from "@/lib/team";
 import { cn } from "@/lib/utils";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import {
@@ -107,6 +108,7 @@ export function MembersTable({
       );
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível alterar o status do colaborador.");
     },
   });
@@ -126,6 +128,7 @@ export function MembersTable({
       );
     },
     onError: (err: unknown) => {
+      if (isServerOrNetworkError(err)) return;
       if (err instanceof VerticeApiError) {
         setRemoveServerBlocking(err.details?.blocking_dependencies ?? []);
         setRemoveError(err.message || "Não foi possível remover o colaborador.");

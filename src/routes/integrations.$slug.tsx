@@ -27,8 +27,10 @@ import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfa
 import { ConfirmDeleteModal } from "@/components/vt/ConfirmDeleteModal";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
+import { ApiErrorState } from "@/components/vt/ApiErrorState";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useActiveOrgId } from "@/components/vt/session";
@@ -52,6 +54,7 @@ import {
   getConnectorIcon,
   getCredentialDaysRemaining,
 } from "@/lib/integrations";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { formatDateTime } from "@/lib/format";
 import {
   VerticeApiError,
@@ -118,14 +121,23 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
   const {
     data: connector,
     isLoading: loadingConnector,
+    isError: isConnectorError,
     error: connectorError,
+    refetch: refetchConnector,
+    isFetching: isFetchingConnector,
   } = useQuery({
     queryKey: queryKeys.integrations.connector(slug),
     queryFn: () => getApiClient().getConnector(slug),
     staleTime: STALE_TIMES.CATALOG,
   });
 
-  const { data: connections = [], isLoading: loadingConnections } = useQuery({
+  const {
+    data: connections = [],
+    isLoading: loadingConnections,
+    isError: isConnectionsError,
+    error: connectionsError,
+    refetch: refetchConnections,
+  } = useQuery({
     queryKey: queryKeys.integrations.connections(activeOrgId, slug),
     queryFn: () => getApiClient().listConnections(slug),
     enabled: activeOrgId !== null && Boolean(connector),
@@ -176,7 +188,10 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
         toast.warning(res.summary);
       }
     },
-    onError: (err: Error) => toast.error(err.message || "Falha ao testar conexão."),
+    onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
+      toast.error(err.message || "Falha ao testar conexão.");
+    },
   });
 
   const reconnectMutation = useMutation({
@@ -185,7 +200,10 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
       void qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
       toast.success(`Autorização renovada para "${updated.account_label}".`);
     },
-    onError: (err: Error) => toast.error(err.message || "Não foi possível reautorizar."),
+    onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
+      toast.error(err.message || "Não foi possível reautorizar.");
+    },
   });
 
   const disconnectMutation = useMutation({
@@ -194,7 +212,10 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
       void qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
       toast.success(`Conta "${updated.account_label}" desativada.`);
     },
-    onError: (err: Error) => toast.error(err.message || "Não foi possível desativar."),
+    onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
+      toast.error(err.message || "Não foi possível desativar.");
+    },
   });
 
   const activeMcpConnection = useMemo(() => {
@@ -237,7 +258,10 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
       setMcpPoliciesDirty(false);
       toast.success(`Políticas MCP de "${updated.account_label}" salvas com sucesso.`);
     },
-    onError: (err: Error) => toast.error(err.message || "Falha ao salvar políticas MCP."),
+    onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
+      toast.error(err.message || "Falha ao salvar políticas MCP.");
+    },
   });
 
   const deleteMcpServerMutation = useMutation({
@@ -261,6 +285,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
       );
     },
     onError: (err: unknown) => {
+      if (isServerOrNetworkError(err)) return;
       if (err instanceof VerticeApiError) {
         setDeleteMcpBlocking(err.details?.blocking_dependencies ?? []);
         setDeleteMcpError(err.message || "Não foi possível remover o servidor MCP.");
@@ -323,20 +348,69 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
     return <VtCardsSkeleton count={2} columnsClassName="grid-cols-1" />;
   }
 
-  if (connectorError || !connector) {
+  if (isConnectorError) {
+    const isNotFound =
+      connectorError instanceof VerticeApiError && connectorError.code === "NOT_FOUND";
+    if (!isNotFound) {
+      return (
+        <div className="py-6">
+          <ApiErrorState
+            error={connectorError}
+            title="Não foi possível carregar os detalhes da integração"
+            onRetry={() => {
+              void refetchConnector();
+            }}
+            isRetrying={isFetchingConnector}
+            testId="integration-detail-error-state"
+            secondaryAction={
+              <VtButton asChild variant="secondary">
+                <Link to="/integrations">
+                  <ArrowLeft aria-hidden className="size-4" />
+                  Voltar para Integrações
+                </Link>
+              </VtButton>
+            }
+          />
+        </div>
+      );
+    }
+
     return (
-      <OpaqueSurface>
+      <OpaqueSurface data-testid="integration-not-found-state">
+        <EmptyState
+          icon={Link2}
+          title="Conector não encontrado"
+          description={
+            connectorError.message ||
+            `Não localizamos um conector com o identificador "${slug}" no catálogo.`
+          }
+          action={
+            <VtButton asChild variant="secondary" size="sm">
+              <Link to="/integrations">
+                <ArrowLeft aria-hidden className="size-3.5" />
+                Voltar para Integrações
+              </Link>
+            </VtButton>
+          }
+        />
+      </OpaqueSurface>
+    );
+  }
+
+  if (!connector) {
+    return (
+      <OpaqueSurface data-testid="integration-not-found-state">
         <EmptyState
           icon={Link2}
           title="Conector não encontrado"
           description={`Não localizamos um conector com o identificador "${slug}" no catálogo.`}
           action={
-            <Link to="/integrations">
-              <VtButton variant="secondary" size="sm">
+            <VtButton asChild variant="secondary" size="sm">
+              <Link to="/integrations">
                 <ArrowLeft aria-hidden className="size-3.5" />
                 Voltar para Integrações
-              </VtButton>
-            </Link>
+              </Link>
+            </VtButton>
           }
         />
       </OpaqueSurface>
@@ -367,6 +441,16 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
 
   return (
     <div className="space-y-6">
+      {isConnectionsError && (
+        <QueryErrorState
+          title="Não foi possível carregar as contas conectadas"
+          error={connectionsError}
+          onRetry={() => {
+            void refetchConnections();
+          }}
+          testId="integration-connections-error-state"
+        />
+      )}
       <div data-testid="integration-detail-header" className="space-y-4">
         <PageHeader
           showTitle

@@ -24,6 +24,7 @@ import { getApiClient } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { VtTableSkeleton } from "@/components/vt/Skeletons";
 import {
   GlassPopover,
@@ -123,7 +124,13 @@ export function RunsPage() {
     [currentCursor, debouncedSearch, statusFilter, modeFilter, workflowFilter, fromDate, toDate],
   );
 
-  const { data: runsPage, isLoading } = useQuery({
+  const {
+    data: runsPage,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: queryKeys.runs.list(activeOrgId, apiFilter),
     queryFn: () => getApiClient().listRuns(apiFilter),
     staleTime: STALE_TIMES.OPERATIONAL,
@@ -213,6 +220,17 @@ export function RunsPage() {
         title="Execuções"
         description="Histórico operacional, simulações do editor e trilha auditável de governança."
       />
+
+      {isError && (
+        <QueryErrorState
+          title="Não foi possível carregar as execuções"
+          error={error}
+          onRetry={() => {
+            void refetch();
+          }}
+          testId="runs-error-state"
+        />
+      )}
 
       {/* Resumo compacto em 4 cards 100% opacos (#FFFFFF, .vt-num, zero float) */}
       <section
@@ -459,54 +477,56 @@ export function RunsPage() {
       </section>
 
       {/* Tabela corporativa 100% opaca (#FFFFFF, zero vidro fosco atrás da tabela) */}
-      <OpaqueSurface variant="table" data-testid="runs-table-surface">
-        {isLoading ? (
-          <VtTableSkeleton embedded rows={6} columns={6} />
-        ) : runs.length === 0 ? (
-          <EmptyState
-            icon={Activity}
-            title="Nenhuma execução encontrada"
-            description={
-              hasActiveFilters
-                ? "Nenhuma execução corresponde à combinação atual de busca, status operacional e modo."
-                : "Simule uma automação no editor ou dispare uma execução para acompanhar aqui."
-            }
-            action={
-              hasActiveFilters ? (
-                <VtButton variant="secondary" size="sm" onClick={clearFilters}>
-                  Limpar filtros
-                </VtButton>
-              ) : undefined
-            }
+      {!(isError && !runsPage) && (
+        <OpaqueSurface variant="table" data-testid="runs-table-surface">
+          {isLoading ? (
+            <VtTableSkeleton embedded rows={6} columns={6} />
+          ) : runs.length === 0 ? (
+            <EmptyState
+              icon={Activity}
+              title="Nenhuma execução encontrada"
+              description={
+                hasActiveFilters
+                  ? "Nenhuma execução corresponde à combinação atual de busca, status operacional e modo."
+                  : "Simule uma automação no editor ou dispare uma execução para acompanhar aqui."
+              }
+              action={
+                hasActiveFilters ? (
+                  <VtButton variant="secondary" size="sm" onClick={clearFilters}>
+                    Limpar filtros
+                  </VtButton>
+                ) : undefined
+              }
+            />
+          ) : (
+            <RunsDataTable runs={runs} onInspect={inspectRun} />
+          )}
+          <CursorPaginationBar
+            testId="runs-pagination-bar"
+            shownCount={runs.length}
+            totalCount={totalRuns}
+            hasPrev={cursorHistory.length > 1}
+            hasNext={Boolean(nextCursor)}
+            itemLabel="execuções"
+            onPrev={() => {
+              if (cursorHistory.length > 1) {
+                setPaginationState({
+                  signature: filterSignature,
+                  history: cursorHistory.slice(0, -1),
+                });
+              }
+            }}
+            onNext={() => {
+              if (nextCursor) {
+                setPaginationState({
+                  signature: filterSignature,
+                  history: [...cursorHistory, nextCursor],
+                });
+              }
+            }}
           />
-        ) : (
-          <RunsDataTable runs={runs} onInspect={inspectRun} />
-        )}
-        <CursorPaginationBar
-          testId="runs-pagination-bar"
-          shownCount={runs.length}
-          totalCount={totalRuns}
-          hasPrev={cursorHistory.length > 1}
-          hasNext={Boolean(nextCursor)}
-          itemLabel="execuções"
-          onPrev={() => {
-            if (cursorHistory.length > 1) {
-              setPaginationState({
-                signature: filterSignature,
-                history: cursorHistory.slice(0, -1),
-              });
-            }
-          }}
-          onNext={() => {
-            if (nextCursor) {
-              setPaginationState({
-                signature: filterSignature,
-                history: [...cursorHistory, nextCursor],
-              });
-            }
-          }}
-        />
-      </OpaqueSurface>
+        </OpaqueSurface>
+      )}
     </div>
   );
 }

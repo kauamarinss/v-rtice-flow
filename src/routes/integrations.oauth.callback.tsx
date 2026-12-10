@@ -164,12 +164,12 @@ export function IntegrationsOAuthCallbackPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 border-t border-vt-border-subtle pt-4">
-              <Link to="/integrations">
-                <VtButton variant="primary" data-testid="oauth-callback-back-integrations">
+              <VtButton asChild variant="primary">
+                <Link to="/integrations" data-testid="oauth-callback-back-integrations">
                   <ArrowLeft aria-hidden className="size-4" />
                   Voltar para integrações
-                </VtButton>
-              </Link>
+                </Link>
+              </VtButton>
             </div>
           </div>
         ) : (

@@ -30,6 +30,7 @@ import {
   isValidHttpsOAuthUrl,
 } from "@/lib/integrations";
 import { cn } from "@/lib/utils";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import {
@@ -170,6 +171,7 @@ export function ConnectAccountModal({
       setTestResult(result);
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Falha ao executar pré-teste de conexão.");
     },
   });
@@ -240,6 +242,7 @@ export function ConnectAccountModal({
       onSaved?.(connection);
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       if (err instanceof VerticeApiError && err.fieldErrors.length > 0) {
         const mapped: Record<string, string> = {};
         for (const fe of err.fieldErrors) {
@@ -261,6 +264,7 @@ export function ConnectAccountModal({
       onSaved?.(reauthorized);
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível reautorizar a conexão.");
     },
   });

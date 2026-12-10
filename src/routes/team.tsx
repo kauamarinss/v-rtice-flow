@@ -5,6 +5,7 @@ import { Building2, MailCheck, ShieldCheck, UserPlus, Users, type LucideIcon } f
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
 import { VtTableSkeleton } from "@/components/vt/Skeletons";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
@@ -56,7 +57,13 @@ export function TeamPage() {
   const [memberCursors, setMemberCursors] = useState<Array<string | undefined>>([undefined]);
   const currentMemberCursor = memberCursors[memberCursors.length - 1];
 
-  const { data: membersPage, isLoading: loadingMembers } = useQuery({
+  const {
+    data: membersPage,
+    isLoading: loadingMembers,
+    isError: isErrorMembers,
+    error: membersError,
+    refetch: refetchMembers,
+  } = useQuery({
     queryKey: queryKeys.team.members(activeOrgId, {
       limit: 25,
       ...(currentMemberCursor ? { cursor: currentMemberCursor } : {}),
@@ -73,33 +80,64 @@ export function TeamPage() {
   const totalMembers = membersPage?.total ?? members.length;
   const nextMemberCursor = membersPage?.next_cursor ?? null;
 
-  const { data: departments = [] } = useQuery({
+  const {
+    data: departments = [],
+    isError: isErrorDepartments,
+    error: departmentsError,
+    refetch: refetchDepartments,
+  } = useQuery({
     queryKey: queryKeys.team.departments(activeOrgId),
     queryFn: () => getApiClient().listDepartments(),
     enabled: activeOrgId !== null && canManageTeam,
     placeholderData: (prev) => prev,
   });
 
-  const { data: teams = [] } = useQuery({
+  const {
+    data: teams = [],
+    isError: isErrorTeams,
+    error: teamsError,
+    refetch: refetchTeams,
+  } = useQuery({
     queryKey: queryKeys.team.teams(activeOrgId),
     queryFn: () => getApiClient().listTeams(),
     enabled: activeOrgId !== null && canManageTeam,
     placeholderData: (prev) => prev,
   });
 
-  const { data: roles = [] } = useQuery({
+  const {
+    data: roles = [],
+    isError: isErrorRoles,
+    error: rolesError,
+    refetch: refetchRoles,
+  } = useQuery({
     queryKey: queryKeys.team.roles(activeOrgId),
     queryFn: () => getApiClient().listRoles(),
     enabled: activeOrgId !== null && canManageTeam,
     placeholderData: (prev) => prev,
   });
 
-  const { data: securitySettings = null } = useQuery({
+  const {
+    data: securitySettings = null,
+    isError: isErrorSecurity,
+    error: securityError,
+    refetch: refetchSecurity,
+  } = useQuery({
     queryKey: queryKeys.settings.security(activeOrgId),
     queryFn: () => getApiClient().getOrgSecuritySettings(),
     enabled: activeOrgId !== null && canManageTeam,
     placeholderData: (prev) => prev,
   });
+
+  const hasTeamError =
+    isErrorMembers || isErrorDepartments || isErrorTeams || isErrorRoles || isErrorSecurity;
+  const teamError = membersError ?? departmentsError ?? teamsError ?? rolesError ?? securityError;
+  const handleRetryTeam = () => {
+    void refetchMembers();
+    void refetchDepartments();
+    void refetchTeams();
+    void refetchRoles();
+    void refetchSecurity();
+  };
 
   const activeMembersCount = members.filter((m) => m.status === "active").length;
   const invitedMembersCount = members.filter((m) => m.status === "invited").length;
@@ -132,6 +170,15 @@ export function TeamPage() {
           </VtButton>
         }
       />
+
+      {hasTeamError && (
+        <QueryErrorState
+          title="Não foi possível carregar os dados da equipe"
+          error={teamError}
+          onRetry={handleRetryTeam}
+          testId="team-error-state"
+        />
+      )}
 
       {/* 4 KPI cards 100% opacos (.vt-num) */}
       <section
@@ -204,7 +251,8 @@ export function TeamPage() {
 
         {loadingMembers && members.length === 0 ? (
           <VtTableSkeleton embedded rows={4} columns={5} />
-        ) : activeTab === "members" ? (
+        ) : isErrorMembers && members.length === 0 && activeTab === "members" ? null : activeTab ===
+          "members" ? (
           <MembersTable
             members={members}
             totalMembers={totalMembers}

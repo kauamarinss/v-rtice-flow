@@ -16,6 +16,7 @@ import {
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useActiveOrgId } from "@/components/vt/session";
@@ -85,7 +86,13 @@ export function TemplatesPage() {
   const [search, setSearch] = useState("");
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateItem | null>(null);
 
-  const { data: templates = [], isLoading } = useQuery({
+  const {
+    data: templates = [],
+    isLoading,
+    isError: isErrorTemplates,
+    error: templatesError,
+    refetch: refetchTemplates,
+  } = useQuery({
     queryKey: queryKeys.templates.list(activeOrgId),
     queryFn: () => getApiClient().listTemplates(),
     staleTime: STALE_TIMES.CATALOG,
@@ -93,19 +100,37 @@ export function TemplatesPage() {
     placeholderData: (prev) => prev,
   });
 
-  const { data: connectors = [] } = useQuery({
+  const {
+    data: connectors = [],
+    isError: isErrorConnectors,
+    error: connectorsError,
+    refetch: refetchConnectors,
+  } = useQuery({
     queryKey: queryKeys.integrations.catalog(),
     queryFn: () => getApiClient().listConnectors(),
     staleTime: STALE_TIMES.CATALOG,
     placeholderData: (prev) => prev,
   });
 
-  const { data: connections = [] } = useQuery({
+  const {
+    data: connections = [],
+    isError: isErrorConnections,
+    error: connectionsError,
+    refetch: refetchConnections,
+  } = useQuery({
     queryKey: queryKeys.integrations.connections(activeOrgId),
     queryFn: () => getApiClient().listConnections(),
     enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
+
+  const hasTemplatesError = isErrorTemplates || isErrorConnectors || isErrorConnections;
+  const templatesQueryError = templatesError ?? connectorsError ?? connectionsError;
+  const handleRetryTemplates = () => {
+    void refetchTemplates();
+    void refetchConnectors();
+    void refetchConnections();
+  };
 
   const countsByKind = useMemo(() => {
     let workflows = 0;
@@ -262,10 +287,19 @@ export function TemplatesPage() {
         </div>
       </OpaqueSurface>
 
+      {hasTemplatesError && (
+        <QueryErrorState
+          title="Não foi possível carregar a biblioteca de templates"
+          error={templatesQueryError}
+          onRetry={handleRetryTemplates}
+          testId="templates-error-state"
+        />
+      )}
+
       {/* Grade de templates */}
       {isLoading ? (
         <VtCardsSkeleton count={6} />
-      ) : filteredTemplates.length === 0 ? (
+      ) : isErrorTemplates && templates.length === 0 ? null : filteredTemplates.length === 0 ? (
         <OpaqueSurface>
           <EmptyState
             icon={LayoutTemplate}

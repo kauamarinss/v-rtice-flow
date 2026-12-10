@@ -25,6 +25,7 @@ import {
   TEMPLATE_SEGMENT_LABELS,
 } from "@/lib/templates";
 import { cn } from "@/lib/utils";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type {
@@ -128,6 +129,7 @@ export function TemplatePreviewModal({
       onInstalled(result);
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível instalar o template na organização.");
     },
   });

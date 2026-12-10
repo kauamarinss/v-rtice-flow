@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { formatDateTime } from "@/lib/format";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type {
@@ -48,6 +49,7 @@ export function SupportTicketsView({ tickets, auditLogs }: SupportTicketsViewPro
       );
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível atualizar o chamado.");
     },
     onSettled: () => {

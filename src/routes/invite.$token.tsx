@@ -17,11 +17,12 @@ import {
   User,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ApiErrorState } from "@/components/vt/ApiErrorState";
 import { AuthCardLayout } from "@/components/vt/auth/AuthCardLayout";
 import { SESSION_QUERY_KEY, useOptionalSession } from "@/components/vt/session";
 import { VtButton } from "@/components/vt/surfaces";
 import { evaluatePasswordStrength, isPasswordStrong } from "@/domain/password";
-import { extractFieldErrors } from "@/lib/apiErrorHandler";
+import { extractFieldErrors, isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import {
   ORGANIZATION_SEGMENT_LABELS,
   PLATFORM_ROLE_LABELS,
@@ -64,7 +65,14 @@ export function InviteAcceptPage({ token }: { token: string }) {
   const qc = useQueryClient();
   const session = useOptionalSession();
 
-  const { data: invite, isLoading } = useQuery({
+  const {
+    data: invite,
+    isLoading,
+    isError,
+    error: inviteError,
+    refetch: refetchInvite,
+    isFetching: isFetchingInvite,
+  } = useQuery({
     queryKey: queryKeys.team.inviteToken(token),
     queryFn: () => getApiClient().resolveInviteToken(token),
   });
@@ -152,14 +160,14 @@ export function InviteAcceptPage({ token }: { token: string }) {
           email: extracted.byField["email"],
           password: extracted.byField["password"],
         });
-      } else {
+      } else if (!isServerOrNetworkError(err)) {
         toast.error(extracted.formMessage ?? "Não foi possível aceitar o convite.");
       }
     }
   };
 
   const renderContent = () => {
-    if (isLoading || !invite) {
+    if (isLoading) {
       return (
         <div className="flex items-center justify-center gap-2 py-8 text-sm text-vt-muted-text">
           <Loader2
@@ -171,7 +179,22 @@ export function InviteAcceptPage({ token }: { token: string }) {
       );
     }
 
-    if (invite.status === "invalid") {
+    if (isError) {
+      return (
+        <ApiErrorState
+          error={inviteError}
+          compact
+          title="Não foi possível validar o convite"
+          onRetry={() => {
+            void refetchInvite();
+          }}
+          isRetrying={isFetchingInvite}
+          testId="invite-error-state"
+        />
+      );
+    }
+
+    if (!invite || invite.status === "invalid") {
       return (
         <div
           data-testid="invite-state-invalid"
@@ -192,11 +215,11 @@ export function InviteAcceptPage({ token }: { token: string }) {
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-2 pt-1">
-            <Link to="/login" search={{}}>
-              <VtButton variant="primary" size="sm">
+            <VtButton asChild variant="primary" size="sm">
+              <Link to="/login" search={{}}>
                 Ir para o login
-              </VtButton>
-            </Link>
+              </Link>
+            </VtButton>
           </div>
         </div>
       );
@@ -224,11 +247,11 @@ export function InviteAcceptPage({ token }: { token: string }) {
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-2 pt-1">
-            <Link to="/login" search={{}}>
-              <VtButton variant="primary" size="sm">
+            <VtButton asChild variant="primary" size="sm">
+              <Link to="/login" search={{}}>
                 Ir para o login
-              </VtButton>
-            </Link>
+              </Link>
+            </VtButton>
           </div>
         </div>
       );
@@ -255,11 +278,11 @@ export function InviteAcceptPage({ token }: { token: string }) {
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-2 pt-1">
-            <Link to="/login" search={{}}>
-              <VtButton variant="primary" size="sm">
+            <VtButton asChild variant="primary" size="sm">
+              <Link to="/login" search={{}}>
                 Acessar tela de login
-              </VtButton>
-            </Link>
+              </Link>
+            </VtButton>
           </div>
         </div>
       );

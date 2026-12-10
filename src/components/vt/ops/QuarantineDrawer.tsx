@@ -21,6 +21,7 @@ import { usePermissions } from "@/components/vt/permissions";
 import { useActiveOrgId } from "@/components/vt/session";
 import { useIsCompactFooter } from "@/hooks/use-mobile";
 import { useResizableDrawer } from "@/hooks/useResizableDrawer";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { buildQuarantineCsv, formatCentsBRL, formatDateTime, formatDecimalBRL } from "@/lib/format";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
@@ -64,11 +65,19 @@ export function QuarantineDrawer({
   const [justification, setJustification] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
+  const hydratedRecordKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!record) return;
+    if (!open || !record) {
+      hydratedRecordKeyRef.current = null;
+      return;
+    }
+    const nextKey = `${record.id}:${record.revision}`;
+    if (hydratedRecordKeyRef.current === nextKey) return;
+    hydratedRecordKeyRef.current = nextKey;
     setJustification("");
     setFormError(null);
-  }, [record?.id, record?.revision]);
+  }, [open, record]);
 
   const resolveMutation = useMutation({
     mutationFn: ({ action, text }: { action: "release" | "discard"; text: string }) => {
@@ -93,6 +102,7 @@ export function QuarantineDrawer({
     },
     onError: (err: Error) => {
       setFormError(err.message);
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message);
     },
   });

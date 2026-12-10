@@ -7,7 +7,7 @@ import { ApiErrorState } from "@/components/vt/ApiErrorState";
 import { useOptionalSession } from "@/components/vt/session";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { isPasswordStrong } from "@/domain/password";
-import { extractFieldErrors } from "@/lib/apiErrorHandler";
+import { extractFieldErrors, isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { formatApprovalCeiling, getUserInitials, PLATFORM_ROLE_LABELS } from "@/lib/tenant";
 import { getApiClient, getPrototypeTools, isMockMode } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
@@ -51,6 +51,7 @@ export function ProfileSettingsSection() {
       toast.success("Dados do perfil atualizados com sucesso.");
     },
     onError: (err) => {
+      if (isServerOrNetworkError(err)) return;
       const extracted = extractFieldErrors(err);
       toast.error(
         extracted.byField["display_name"] ??
@@ -66,6 +67,7 @@ export function ProfileSettingsSection() {
       qc.setQueryData(queryKeys.settings.profile(), updated);
     },
     onError: (err) => {
+      if (isServerOrNetworkError(err)) return;
       const extracted = extractFieldErrors(err);
       toast.error(extracted.formMessage ?? "Não foi possível atualizar a simulação de MFA.");
     },

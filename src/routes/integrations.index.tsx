@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { GlassPopover, OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
@@ -163,7 +164,10 @@ export function IntegrationsPage() {
         toast.warning(res.summary);
       }
     },
-    onError: (err: Error) => toast.error(err.message || "Falha no teste de conexão."),
+    onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
+      toast.error(err.message || "Falha no teste de conexão.");
+    },
   });
 
   const reconnectMutation = useMutation({
@@ -172,7 +176,10 @@ export function IntegrationsPage() {
       void qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
       toast.success(`Autorização renovada para "${updated.account_label}".`);
     },
-    onError: (err: Error) => toast.error(err.message || "Não foi possível reautorizar."),
+    onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
+      toast.error(err.message || "Não foi possível reautorizar.");
+    },
   });
 
   const disconnectMutation = useMutation({
@@ -181,7 +188,10 @@ export function IntegrationsPage() {
       void qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
       toast.success(`Conta "${updated.account_label}" desativada.`);
     },
-    onError: (err: Error) => toast.error(err.message || "Não foi possível desativar."),
+    onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
+      toast.error(err.message || "Não foi possível desativar.");
+    },
   });
 
   const connectorBySlug = useMemo(() => new Map(connectors.map((c) => [c.slug, c])), [connectors]);

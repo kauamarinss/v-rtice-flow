@@ -26,6 +26,7 @@ import {
   Sparkles,
   Terminal,
   Trash2,
+  Workflow,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -33,11 +34,14 @@ import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { useViewportLayout } from "@/hooks/use-mobile";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
+import { ApiErrorState } from "@/components/vt/ApiErrorState";
 import { ConfirmDeleteModal } from "@/components/vt/ConfirmDeleteModal";
+import { EmptyState } from "@/components/vt/EmptyState";
 import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { usePermissions } from "@/components/vt/permissions";
 import { FLOW_DEV_MODE_KEY, useOptionalPreferences } from "@/components/vt/preferences";
 import { useActiveOrgId } from "@/components/vt/session";
+import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import {
   DrawerResizeHandle,
   GlassPopover,
@@ -53,6 +57,7 @@ import {
 } from "@/components/vt/VtResizableSplit";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { UnsavedChangesDialog } from "@/components/vt/UnsavedChangesDialog";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { formatCentsBRL, resolveDepartmentLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -171,7 +176,10 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
   const {
     data: fetchedWorkflow,
     isLoading,
+    isError,
     error,
+    refetch: refetchWorkflow,
+    isFetching: isFetchingWorkflow,
   } = useQuery({
     queryKey: queryKeys.workflows.detail(activeOrgId, workflowId),
     queryFn: () => getApiClient().getWorkflow(workflowId),
@@ -471,6 +479,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
       }
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Falha ao executar pré-checagem.");
     },
   });
@@ -494,6 +503,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
       );
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível simular a execução.");
     },
   });
@@ -521,6 +531,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
       toast.success(`Rascunho salvo com sucesso (revisão r${updated.revision}).`);
     },
     onError: (err: unknown) => {
+      if (isServerOrNetworkError(err)) return;
       if (err instanceof VerticeApiError && err.code === "REVISION_CONFLICT") {
         setConflictMessage(err.message);
         toast.error("Conflito de revisão (409 REVISION_CONFLICT).");
@@ -543,6 +554,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
       toast.success(`Revisão restaurada como novo rascunho (r${updated.revision}).`);
     },
     onError: (err: unknown) => {
+      if (isServerOrNetworkError(err)) return;
       if (err instanceof VerticeApiError && err.code === "REVISION_CONFLICT") {
         setVersionsModalOpen(false);
         setConflictMessage(err.message);
@@ -570,6 +582,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
       toast.success(`Estágio atualizado para ${updated.status} (r${updated.revision}).`);
     },
     onError: (err: unknown) => {
+      if (isServerOrNetworkError(err)) return;
       if (err instanceof VerticeApiError && err.code === "REVISION_CONFLICT") {
         setStageModalOpen(false);
         setConflictMessage(err.message);
@@ -603,6 +616,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
       void navigate({ to: "/flows" });
     },
     onError: (err: unknown) => {
+      if (isServerOrNetworkError(err)) return;
       if (err instanceof VerticeApiError) {
         setDeleteServerBlocking(err.details?.blocking_dependencies ?? []);
         setDeleteError(err.message || "Não foi possível excluir a automação.");
@@ -780,20 +794,73 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
     );
   }
 
-  if (isLoading && !savedSnapshot) {
-    return <p className="text-sm text-vt-muted-text">Carregando editor de fluxo…</p>;
+  if ((isLoading && !savedSnapshot) || (!savedSnapshot && fetchedWorkflow && !isError)) {
+    return <VtCardsSkeleton count={2} columnsClassName="grid-cols-1" />;
   }
 
-  if (error || !savedSnapshot) {
+  if (isError && !savedSnapshot) {
+    const isNotFound = error instanceof VerticeApiError && error.code === "NOT_FOUND";
+    if (!isNotFound) {
+      return (
+        <div className="py-6">
+          <ApiErrorState
+            error={error}
+            title="Não foi possível carregar o fluxo"
+            onRetry={() => {
+              void refetchWorkflow();
+            }}
+            isRetrying={isFetchingWorkflow}
+            testId="flow-detail-error-state"
+            secondaryAction={
+              <VtButton asChild variant="secondary">
+                <Link to="/flows">
+                  <ArrowLeft aria-hidden className="size-4" />
+                  Voltar para Automações
+                </Link>
+              </VtButton>
+            }
+          />
+        </div>
+      );
+    }
+
     return (
-      <OpaqueSurface>
-        <p className="text-sm font-medium text-vt-danger">Fluxo não encontrado.</p>
-        <Link
-          to="/flows"
-          className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-vt-orange-deep hover:underline"
-        >
-          <ArrowLeft className="size-4" /> Voltar para Automações
-        </Link>
+      <OpaqueSurface data-testid="flow-not-found-state">
+        <EmptyState
+          icon={Workflow}
+          title="Fluxo não encontrado"
+          description={
+            error.message || "Este fluxo não existe ou não pertence à organização ativa."
+          }
+          action={
+            <VtButton asChild variant="secondary" size="sm">
+              <Link to="/flows">
+                <ArrowLeft aria-hidden className="size-4" />
+                Voltar para Automações
+              </Link>
+            </VtButton>
+          }
+        />
+      </OpaqueSurface>
+    );
+  }
+
+  if (!savedSnapshot) {
+    return (
+      <OpaqueSurface data-testid="flow-not-found-state">
+        <EmptyState
+          icon={Workflow}
+          title="Fluxo não encontrado"
+          description="Este fluxo não existe ou não pertence à organização ativa."
+          action={
+            <VtButton asChild variant="secondary" size="sm">
+              <Link to="/flows">
+                <ArrowLeft aria-hidden className="size-4" />
+                Voltar para Automações
+              </Link>
+            </VtButton>
+          }
+        />
       </OpaqueSurface>
     );
   }

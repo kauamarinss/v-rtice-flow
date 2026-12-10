@@ -12,6 +12,7 @@ import {
   AGENT_TONE_ORDER,
 } from "@/lib/ai";
 import { cn } from "@/lib/utils";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type { AgentEntity, AgentRoleKind, AgentTone, CreateAgentRequest } from "@/types/verticeApi";
@@ -110,6 +111,7 @@ export function CreateAgentModal({ open, onOpenChange, onCreated }: CreateAgentM
       onCreated?.(created);
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível criar o agente.");
     },
   });

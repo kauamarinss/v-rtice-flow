@@ -27,12 +27,14 @@ import { toast } from "sonner";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { AgentPlaygroundPanel } from "@/components/vt/agents/AgentPlaygroundPanel";
 import { AgentToolsBinding } from "@/components/vt/agents/AgentToolsBinding";
+import { ApiErrorState } from "@/components/vt/ApiErrorState";
 import { ConfirmDeleteModal } from "@/components/vt/ConfirmDeleteModal";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { useActiveOrgId } from "@/components/vt/session";
+import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { GlassPopover, OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
 import { VtResponsiveSplit } from "@/components/vt/VtResizableSplit";
@@ -53,6 +55,7 @@ import {
   formatTokensCompact,
   parseBrlToCents,
 } from "@/lib/ai";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { formatCentsBRL, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
@@ -120,7 +123,10 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
   const {
     data: fetchedAgent,
     isLoading,
+    isError,
     error,
+    refetch: refetchAgent,
+    isFetching: isFetchingAgent,
   } = useQuery({
     queryKey: queryKeys.agents.detail(activeOrgId, agentId),
     queryFn: () => getApiClient().getAgent(agentId),
@@ -368,6 +374,7 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
       );
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       if (err instanceof VerticeApiError && err.code === "REVISION_CONFLICT") {
         setConflictMessage(err.message);
         toast.error("Conflito de revisão (409) detectado ao salvar o agente.");
@@ -387,6 +394,7 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
       void navigate({ to: "/agents/$id", params: { id: duplicated.id } });
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível duplicar o agente.");
     },
   });
@@ -400,6 +408,7 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
       toast.success(`Versão v${version} restaurada — nova revisão ativa r${restored.revision}.`);
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível restaurar a versão.");
     },
   });
@@ -421,6 +430,7 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
       void navigate({ to: "/agents" });
     },
     onError: (err: unknown) => {
+      if (isServerOrNetworkError(err)) return;
       if (err instanceof VerticeApiError) {
         setDeleteServerBlocking(err.details?.blocking_dependencies ?? []);
         setDeleteError(err.message || "Não foi possível excluir o agente.");
@@ -509,32 +519,71 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
     );
   }
 
-  if (isLoading && !savedSnapshot) {
-    return (
-      <OpaqueSurface>
-        <p className="text-sm text-vt-muted-text">Carregando estúdio do agente…</p>
-      </OpaqueSurface>
-    );
+  if ((isLoading && !savedSnapshot) || (!savedSnapshot && fetchedAgent && !isError)) {
+    return <VtCardsSkeleton count={2} columnsClassName="grid-cols-1" />;
   }
 
-  if (error || !savedSnapshot) {
+  if (isError && !savedSnapshot) {
+    const isNotFound = error instanceof VerticeApiError && error.code === "NOT_FOUND";
+    if (!isNotFound) {
+      return (
+        <div className="py-6">
+          <ApiErrorState
+            error={error}
+            title="Não foi possível carregar o estúdio do agente"
+            onRetry={() => {
+              void refetchAgent();
+            }}
+            isRetrying={isFetchingAgent}
+            testId="agent-detail-error-state"
+            secondaryAction={
+              <VtButton asChild variant="secondary">
+                <Link to="/agents">
+                  <ArrowLeft aria-hidden className="size-4" />
+                  Voltar para Agentes de IA
+                </Link>
+              </VtButton>
+            }
+          />
+        </div>
+      );
+    }
+
     return (
-      <OpaqueSurface>
+      <OpaqueSurface data-testid="agent-not-found-state">
         <EmptyState
           icon={Bot}
           title="Agente não encontrado nesta organização"
           description={
-            error instanceof Error
-              ? error.message
-              : "Este agente pode pertencer a outra organização ou não existir mais."
+            error.message || "Este agente pode pertencer a outra organização ou não existir mais."
           }
           action={
-            <Link to="/agents">
-              <VtButton variant="secondary" size="sm">
+            <VtButton asChild variant="secondary" size="sm">
+              <Link to="/agents">
                 <ArrowLeft aria-hidden className="size-3.5" />
                 Voltar para Agentes de IA
-              </VtButton>
-            </Link>
+              </Link>
+            </VtButton>
+          }
+        />
+      </OpaqueSurface>
+    );
+  }
+
+  if (!savedSnapshot) {
+    return (
+      <OpaqueSurface data-testid="agent-not-found-state">
+        <EmptyState
+          icon={Bot}
+          title="Agente não encontrado nesta organização"
+          description="Este agente pode pertencer a outra organização ou não existir mais."
+          action={
+            <VtButton asChild variant="secondary" size="sm">
+              <Link to="/agents">
+                <ArrowLeft aria-hidden className="size-3.5" />
+                Voltar para Agentes de IA
+              </Link>
+            </VtButton>
           }
         />
       </OpaqueSurface>

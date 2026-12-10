@@ -16,6 +16,7 @@ import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { formatTokensExact } from "@/lib/ai";
 import { formatCentsBRL, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { getApiClient } from "@/services/apiClient";
 import type { AgentEntity, AgentPlaygroundMessage } from "@/types/verticeApi";
 
@@ -70,6 +71,7 @@ export function AgentPlaygroundPanel({
       setMessages((prev) => [...prev, reply]);
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Falha ao executar simulação no Playground.");
     },
   });

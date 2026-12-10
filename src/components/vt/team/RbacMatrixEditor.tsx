@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
   Check,
@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { useActiveOrgId } from "@/components/vt/session";
 import { VtButton, VtSelect } from "@/components/vt/surfaces";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { formatCentsBRL, formatCentsForInput, parseBrlInputToCents } from "@/lib/format";
 import { DEFAULT_ROLE_PERMISSIONS, PERMISSION_CATALOG, PERMISSION_GROUPS } from "@/lib/team";
 import { PLATFORM_ROLE_LABELS } from "@/lib/tenant";
@@ -52,9 +53,16 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
     ? null
     : (roles.find((r) => r.id === selectedRoleId) ?? roles[0] ?? null);
 
+  const hydratedRoleKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (isCreatingCustom) return;
-    if (!activeRole) return;
+    if (isCreatingCustom || !activeRole) {
+      hydratedRoleKeyRef.current = null;
+      return;
+    }
+    const nextKey = `${activeRole.id}|${activeRole.name}|${activeRole.base_role}|${activeRole.permissions.join(",")}|${String(activeRole.default_approval_ceiling_cents)}`;
+    if (hydratedRoleKeyRef.current === nextKey) return;
+    hydratedRoleKeyRef.current = nextKey;
     setSelectedRoleId(activeRole.id);
     setRoleName(activeRole.name);
     setBaseRole(activeRole.base_role);
@@ -62,12 +70,7 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
     setUnlimitedCeiling(activeRole.default_approval_ceiling_cents === null);
     setCeilingInput(formatCentsForInput(activeRole.default_approval_ceiling_cents));
     setFormError(null);
-  }, [
-    activeRole?.id,
-    activeRole?.permissions.join(","),
-    activeRole?.default_approval_ceiling_cents,
-    isCreatingCustom,
-  ]);
+  }, [activeRole, isCreatingCustom]);
 
   const upsertRoleMutation = useMutation({
     mutationFn: (req: UpsertRoleRequest) => getApiClient().upsertRole(req),
@@ -106,6 +109,7 @@ export function RbacMatrixEditor({ roles, securitySettings }: RbacMatrixEditorPr
       );
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível atualizar a política de SoD.");
     },
   });

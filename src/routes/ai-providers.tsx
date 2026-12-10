@@ -19,8 +19,10 @@ import {
 import { toast } from "sonner";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { ConfirmDeleteModal } from "@/components/vt/ConfirmDeleteModal";
+import { EmptyState } from "@/components/vt/EmptyState";
 import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { VtCardsSkeleton } from "@/components/vt/Skeletons";
@@ -37,6 +39,7 @@ import {
   formatTokensExact,
   getBudgetThresholdTone,
 } from "@/lib/ai";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { formatCentsBRL, formatDurationMs } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
@@ -82,26 +85,51 @@ export function AiProvidersPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteServerBlocking, setDeleteServerBlocking] = useState<BlockingDependency[]>([]);
 
-  const { data: providers = [], isLoading: loadingProviders } = useQuery({
+  const {
+    data: providers = [],
+    isLoading: loadingProviders,
+    isError: isErrorProviders,
+    error: providersError,
+    refetch: refetchProviders,
+  } = useQuery({
     queryKey: queryKeys.aiProviders.list(activeOrgId),
     queryFn: () => getApiClient().listAiProviders(),
     enabled: activeOrgId !== null && canManageAiProviders,
     placeholderData: (prev) => prev,
   });
 
-  const { data: fallbackPolicy, isLoading: loadingPolicy } = useQuery({
+  const {
+    data: fallbackPolicy,
+    isLoading: loadingPolicy,
+    isError: isErrorPolicy,
+    error: policyError,
+    refetch: refetchPolicy,
+  } = useQuery({
     queryKey: queryKeys.aiProviders.fallbackPolicy(activeOrgId),
     queryFn: () => getApiClient().getAiFallbackPolicy(),
     enabled: activeOrgId !== null && canManageAiProviders,
     placeholderData: (prev) => prev,
   });
 
-  const { data: orgUsage } = useQuery({
+  const {
+    data: orgUsage,
+    isError: isErrorUsage,
+    error: usageError,
+    refetch: refetchUsage,
+  } = useQuery({
     queryKey: queryKeys.billing.usage(activeOrgId),
     queryFn: () => getApiClient().getOrganizationUsage(),
     enabled: activeOrgId !== null && canManageAiProviders,
     placeholderData: (prev) => prev,
   });
+
+  const hasAiProvidersError = isErrorProviders || isErrorPolicy || isErrorUsage;
+  const aiProvidersError = providersError ?? policyError ?? usageError;
+  const handleRetryAiProviders = () => {
+    void refetchProviders();
+    void refetchPolicy();
+    void refetchUsage();
+  };
 
   const selectedProvider = useMemo(
     () => providers.find((p) => p.id === selectedProviderId) ?? null,
@@ -129,6 +157,7 @@ export function AiProvidersPage() {
       );
     },
     onError: (err: unknown) => {
+      if (isServerOrNetworkError(err)) return;
       if (err instanceof VerticeApiError) {
         setDeleteServerBlocking(err.details?.blocking_dependencies ?? []);
         setDeleteError(err.message || "Não foi possível remover o provedor de IA.");
@@ -259,6 +288,15 @@ export function AiProvidersPage() {
           </VtButton>
         }
       />
+
+      {hasAiProvidersError && (
+        <QueryErrorState
+          title="Não foi possível carregar os provedores de IA"
+          error={aiProvidersError}
+          onRetry={handleRetryAiProviders}
+          testId="ai-providers-error-state"
+        />
+      )}
 
       {/* Banner semântico suave com destaque #6941A5 / #F3EEFB (100% opaco) */}
       <OpaqueSurface
@@ -393,6 +431,20 @@ export function AiProvidersPage() {
 
         {loadingProviders ? (
           <VtCardsSkeleton count={6} />
+        ) : isErrorProviders && providers.length === 0 ? null : providers.length === 0 ? (
+          <OpaqueSurface>
+            <EmptyState
+              icon={Cpu}
+              title="Nenhum provedor de IA configurado"
+              description="Configure um provedor BYOK para habilitar agentes de IA e políticas de fallback na organização."
+              action={
+                <VtButton variant="primary" size="sm" onClick={() => setAddModalOpen(true)}>
+                  <Plus aria-hidden className="size-3.5" />
+                  Configurar provedor
+                </VtButton>
+              }
+            />
+          </OpaqueSurface>
         ) : (
           <div
             data-testid="ai-providers-grid"

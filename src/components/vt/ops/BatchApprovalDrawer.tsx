@@ -36,6 +36,7 @@ import {
   normalizeDecimalQuantityInput,
   parseCanonicalDecimalScaled,
 } from "@/lib/format";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
@@ -81,8 +82,16 @@ export function BatchApprovalDrawer({
   const [justification, setJustification] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
+  const hydratedApprovalKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!approval) return;
+    if (!open || !approval) {
+      hydratedApprovalKeyRef.current = null;
+      return;
+    }
+    const nextKey = `${approval.id}:${approval.revision}`;
+    if (hydratedApprovalKeyRef.current === nextKey) return;
+    hydratedApprovalKeyRef.current = nextKey;
     setSelectedIds(new Set(approval.items.filter((i) => i.selected).map((i) => i.id)));
     const initialQty: Record<string, string> = {};
     for (const item of approval.items) {
@@ -92,7 +101,7 @@ export function BatchApprovalDrawer({
     setEvidenceItemId(approval.items[0]?.id ?? null);
     setJustification("");
     setFormError(null);
-  }, [approval?.id, approval?.revision]);
+  }, [open, approval]);
 
   const rowErrors = useMemo(() => {
     const errs = new Map<string, string>();
@@ -161,6 +170,7 @@ export function BatchApprovalDrawer({
     },
     onError: (err: Error) => {
       setFormError(err.message);
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message);
     },
   });
@@ -185,6 +195,7 @@ export function BatchApprovalDrawer({
     },
     onError: (err: Error) => {
       setFormError(err.message);
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message);
     },
   });

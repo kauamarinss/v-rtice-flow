@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertTriangle, FlaskConical, Mail, ShieldCheck, UserPlus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
@@ -58,8 +58,16 @@ export function InviteMemberModal({
   const [mfaEnabledDemo, setMfaEnabledDemo] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const hydratedModalKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      hydratedModalKeyRef.current = null;
+      return;
+    }
+    const nextKey = editingMember ? `edit:${editingMember.id}` : "create";
+    if (hydratedModalKeyRef.current === nextKey) return;
+    hydratedModalKeyRef.current = nextKey;
     setFormError(null);
     if (editingMember) {
       setName(editingMember.name);
@@ -84,8 +92,7 @@ export function InviteMemberModal({
       setDelegateMemberId("");
       setMfaEnabledDemo(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, editingMember?.id]);
+  }, [open, editingMember, roles, departments]);
 
   useEffect(() => {
     if (!open || editingMember) return;

@@ -13,6 +13,7 @@ import { useActiveOrgId } from "@/components/vt/session";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
 import { formatDateTime } from "@/lib/format";
 import { MCP_SUSPENSION_SCOPE_LABELS } from "@/lib/integrations";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { getApiClient, getPrototypeTools, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type {
@@ -48,7 +49,10 @@ export function McpChangesDiffView({ connection }: McpChangesDiffViewProps) {
         toast.success("Nenhuma alteração remota detectada no servidor MCP.");
       }
     },
-    onError: (err: Error) => toast.error(err.message || "Falha ao verificar alterações MCP."),
+    onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
+      toast.error(err.message || "Falha ao verificar alterações MCP.");
+    },
   });
 
   const simulateDriftMutation = useMutation({
@@ -62,7 +66,10 @@ export function McpChangesDiffView({ connection }: McpChangesDiffViewProps) {
           : "Alteração de input_schema detectada: ferramenta suspensa para Fluxos e Agentes até aprovação.",
       );
     },
-    onError: (err: Error) => toast.error(err.message || "Falha ao simular alteração MCP."),
+    onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
+      toast.error(err.message || "Falha ao simular alteração MCP.");
+    },
   });
 
   const approveChangeMutation = useMutation({
@@ -71,7 +78,10 @@ export function McpChangesDiffView({ connection }: McpChangesDiffViewProps) {
       await qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
       toast.success(`Alteração em "${toolKey}" aprovada e ferramenta reativada.`);
     },
-    onError: (err: Error) => toast.error(err.message || "Não foi possível aprovar alteração."),
+    onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
+      toast.error(err.message || "Não foi possível aprovar alteração.");
+    },
   });
 
   return (

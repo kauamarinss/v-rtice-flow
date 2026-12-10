@@ -56,12 +56,12 @@ export function NotFoundComponent() {
         </div>
 
         <div className="flex flex-wrap justify-center gap-2.5 pt-1">
-          <Link to="/inbox">
-            <VtButton variant="primary" data-testid="not-found-back-inbox">
+          <VtButton asChild variant="primary">
+            <Link to="/inbox" data-testid="not-found-back-inbox">
               <ArrowLeft aria-hidden className="size-4" />
               Voltar para a Central de operações
-            </VtButton>
-          </Link>
+            </Link>
+          </VtButton>
         </div>
       </OpaqueSurface>
     </div>
@@ -89,12 +89,12 @@ export function ErrorComponent({ error, reset }: ErrorComponentProps) {
             reset();
           }}
           secondaryAction={
-            <a href="/inbox">
-              <VtButton variant="secondary" data-testid="error-back-inbox">
+            <VtButton asChild variant="secondary">
+              <a href="/inbox" data-testid="error-back-inbox">
                 <ArrowLeft aria-hidden className="size-4" />
                 Ir para a Central de operações
-              </VtButton>
-            </a>
+              </a>
+            </VtButton>
           }
         />
       </div>
@@ -140,12 +140,12 @@ export function ErrorComponent({ error, reset }: ErrorComponentProps) {
             <RefreshCw aria-hidden className="size-4" />
             Tentar novamente
           </VtButton>
-          <a href="/inbox">
-            <VtButton variant="secondary" data-testid="error-back-inbox">
+          <VtButton asChild variant="secondary">
+            <a href="/inbox" data-testid="error-back-inbox">
               <ArrowLeft aria-hidden className="size-4" />
               Ir para a Central de operações
-            </VtButton>
-          </a>
+            </a>
+          </VtButton>
         </div>
       </OpaqueSurface>
     </div>

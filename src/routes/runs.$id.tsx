@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import {
+  Activity,
   ArrowLeft,
   Bot,
   CheckCircle2,
@@ -25,6 +26,8 @@ import { toast } from "sonner";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
+import { ApiErrorState } from "@/components/vt/ApiErrorState";
+import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { usePermissions } from "@/components/vt/permissions";
 import { useActiveOrgId } from "@/components/vt/session";
@@ -145,7 +148,10 @@ export function RunDetailPage({ runId }: { runId: string }) {
   const {
     data: run,
     isLoading,
+    isError,
     error,
+    refetch: refetchRun,
+    isFetching: isFetchingRun,
   } = useQuery({
     queryKey: queryKeys.runs.detail(activeOrgId, runId),
     queryFn: () => getApiClient().getRun(runId),
@@ -301,16 +307,69 @@ export function RunDetailPage({ runId }: { runId: string }) {
     return <VtCardsSkeleton count={2} columnsClassName="grid-cols-1" />;
   }
 
-  if (error || !run) {
+  if (isError) {
+    const isNotFound = error instanceof VerticeApiError && error.code === "NOT_FOUND";
+    if (!isNotFound) {
+      return (
+        <div className="py-6">
+          <ApiErrorState
+            error={error}
+            title="Não foi possível carregar os detalhes da execução"
+            onRetry={() => {
+              void refetchRun();
+            }}
+            isRetrying={isFetchingRun}
+            testId="run-detail-error-state"
+            secondaryAction={
+              <VtButton asChild variant="secondary">
+                <Link to="/runs">
+                  <ArrowLeft aria-hidden className="size-4" />
+                  Voltar para Execuções
+                </Link>
+              </VtButton>
+            }
+          />
+        </div>
+      );
+    }
+
     return (
-      <OpaqueSurface>
-        <p className="text-sm font-medium text-vt-danger">Execução não encontrada.</p>
-        <Link
-          to="/runs"
-          className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-vt-orange-deep hover:underline"
-        >
-          <ArrowLeft aria-hidden className="size-4" /> Voltar para Execuções
-        </Link>
+      <OpaqueSurface data-testid="run-not-found-state">
+        <EmptyState
+          icon={Activity}
+          title="Execução não encontrada"
+          description={
+            error.message || "Esta execução não existe ou não pertence à organização ativa."
+          }
+          action={
+            <VtButton asChild variant="secondary" size="sm">
+              <Link to="/runs">
+                <ArrowLeft aria-hidden className="size-4" />
+                Voltar para Execuções
+              </Link>
+            </VtButton>
+          }
+        />
+      </OpaqueSurface>
+    );
+  }
+
+  if (!run) {
+    return (
+      <OpaqueSurface data-testid="run-not-found-state">
+        <EmptyState
+          icon={Activity}
+          title="Execução não encontrada"
+          description="Esta execução não existe ou não pertence à organização ativa."
+          action={
+            <VtButton asChild variant="secondary" size="sm">
+              <Link to="/runs">
+                <ArrowLeft aria-hidden className="size-4" />
+                Voltar para Execuções
+              </Link>
+            </VtButton>
+          }
+        />
       </OpaqueSurface>
     );
   }

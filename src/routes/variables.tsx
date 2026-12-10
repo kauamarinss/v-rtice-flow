@@ -21,12 +21,14 @@ import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { ConfirmDeleteModal } from "@/components/vt/ConfirmDeleteModal";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
 import { VtTableSkeleton } from "@/components/vt/Skeletons";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { useActiveOrgId, useOptionalSession } from "@/components/vt/session";
 import { VariableSecretModal } from "@/components/vt/variables/VariableSecretModal";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { formatDateTime } from "@/lib/format";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
@@ -84,7 +86,13 @@ export function VariablesPage() {
   const [deleteServerBlocking, setDeleteServerBlocking] = useState<BlockingDependency[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const { data: variables = [], isLoading } = useQuery({
+  const {
+    data: variables = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: queryKeys.variables.list(
       activeOrgId,
       envFilter === "all" ? undefined : { environment: envFilter },
@@ -94,7 +102,12 @@ export function VariablesPage() {
     placeholderData: (prev) => prev,
   });
 
-  const { data: connections = [] } = useQuery({
+  const {
+    data: connections = [],
+    isError: isErrorConnections,
+    error: connectionsError,
+    refetch: refetchConnections,
+  } = useQuery({
     queryKey: queryKeys.integrations.connections(activeOrgId),
     queryFn: () => getApiClient().listConnections(),
     enabled: activeOrgId !== null,
@@ -118,6 +131,7 @@ export function VariablesPage() {
       );
     },
     onError: (err: unknown) => {
+      if (isServerOrNetworkError(err)) return;
       if (err instanceof VerticeApiError) {
         setDeleteServerBlocking(err.details?.blocking_dependencies ?? []);
         setDeleteError(err.message || "Não foi possível excluir a variável.");
@@ -316,10 +330,22 @@ export function VariablesPage() {
         </div>
       </section>
 
+      {(isError || isErrorConnections) && (
+        <QueryErrorState
+          title="Não foi possível carregar as variáveis e segredos"
+          error={error ?? connectionsError}
+          onRetry={() => {
+            void refetch();
+            void refetchConnections();
+          }}
+          testId="variables-error-state"
+        />
+      )}
+
       {/* Tabela 100% opaca */}
       {isLoading ? (
         <VtTableSkeleton rows={5} columns={6} />
-      ) : filteredVariables.length === 0 ? (
+      ) : isError && variables.length === 0 ? null : filteredVariables.length === 0 ? (
         <OpaqueSurface>
           <EmptyState
             icon={KeyRound}

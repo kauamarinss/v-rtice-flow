@@ -35,6 +35,8 @@ export interface UnauthorizedRedirectPayload {
 export interface GlobalApiErrorOptions {
   queryClient: QueryClient;
   source: "query" | "mutation";
+  /** Quando `true`, suprime o toast global mantendo efeitos estruturais (ex.: limpeza de cache e redirect em 401). */
+  suppressGlobalToast?: boolean;
   onUnauthorized?: (payload: UnauthorizedRedirectPayload) => void;
   getCurrentPath?: () => string;
   /** Permite injetar `notify` customizado em testes; padrão: `sonner` toast. */
@@ -241,7 +243,9 @@ export function handleGlobalApiError(
   }
 
   const isBrowser = typeof window !== "undefined";
-  const notifier = options.notify ?? (isBrowser ? toast : undefined);
+  const notifier = options.suppressGlobalToast
+    ? undefined
+    : (options.notify ?? (isBrowser ? toast : undefined));
 
   // 1. 401 UNAUTHORIZED — limpa cache multi-tenant, invalida sessão e redireciona
   if (isUnauthorizedError(error)) {
@@ -347,11 +351,13 @@ export function createVerticeQueryClient(options: VerticeQueryClientOptions = {}
   });
 
   const mutationCache = new MutationCache({
-    onError: (error) => {
+    onError: (error, _variables, _context, mutation) => {
       if (!queryClientRef) return;
+      const suppressGlobalToast = mutation.meta?.["suppressGlobalToast"] === true;
       handleGlobalApiError(error, {
         queryClient: queryClientRef,
         source: "mutation",
+        ...(suppressGlobalToast ? { suppressGlobalToast: true } : {}),
         ...(options.onUnauthorized ? { onUnauthorized: options.onUnauthorized } : {}),
         ...(options.getCurrentPath ? { getCurrentPath: options.getCurrentPath } : {}),
         ...(options.notify ? { notify: options.notify } : {}),

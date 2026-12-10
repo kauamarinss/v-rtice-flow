@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { VtButton } from "@/components/vt/surfaces";
 import { usePermissions } from "@/components/vt/permissions";
 import { useActiveOrgId } from "@/components/vt/session";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { formatCentsBRL, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
@@ -112,13 +113,20 @@ export function ReconciliationModal({
   const [note, setNote] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
+  const hydratedOpIdRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!op) return;
+    if (!open || !op) {
+      hydratedOpIdRef.current = null;
+      return;
+    }
+    if (hydratedOpIdRef.current === op.id) return;
+    hydratedOpIdRef.current = op.id;
     setSelectedAction(op.last_verification ? "authorize_single_retry" : "verify_remote");
     setRemoteRef(op.last_verification?.suggested_remote_ref ?? "");
     setNote("");
     setFormError(null);
-  }, [op?.id]);
+  }, [open, op]);
 
   const reconcileMutation = useMutation({
     mutationFn: (req: ReconcileExternalOpRequest) => {
@@ -144,6 +152,7 @@ export function ReconciliationModal({
     },
     onError: (err: Error) => {
       setFormError(err.message);
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message);
     },
   });

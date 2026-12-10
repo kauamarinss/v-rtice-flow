@@ -20,6 +20,7 @@ import { VtButton } from "@/components/vt/surfaces";
 import { useActiveOrgId } from "@/components/vt/session";
 import { DEPARTMENT_LABELS, DEPARTMENT_ORDER, formatCentsBRL } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type {
@@ -191,6 +192,7 @@ export function CreateWorkflowModal({ open, onOpenChange, onCreated }: CreateWor
       onCreated?.(created);
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível criar a automação.");
     },
   });

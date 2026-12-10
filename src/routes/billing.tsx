@@ -21,6 +21,7 @@ import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { MobileDesktopHintBanner } from "@/components/vt/MobileDesktopHintBanner";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
 import { useActiveOrgId, useOptionalSession } from "@/components/vt/session";
 import { VtCardsSkeleton, VtTableSkeleton } from "@/components/vt/Skeletons";
@@ -184,7 +185,13 @@ export function BillingPage() {
   const activeOrgId = useActiveOrgId();
   const [revisionModalOpen, setRevisionModalOpen] = useState(false);
 
-  const { data: usage, isLoading } = useQuery({
+  const {
+    data: usage,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: queryKeys.billing.usage(activeOrgId),
     queryFn: () => getApiClient().getOrganizationUsage(),
     enabled: activeOrgId !== null && canViewBilling,
@@ -229,11 +236,39 @@ export function BillingPage() {
         }
       />
 
-      {isLoading || !usage || !effectiveEntitlements ? (
+      {isError && usage && (
+        <QueryErrorState
+          title="Não foi possível atualizar os dados de uso e cotas"
+          error={error}
+          onRetry={() => {
+            void refetch();
+          }}
+          testId="billing-error-state"
+        />
+      )}
+
+      {isLoading && !usage ? (
         <div className="space-y-6">
           <VtCardsSkeleton count={4} columnsClassName="grid-cols-1 md:grid-cols-2 xl:grid-cols-4" />
           <VtTableSkeleton rows={4} columns={4} />
         </div>
+      ) : isError && !usage ? (
+        <QueryErrorState
+          title="Não foi possível carregar os dados de uso e cotas"
+          error={error}
+          onRetry={() => {
+            void refetch();
+          }}
+          testId="billing-error-state"
+        />
+      ) : !usage || !effectiveEntitlements ? (
+        <OpaqueSurface>
+          <EmptyState
+            icon={Activity}
+            title="Nenhum dado de consumo disponível"
+            description="Ainda não há telemetria registrada para o ciclo atual desta organização."
+          />
+        </OpaqueSurface>
       ) : (
         <>
           {/* Bloco 1 — Resumo do Contrato Ativo (Somente Leitura) + Único CTA Primário */}

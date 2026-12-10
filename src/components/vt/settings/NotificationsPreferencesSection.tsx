@@ -7,7 +7,7 @@ import { ApiErrorState } from "@/components/vt/ApiErrorState";
 import { usePreferences } from "@/components/vt/preferences";
 import { useOptionalSession } from "@/components/vt/session";
 import { OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
-import { extractFieldErrors } from "@/lib/apiErrorHandler";
+import { extractFieldErrors, isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
@@ -57,6 +57,7 @@ export function NotificationsPreferencesSection() {
       setPrefs(saved);
     },
     onError: (err) => {
+      if (isServerOrNetworkError(err)) return;
       const extracted = extractFieldErrors(err);
       toast.error(extracted.formMessage ?? "Não foi possível salvar as preferências de alerta.");
     },

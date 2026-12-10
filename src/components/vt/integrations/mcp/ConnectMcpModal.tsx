@@ -26,6 +26,7 @@ import {
   MCP_TRANSPORT_LABELS,
 } from "@/lib/integrations";
 import { cn } from "@/lib/utils";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type {
@@ -165,6 +166,7 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
     },
     onError: (err: Error) => {
       setStepError(err.message || "Falha ao autenticar e descobrir ferramentas MCP.");
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Falha na descoberta MCP.");
     },
   });
@@ -199,6 +201,7 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
     },
     onError: (err: Error) => {
       setStepError(err.message || "Não foi possível salvar a conexão MCP.");
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível salvar o servidor MCP.");
     },
   });

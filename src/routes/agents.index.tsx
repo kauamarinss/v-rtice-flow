@@ -37,6 +37,7 @@ import {
   formatTemperatureTenths,
 } from "@/lib/ai";
 import { formatDateTime } from "@/lib/format";
+import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import {
@@ -155,6 +156,7 @@ export function AgentsPage() {
       );
     },
     onError: (err: Error) => {
+      if (isServerOrNetworkError(err)) return;
       toast.error(err.message || "Não foi possível duplicar o agente.");
     },
   });
@@ -175,6 +177,7 @@ export function AgentsPage() {
       );
     },
     onError: (err: unknown) => {
+      if (isServerOrNetworkError(err)) return;
       if (err instanceof VerticeApiError) {
         setDeleteServerBlocking(err.details?.blocking_dependencies ?? []);
         setDeleteError(err.message || "Não foi possível excluir o agente.");
