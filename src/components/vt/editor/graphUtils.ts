@@ -8,7 +8,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { decimalToCents } from "@/lib/format";
+import { formatCentsForInput, parseBrlInputToCents } from "@/domain/nodeInspector";
 import type {
   AgentEntity,
   AiProviderConfig,
@@ -19,6 +19,7 @@ import type {
   NodeKind,
   WorkflowGraph,
 } from "@/types/verticeApi";
+export { formatCentsForInput, parseBrlInputToCents };
 export { cloneGraph, diffWorkflowToPatchOps, graphsEqual } from "@/domain/workflowEditor";
 
 export const NODE_WIDTH = 216;
@@ -156,32 +157,6 @@ export function getApprovalCeilingCents(node: GraphNode): number | null {
 export function getApprovalSlaHours(node: GraphNode): number | null {
   const raw = node.config["sla_hours"];
   return typeof raw === "number" && Number.isInteger(raw) ? raw : null;
-}
-
-/** Converte entrada BRL (ex.: "15.000,00" ou "15000") para centavos inteiros exatos sem float. */
-export function parseBrlInputToCents(raw: string): number | null {
-  const trimmed = raw.trim().replace(/^R\$\s*/i, "");
-  if (!trimmed) return null;
-  let canonical = trimmed;
-  if (trimmed.includes(",")) {
-    canonical = trimmed.replace(/\./g, "").replace(",", ".");
-  } else if (trimmed.includes(".")) {
-    const parts = trimmed.split(".");
-    const last = parts[parts.length - 1] ?? "";
-    canonical = last.length === 3 ? trimmed.replace(/\./g, "") : trimmed;
-  }
-  if (!/^\d+(?:\.\d{1,2})?$/.test(canonical)) return null;
-  return decimalToCents(canonical);
-}
-
-/** Formata centavos inteiros como string editável pt-BR ("50000,00") sem float. */
-export function formatCentsForInput(cents: number | null): string {
-  if (cents === null || !Number.isInteger(cents)) return "";
-  const neg = cents < 0;
-  const abs = BigInt(neg ? -cents : cents);
-  const whole = abs / 100n;
-  const frac = String(abs % 100n).padStart(2, "0");
-  return `${neg ? "-" : ""}${whole.toString()},${frac}`;
 }
 
 export function formatEdgeCondition(condition?: string): string | null {
