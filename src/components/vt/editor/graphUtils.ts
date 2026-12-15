@@ -17,10 +17,9 @@ import type {
   GraphEdge,
   GraphNode,
   NodeKind,
-  PatchOp,
-  WorkflowDetail,
   WorkflowGraph,
 } from "@/types/verticeApi";
+export { cloneGraph, diffWorkflowToPatchOps, graphsEqual } from "@/domain/workflowEditor";
 
 export const NODE_WIDTH = 216;
 export const NODE_HEIGHT = 82;
@@ -201,71 +200,6 @@ export function formatEdgeCondition(condition?: string): string | null {
     acima_do_limite: "Acima do limite",
   };
   return labels[condition] ?? condition;
-}
-
-export function cloneGraph(graph: WorkflowGraph): WorkflowGraph {
-  return JSON.parse(JSON.stringify(graph)) as WorkflowGraph;
-}
-
-export function graphsEqual(a: WorkflowGraph, b: WorkflowGraph): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
-/** Gera lista canônica de PatchOp entre o workflow persistido e o rascunho local. */
-export function diffWorkflowToPatchOps(
-  saved: WorkflowDetail,
-  draftName: string,
-  draftDescription: string,
-  draftGraph: WorkflowGraph,
-): PatchOp[] {
-  const ops: PatchOp[] = [];
-
-  const metaChanges: { name?: string; description?: string } = {};
-  if (draftName !== saved.name) metaChanges.name = draftName;
-  if (draftDescription !== saved.description) metaChanges.description = draftDescription;
-  if (metaChanges.name !== undefined || metaChanges.description !== undefined) {
-    ops.push({ op: "update_metadata", changes: metaChanges });
-  }
-
-  const savedNodeMap = new Map(saved.graph.nodes.map((node) => [node.id, node]));
-  const draftNodeMap = new Map(draftGraph.nodes.map((node) => [node.id, node]));
-
-  const savedEdgeMap = new Map(saved.graph.edges.map((edge) => [edge.id, edge]));
-  const draftEdgeMap = new Map(draftGraph.edges.map((edge) => [edge.id, edge]));
-
-  for (const edge of saved.graph.edges) {
-    if (!draftEdgeMap.has(edge.id)) {
-      ops.push({ op: "remove_edge", edge_id: edge.id });
-    }
-  }
-
-  for (const node of saved.graph.nodes) {
-    if (!draftNodeMap.has(node.id)) {
-      ops.push({ op: "remove_node", node_id: node.id });
-    }
-  }
-
-  for (const node of draftGraph.nodes) {
-    const prev = savedNodeMap.get(node.id);
-    if (!prev) {
-      ops.push({ op: "add_node", node });
-    } else if (JSON.stringify(prev) !== JSON.stringify(node)) {
-      const { id: _ignored, ...rest } = node;
-      ops.push({ op: "update_node", node_id: node.id, changes: rest });
-    }
-  }
-
-  for (const edge of draftGraph.edges) {
-    const prev = savedEdgeMap.get(edge.id);
-    if (!prev) {
-      ops.push({ op: "add_edge", edge });
-    } else if (JSON.stringify(prev) !== JSON.stringify(edge)) {
-      ops.push({ op: "remove_edge", edge_id: edge.id });
-      ops.push({ op: "add_edge", edge });
-    }
-  }
-
-  return ops;
 }
 
 export function createNewNodeAndEdge(
