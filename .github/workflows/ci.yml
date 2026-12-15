@@ -1,0 +1,51 @@
+name: Quality Gates
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Quality & Security
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Tests and coverage
+        run: bun run test:coverage
+
+      - name: Build (default / mock)
+        run: bun run build
+
+      - name: Bundle size report
+        run: bun run check:bundle
+
+      - name: Build (HTTP mode)
+        env:
+          VITE_USE_MOCK_API: "false"
+        run: bun run build
+
+      - name: Security audit
+        run: bun audit --audit-level=high

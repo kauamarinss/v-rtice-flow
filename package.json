@@ -9,9 +9,13 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "check:bundle": "node scripts/check-bundle-size.mjs",
+    "check": "bun run lint && bun run typecheck && bun run test:coverage && bun run build && bun run check:bundle"
   },
   "overrides": {
     "rolldown": "1.2.1",
