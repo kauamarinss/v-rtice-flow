@@ -1,9 +1,8 @@
-import * as Dialog from "@radix-ui/react-dialog";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Bot, Cpu, ExternalLink, Plug, Search, X, Zap } from "lucide-react";
-import { DrawerResizeHandle, VtButton } from "@/components/vt/surfaces";
+import { Bot, Cpu, ExternalLink, Plug, Search, Zap } from "lucide-react";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
+import { VtDrawer } from "@/components/vt/VtDrawer";
 import { useResizableDrawer } from "@/hooks/useResizableDrawer";
 import { cn } from "@/lib/utils";
 import type {
@@ -190,234 +189,189 @@ export function NodeCatalogDrawer({
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="vt-scrim vt-scrim-motion fixed inset-0 z-50" />
-        <Dialog.Content
-          aria-describedby="node-catalog-desc"
-          data-testid="node-catalog-drawer"
-          style={resizable.drawerStyle}
-          className={cn(
-            "fixed z-50 flex flex-col overflow-hidden bg-vt-surface text-vt-graphite shadow-vt-overlay outline-none",
-            resizable.canResize
-              ? "bottom-4 right-4 top-4 rounded-modal border border-vt-border"
-              : "inset-0 w-full border-0",
-          )}
-        >
-          {resizable.canResize && (
-            <DrawerResizeHandle
-              handleProps={resizable.handleProps}
-              isResizing={resizable.isResizing}
+    <VtDrawer
+      open={open}
+      onOpenChange={onOpenChange}
+      resizable={resizable}
+      floating
+      testId="node-catalog-drawer"
+      title="Adicionar etapa ao fluxo"
+      description="Escolha entre gatilhos, lógica, dados, conexões ativas da empresa, agentes de IA e controles de governança."
+      closeAriaLabel="Fechar catálogo de etapas"
+      headerExtra={
+        <div className="space-y-3 border-b border-vt-border-subtle bg-vt-surface px-6 py-4">
+          <div className="relative">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
             />
-          )}
-          {/* Cabeçalho 100% opaco (#FFFFFF) */}
-          <div className="flex items-start justify-between gap-4 border-b border-vt-border-subtle bg-vt-surface px-6 py-5">
-            <div>
-              <Dialog.Title className="font-brand text-[20px] font-bold leading-snug tracking-h2 text-vt-graphite">
-                Adicionar etapa ao fluxo
-              </Dialog.Title>
-              <Dialog.Description
-                id="node-catalog-desc"
-                className="mt-0.5 text-xs text-vt-muted-text"
-              >
-                Escolha entre gatilhos, lógica, dados, conexões ativas da empresa, agentes de IA e
-                controles de governança.
-              </Dialog.Description>
-            </div>
-            <Dialog.Close asChild>
-              <VtButton size="icon" variant="ghost" aria-label="Fechar catálogo de etapas">
-                <X className="size-5" />
-              </VtButton>
-            </Dialog.Close>
+            <input
+              type="search"
+              aria-label="Buscar etapa no catálogo"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar gatilho, condição, conector, agente de IA ou governança…"
+              className="h-10 w-full rounded-control border border-vt-border-control bg-vt-surface pl-9 pr-3 text-sm text-vt-graphite placeholder:text-vt-muted-text"
+            />
           </div>
 
-          {/* Busca instantânea + filtro de categorias */}
-          <div className="space-y-3 border-b border-vt-border-subtle bg-vt-surface px-6 py-4">
-            <div className="relative">
-              <Search
-                aria-hidden
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
-              />
-              <input
-                type="search"
-                aria-label="Buscar etapa no catálogo"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar gatilho, condição, conector, agente de IA ou governança…"
-                className="h-10 w-full rounded-control border border-vt-border-control bg-vt-surface pl-9 pr-3 text-sm text-vt-graphite placeholder:text-vt-muted-text"
-              />
-            </div>
-
-            <div
-              role="tablist"
-              aria-label="Categorias de etapas"
-              className="flex flex-wrap gap-1.5"
+          <div role="tablist" aria-label="Categorias de etapas" className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeCategory === "all"}
+              onClick={() => setActiveCategory("all")}
+              className={cn(
+                "rounded-pill px-2.5 py-1 text-xs font-semibold transition-colors",
+                activeCategory === "all"
+                  ? "bg-vt-orange-mist text-vt-orange-deep"
+                  : "bg-vt-surface-hover text-vt-muted-text hover:text-vt-graphite",
+              )}
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeCategory === "all"}
-                onClick={() => setActiveCategory("all")}
-                className={cn(
-                  "rounded-pill px-2.5 py-1 text-xs font-semibold transition-colors",
-                  activeCategory === "all"
-                    ? "bg-vt-orange-mist text-vt-orange-deep"
-                    : "bg-vt-surface-hover text-vt-muted-text hover:text-vt-graphite",
-                )}
-              >
-                Todas ({allTemplates.length})
-              </button>
-              {NODE_CATEGORY_ORDER.map((cat) => {
-                const meta = NODE_CATEGORY_META[cat];
-                const count = allTemplates.filter((t) => t.category === cat).length;
-                const active = activeCategory === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    data-testid={`catalog-tab-${cat}`}
-                    onClick={() => setActiveCategory(cat)}
-                    className={cn(
-                      "rounded-pill px-2.5 py-1 text-xs font-semibold transition-colors",
-                      active
-                        ? "bg-vt-orange-mist text-vt-orange-deep"
-                        : "bg-vt-surface-hover text-vt-muted-text hover:text-vt-graphite",
-                    )}
+              Todas ({allTemplates.length})
+            </button>
+            {NODE_CATEGORY_ORDER.map((cat) => {
+              const meta = NODE_CATEGORY_META[cat];
+              const count = allTemplates.filter((t) => t.category === cat).length;
+              const active = activeCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`catalog-tab-${cat}`}
+                  onClick={() => setActiveCategory(cat)}
+                  className={cn(
+                    "rounded-pill px-2.5 py-1 text-xs font-semibold transition-colors",
+                    active
+                      ? "bg-vt-orange-mist text-vt-orange-deep"
+                      : "bg-vt-surface-hover text-vt-muted-text hover:text-vt-graphite",
+                  )}
+                >
+                  {meta.label} ({count})
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      }
+      bodyClassName="space-y-5 py-4"
+    >
+      {groupedByCategory.length === 0 ? (
+        <div className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-6 text-center">
+          <p className="text-sm font-semibold text-vt-graphite">
+            Nenhuma etapa encontrada para "{search}"
+          </p>
+          <p className="mt-1 text-xs text-vt-muted-text">
+            Tente outro termo ou navegue pelas 6 categorias acima.
+          </p>
+        </div>
+      ) : (
+        groupedByCategory.map(({ category, items }) => {
+          const catMeta = NODE_CATEGORY_META[category];
+          return (
+            <section key={category} aria-label={catMeta.label} className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-brand text-sm font-bold text-vt-graphite">{catMeta.label}</h3>
+                  <p className="text-[11px] text-vt-muted-text">{catMeta.description}</p>
+                </div>
+                {category === "action" && (
+                  <Link
+                    to="/integrations"
+                    onClick={() => onOpenChange(false)}
+                    className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-vt-orange-deep hover:underline"
                   >
-                    {meta.label} ({count})
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Lista categorizada 100% opaca */}
-          <div className="flex-1 space-y-5 overflow-y-auto bg-vt-surface px-6 py-4">
-            {groupedByCategory.length === 0 ? (
-              <div className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-6 text-center">
-                <p className="text-sm font-semibold text-vt-graphite">
-                  Nenhuma etapa encontrada para "{search}"
-                </p>
-                <p className="mt-1 text-xs text-vt-muted-text">
-                  Tente outro termo ou navegue pelas 6 categorias acima.
-                </p>
+                    <Plug aria-hidden className="size-3" />
+                    Gerenciar conexões
+                    <ExternalLink aria-hidden className="size-3" />
+                  </Link>
+                )}
+                {category === "ai" && (
+                  <Link
+                    to="/agents"
+                    onClick={() => onOpenChange(false)}
+                    className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-vt-ai hover:underline"
+                  >
+                    <Bot aria-hidden className="size-3" />
+                    Estúdio de Agentes
+                    <ExternalLink aria-hidden className="size-3" />
+                  </Link>
+                )}
               </div>
-            ) : (
-              groupedByCategory.map(({ category, items }) => {
-                const catMeta = NODE_CATEGORY_META[category];
-                return (
-                  <section key={category} aria-label={catMeta.label} className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <h3 className="font-brand text-sm font-bold text-vt-graphite">
-                          {catMeta.label}
-                        </h3>
-                        <p className="text-[11px] text-vt-muted-text">{catMeta.description}</p>
-                      </div>
-                      {category === "action" && (
-                        <Link
-                          to="/integrations"
-                          onClick={() => onOpenChange(false)}
-                          className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-vt-orange-deep hover:underline"
-                        >
-                          <Plug aria-hidden className="size-3" />
-                          Gerenciar conexões
-                          <ExternalLink aria-hidden className="size-3" />
-                        </Link>
-                      )}
-                      {category === "ai" && (
-                        <Link
-                          to="/agents"
-                          onClick={() => onOpenChange(false)}
-                          className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-vt-ai hover:underline"
-                        >
-                          <Bot aria-hidden className="size-3" />
-                          Estúdio de Agentes
-                          <ExternalLink aria-hidden className="size-3" />
-                        </Link>
-                      )}
-                    </div>
 
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {items.map((item, idx) => {
-                        const Icon = item.icon;
-                        const itemKey = `${item.subtype}-${item.connectionId ?? item.agentId ?? idx}`;
-                        const isDynamicOrgItem = Boolean(item.connectionId || item.agentId);
-                        const itemConnector = item.connectorSlug
-                          ? connectorBySlug.get(item.connectorSlug)
-                          : undefined;
-                        const itemProvider = item.providerId
-                          ? providerById.get(item.providerId)
-                          : item.agentId
-                            ? defaultProvider
-                            : null;
-                        const itemBrand: { key: string; name: string } | null = item.connectorSlug
-                          ? {
-                              key: item.connectorSlug,
-                              name: itemConnector?.name ?? item.label,
-                            }
-                          : itemProvider
-                            ? {
-                                key: itemProvider.kind,
-                                name: itemProvider.display_name,
-                              }
-                            : null;
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {items.map((item, idx) => {
+                  const Icon = item.icon;
+                  const itemKey = `${item.subtype}-${item.connectionId ?? item.agentId ?? idx}`;
+                  const isDynamicOrgItem = Boolean(item.connectionId || item.agentId);
+                  const itemConnector = item.connectorSlug
+                    ? connectorBySlug.get(item.connectorSlug)
+                    : undefined;
+                  const itemProvider = item.providerId
+                    ? providerById.get(item.providerId)
+                    : item.agentId
+                      ? defaultProvider
+                      : null;
+                  const itemBrand: { key: string; name: string } | null = item.connectorSlug
+                    ? {
+                        key: item.connectorSlug,
+                        name: itemConnector?.name ?? item.label,
+                      }
+                    : itemProvider
+                      ? {
+                          key: itemProvider.kind,
+                          name: itemProvider.display_name,
+                        }
+                      : null;
 
-                        return (
-                          <button
-                            key={itemKey}
-                            type="button"
-                            data-testid={`catalog-item-${item.subtype}${item.connectionId ? `-${item.connectionId}` : item.agentId ? `-${item.agentId}` : ""}`}
-                            onClick={() => handlePick(item)}
-                            className={cn(
-                              "group flex items-start gap-2.5 rounded-inner-card border bg-vt-surface p-3 text-left transition-[border-color,box-shadow,background-color] duration-150 hover:border-vt-orange-deep/50 hover:bg-vt-surface-subtle hover:shadow-vt-xs",
-                              catMeta.accentBorderClass,
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-[9px]",
-                                catMeta.iconBoxClass,
-                              )}
-                            >
-                              {itemBrand ? (
-                                <ProviderLogo
-                                  brandKey={itemBrand.key}
-                                  name={itemBrand.name}
-                                  size="xs"
-                                />
-                              ) : (
-                                <Icon aria-hidden className="size-4" />
-                              )}
+                  return (
+                    <button
+                      key={itemKey}
+                      type="button"
+                      data-testid={`catalog-item-${item.subtype}${item.connectionId ? `-${item.connectionId}` : item.agentId ? `-${item.agentId}` : ""}`}
+                      onClick={() => handlePick(item)}
+                      className={cn(
+                        "group flex items-start gap-2.5 rounded-inner-card border bg-vt-surface p-3 text-left transition-[border-color,box-shadow,background-color] duration-150 hover:border-vt-orange-deep/50 hover:bg-vt-surface-subtle hover:shadow-vt-xs",
+                        catMeta.accentBorderClass,
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-[9px]",
+                          catMeta.iconBoxClass,
+                        )}
+                      >
+                        {itemBrand ? (
+                          <ProviderLogo brandKey={itemBrand.key} name={itemBrand.name} size="xs" />
+                        ) : (
+                          <Icon aria-hidden className="size-4" />
+                        )}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="text-xs font-semibold leading-snug text-vt-graphite">
+                            {item.label}
+                          </span>
+                          {isDynamicOrgItem && (
+                            <span className="rounded-pill bg-vt-success-bg px-1.5 py-0.5 text-[9px] font-semibold text-vt-success">
+                              Na empresa
                             </span>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-1">
-                                <span className="text-xs font-semibold leading-snug text-vt-graphite">
-                                  {item.label}
-                                </span>
-                                {isDynamicOrgItem && (
-                                  <span className="rounded-pill bg-vt-success-bg px-1.5 py-0.5 text-[9px] font-semibold text-vt-success">
-                                    Na empresa
-                                  </span>
-                                )}
-                              </div>
-                              <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-vt-muted-text">
-                                {item.shortDescription}
-                              </p>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </section>
-                );
-              })
-            )}
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+                          )}
+                        </div>
+                        <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-vt-muted-text">
+                          {item.shortDescription}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })
+      )}
+    </VtDrawer>
   );
 }

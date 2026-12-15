@@ -1,4 +1,3 @@
-import * as Dialog from "@radix-ui/react-dialog";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -48,6 +47,7 @@ import { NAV_ITEMS, getVisibleNavItems } from "./nav";
 import { usePermissions } from "./permissions";
 import { usePreferences } from "./preferences";
 import { useActiveOrgId, useOptionalSession } from "./session";
+import { VtModal } from "./VtModal";
 import type {
   AgentStatus,
   AiProviderStatus,
@@ -694,298 +694,294 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
   let runningIndex = 0;
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay
-          data-testid="command-palette-scrim"
-          className="vt-scrim vt-scrim-motion fixed inset-0 z-50"
-        />
-        <Dialog.Content
-          aria-describedby="vt-command-palette-desc"
-          data-testid="command-palette-dialog"
-          className="vt-glass-popover vt-modal-panel fixed left-1/2 top-[14vh] z-50 flex max-h-[min(560px,72vh)] w-[min(640px,calc(100vw-32px))] -translate-x-1/2 flex-col overflow-hidden rounded-[22px] p-0 text-vt-graphite outline-none"
-        >
-          <Dialog.Title className="sr-only">Busca rápida global</Dialog.Title>
-          <Dialog.Description id="vt-command-palette-desc" className="sr-only">
-            Navegue por telas, filtre automações por código, nome ou departamento, encontre
-            execuções ou execute ações rápidas.
-          </Dialog.Description>
-
-          {/* Barra de busca */}
-          <div className="flex items-center gap-2.5 border-b border-vt-border-subtle px-4">
-            <Search aria-hidden className="size-4 shrink-0 text-vt-muted-text" />
-            <input
-              ref={inputRef}
-              type="text"
-              role="combobox"
-              aria-expanded={open}
-              aria-controls="vt-command-palette-list"
-              aria-activedescendant={activeItem ? `vt-cmd-item-${activeItem.id}` : undefined}
-              aria-autocomplete="list"
-              aria-label="Buscar navegação, automações, execuções e ações"
-              value={query}
-              onChange={(ev) => setQuery(ev.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Buscar telas, automações (AUTO-01), execuções (run_1040), NFe ou ações…"
-              className="h-[52px] w-full bg-transparent text-sm text-vt-graphite outline-none placeholder:text-vt-muted-text focus-visible:shadow-none focus-visible:outline-none"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery("");
-                  inputRef.current?.focus();
-                }}
-                aria-label="Limpar busca rápida"
-                className="flex size-7 shrink-0 items-center justify-center rounded-md text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite"
-              >
-                <X aria-hidden className="size-3.5" />
-              </button>
-            )}
-            <kbd className="hidden shrink-0 rounded-md border border-vt-border bg-vt-surface/80 px-1.5 py-0.5 font-mono text-[11px] text-vt-muted-text sm:inline-block">
-              Esc
-            </kbd>
+    <VtModal
+      open={open}
+      onOpenChange={onOpenChange}
+      size="lg"
+      surface="glass"
+      hideHeader
+      title="Busca rápida global"
+      description="Navegue por telas, filtre automações por código, nome ou departamento, encontre execuções ou execute ações rápidas."
+      testId="command-palette-dialog"
+      overlayTestId="command-palette-scrim"
+      initialFocusRef={inputRef}
+      className="top-[14vh] max-h-[min(560px,72vh)] translate-y-0 rounded-[22px]"
+      headerExtra={
+        <div className="flex items-center gap-2.5 border-b border-vt-border-subtle px-4">
+          <Search aria-hidden className="size-4 shrink-0 text-vt-muted-text" />
+          <input
+            ref={inputRef}
+            type="text"
+            role="combobox"
+            aria-expanded={open}
+            aria-controls="vt-command-palette-list"
+            aria-activedescendant={activeItem ? `vt-cmd-item-${activeItem.id}` : undefined}
+            aria-autocomplete="list"
+            aria-label="Buscar navegação, automações, execuções e ações"
+            value={query}
+            onChange={(ev) => setQuery(ev.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Buscar telas, automações (AUTO-01), execuções (run_1040), NFe ou ações…"
+            className="h-[52px] w-full bg-transparent text-sm text-vt-graphite outline-none placeholder:text-vt-muted-text focus-visible:shadow-none focus-visible:outline-none"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                inputRef.current?.focus();
+              }}
+              aria-label="Limpar busca rápida"
+              className="flex size-7 shrink-0 items-center justify-center rounded-md text-vt-muted-text hover:bg-vt-surface-hover hover:text-vt-graphite"
+            >
+              <X aria-hidden className="size-3.5" />
+            </button>
+          )}
+          <kbd className="hidden shrink-0 rounded-md border border-vt-border bg-vt-surface/80 px-1.5 py-0.5 font-mono text-[11px] text-vt-muted-text sm:inline-block">
+            Esc
+          </kbd>
+        </div>
+      }
+      bodyClassName="flex flex-col overflow-hidden p-0"
+      footerClassName="flex-wrap justify-between gap-2 px-4 py-2.5 text-[11px] text-vt-muted-text"
+      footer={
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-vt-border bg-vt-surface px-1 py-0.5 font-mono text-[10px]">
+                ↑↓
+              </kbd>
+              Navegar
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="inline-flex items-center rounded border border-vt-border bg-vt-surface px-1 py-0.5 font-mono text-[10px]">
+                <CornerDownLeft aria-hidden className="size-2.5" />
+              </kbd>
+              Selecionar
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="rounded border border-vt-border bg-vt-surface px-1 py-0.5 font-mono text-[10px]">
+                Esc
+              </kbd>
+              Fechar
+            </span>
           </div>
 
-          {/* Lista agrupada */}
-          <div
-            id="vt-command-palette-list"
-            role="listbox"
-            aria-label="Resultados da busca rápida"
-            className="flex-1 overflow-y-auto p-2"
-          >
-            {groups.length === 0 ? (
-              <div className="px-4 py-10 text-center">
-                <p className="text-sm font-medium text-vt-graphite">Nenhum resultado encontrado</p>
-                <p className="mt-1 text-xs text-vt-muted-text">
-                  Tente buscar por código (ex.: AUTO-01), execução (run_1040), departamento ou
-                  fornecedor.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {groups.map((group) => {
-                  const headingId = `vt-cmd-group-${group.id}`;
-                  return (
-                    <div key={group.id} role="group" aria-labelledby={headingId}>
-                      <p
-                        id={headingId}
-                        className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text"
-                      >
-                        {group.heading}
-                      </p>
-                      <div className="space-y-0.5">
-                        {group.items.map((item) => {
-                          const flatIdx = runningIndex;
-                          runningIndex += 1;
-                          const isActive = flatIdx === activeIndex;
-                          const Icon = item.icon;
-                          return (
-                            <button
-                              key={item.id}
-                              id={`vt-cmd-item-${item.id}`}
-                              ref={(node) => {
-                                if (node) itemRefs.current.set(item.id, node);
-                                else itemRefs.current.delete(item.id);
-                              }}
-                              type="button"
-                              role="option"
-                              tabIndex={-1}
-                              aria-selected={isActive}
-                              data-selected={isActive ? "true" : "false"}
-                              data-testid={`command-item-${item.id}`}
-                              onMouseEnter={() => setActiveIndex(flatIdx)}
-                              onClick={item.onSelect}
+          <div className="flex items-center gap-2">
+            {(isDebouncing || isLoadingWorkflows || isLoadingRuns || isLoadingMembers) && (
+              <span>Sincronizando…</span>
+            )}
+            <span className="vt-num font-medium">
+              {flatItems.length} {flatItems.length === 1 ? "item" : "itens"}
+            </span>
+            {isMockMode && (
+              <span className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2 py-0.5 text-[10px] font-semibold text-vt-warning">
+                <FlaskConical aria-hidden className="size-2.5" />
+                Mocks Locais
+              </span>
+            )}
+          </div>
+        </>
+      }
+    >
+      {/* Lista agrupada */}
+      <div
+        id="vt-command-palette-list"
+        role="listbox"
+        aria-label="Resultados da busca rápida"
+        className="flex-1 overflow-y-auto p-2"
+      >
+        {groups.length === 0 ? (
+          <div className="px-4 py-10 text-center">
+            <p className="text-sm font-medium text-vt-graphite">Nenhum resultado encontrado</p>
+            <p className="mt-1 text-xs text-vt-muted-text">
+              Tente buscar por código (ex.: AUTO-01), execução (run_1040), departamento ou
+              fornecedor.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {groups.map((group) => {
+              const headingId = `vt-cmd-group-${group.id}`;
+              return (
+                <div key={group.id} role="group" aria-labelledby={headingId}>
+                  <p
+                    id={headingId}
+                    className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-caps text-vt-muted-text"
+                  >
+                    {group.heading}
+                  </p>
+                  <div className="space-y-0.5">
+                    {group.items.map((item) => {
+                      const flatIdx = runningIndex;
+                      runningIndex += 1;
+                      const isActive = flatIdx === activeIndex;
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.id}
+                          id={`vt-cmd-item-${item.id}`}
+                          ref={(node) => {
+                            if (node) itemRefs.current.set(item.id, node);
+                            else itemRefs.current.delete(item.id);
+                          }}
+                          type="button"
+                          role="option"
+                          tabIndex={-1}
+                          aria-selected={isActive}
+                          data-selected={isActive ? "true" : "false"}
+                          data-testid={`command-item-${item.id}`}
+                          onMouseEnter={() => setActiveIndex(flatIdx)}
+                          onClick={item.onSelect}
+                          className={cn(
+                            "flex w-full items-center gap-3 rounded-control px-3 py-2.5 text-left text-sm transition-colors duration-100",
+                            isActive
+                              ? "bg-vt-orange-mist text-vt-orange-deep ring-1 ring-vt-orange-deep/20"
+                              : "text-vt-graphite hover:bg-vt-surface-hover/80",
+                          )}
+                        >
+                          {item.brandKey ? (
+                            <ProviderLogo
+                              brandKey={item.brandKey}
+                              name={item.brandName ?? item.title}
+                              size="sm"
+                              fallbackIcon={Icon}
+                            />
+                          ) : (
+                            <span
                               className={cn(
-                                "flex w-full items-center gap-3 rounded-control px-3 py-2.5 text-left text-sm transition-colors duration-100",
+                                "flex size-8 shrink-0 items-center justify-center rounded-[10px]",
                                 isActive
-                                  ? "bg-vt-orange-mist text-vt-orange-deep ring-1 ring-vt-orange-deep/20"
-                                  : "text-vt-graphite hover:bg-vt-surface-hover/80",
+                                  ? "bg-vt-surface text-vt-orange-deep shadow-vt-xs"
+                                  : "bg-vt-surface-hover text-vt-muted-text",
                               )}
                             >
-                              {item.brandKey ? (
-                                <ProviderLogo
-                                  brandKey={item.brandKey}
-                                  name={item.brandName ?? item.title}
-                                  size="sm"
-                                  fallbackIcon={Icon}
-                                />
-                              ) : (
+                              <Icon aria-hidden className="size-4" />
+                            </span>
+                          )}
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              {item.monoCode && item.group !== "navigation" && (
                                 <span
                                   className={cn(
-                                    "flex size-8 shrink-0 items-center justify-center rounded-[10px]",
+                                    "shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold",
                                     isActive
-                                      ? "bg-vt-surface text-vt-orange-deep shadow-vt-xs"
-                                      : "bg-vt-surface-hover text-vt-muted-text",
+                                      ? "bg-vt-surface text-vt-orange-deep"
+                                      : "bg-vt-surface-subtle text-vt-graphite border border-vt-border-subtle",
                                   )}
                                 >
-                                  <Icon aria-hidden className="size-4" />
+                                  {item.monoCode}
                                 </span>
                               )}
+                              <span className="truncate font-medium">{item.title}</span>
+                            </div>
+                            {item.subtitle && (
+                              <p
+                                className={cn(
+                                  "mt-0.5 truncate text-xs",
+                                  isActive ? "text-vt-orange-deep/80" : "text-vt-muted-text",
+                                )}
+                              >
+                                {item.subtitle}
+                              </p>
+                            )}
+                          </div>
 
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2">
-                                  {item.monoCode && item.group !== "navigation" && (
-                                    <span
-                                      className={cn(
-                                        "shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold",
-                                        isActive
-                                          ? "bg-vt-surface text-vt-orange-deep"
-                                          : "bg-vt-surface-subtle text-vt-graphite border border-vt-border-subtle",
-                                      )}
-                                    >
-                                      {item.monoCode}
-                                    </span>
-                                  )}
-                                  <span className="truncate font-medium">{item.title}</span>
-                                </div>
-                                {item.subtitle && (
-                                  <p
-                                    className={cn(
-                                      "mt-0.5 truncate text-xs",
-                                      isActive ? "text-vt-orange-deep/80" : "text-vt-muted-text",
-                                    )}
-                                  >
-                                    {item.subtitle}
-                                  </p>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {item.departmentLabel && (
+                              <span className="hidden rounded-pill border border-vt-border-subtle bg-vt-surface px-2 py-0.5 text-[11px] font-medium text-vt-muted-text sm:inline-block">
+                                {item.departmentLabel}
+                              </span>
+                            )}
+                            {item.workflowStatus && (
+                              <StatusBadge
+                                kind="workflow"
+                                value={item.workflowStatus}
+                                className="px-2 text-[11px]"
+                              />
+                            )}
+                            {item.agentStatus && (
+                              <StatusBadge
+                                kind="agent_status"
+                                value={item.agentStatus}
+                                className="px-2 text-[11px]"
+                              />
+                            )}
+                            {item.runStatus && (
+                              <StatusBadge
+                                kind="run"
+                                value={item.runStatus}
+                                className="px-2 text-[11px]"
+                              />
+                            )}
+                            {item.connectionStatus && (
+                              <StatusBadge
+                                kind="connection_status"
+                                value={item.connectionStatus}
+                                className="px-2 text-[11px]"
+                              />
+                            )}
+                            {item.connectorAvailability && (
+                              <StatusBadge
+                                kind="connector_availability"
+                                value={item.connectorAvailability}
+                                className="px-2 text-[11px]"
+                              />
+                            )}
+                            {item.aiProviderStatus && (
+                              <StatusBadge
+                                kind="ai_provider_status"
+                                value={item.aiProviderStatus}
+                                className="px-2 text-[11px]"
+                              />
+                            )}
+                            {item.variableEnvironment && (
+                              <StatusBadge
+                                kind="variable_environment"
+                                value={item.variableEnvironment}
+                                className="px-2 text-[11px]"
+                              />
+                            )}
+                            {item.actionBadge && (
+                              <span
+                                className={cn(
+                                  "rounded-pill px-2 py-0.5 text-[11px] font-semibold",
+                                  isActive
+                                    ? "bg-vt-orange-deep text-vt-on-accent"
+                                    : "bg-vt-surface-hover text-vt-muted-text",
                                 )}
-                              </div>
-
-                              <div className="flex shrink-0 items-center gap-1.5">
-                                {item.departmentLabel && (
-                                  <span className="hidden rounded-pill border border-vt-border-subtle bg-vt-surface px-2 py-0.5 text-[11px] font-medium text-vt-muted-text sm:inline-block">
-                                    {item.departmentLabel}
-                                  </span>
+                              >
+                                {item.actionBadge}
+                              </span>
+                            )}
+                            {item.group === "navigation" && item.monoCode && (
+                              <span
+                                className={cn(
+                                  "hidden font-mono text-[11px] sm:inline-block",
+                                  isActive ? "text-vt-orange-deep" : "text-vt-muted-text",
                                 )}
-                                {item.workflowStatus && (
-                                  <StatusBadge
-                                    kind="workflow"
-                                    value={item.workflowStatus}
-                                    className="px-2 text-[11px]"
-                                  />
-                                )}
-                                {item.agentStatus && (
-                                  <StatusBadge
-                                    kind="agent_status"
-                                    value={item.agentStatus}
-                                    className="px-2 text-[11px]"
-                                  />
-                                )}
-                                {item.runStatus && (
-                                  <StatusBadge
-                                    kind="run"
-                                    value={item.runStatus}
-                                    className="px-2 text-[11px]"
-                                  />
-                                )}
-                                {item.connectionStatus && (
-                                  <StatusBadge
-                                    kind="connection_status"
-                                    value={item.connectionStatus}
-                                    className="px-2 text-[11px]"
-                                  />
-                                )}
-                                {item.connectorAvailability && (
-                                  <StatusBadge
-                                    kind="connector_availability"
-                                    value={item.connectorAvailability}
-                                    className="px-2 text-[11px]"
-                                  />
-                                )}
-                                {item.aiProviderStatus && (
-                                  <StatusBadge
-                                    kind="ai_provider_status"
-                                    value={item.aiProviderStatus}
-                                    className="px-2 text-[11px]"
-                                  />
-                                )}
-                                {item.variableEnvironment && (
-                                  <StatusBadge
-                                    kind="variable_environment"
-                                    value={item.variableEnvironment}
-                                    className="px-2 text-[11px]"
-                                  />
-                                )}
-                                {item.actionBadge && (
-                                  <span
-                                    className={cn(
-                                      "rounded-pill px-2 py-0.5 text-[11px] font-semibold",
-                                      isActive
-                                        ? "bg-vt-orange-deep text-vt-on-accent"
-                                        : "bg-vt-surface-hover text-vt-muted-text",
-                                    )}
-                                  >
-                                    {item.actionBadge}
-                                  </span>
-                                )}
-                                {item.group === "navigation" && item.monoCode && (
-                                  <span
-                                    className={cn(
-                                      "hidden font-mono text-[11px] sm:inline-block",
-                                      isActive ? "text-vt-orange-deep" : "text-vt-muted-text",
-                                    )}
-                                  >
-                                    {item.monoCode}
-                                  </span>
-                                )}
-                                {isActive && (
-                                  <ArrowRight
-                                    aria-hidden
-                                    className="size-3.5 shrink-0 text-vt-orange-deep"
-                                  />
-                                )}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                              >
+                                {item.monoCode}
+                              </span>
+                            )}
+                            {isActive && (
+                              <ArrowRight
+                                aria-hidden
+                                className="size-3.5 shrink-0 text-vt-orange-deep"
+                              />
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
           </div>
-
-          {/* Rodapé de atalhos e estado */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-vt-border-subtle px-4 py-2.5 text-[11px] text-vt-muted-text">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1">
-                <kbd className="rounded border border-vt-border bg-vt-surface px-1 py-0.5 font-mono text-[10px]">
-                  ↑↓
-                </kbd>
-                Navegar
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <kbd className="inline-flex items-center rounded border border-vt-border bg-vt-surface px-1 py-0.5 font-mono text-[10px]">
-                  <CornerDownLeft aria-hidden className="size-2.5" />
-                </kbd>
-                Selecionar
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <kbd className="rounded border border-vt-border bg-vt-surface px-1 py-0.5 font-mono text-[10px]">
-                  Esc
-                </kbd>
-                Fechar
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {(isDebouncing || isLoadingWorkflows || isLoadingRuns || isLoadingMembers) && (
-                <span>Sincronizando…</span>
-              )}
-              <span className="vt-num font-medium">
-                {flatItems.length} {flatItems.length === 1 ? "item" : "itens"}
-              </span>
-              {isMockMode && (
-                <span className="inline-flex items-center gap-1 rounded-pill border border-dashed border-vt-warning bg-vt-warning-bg px-2 py-0.5 text-[10px] font-semibold text-vt-warning">
-                  <FlaskConical aria-hidden className="size-2.5" />
-                  Mocks Locais
-                </span>
-              )}
-            </div>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        )}
+      </div>
+    </VtModal>
   );
 }

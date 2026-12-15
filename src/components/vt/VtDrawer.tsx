@@ -30,12 +30,17 @@ export interface VtDrawerProps {
   resizable?: ResizableDrawerState | undefined;
   /** Quando `true`, posiciona o drawer flutuante com margem de 16px em desktop (`rounded-modal`). */
   floating?: boolean | undefined;
+  /** Quando `true`, oculta o cabeçalho visual mantendo `Dialog.Title`/`Dialog.Description` via `sr-only`. */
+  hideHeader?: boolean | undefined;
   children?: ReactNode | undefined;
   footer?: ReactNode | undefined;
   initialFocusRef?: RefObject<HTMLElement | null> | undefined;
   testId?: string | undefined;
+  closeTestId?: string | undefined;
+  footerTestId?: string | undefined;
   headerIcon?: ReactNode | undefined;
   headerEyebrow?: ReactNode | undefined;
+  headerTitleExtra?: ReactNode | undefined;
   headerSubtitle?: ReactNode | undefined;
   headerExtra?: ReactNode | undefined;
   closeAriaLabel?: string | undefined;
@@ -61,12 +66,16 @@ export function VtDrawer({
   size = "lg",
   resizable,
   floating = false,
+  hideHeader = false,
   children,
   footer,
   initialFocusRef,
   testId,
+  closeTestId,
+  footerTestId,
   headerIcon,
   headerEyebrow,
+  headerTitleExtra,
   headerSubtitle,
   headerExtra,
   closeAriaLabel = "Fechar painel lateral",
@@ -124,6 +133,7 @@ export function VtDrawer({
       ) : null}
       {footer ? (
         <div
+          data-testid={footerTestId}
           className={cn(
             "flex items-center justify-end gap-2 border-t border-vt-border-subtle bg-vt-surface px-6 py-4",
             footerClassName,
@@ -181,43 +191,64 @@ export function VtDrawer({
             />
           ) : null}
 
-          <div
-            className={cn(
-              "flex items-start justify-between gap-4 border-b border-vt-border-subtle bg-vt-surface px-6 py-5",
-              headerClassName,
-            )}
-          >
-            <div className="flex min-w-0 items-start gap-3">
-              {headerIcon}
-              <div className="min-w-0">
-                {headerEyebrow}
-                <Dialog.Title
-                  className={cn(
-                    "font-brand text-xl font-bold leading-snug tracking-h2 text-vt-graphite",
-                    headerEyebrow && "mt-1",
+          {hideHeader ? (
+            <>
+              <Dialog.Title className="sr-only">{title}</Dialog.Title>
+              {hasDescription ? (
+                <Dialog.Description className="sr-only">{description}</Dialog.Description>
+              ) : null}
+            </>
+          ) : (
+            <div
+              className={cn(
+                "flex items-start justify-between gap-4 border-b border-vt-border-subtle bg-vt-surface px-6 py-5",
+                headerClassName,
+              )}
+            >
+              <div className="flex min-w-0 items-start gap-3">
+                {headerIcon}
+                <div className="min-w-0">
+                  {headerEyebrow}
+                  {headerTitleExtra ? (
+                    <div
+                      className={cn("flex flex-wrap items-center gap-2", headerEyebrow && "mt-1")}
+                    >
+                      <Dialog.Title className="font-brand text-xl font-bold leading-snug tracking-h2 text-vt-graphite">
+                        {title}
+                      </Dialog.Title>
+                      {headerTitleExtra}
+                    </div>
+                  ) : (
+                    <Dialog.Title
+                      className={cn(
+                        "font-brand text-xl font-bold leading-snug tracking-h2 text-vt-graphite",
+                        headerEyebrow && "mt-1",
+                      )}
+                    >
+                      {title}
+                    </Dialog.Title>
                   )}
-                >
-                  {title}
-                </Dialog.Title>
-                {headerSubtitle}
-                {hasDescription ? (
-                  <Dialog.Description className="mt-1 text-xs leading-relaxed text-vt-muted-text">
-                    {description}
-                  </Dialog.Description>
-                ) : null}
+                  {headerSubtitle}
+                  {hasDescription ? (
+                    <Dialog.Description className="mt-1 text-xs leading-relaxed text-vt-muted-text">
+                      {description}
+                    </Dialog.Description>
+                  ) : null}
+                </div>
               </div>
+              <Dialog.Close asChild>
+                <VtButton
+                  size="icon"
+                  variant="ghost"
+                  disabled={preventClose}
+                  data-testid={closeTestId}
+                  aria-label={closeAriaLabel}
+                >
+                  <X className="size-5" />
+                </VtButton>
+              </Dialog.Close>
             </div>
-            <Dialog.Close asChild>
-              <VtButton
-                size="icon"
-                variant="ghost"
-                disabled={preventClose}
-                aria-label={closeAriaLabel}
-              >
-                <X className="size-5" />
-              </VtButton>
-            </Dialog.Close>
-          </div>
+          )}
 
           {headerExtra}
 

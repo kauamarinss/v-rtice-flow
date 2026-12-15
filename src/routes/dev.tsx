@@ -1,4 +1,3 @@
-import * as Dialog from "@radix-ui/react-dialog";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -20,7 +19,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Workflow,
-  X,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -28,6 +26,7 @@ import { PageHeader } from "@/components/vt/PageHeader";
 import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { useActiveOrgId, useOptionalSession } from "@/components/vt/session";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
+import { VtModal } from "@/components/vt/VtModal";
 import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { MOCK_STORE_KEY } from "@/lib/storage";
 import { PLATFORM_ROLE_LABELS } from "@/lib/tenant";
@@ -714,74 +713,50 @@ export function DevToolsPage() {
       </div>
 
       {/* Modal de confirmação 100% opaco antes de restaurar dados de exemplo */}
-      <Dialog.Root open={resetModalOpen} onOpenChange={setResetModalOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="vt-scrim vt-scrim-motion fixed inset-0 z-50" />
-          <Dialog.Content
-            aria-describedby="reset-prototype-description"
-            data-testid="reset-prototype-modal"
-            className="vt-surface-opaque vt-modal-panel fixed left-1/2 top-1/2 z-50 w-[min(480px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-modal border border-vt-border bg-vt-surface p-0 text-vt-graphite shadow-vt-overlay outline-none"
-          >
-            <div className="flex items-start justify-between gap-4 border-b border-vt-border-subtle bg-vt-surface px-6 py-5">
-              <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-vt-danger-bg text-vt-danger">
-                  <AlertTriangle aria-hidden className="size-4" />
-                </span>
-                <div>
-                  <Dialog.Title className="font-brand text-lg font-bold tracking-h3 text-vt-graphite">
-                    Restaurar dados de exemplo?
-                  </Dialog.Title>
-                  <p className="mt-0.5 text-xs font-medium text-vt-danger">
-                    Ação local irreversível no navegador
-                  </p>
-                </div>
-              </div>
-              <Dialog.Close asChild>
-                <VtButton
-                  size="icon"
-                  variant="ghost"
-                  aria-label="Fechar confirmação de restauração"
-                >
-                  <X className="size-4" />
-                </VtButton>
-              </Dialog.Close>
-            </div>
-
-            <div className="space-y-3 bg-vt-surface px-6 py-5">
-              <Dialog.Description
-                id="reset-prototype-description"
-                className="text-sm leading-relaxed text-vt-muted-text"
-              >
-                O estado demonstrativo será limpo e recriado com o seed oficial da Vértice.
-                Automações criadas ou editadas, simulações, aprovações, quarentenas e reconciliações
-                voltarão ao estado inicial e todos os contadores da barra lateral serão atualizados.
-              </Dialog.Description>
-              <p className="rounded-control border border-vt-border-subtle bg-vt-surface-subtle px-3 py-2 text-xs text-vt-muted-text">
-                Sua preferência visual <strong>“Reduzir transparência”</strong> será mantida.
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 border-t border-vt-border-subtle bg-vt-surface px-6 py-4">
-              <VtButton
-                variant="ghost"
-                disabled={resetMutation.isPending}
-                onClick={() => setResetModalOpen(false)}
-              >
-                Cancelar
-              </VtButton>
-              <VtButton
-                variant="destructive"
-                disabled={resetMutation.isPending}
-                data-testid="confirm-reset-prototype-btn"
-                onClick={() => resetMutation.mutate()}
-              >
-                <RotateCcw aria-hidden className="size-4" />
-                Confirmar restauração
-              </VtButton>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <VtModal
+        open={resetModalOpen}
+        onOpenChange={setResetModalOpen}
+        size="sm"
+        testId="reset-prototype-modal"
+        closeAriaLabel="Fechar confirmação de restauração"
+        headerIcon={
+          <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-vt-danger-bg text-vt-danger">
+            <AlertTriangle aria-hidden className="size-4" />
+          </span>
+        }
+        title="Restaurar dados de exemplo?"
+        headerSubtitle={
+          <p className="mt-0.5 text-xs font-medium text-vt-danger">
+            Ação local irreversível no navegador
+          </p>
+        }
+        description="O estado demonstrativo será limpo e recriado com o seed oficial da Vértice. Automações criadas ou editadas, simulações, aprovações, quarentenas e reconciliações voltarão ao estado inicial e todos os contadores da barra lateral serão atualizados."
+        bodyClassName="space-y-3"
+        footer={
+          <>
+            <VtButton
+              variant="ghost"
+              disabled={resetMutation.isPending}
+              onClick={() => setResetModalOpen(false)}
+            >
+              Cancelar
+            </VtButton>
+            <VtButton
+              variant="destructive"
+              disabled={resetMutation.isPending}
+              data-testid="confirm-reset-prototype-btn"
+              onClick={() => resetMutation.mutate()}
+            >
+              <RotateCcw aria-hidden className="size-4" />
+              Confirmar restauração
+            </VtButton>
+          </>
+        }
+      >
+        <p className="rounded-control border border-vt-border-subtle bg-vt-surface-subtle px-3 py-2 text-xs text-vt-muted-text">
+          Sua preferência visual <strong>“Reduzir transparência”</strong> será mantida.
+        </p>
+      </VtModal>
     </div>
   );
 }
