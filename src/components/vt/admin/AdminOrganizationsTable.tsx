@@ -1,4 +1,3 @@
-import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
@@ -12,7 +11,6 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDeleteModal } from "@/components/vt/ConfirmDeleteModal";
@@ -20,6 +18,7 @@ import { usePermissions } from "@/components/vt/permissions";
 import { SESSION_QUERY_KEY } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { GlassPopover, OpaqueSurface, VtButton, VtSelect } from "@/components/vt/surfaces";
+import { VtModal } from "@/components/vt/VtModal";
 import { computeUsagePercentInt, getBudgetThresholdTone } from "@/lib/ai";
 import { formatCentsBRL } from "@/lib/format";
 import { ORGANIZATION_SEGMENT_LABELS } from "@/lib/tenant";
@@ -433,7 +432,7 @@ export function AdminOrganizationsTable({
       </OpaqueSurface>
 
       {/* Modal compacto de justificativa de Modo Suporte Executivo (CEO) */}
-      <Dialog.Root
+      <VtModal
         open={supportTargetOrg !== null}
         onOpenChange={(v) => {
           if (!v && !switchingOrgId) {
@@ -442,199 +441,166 @@ export function AdminOrganizationsTable({
             setSupportReasonError(null);
           }
         }}
+        size="sm"
+        testId="ceo-support-mode-modal"
+        preventClose={switchingOrgId !== null}
+        closeAriaLabel="Fechar modo suporte"
+        headerIcon={
+          <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-control bg-vt-orange-mist text-vt-orange-deep">
+            <ShieldCheck aria-hidden className="size-5" />
+          </span>
+        }
+        title="Iniciar Modo Suporte Executivo"
+        description={
+          supportTargetOrg ? (
+            <>
+              Você está acessando o ambiente de{" "}
+              <strong className="font-semibold text-vt-graphite">{supportTargetOrg.name}</strong>. O
+              motivo será registrado na trilha administrativa e exibido em banner fixo enquanto
+              durar o atendimento.
+            </>
+          ) : undefined
+        }
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleConfirmSupportAccess();
+        }}
+        footer={
+          <>
+            <VtButton
+              type="button"
+              variant="ghost"
+              disabled={switchingOrgId !== null}
+              onClick={() => {
+                setSupportTargetOrg(null);
+                setSupportReason("");
+                setSupportReasonError(null);
+              }}
+            >
+              Cancelar
+            </VtButton>
+            <VtButton
+              type="submit"
+              variant="primary"
+              data-testid="ceo-support-confirm-btn"
+              disabled={switchingOrgId !== null}
+            >
+              {switchingOrgId !== null && (
+                <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
+              )}
+              Acessar em modo suporte
+            </VtButton>
+          </>
+        }
       >
-        <Dialog.Portal>
-          <Dialog.Overlay className="vt-scrim vt-scrim-motion fixed inset-0 z-50" />
-          <Dialog.Content
-            data-testid="ceo-support-mode-modal"
-            className="vt-modal-panel fixed left-1/2 top-1/2 z-50 w-[min(480px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-modal border border-vt-border bg-vt-surface p-6 text-vt-graphite shadow-vt-overlay outline-none"
-          >
-            {supportTargetOrg && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void handleConfirmSupportAccess();
-                }}
-                className="space-y-4"
+        {supportTargetOrg && (
+          <div>
+            <label
+              htmlFor="ceo-support-reason"
+              className="block text-xs font-semibold text-vt-graphite"
+            >
+              Justificativa curta de suporte (mín. 5 caracteres)
+            </label>
+            <textarea
+              id="ceo-support-reason"
+              data-testid="ceo-support-reason-input"
+              rows={3}
+              value={supportReason}
+              onChange={(e) => {
+                setSupportReasonError(null);
+                setSupportReason(e.target.value);
+              }}
+              placeholder="Ex.: Investigação do chamado tkt_901 sobre timeout no gateway SAP MIRO."
+              className="mt-1.5 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 py-2 text-sm text-vt-graphite placeholder:text-vt-muted-text"
+            />
+            {supportReasonError && (
+              <p
+                role="alert"
+                data-testid="ceo-support-reason-error"
+                className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-vt-danger"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-control bg-vt-orange-mist text-vt-orange-deep">
-                      <ShieldCheck aria-hidden className="size-5" />
-                    </span>
-                    <div>
-                      <Dialog.Title className="font-brand text-lg font-bold text-vt-graphite">
-                        Iniciar Modo Suporte Executivo
-                      </Dialog.Title>
-                      <Dialog.Description className="mt-1 text-xs leading-relaxed text-vt-muted-text">
-                        Você está acessando o ambiente de{" "}
-                        <strong className="font-semibold text-vt-graphite">
-                          {supportTargetOrg.name}
-                        </strong>
-                        . O motivo será registrado na trilha administrativa e exibido em banner fixo
-                        enquanto durar o atendimento.
-                      </Dialog.Description>
-                    </div>
-                  </div>
-                  <Dialog.Close asChild>
-                    <VtButton size="icon" variant="ghost" aria-label="Fechar modo suporte">
-                      <X className="size-4" />
-                    </VtButton>
-                  </Dialog.Close>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="ceo-support-reason"
-                    className="block text-xs font-semibold text-vt-graphite"
-                  >
-                    Justificativa curta de suporte (mín. 5 caracteres)
-                  </label>
-                  <textarea
-                    id="ceo-support-reason"
-                    data-testid="ceo-support-reason-input"
-                    rows={3}
-                    value={supportReason}
-                    onChange={(e) => {
-                      setSupportReasonError(null);
-                      setSupportReason(e.target.value);
-                    }}
-                    placeholder="Ex.: Investigação do chamado tkt_901 sobre timeout no gateway SAP MIRO."
-                    className="mt-1.5 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 py-2 text-sm text-vt-graphite placeholder:text-vt-muted-text"
-                  />
-                  {supportReasonError && (
-                    <p
-                      role="alert"
-                      data-testid="ceo-support-reason-error"
-                      className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-vt-danger"
-                    >
-                      <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
-                      {supportReasonError}
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-1">
-                  <VtButton
-                    type="button"
-                    variant="ghost"
-                    disabled={switchingOrgId !== null}
-                    onClick={() => {
-                      setSupportTargetOrg(null);
-                      setSupportReason("");
-                      setSupportReasonError(null);
-                    }}
-                  >
-                    Cancelar
-                  </VtButton>
-                  <VtButton
-                    type="submit"
-                    variant="primary"
-                    data-testid="ceo-support-confirm-btn"
-                    disabled={switchingOrgId !== null}
-                  >
-                    {switchingOrgId !== null && (
-                      <Loader2
-                        aria-hidden
-                        className="size-4 animate-spin motion-reduce:animate-none"
-                      />
-                    )}
-                    Acessar em modo suporte
-                  </VtButton>
-                </div>
-              </form>
+                <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
+                {supportReasonError}
+              </p>
             )}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+          </div>
+        )}
+      </VtModal>
 
       {/* Modal de confirmação para Suspender / Reativar */}
-      <Dialog.Root
+      <VtModal
         open={confirmToggleOrg !== null}
         onOpenChange={(v) => {
           if (!v) setConfirmToggleOrg(null);
         }}
-      >
-        <Dialog.Portal>
-          <Dialog.Overlay className="vt-scrim vt-scrim-motion fixed inset-0 z-50" />
-          <Dialog.Content
-            data-testid="confirm-org-status-modal"
-            className="vt-modal-panel fixed left-1/2 top-1/2 z-50 w-[min(480px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-modal border border-vt-border bg-vt-surface p-6 text-vt-graphite shadow-vt-overlay outline-none"
-          >
-            {confirmToggleOrg && (
-              <div className="space-y-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <span
-                      className={cn(
-                        "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-control",
-                        confirmToggleOrg.status === "suspended"
-                          ? "bg-vt-success-bg text-vt-success"
-                          : "bg-vt-danger-bg text-vt-danger",
-                      )}
-                    >
-                      {confirmToggleOrg.status === "suspended" ? (
-                        <CheckCircle2 aria-hidden className="size-5" />
-                      ) : (
-                        <AlertTriangle aria-hidden className="size-5" />
-                      )}
-                    </span>
-                    <div>
-                      <Dialog.Title className="font-brand text-lg font-bold text-vt-graphite">
-                        {confirmToggleOrg.status === "suspended"
-                          ? `Reativar ${confirmToggleOrg.name}?`
-                          : `Suspender ${confirmToggleOrg.name}?`}
-                      </Dialog.Title>
-                      <Dialog.Description className="mt-1 text-xs leading-relaxed text-vt-muted-text">
-                        {confirmToggleOrg.status === "suspended"
-                          ? "A organização voltará ao status Ativa e o banner de suspensão deixará de ser exibido ao acessar o ambiente."
-                          : "Ao suspender esta empresa cliente, um banner de organização suspensa será exibido imediatamente ao acessar o ambiente e disparos externos serão bloqueados no servidor."}
-                      </Dialog.Description>
-                    </div>
-                  </div>
-                  <Dialog.Close asChild>
-                    <VtButton size="icon" variant="ghost" aria-label="Fechar confirmação">
-                      <X className="size-4" />
-                    </VtButton>
-                  </Dialog.Close>
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <VtButton
-                    variant="ghost"
-                    onClick={() => setConfirmToggleOrg(null)}
-                    disabled={toggleStatusMutation.isPending}
-                  >
-                    Cancelar
-                  </VtButton>
-                  <VtButton
-                    variant={confirmToggleOrg.status === "suspended" ? "primary" : "destructive"}
-                    data-testid="confirm-org-status-btn"
-                    disabled={toggleStatusMutation.isPending}
-                    onClick={() =>
-                      toggleStatusMutation.mutate({
-                        orgId: confirmToggleOrg.id,
-                        nextStatus:
-                          confirmToggleOrg.status === "suspended" ? "active" : "suspended",
-                      })
-                    }
-                  >
-                    {toggleStatusMutation.isPending && (
-                      <Loader2
-                        aria-hidden
-                        className="size-4 animate-spin motion-reduce:animate-none"
-                      />
-                    )}
-                    {confirmToggleOrg.status === "suspended"
-                      ? "Confirmar reativação"
-                      : "Confirmar suspensão"}
-                  </VtButton>
-                </div>
-              </div>
-            )}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+        size="sm"
+        testId="confirm-org-status-modal"
+        preventClose={toggleStatusMutation.isPending}
+        closeAriaLabel="Fechar confirmação"
+        headerIcon={
+          confirmToggleOrg ? (
+            <span
+              className={cn(
+                "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-control",
+                confirmToggleOrg.status === "suspended"
+                  ? "bg-vt-success-bg text-vt-success"
+                  : "bg-vt-danger-bg text-vt-danger",
+              )}
+            >
+              {confirmToggleOrg.status === "suspended" ? (
+                <CheckCircle2 aria-hidden className="size-5" />
+              ) : (
+                <AlertTriangle aria-hidden className="size-5" />
+              )}
+            </span>
+          ) : undefined
+        }
+        title={
+          confirmToggleOrg
+            ? confirmToggleOrg.status === "suspended"
+              ? `Reativar ${confirmToggleOrg.name}?`
+              : `Suspender ${confirmToggleOrg.name}?`
+            : ""
+        }
+        description={
+          confirmToggleOrg
+            ? confirmToggleOrg.status === "suspended"
+              ? "A organização voltará ao status Ativa e o banner de suspensão deixará de ser exibido ao acessar o ambiente."
+              : "Ao suspender esta empresa cliente, um banner de organização suspensa será exibido imediatamente ao acessar o ambiente e disparos externos serão bloqueados no servidor."
+            : undefined
+        }
+        footer={
+          confirmToggleOrg ? (
+            <>
+              <VtButton
+                variant="ghost"
+                onClick={() => setConfirmToggleOrg(null)}
+                disabled={toggleStatusMutation.isPending}
+              >
+                Cancelar
+              </VtButton>
+              <VtButton
+                variant={confirmToggleOrg.status === "suspended" ? "primary" : "destructive"}
+                data-testid="confirm-org-status-btn"
+                disabled={toggleStatusMutation.isPending}
+                onClick={() =>
+                  toggleStatusMutation.mutate({
+                    orgId: confirmToggleOrg.id,
+                    nextStatus: confirmToggleOrg.status === "suspended" ? "active" : "suspended",
+                  })
+                }
+              >
+                {toggleStatusMutation.isPending && (
+                  <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
+                )}
+                {confirmToggleOrg.status === "suspended"
+                  ? "Confirmar reativação"
+                  : "Confirmar suspensão"}
+              </VtButton>
+            </>
+          ) : undefined
+        }
+      />
 
       {/* Modal 100% opaco de exclusão governada (soft delete) de empresa cliente — exclusivo CEO */}
       <ConfirmDeleteModal

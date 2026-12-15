@@ -1,4 +1,3 @@
-import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -12,12 +11,12 @@ import {
   Rocket,
   ShieldAlert,
   Snowflake,
-  X,
   type LucideIcon,
 } from "lucide-react";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { VtButton } from "@/components/vt/surfaces";
 import { usePermissions } from "@/components/vt/permissions";
+import { VtModal } from "@/components/vt/VtModal";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { isMockMode } from "@/services/apiClient";
@@ -192,315 +191,286 @@ export function StageTransitionModal({
     draftConnectionViolations.every((v) => Boolean(remappings[v.nodeId]));
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="vt-scrim vt-scrim-motion fixed inset-0 z-50" />
-        <Dialog.Content
-          aria-describedby="stage-transition-desc"
-          data-testid="stage-transition-modal"
-          className="vt-modal-panel fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100vh-32px)] w-[min(640px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-modal border border-vt-border bg-vt-surface text-vt-graphite shadow-vt-overlay outline-none"
+    <VtModal
+      open={open}
+      onOpenChange={onOpenChange}
+      size="lg"
+      testId="stage-transition-modal"
+      closeAriaLabel="Fechar modal de alteração de estágio"
+      headerEyebrow={
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-xs font-semibold text-vt-muted-text">
+            {workflow.code} · expected_revision: r{workflow.revision}
+          </span>
+          <StatusBadge kind="workflow" value={workflow.status} />
+        </div>
+      }
+      title="Alterar estágio / Publicar"
+      description="Transição controlada de ciclo de vida com proteção otimista de revisão."
+      bodyClassName="space-y-4"
+      footer={
+        <>
+          <VtButton variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
+            Cancelar
+          </VtButton>
+          <VtButton
+            variant="primary"
+            disabled={!canConfirm}
+            onClick={() => onConfirmTransition(target, note.trim())}
+            data-testid="confirm-stage-transition"
+          >
+            Confirmar alteração de estágio
+          </VtButton>
+        </>
+      }
+    >
+      {isMockMode && (
+        <div className="rounded-inner-card border border-dashed border-vt-warning bg-vt-warning-bg px-3.5 py-2.5 text-xs text-vt-warning">
+          <p className="inline-flex items-center gap-1.5 font-semibold">
+            <FlaskConical aria-hidden className="size-3.5 shrink-0" />
+            Modo Protótipo (Mocks Locais) — Simulação visual de interface
+          </p>
+          <p className="mt-0.5 leading-relaxed">
+            Esta transição é gravada no ambiente demonstrativo e não ativa agendamentos nem
+            integrações externas reais. A homologação oficial ocorre no servidor.
+          </p>
+        </div>
+      )}
+
+      {hasUnsavedChanges && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-inner-card border border-vt-warning/40 bg-vt-warning-bg/70 px-4 py-3 text-xs text-vt-warning">
+          <div className="flex items-start gap-2">
+            <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <p className="leading-relaxed">
+              Há alterações não salvas no canvas. Salve o rascunho antes de alterar o estágio para
+              garantir integridade da revisão.
+            </p>
+          </div>
+          <VtButton size="sm" variant="secondary" onClick={onSaveBeforeTransition}>
+            Salvar rascunho agora
+          </VtButton>
+        </div>
+      )}
+
+      {publishPermissionBlocked && (
+        <div
+          role="alert"
+          data-testid="stage-publish-rbac-banner"
+          className="flex items-start gap-2.5 rounded-inner-card border border-vt-warning/40 bg-vt-warning-bg px-4 py-3 text-xs text-vt-warning"
         >
-          {/* Cabeçalho 100% opaco */}
-          <div className="flex items-start justify-between gap-4 border-b border-vt-border-subtle bg-vt-surface px-6 py-5">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-xs font-semibold text-vt-muted-text">
-                  {workflow.code} · expected_revision: r{workflow.revision}
-                </span>
-                <StatusBadge kind="workflow" value={workflow.status} />
-              </div>
-              <Dialog.Title className="mt-1.5 font-brand text-[21px] font-bold leading-snug tracking-h2 text-vt-graphite">
-                Alterar estágio / Publicar
-              </Dialog.Title>
-              <Dialog.Description
-                id="stage-transition-desc"
-                className="mt-0.5 text-sm text-vt-muted-text"
-              >
-                Transição controlada de ciclo de vida com proteção otimista de revisão.
-              </Dialog.Description>
+          <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <div className="space-y-0.5">
+            <p className="font-semibold">Publicação em produção bloqueada por permissão RBAC</p>
+            <p className="leading-relaxed text-vt-graphite">
+              O papel ativo (<strong>{perms.roleName ?? "Sessão não autenticada"}</strong>) não
+              possui a permissão <code className="font-mono text-[11px]">workflows.publish</code>.
+              Solicite a publicação a um Gestor ou Admin da Empresa.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {sodBlocked && (
+        <div
+          role="alert"
+          data-testid="stage-publish-sod-banner"
+          className="flex items-start gap-2.5 rounded-inner-card border border-vt-danger/35 bg-vt-danger-bg px-4 py-3 text-xs text-vt-danger"
+        >
+          <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <div className="space-y-0.5">
+            <p className="font-semibold">
+              Segregação de Funções (SoD) ativa — auto-publicação bloqueada
+            </p>
+            <p className="leading-relaxed text-vt-graphite">
+              Você é o autor da última alteração deste rascunho ({workflow.last_edited_by_email}).
+              Com SoD habilitado, outro aprovador autorizado deve revisar e publicar em produção.
+              {isMockMode && " (Demonstração visual.)"}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {activeFreezeBlock && (
+        <div
+          role="alert"
+          data-testid="stage-publish-freeze-banner"
+          className="flex items-start gap-2.5 rounded-inner-card border border-vt-info/40 bg-vt-info-bg px-4 py-3 text-xs text-vt-info"
+        >
+          <Snowflake aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <div className="space-y-0.5">
+            <p className="font-semibold">
+              Janela de Congelamento ativa — {activeFreezeBlock.title}
+            </p>
+            <p className="leading-relaxed text-vt-graphite">
+              Publicações em produção estão congeladas até{" "}
+              <span className="vt-num font-semibold">
+                {formatDateTime(activeFreezeBlock.ends_at)}
+              </span>
+              . Motivo: {activeFreezeBlock.reason}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {draftConnBlocked && (
+        <div
+          role="alert"
+          data-testid="stage-draft-connection-block"
+          className="space-y-3 rounded-inner-card border border-vt-danger/45 bg-vt-danger-bg/75 px-4 py-3.5 text-xs text-vt-danger"
+        >
+          <div className="flex items-start gap-2.5">
+            <Plug aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <div className="space-y-0.5">
+              <p className="font-semibold">
+                Conexão em Rascunho (draft) detectada — publicação bloqueada
+              </p>
+              <p className="leading-relaxed text-vt-graphite">
+                Fluxos publicados não podem utilizar conexões de ambiente{" "}
+                <code className="font-mono font-semibold">draft</code>. Mapeie abaixo para uma conta
+                de <strong>Produção</strong> antes de publicar.
+              </p>
             </div>
-            <Dialog.Close asChild>
-              <VtButton
-                size="icon"
-                variant="ghost"
-                aria-label="Fechar modal de alteração de estágio"
-              >
-                <X className="size-5" />
-              </VtButton>
-            </Dialog.Close>
           </div>
 
-          {/* Corpo 100% opaco (#FFFFFF) */}
-          <div className="flex-1 space-y-4 overflow-y-auto bg-vt-surface px-6 py-5">
-            {isMockMode && (
-              <div className="rounded-inner-card border border-dashed border-vt-warning bg-vt-warning-bg px-3.5 py-2.5 text-xs text-vt-warning">
-                <p className="inline-flex items-center gap-1.5 font-semibold">
-                  <FlaskConical aria-hidden className="size-3.5 shrink-0" />
-                  Modo Protótipo (Mocks Locais) — Simulação visual de interface
-                </p>
-                <p className="mt-0.5 leading-relaxed">
-                  Esta transição é gravada no ambiente demonstrativo e não ativa agendamentos nem
-                  integrações externas reais. A homologação oficial ocorre no servidor.
-                </p>
-              </div>
-            )}
-
-            {hasUnsavedChanges && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-inner-card border border-vt-warning/40 bg-vt-warning-bg/70 px-4 py-3 text-xs text-vt-warning">
-                <div className="flex items-start gap-2">
-                  <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
-                  <p className="leading-relaxed">
-                    Há alterações não salvas no canvas. Salve o rascunho antes de alterar o estágio
-                    para garantir integridade da revisão.
-                  </p>
-                </div>
-                <VtButton size="sm" variant="secondary" onClick={onSaveBeforeTransition}>
-                  Salvar rascunho agora
-                </VtButton>
-              </div>
-            )}
-
-            {publishPermissionBlocked && (
+          <div className="space-y-2 rounded-[10px] border border-vt-border-subtle bg-vt-surface p-3 text-vt-graphite">
+            {draftConnectionViolations.map((v) => (
               <div
-                role="alert"
-                data-testid="stage-publish-rbac-banner"
-                className="flex items-start gap-2.5 rounded-inner-card border border-vt-warning/40 bg-vt-warning-bg px-4 py-3 text-xs text-vt-warning"
+                key={v.nodeId}
+                className="flex flex-wrap items-center justify-between gap-2 text-xs"
               >
-                <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
-                <div className="space-y-0.5">
-                  <p className="font-semibold">
-                    Publicação em produção bloqueada por permissão RBAC
-                  </p>
-                  <p className="leading-relaxed text-vt-graphite">
-                    O papel ativo (<strong>{perms.roleName ?? "Sessão não autenticada"}</strong>)
-                    não possui a permissão{" "}
-                    <code className="font-mono text-[11px]">workflows.publish</code>. Solicite a
-                    publicação a um Gestor ou Admin da Empresa.
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {sodBlocked && (
-              <div
-                role="alert"
-                data-testid="stage-publish-sod-banner"
-                className="flex items-start gap-2.5 rounded-inner-card border border-vt-danger/35 bg-vt-danger-bg px-4 py-3 text-xs text-vt-danger"
-              >
-                <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                <div className="space-y-0.5">
-                  <p className="font-semibold">
-                    Segregação de Funções (SoD) ativa — auto-publicação bloqueada
-                  </p>
-                  <p className="leading-relaxed text-vt-graphite">
-                    Você é o autor da última alteração deste rascunho (
-                    {workflow.last_edited_by_email}). Com SoD habilitado, outro aprovador autorizado
-                    deve revisar e publicar em produção.
-                    {isMockMode && " (Demonstração visual.)"}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {activeFreezeBlock && (
-              <div
-                role="alert"
-                data-testid="stage-publish-freeze-banner"
-                className="flex items-start gap-2.5 rounded-inner-card border border-vt-info/40 bg-vt-info-bg px-4 py-3 text-xs text-vt-info"
-              >
-                <Snowflake aria-hidden className="mt-0.5 size-4 shrink-0" />
-                <div className="space-y-0.5">
-                  <p className="font-semibold">
-                    Janela de Congelamento ativa — {activeFreezeBlock.title}
-                  </p>
-                  <p className="leading-relaxed text-vt-graphite">
-                    Publicações em produção estão congeladas até{" "}
-                    <span className="vt-num font-semibold">
-                      {formatDateTime(activeFreezeBlock.ends_at)}
+                <div className="min-w-0">
+                  <p className="font-semibold">{v.nodeLabel}</p>
+                  <p className="text-[11px] text-vt-muted-text">
+                    Atual:{" "}
+                    <span className="font-mono text-vt-danger">
+                      {v.draftConn.account_label} (draft)
                     </span>
-                    . Motivo: {activeFreezeBlock.reason}
                   </p>
                 </div>
-              </div>
-            )}
-
-            {draftConnBlocked && (
-              <div
-                role="alert"
-                data-testid="stage-draft-connection-block"
-                className="space-y-3 rounded-inner-card border border-vt-danger/45 bg-vt-danger-bg/75 px-4 py-3.5 text-xs text-vt-danger"
-              >
-                <div className="flex items-start gap-2.5">
-                  <Plug aria-hidden className="mt-0.5 size-4 shrink-0" />
-                  <div className="space-y-0.5">
-                    <p className="font-semibold">
-                      Conexão em Rascunho (draft) detectada — publicação bloqueada
-                    </p>
-                    <p className="leading-relaxed text-vt-graphite">
-                      Fluxos publicados não podem utilizar conexões de ambiente{" "}
-                      <code className="font-mono font-semibold">draft</code>. Mapeie abaixo para uma
-                      conta de <strong>Produção</strong> antes de publicar.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-2 rounded-[10px] border border-vt-border-subtle bg-vt-surface p-3 text-vt-graphite">
-                  {draftConnectionViolations.map((v) => (
-                    <div
-                      key={v.nodeId}
-                      className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                <div className="flex items-center gap-1.5">
+                  <ArrowRight aria-hidden className="size-3.5 text-vt-muted-text" />
+                  {v.prodCandidates.length > 0 ? (
+                    <select
+                      aria-label={`Substituir conexão da etapa ${v.nodeLabel}`}
+                      data-testid={`stage-remap-select-${v.nodeId}`}
+                      value={remappings[v.nodeId] ?? ""}
+                      onChange={(ev) =>
+                        setRemappings((prev) => ({
+                          ...prev,
+                          [v.nodeId]: ev.target.value,
+                        }))
+                      }
+                      className="h-8 rounded-[8px] border border-vt-border-control bg-vt-surface px-2 text-xs text-vt-graphite"
                     >
-                      <div className="min-w-0">
-                        <p className="font-semibold">{v.nodeLabel}</p>
-                        <p className="text-[11px] text-vt-muted-text">
-                          Atual:{" "}
-                          <span className="font-mono text-vt-danger">
-                            {v.draftConn.account_label} (draft)
-                          </span>
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <ArrowRight aria-hidden className="size-3.5 text-vt-muted-text" />
-                        {v.prodCandidates.length > 0 ? (
-                          <select
-                            aria-label={`Substituir conexão da etapa ${v.nodeLabel}`}
-                            data-testid={`stage-remap-select-${v.nodeId}`}
-                            value={remappings[v.nodeId] ?? ""}
-                            onChange={(ev) =>
-                              setRemappings((prev) => ({
-                                ...prev,
-                                [v.nodeId]: ev.target.value,
-                              }))
-                            }
-                            className="h-8 rounded-[8px] border border-vt-border-control bg-vt-surface px-2 text-xs text-vt-graphite"
-                          >
-                            {v.prodCandidates.map((cand) => (
-                              <option key={cand.id} value={cand.id}>
-                                {cand.account_label} (Produção)
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span className="text-[11px] font-medium text-vt-danger">
-                            Sem conta de Produção disponível em /integrations
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                  {canApplyRemap && (
-                    <div className="flex justify-end pt-1">
-                      <VtButton
-                        size="sm"
-                        variant="secondary"
-                        data-testid="stage-apply-remap-btn"
-                        onClick={() => onRemapConnections?.(remappings)}
-                      >
-                        Aplicar mapeamento de produção
-                      </VtButton>
-                    </div>
+                      {v.prodCandidates.map((cand) => (
+                        <option key={cand.id} value={cand.id}>
+                          {cand.account_label} (Produção)
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className="text-[11px] font-medium text-vt-danger">
+                      Sem conta de Produção disponível em /integrations
+                    </span>
                   )}
                 </div>
               </div>
-            )}
-
-            {errorMessage && (
-              <div
-                role="alert"
-                className="rounded-inner-card border border-vt-danger/30 bg-vt-danger-bg px-4 py-3 text-xs font-medium text-vt-danger"
-              >
-                {errorMessage}
+            ))}
+            {canApplyRemap && (
+              <div className="flex justify-end pt-1">
+                <VtButton
+                  size="sm"
+                  variant="secondary"
+                  data-testid="stage-apply-remap-btn"
+                  onClick={() => onRemapConnections?.(remappings)}
+                >
+                  Aplicar mapeamento de produção
+                </VtButton>
               </div>
             )}
-
-            <div role="radiogroup" aria-label="Selecionar estágio de destino" className="space-y-2">
-              {STAGE_OPTIONS.map((opt) => {
-                const allowed = isTransitionAllowed(workflow.status, opt.status);
-                const isCurrent = workflow.status === opt.status;
-                const selected = target === opt.status && allowed;
-                const Icon = opt.icon;
-
-                return (
-                  <button
-                    key={opt.status}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    disabled={!allowed}
-                    data-testid={`stage-option-${opt.status}`}
-                    onClick={() => setTarget(opt.status)}
-                    className={cn(
-                      "flex w-full items-start gap-3 rounded-inner-card border p-3.5 text-left transition-[border-color,background-color] duration-150",
-                      !allowed
-                        ? "cursor-not-allowed border-vt-border-subtle bg-vt-surface-subtle opacity-60"
-                        : selected
-                          ? "border-vt-orange-deep bg-vt-orange-mist/45 shadow-vt-xs"
-                          : "border-vt-border-subtle bg-vt-surface hover:border-vt-border hover:bg-vt-surface-subtle",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-[9px]",
-                        selected
-                          ? "bg-vt-orange-deep text-vt-on-accent"
-                          : "bg-vt-surface-hover text-vt-graphite",
-                      )}
-                    >
-                      <Icon aria-hidden className="size-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-vt-graphite">{opt.title}</span>
-                        {isCurrent && (
-                          <span className="rounded-pill bg-vt-surface-hover px-2 py-0.5 text-[11px] font-semibold text-vt-muted-text">
-                            Estágio atual
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-0.5 text-xs text-vt-muted-text">{opt.description}</p>
-                      <p className="mt-1 text-[11px] font-medium text-vt-graphite/80">
-                        {opt.governanceNote}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div>
-              <label
-                htmlFor="stage-transition-note"
-                className="block text-xs font-semibold text-vt-graphite"
-              >
-                Nota de governança (opcional)
-              </label>
-              <input
-                id="stage-transition-note"
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Ex.: Aprovado pela controladoria após 7 dias em modo sombra."
-                className="mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite placeholder:text-vt-muted-text"
-              />
-            </div>
           </div>
+        </div>
+      )}
 
-          {/* Rodapé 100% opaco com único CTA primário #B84A1A */}
-          <div className="flex items-center justify-end gap-2 border-t border-vt-border-subtle bg-vt-surface px-6 py-4">
-            <VtButton variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-              Cancelar
-            </VtButton>
-            <VtButton
-              variant="primary"
-              disabled={!canConfirm}
-              onClick={() => onConfirmTransition(target, note.trim())}
-              data-testid="confirm-stage-transition"
+      {errorMessage && (
+        <div
+          role="alert"
+          className="rounded-inner-card border border-vt-danger/30 bg-vt-danger-bg px-4 py-3 text-xs font-medium text-vt-danger"
+        >
+          {errorMessage}
+        </div>
+      )}
+
+      <div role="radiogroup" aria-label="Selecionar estágio de destino" className="space-y-2">
+        {STAGE_OPTIONS.map((opt) => {
+          const allowed = isTransitionAllowed(workflow.status, opt.status);
+          const isCurrent = workflow.status === opt.status;
+          const selected = target === opt.status && allowed;
+          const Icon = opt.icon;
+
+          return (
+            <button
+              key={opt.status}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              disabled={!allowed}
+              data-testid={`stage-option-${opt.status}`}
+              onClick={() => setTarget(opt.status)}
+              className={cn(
+                "flex w-full items-start gap-3 rounded-inner-card border p-3.5 text-left transition-[border-color,background-color] duration-150",
+                !allowed
+                  ? "cursor-not-allowed border-vt-border-subtle bg-vt-surface-subtle opacity-60"
+                  : selected
+                    ? "border-vt-orange-deep bg-vt-orange-mist/45 shadow-vt-xs"
+                    : "border-vt-border-subtle bg-vt-surface hover:border-vt-border hover:bg-vt-surface-subtle",
+              )}
             >
-              Confirmar alteração de estágio
-            </VtButton>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+              <span
+                className={cn(
+                  "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-[9px]",
+                  selected
+                    ? "bg-vt-orange-deep text-vt-on-accent"
+                    : "bg-vt-surface-hover text-vt-graphite",
+                )}
+              >
+                <Icon aria-hidden className="size-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-vt-graphite">{opt.title}</span>
+                  {isCurrent && (
+                    <span className="rounded-pill bg-vt-surface-hover px-2 py-0.5 text-[11px] font-semibold text-vt-muted-text">
+                      Estágio atual
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-xs text-vt-muted-text">{opt.description}</p>
+                <p className="mt-1 text-[11px] font-medium text-vt-graphite/80">
+                  {opt.governanceNote}
+                </p>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      <div>
+        <label
+          htmlFor="stage-transition-note"
+          className="block text-xs font-semibold text-vt-graphite"
+        >
+          Nota de governança (opcional)
+        </label>
+        <input
+          id="stage-transition-note"
+          type="text"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Ex.: Aprovado pela controladoria após 7 dias em modo sombra."
+          className="mt-1.5 h-10 w-full rounded-control border border-vt-border-control bg-vt-surface px-3 text-sm text-vt-graphite placeholder:text-vt-muted-text"
+        />
+      </div>
+    </VtModal>
   );
 }
