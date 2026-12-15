@@ -14,7 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "check:bundle": "node scripts/check-bundle-size.mjs",
+    "check:bundle": "node scripts/check-bundle-size.mjs --max-kb=500",
     "check": "bun run lint && bun run typecheck && bun run test:coverage && bun run build && bun run check:bundle"
   },
   "overrides": {

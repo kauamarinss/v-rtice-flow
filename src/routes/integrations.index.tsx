@@ -70,8 +70,12 @@ export const Route = createFileRoute("/integrations/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: IntegrationsPage,
+  component: IntegrationsRoute,
 });
+
+function IntegrationsRoute() {
+  return <IntegrationsPage />;
+}
 
 type MainTab = "catalog" | "connections" | "planned";
 type CategoryFilter = "all" | ConnectorCategory;

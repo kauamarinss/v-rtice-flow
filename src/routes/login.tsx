@@ -45,8 +45,12 @@ export const Route = createFileRoute("/login")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: LoginPage,
+  component: LoginRoute,
 });
+
+function LoginRoute() {
+  return <LoginPage />;
+}
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

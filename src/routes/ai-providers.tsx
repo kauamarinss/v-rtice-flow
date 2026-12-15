@@ -69,8 +69,12 @@ export const Route = createFileRoute("/ai-providers")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: AiProvidersPage,
+  component: AiProvidersRoute,
 });
+
+function AiProvidersRoute() {
+  return <AiProvidersPage />;
+}
 
 export function AiProvidersPage() {
   const qc = useQueryClient();

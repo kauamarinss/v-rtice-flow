@@ -38,8 +38,12 @@ export const Route = createFileRoute("/team")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: TeamPage,
+  component: TeamRoute,
 });
+
+function TeamRoute() {
+  return <TeamPage />;
+}
 
 type TeamTab = "members" | "departments" | "rbac";
 

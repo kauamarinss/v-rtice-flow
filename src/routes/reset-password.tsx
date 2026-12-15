@@ -44,8 +44,12 @@ export const Route = createFileRoute("/reset-password")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: ResetPasswordPage,
+  component: ResetPasswordRoute,
 });
+
+function ResetPasswordRoute() {
+  return <ResetPasswordPage />;
+}
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

@@ -66,8 +66,12 @@ export const Route = createFileRoute("/agents/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: AgentsPage,
+  component: AgentsRoute,
 });
+
+function AgentsRoute() {
+  return <AgentsPage />;
+}
 
 type AgentFilter = "all" | "specialist" | "coordinator" | "active" | "draft";
 type ViewMode = "grid" | "list";

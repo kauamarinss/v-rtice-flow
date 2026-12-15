@@ -58,8 +58,12 @@ export const Route = createFileRoute("/billing")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: BillingPage,
+  component: BillingRoute,
 });
+
+function BillingRoute() {
+  return <BillingPage />;
+}
 
 const nf = new Intl.NumberFormat("pt-BR");
 

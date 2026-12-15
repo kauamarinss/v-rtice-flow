@@ -70,8 +70,12 @@ export const Route = createFileRoute("/flows/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: FlowsPage,
+  component: FlowsRoute,
 });
+
+function FlowsRoute() {
+  return <FlowsPage />;
+}
 
 type StatusFilter = "all" | "published" | "shadow" | "draft_only";
 type DepartmentFilter = "all" | Department;

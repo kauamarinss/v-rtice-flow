@@ -41,8 +41,12 @@ export const Route = createFileRoute("/integrations/oauth/callback")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: IntegrationsOAuthCallbackPage,
+  component: IntegrationsOAuthCallbackRoute,
 });
+
+function IntegrationsOAuthCallbackRoute() {
+  return <IntegrationsOAuthCallbackPage />;
+}
 
 function formatProviderOAuthError(errorCode: string, errorDescription: string): string {
   const cleanCode = errorCode.trim();

@@ -64,8 +64,12 @@ export const Route = createFileRoute("/inbox")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: OperationsPage,
+  component: OperationsRoute,
 });
+
+function OperationsRoute() {
+  return <OperationsPage />;
+}
 
 const nf = new Intl.NumberFormat("pt-BR");
 

@@ -58,8 +58,12 @@ export const Route = createFileRoute("/variables")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: VariablesPage,
+  component: VariablesRoute,
 });
+
+function VariablesRoute() {
+  return <VariablesPage />;
+}
 
 function copyTextFallback(text: string): Promise<void> {
   if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {

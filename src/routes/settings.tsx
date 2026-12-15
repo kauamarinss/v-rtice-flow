@@ -31,8 +31,12 @@ export const Route = createFileRoute("/settings")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: SettingsPage,
+  component: SettingsRoute,
 });
+
+function SettingsRoute() {
+  return <SettingsPage />;
+}
 
 type SettingsSectionId = "profile" | "preferences" | "security" | "freeze";
 

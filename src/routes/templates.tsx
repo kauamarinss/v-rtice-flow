@@ -59,8 +59,12 @@ export const Route = createFileRoute("/templates")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: TemplatesPage,
+  component: TemplatesRoute,
 });
+
+function TemplatesRoute() {
+  return <TemplatesPage />;
+}
 
 type KindFilter = "all" | TemplateKind;
 type SegmentFilter = "all" | TemplateSegment;

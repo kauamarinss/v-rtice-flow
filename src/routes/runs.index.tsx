@@ -74,8 +74,12 @@ export const Route = createFileRoute("/runs/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: RunsPage,
+  component: RunsRoute,
 });
+
+function RunsRoute() {
+  return <RunsPage />;
+}
 
 const nf = new Intl.NumberFormat("pt-BR");
 const RUN_MODE_ORDER: readonly RunMode[] = ["production", "shadow", "simulation"];

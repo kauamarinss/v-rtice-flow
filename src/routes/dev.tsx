@@ -46,8 +46,12 @@ export const Route = createFileRoute("/dev")({
       },
     ],
   }),
-  component: DevToolsPage,
+  component: DevToolsRoute,
 });
+
+function DevToolsRoute() {
+  return <DevToolsPage />;
+}
 
 const nf = new Intl.NumberFormat("pt-BR");
 

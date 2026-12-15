@@ -51,8 +51,12 @@ export const Route = createFileRoute("/admin")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: SuperAdminPage,
+  component: SuperAdminRoute,
 });
+
+function SuperAdminRoute() {
+  return <SuperAdminPage />;
+}
 
 type AdminTab = "organizations" | "connectors" | "health" | "support";
 
