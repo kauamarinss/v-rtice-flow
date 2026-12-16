@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { useViewportLayout } from "@/hooks/use-mobile";
+import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/components/vt/permissions";
 import { FLOW_DEV_MODE_KEY, useOptionalPreferences } from "@/components/vt/preferences";
 import { useActiveOrgId } from "@/components/vt/session";
@@ -353,15 +354,24 @@ export function useWorkflowEditor(workflowId: string) {
     },
   });
 
+  const { key: getSimulateIdempotencyKey, reset: resetSimulateIdempotencyKey } =
+    useIdempotencyKey();
+
+  useEffect(() => {
+    resetSimulateIdempotencyKey();
+  }, [workflowId, resetSimulateIdempotencyKey]);
+
   const simulateMutation = useMutation({
     mutationFn: () =>
       getApiClient().startRun({
+        idempotency_key: getSimulateIdempotencyKey(),
         workflow_id: workflowId,
         mode: "simulation",
         draft_graph: draftGraph,
         reference: `Simulação no editor (r${baseRevision} · Mocks Locais)`,
       }),
     onSuccess: (run) => {
+      resetSimulateIdempotencyKey();
       setSimulatedRun(run);
       setRightTab("output");
       if (isBelowEditorSplit) setSideDrawerOpen(true);

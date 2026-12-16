@@ -298,9 +298,6 @@ export function createApiClient(options: ApiClientFactoryOptions = {}): IVertice
       ...(options.getOrganizationId !== undefined
         ? { getOrganizationId: options.getOrganizationId }
         : {}),
-      ...(options.generateIdempotencyKey !== undefined
-        ? { generateIdempotencyKey: options.generateIdempotencyKey }
-        : {}),
     });
   }
   return createLazyMockApiClient();

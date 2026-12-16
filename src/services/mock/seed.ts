@@ -2595,6 +2595,7 @@ export function createSeedStore(): MockStore {
     user_profiles_by_id: {},
     notification_preferences_by_user_id: {},
     password_reset_tokens: [],
+    idempotency_records: {},
     connector_availability_overrides: {},
     mcp_domain_rules: buildSeedMcpDomainRules(),
     support_tickets: buildSeedSupportTickets(),

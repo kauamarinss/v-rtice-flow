@@ -407,6 +407,7 @@ export interface OrganizationUsageSummary {
 /* ── Painel Executivo Vértice Multi-Tenant (Fundador & CEO · Kauã Marins) ─── */
 
 export interface CreateOrganizationRequest {
+  idempotency_key: string;
   name: string;
   slug: string;
   segment: OrganizationSummary["segment"];

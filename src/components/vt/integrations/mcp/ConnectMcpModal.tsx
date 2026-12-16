@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { useActiveOrgId } from "@/components/vt/session";
 import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { VtModal } from "@/components/vt/VtModal";
+import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import {
   CONNECTION_ENVIRONMENT_LABELS,
   MCP_AUTH_METHOD_LABELS,
@@ -102,7 +103,11 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
     enabled: open && activeOrgId !== null,
   });
 
+  const { key: getConnectMcpIdempotencyKey, reset: resetConnectMcpIdempotencyKey } =
+    useIdempotencyKey();
+
   useEffect(() => {
+    resetConnectMcpIdempotencyKey();
     if (!open) return;
     setStep(1);
     setAccountLabel("");
@@ -118,7 +123,7 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
     setDiscovery(null);
     setPoliciesByKey({});
     setStepError(null);
-  }, [open]);
+  }, [open, resetConnectMcpIdempotencyKey]);
 
   const detectedAuthHint = useMemo(
     () => (endpointUrl.trim() ? detectAuthHintFromUrl(endpointUrl) : null),
@@ -174,6 +179,7 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
     mutationFn: () => {
       if (!discovery) throw new Error("Execute a descoberta de ferramentas antes de salvar.");
       return getApiClient().createMcpConnection({
+        idempotency_key: getConnectMcpIdempotencyKey(),
         account_label: accountLabel.trim(),
         environment,
         endpoint_url: endpointUrl.trim(),
@@ -190,6 +196,7 @@ export function ConnectMcpModal({ open, onOpenChange, onSaved }: ConnectMcpModal
       });
     },
     onSuccess: async (created) => {
+      resetConnectMcpIdempotencyKey();
       await Promise.all([
         qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) }),
         qc.invalidateQueries({ queryKey: queryKeys.variables.all(activeOrgId) }),

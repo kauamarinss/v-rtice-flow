@@ -111,7 +111,7 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
     expect(getHeaderValue(init2, "X-Organization-Id")).toBe("org_atlas_varejo");
   });
 
-  it("sends Idempotency-Key on critical mutations and If-Match on optimistic concurrency writes", async () => {
+  it("sends Idempotency-Key mirroring DTO on critical mutations, rejects missing/invalid keys before fetch, and sends If-Match on optimistic writes", async () => {
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockImplementation(async () => jsonResponse({ id: "ok" }));
@@ -120,10 +120,26 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
       baseUrl: "http://localhost:8000",
       fetchImpl: fetchMock,
       getOrganizationId: () => "org_prisma_contabil",
-      generateIdempotencyKey: () => "idem-generated-uuid-01",
     });
 
-    // 1. decideApproval — reuses explicit req.idempotency_key + sends If-Match
+    // 0. Rejects missing or invalid idempotency_key with 422 VALIDATION_ERROR before fetch
+    await expect(
+      client.startRun({
+        idempotency_key: "short",
+        workflow_id: "wf_auto_01",
+        mode: "shadow",
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
+    await expect(
+      client.startRun({
+        idempotency_key: "",
+        workflow_id: "wf_auto_01",
+        mode: "shadow",
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // 1. decideApproval — mirrors req.idempotency_key + sends If-Match
     await client.decideApproval("apr_101", {
       idempotency_key: "idem-approval-explicit-99",
       expected_preview_sha256: "abc123",
@@ -131,24 +147,31 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
       expected_revision: 4,
     });
 
-    // 2. resolveQuarantine — auto-generates Idempotency-Key + sends If-Match
+    // 2. resolveQuarantine — mirrors req.idempotency_key + sends If-Match
     await client.resolveQuarantine("q_201", {
+      idempotency_key: "idem-quarantine-explicit-02",
       action: "release",
       justification: "Validado fiscalmente",
       expected_revision: 2,
     });
 
-    // 3. reconcileExternalOp — auto-generates Idempotency-Key + sends If-Match
+    // 3. reconcileExternalOp — mirrors req.idempotency_key + sends If-Match
     await client.reconcileExternalOp("ext_901", {
+      idempotency_key: "idem-reconcile-explicit-03",
       action: "verify_remote",
       expected_revision: 7,
     });
 
-    // 4. startRun — auto-generates Idempotency-Key
-    await client.startRun({ workflow_id: "wf_auto_01", mode: "shadow" });
+    // 4. startRun — mirrors req.idempotency_key
+    await client.startRun({
+      idempotency_key: "idem-start-run-explicit-04",
+      workflow_id: "wf_auto_01",
+      mode: "shadow",
+    });
 
-    // 5. createOrganization — auto-generates Idempotency-Key
+    // 5. createOrganization — mirrors req.idempotency_key
     await client.createOrganization({
+      idempotency_key: "idem-create-org-explicit-05",
       name: "Nova Corp",
       slug: "nova-corp",
       segment: "financeiro",
@@ -176,21 +199,23 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
 
     const callQuarantine = fetchMock.mock.calls[1]!;
     expect(callQuarantine[0]).toBe("http://localhost:8000/api/v1/quarantines/q_201/resolve");
-    expect(getHeaderValue(callQuarantine[1], "Idempotency-Key")).toBe("idem-generated-uuid-01");
+    expect(getHeaderValue(callQuarantine[1], "Idempotency-Key")).toBe(
+      "idem-quarantine-explicit-02",
+    );
     expect(getHeaderValue(callQuarantine[1], "If-Match")).toBe('"2"');
 
     const callReconcile = fetchMock.mock.calls[2]!;
     expect(callReconcile[0]).toBe("http://localhost:8000/api/v1/external-ops/ext_901/reconcile");
-    expect(getHeaderValue(callReconcile[1], "Idempotency-Key")).toBe("idem-generated-uuid-01");
+    expect(getHeaderValue(callReconcile[1], "Idempotency-Key")).toBe("idem-reconcile-explicit-03");
     expect(getHeaderValue(callReconcile[1], "If-Match")).toBe('"7"');
 
     const callStartRun = fetchMock.mock.calls[3]!;
     expect(callStartRun[0]).toBe("http://localhost:8000/api/v1/runs");
-    expect(getHeaderValue(callStartRun[1], "Idempotency-Key")).toBe("idem-generated-uuid-01");
+    expect(getHeaderValue(callStartRun[1], "Idempotency-Key")).toBe("idem-start-run-explicit-04");
 
     const callCreateOrg = fetchMock.mock.calls[4]!;
     expect(callCreateOrg[0]).toBe("http://localhost:8000/api/v1/admin/organizations");
-    expect(getHeaderValue(callCreateOrg[1], "Idempotency-Key")).toBe("idem-generated-uuid-01");
+    expect(getHeaderValue(callCreateOrg[1], "Idempotency-Key")).toBe("idem-create-org-explicit-05");
 
     const callPatchDraft = fetchMock.mock.calls[5]!;
     expect(callPatchDraft[0]).toBe("http://localhost:8000/api/v1/workflows/wf_auto_01/draft");
@@ -851,6 +876,7 @@ describe("LV-50 (A12, A29, A30, A32, B01) — Contrato de Erros, /admin, Retry-A
     await client.getPlatformOverview();
     await client.getPlatformAdminDetails();
     await client.createOrganization({
+      idempotency_key: "idem-admin-no-org-header-01",
       name: "Nova",
       slug: "nova",
       segment: "financeiro",
@@ -1053,7 +1079,13 @@ describe("LV-50 (A12, A29, A30, A32, B01) — Contrato de Erros, /admin, Retry-A
       code: "DUPLICATE_RESOURCE",
       field_errors: [{ field: "key", message: "Já existe." }],
     });
-    await expect(client.startRun({ workflow_id: "wf_1", mode: "shadow" })).rejects.toMatchObject({
+    await expect(
+      client.startRun({
+        idempotency_key: "idem-http-409-reused-test-01",
+        workflow_id: "wf_1",
+        mode: "shadow",
+      }),
+    ).rejects.toMatchObject({
       status: 409,
       code: "IDEMPOTENCY_KEY_REUSED",
     });

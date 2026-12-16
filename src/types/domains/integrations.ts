@@ -389,6 +389,7 @@ export interface McpServerDiscoveryResult {
 }
 
 export interface CreateMcpConnectionRequest {
+  idempotency_key: string;
   account_label: string;
   environment: ConnectionEnvironment;
   endpoint_url: string;
@@ -401,6 +402,10 @@ export interface CreateMcpConnectionRequest {
   allows_fiscal_pii: boolean;
   discovery: McpServerDiscoveryResult;
   tool_policies: McpToolPolicy[];
+}
+
+export interface ApproveMcpToolChangeRequest {
+  idempotency_key: string;
 }
 
 export interface UpdateMcpToolPoliciesRequest {

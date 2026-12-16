@@ -57,7 +57,11 @@ describe("MockVerticeApiClient", () => {
 
   it("refuses production runs for non-published workflows", async () => {
     await expect(
-      api.startRun({ workflow_id: "wf_auto_02", mode: "production" }),
+      api.startRun({
+        idempotency_key: "idem-non-published-prod-01",
+        workflow_id: "wf_auto_02",
+        mode: "production",
+      }),
     ).rejects.toBeInstanceOf(VerticeApiError);
   });
 });
@@ -119,13 +123,26 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
     expect(updatedRun.status).toBe("succeeded");
     expect(updatedRun.amount_decimal).toBe("27668.25");
 
-    // Idempotent replay with same idempotency_key returns same result
+    // Idempotent replay with same idempotency_key and same payload returns same result
     const replay = await api.decideApproval("apr_501", {
       idempotency_key: "idem_test_apr_501_partial",
       expected_preview_sha256: apr.expected_preview_sha256,
+      expected_revision: apr.revision,
       decision: "approved",
+      selected_item_ids: ["itm_501_1", "itm_501_3"],
+      item_overrides: { itm_501_1: "100" },
+      justification: "Glosa parcial do item 2 e ajuste comercial de 20 RL no item 1.",
     });
     expect(replay.approved_total_cents).toBe(2_766_825);
+
+    // Same idempotency_key with different payload returns 409 IDEMPOTENCY_KEY_REUSED
+    await expect(
+      api.decideApproval("apr_501", {
+        idempotency_key: "idem_test_apr_501_partial",
+        expected_preview_sha256: apr.expected_preview_sha256,
+        decision: "approved",
+      }),
+    ).rejects.toMatchObject({ code: "IDEMPOTENCY_KEY_REUSED", status: 409 });
   });
 
   it("allows +20% exact ceiling (144 RL for suggested 120 RL) and blocks above +20% (145 RL or 144.01 RL)", async () => {
@@ -211,14 +228,23 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
 
   it("enforces justification when discarding quarantine and rejects stale revision with 409", async () => {
     await expect(
-      api.resolveQuarantine("qtn_301", { action: "release", expected_revision: 0 }),
+      api.resolveQuarantine("qtn_301", {
+        idempotency_key: "idem-qtn-stale-rev-01",
+        action: "release",
+        expected_revision: 0,
+      }),
     ).rejects.toMatchObject({ code: "REVISION_CONFLICT", status: 409 });
 
     await expect(
-      api.resolveQuarantine("qtn_301", { action: "discard", expected_revision: 1 }),
+      api.resolveQuarantine("qtn_301", {
+        idempotency_key: "idem-qtn-no-just-02",
+        action: "discard",
+        expected_revision: 1,
+      }),
     ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
 
     const resolved = await api.resolveQuarantine("qtn_301", {
+      idempotency_key: "idem-qtn-discard-ok-03",
       action: "discard",
       justification: "Fornecedor reemitirá NFe complementar para os 3 itens com erro cadastral.",
       expected_revision: 1,
@@ -230,6 +256,7 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
   it("handles all 4 ReconcileAction flows on ext_901 without blind retry", async () => {
     // 1. verify_remote keeps uncertain state and records honest mock verification
     const afterVerify = await api.reconcileExternalOp("ext_901", {
+      idempotency_key: "idem-reconcile-verify-01",
       action: "verify_remote",
       expected_revision: 1,
     });
@@ -241,6 +268,7 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
     // 2. mark_already_committed requires remote_ref + note
     await expect(
       api.reconcileExternalOp("ext_901", {
+        idempotency_key: "idem-reconcile-commit-no-ref-02",
         action: "mark_already_committed",
         note: "Faltou remote_ref",
       }),
@@ -248,12 +276,14 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
 
     await expect(
       api.reconcileExternalOp("ext_901", {
+        idempotency_key: "idem-reconcile-commit-no-note-03",
         action: "mark_already_committed",
         remote_ref: "SAP-BELNR-5105609921",
       }),
     ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
 
     const committed = await api.reconcileExternalOp("ext_901", {
+      idempotency_key: "idem-reconcile-commit-ok-04",
       action: "mark_already_committed",
       remote_ref: "SAP-BELNR-5105609921",
       note: "Fatura localizada manualmente na transação MIR4 pela controladoria.",
@@ -265,10 +295,14 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
     // Reset and test 3. authorize_single_retry
     api.resetStore();
     await expect(
-      api.reconcileExternalOp("ext_901", { action: "authorize_single_retry" }),
+      api.reconcileExternalOp("ext_901", {
+        idempotency_key: "idem-reconcile-retry-no-note-05",
+        action: "authorize_single_retry",
+      }),
     ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
 
     const retried = await api.reconcileExternalOp("ext_901", {
+      idempotency_key: "idem-reconcile-retry-ok-06",
       action: "authorize_single_retry",
       note: "Confirmada ausência no SAP; autorizado 1 único reenvio idempotente.",
     });
@@ -277,12 +311,18 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
 
     // Reset and test 4. abort
     api.resetStore();
-    await expect(api.reconcileExternalOp("ext_901", { action: "abort" })).rejects.toMatchObject({
+    await expect(
+      api.reconcileExternalOp("ext_901", {
+        idempotency_key: "idem-reconcile-abort-no-note-07",
+        action: "abort",
+      }),
+    ).rejects.toMatchObject({
       code: "VALIDATION_FAILED",
       status: 422,
     });
 
     const aborted = await api.reconcileExternalOp("ext_901", {
+      idempotency_key: "idem-reconcile-abort-ok-08",
       action: "abort",
       note: "NFe cancelada pelo emitente; operação abortada definitivamente.",
     });
@@ -302,12 +342,14 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
     });
 
     await api.resolveQuarantine("qtn_301", {
+      idempotency_key: "idem_persist_qtn_301",
       action: "discard",
       justification: "Descarte persistido no navegador.",
       expected_revision: 1,
     });
 
     await api.reconcileExternalOp("ext_901", {
+      idempotency_key: "idem_persist_ext_901",
       action: "abort",
       note: "Aborto persistido no navegador.",
     });
@@ -500,6 +542,7 @@ describe("Editor /flows/:id (LV-05): transições de estágio, validação mock_
   it("runs simulation mode, traces path steps, persists run in localStorage and survives reload", async () => {
     const beforeRuns = await api.listRuns();
     const sim = await api.startRun({
+      idempotency_key: "idem-mock-sim-auto-01",
       workflow_id: "wf_auto_01",
       mode: "simulation",
       reference: "Simulação de teste AUTO-01",
@@ -549,6 +592,7 @@ describe("Execuções /runs e /runs/:id (Etapa 6): trilha auditável, quarentena
 
     // Resolve quarantine on run_1041 and verify step audit note persists across reload
     await api.resolveQuarantine("qtn_301", {
+      idempotency_key: "idem-audit-qtn-301-01",
       action: "discard",
       justification:
         "Itens cadastrados incorretamente pelo fornecedor; aguardando NFe complementar.",
@@ -557,6 +601,7 @@ describe("Execuções /runs e /runs/:id (Etapa 6): trilha auditável, quarentena
 
     // Reconcile ext_901 on run_1040 and verify remote_ref + note appear in step audit_notes
     await api.reconcileExternalOp("ext_901", {
+      idempotency_key: "idem-audit-ext-901-02",
       action: "mark_already_committed",
       remote_ref: "SAP-MIRO-9004412",
       note: "Confirmado lançamento na transação MIR4 pela controladoria.",
@@ -623,6 +668,7 @@ describe("Execuções /runs e /runs/:id (Etapa 6): trilha auditável, quarentena
 
     await api.createWorkflow({ origin: "blank_assistant", name: "Teste Snapshot" });
     await api.startRun({
+      idempotency_key: "idem-snapshot-sim-01",
       workflow_id: "wf_auto_01",
       mode: "simulation",
       reference: "Sim Snapshot",
@@ -1692,6 +1738,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
     // Reject float AI budget and invalid CNPJ
     await expect(
       api.createOrganization({
+        idempotency_key: "idem-org-float-budget-01",
         name: "Empresa Float Ltda.",
         slug: "empresa-float",
         segment: "varejo",
@@ -1706,6 +1753,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
 
     await expect(
       api.createOrganization({
+        idempotency_key: "idem-org-short-cnpj-02",
         name: "Empresa CNPJ Curto",
         slug: "empresa-cnpj-curto",
         segment: "varejo",
@@ -1720,6 +1768,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
 
     // Create Varejo organization
     const varejoOrg = await api.createOrganization({
+      idempotency_key: "idem-org-varejo-ok-03",
       name: "Supermercados Horizonte",
       slug: "supermercados-horizonte",
       segment: "varejo",
@@ -1737,6 +1786,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
 
     // Create Contabil organization
     const contabilOrg = await api.createOrganization({
+      idempotency_key: "idem-org-contabil-ok-04",
       name: "Escritório Ápice Contábil",
       slug: "apice-contabil",
       segment: "contabil",

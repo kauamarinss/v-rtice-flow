@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -11,6 +12,7 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { useActiveOrgId } from "@/components/vt/session";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
+import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { formatDateTime } from "@/lib/format";
 import { MCP_SUSPENSION_SCOPE_LABELS } from "@/lib/integrations";
 import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
@@ -72,9 +74,31 @@ export function McpChangesDiffView({ connection }: McpChangesDiffViewProps) {
     },
   });
 
+  const { key: getApproveChangeIdempotencyKey, reset: resetApproveChangeIdempotencyKey } =
+    useIdempotencyKey();
+  const pendingApproveToolKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    resetApproveChangeIdempotencyKey();
+    pendingApproveToolKeyRef.current = null;
+  }, [connection.id, resetApproveChangeIdempotencyKey]);
+
   const approveChangeMutation = useMutation({
-    mutationFn: (toolKey: string) => getApiClient().approveMcpToolChange(connection.id, toolKey),
+    mutationFn: (toolKey: string) => {
+      if (
+        pendingApproveToolKeyRef.current !== null &&
+        pendingApproveToolKeyRef.current !== toolKey
+      ) {
+        resetApproveChangeIdempotencyKey();
+      }
+      pendingApproveToolKeyRef.current = toolKey;
+      return getApiClient().approveMcpToolChange(connection.id, toolKey, {
+        idempotency_key: getApproveChangeIdempotencyKey(),
+      });
+    },
     onSuccess: async (_updated, toolKey) => {
+      resetApproveChangeIdempotencyKey();
+      pendingApproveToolKeyRef.current = null;
       await qc.invalidateQueries({ queryKey: queryKeys.integrations.all(activeOrgId) });
       toast.success(`Alteração em "${toolKey}" aprovada e ferramenta reativada.`);
     },

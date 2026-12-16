@@ -55,6 +55,12 @@ export interface MockLoginAttemptRecord {
   locked_until?: string;
 }
 
+export interface MockIdempotencyRecord {
+  payload_hash: string;
+  response: unknown;
+  created_at: string;
+}
+
 export interface MockStore {
   version: "2.2.0";
   organizations: OrganizationSummary[];
@@ -92,6 +98,8 @@ export interface MockStore {
   password_reset_tokens: MockPasswordResetToken[];
   /** Controle local de tentativas consecutivas de login e lockout por e-mail (LV-50 / A12). */
   login_attempts_by_email?: Record<string, MockLoginAttemptRecord>;
+  /** Registros de idempotência por chave composta `${orgId}:${userId}:${method}:${key}` (janela 24 h — LV-51 / A02). */
+  idempotency_records: Record<string, MockIdempotencyRecord>;
   /** Sobrescritas globais de disponibilidade de conectores gerenciadas pelo Fundador & CEO · Vértice (LV-15). */
   connector_availability_overrides: Record<string, ConnectorAvailability>;
   /** Regras globais de domínios MCP permitidos/bloqueados pelo Fundador & CEO · Vértice (LV-22). */
@@ -402,6 +410,10 @@ function normalizeStoreLegacyValues(store: MockStore): { store: MockStore; chang
     store.pending_oauth_states = {};
     changed = true;
   }
+  if (!store.idempotency_records || typeof store.idempotency_records !== "object") {
+    store.idempotency_records = {};
+    changed = true;
+  }
   if (!Array.isArray(store.capacity_revision_requests)) {
     store.capacity_revision_requests = [];
     changed = true;
@@ -511,7 +523,9 @@ export class MockStoreRepository {
             typeof parsed.connector_availability_overrides !== "object" ||
             !Array.isArray(parsed.mcp_domain_rules) ||
             !Array.isArray(parsed.support_tickets) ||
-            !Array.isArray(parsed.admin_audit_logs);
+            !Array.isArray(parsed.admin_audit_logs) ||
+            !parsed.idempotency_records ||
+            typeof parsed.idempotency_records !== "object";
 
           let hydrated: MockStore;
           if (needsHydration) {
@@ -586,6 +600,10 @@ export class MockStoreRepository {
               admin_audit_logs: Array.isArray(parsed.admin_audit_logs)
                 ? parsed.admin_audit_logs
                 : fresh.admin_audit_logs,
+              idempotency_records:
+                parsed.idempotency_records && typeof parsed.idempotency_records === "object"
+                  ? parsed.idempotency_records
+                  : {},
             };
           } else {
             hydrated = parsed;

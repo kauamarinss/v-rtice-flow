@@ -334,7 +334,7 @@ export function startRunOp(store: MockStore, req: StartRunRequest): RunDetail {
       (req.mode === "simulation"
         ? `Simulação no editor (r${wf.revision} · Mocks Locais)`
         : "Execução manual"),
-    idempotency_key: `idem_${id}`,
+    idempotency_key: req.idempotency_key,
     steps: traced.steps,
   };
   store.runs.unshift(run);
@@ -573,6 +573,7 @@ export function reconcileRunOp(store: MockStore, id: string, req: ReconcileReque
   );
   if (hasExtOp) {
     reconcileExternalOpOp(store, id, {
+      idempotency_key: req.idempotency_key,
       action: req.action,
       ...(req.note !== undefined ? { note: req.note } : {}),
       ...(req.remote_ref !== undefined ? { remote_ref: req.remote_ref } : {}),

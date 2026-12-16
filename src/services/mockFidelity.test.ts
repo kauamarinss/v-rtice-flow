@@ -130,7 +130,11 @@ describe("LV-34 (A21 & A10) — Fidelidade do Mock (401/403, isolamento, failure
           target_status: "published",
           expected_revision: 7,
         }),
-      () => api.reconcileExternalOp("ext_901", { action: "verify_remote" }),
+      () =>
+        api.reconcileExternalOp("ext_901", {
+          idempotency_key: "idem-operator-forbidden-01",
+          action: "verify_remote",
+        }),
       () =>
         api.createConnection({
           connector_slug: "sap-s4hana",

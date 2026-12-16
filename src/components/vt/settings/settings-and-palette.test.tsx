@@ -295,6 +295,7 @@ describe("Etapa 7 — CommandPalette (⌘K / Ctrl+K) e Configurações (/setting
         department: "operacoes",
       });
       await api.reconcileExternalOp("ext_901", {
+        idempotency_key: "idem-settings-reset-reconcile-01",
         action: "mark_already_committed",
         remote_ref: "SAP-DOC-99881",
         note: "Confirmado no extrato SAP para teste de reset.",

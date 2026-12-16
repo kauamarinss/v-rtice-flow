@@ -9,6 +9,7 @@ import {
   type AiProviderConfig,
   type Approval,
   type ApprovalStatus,
+  type ApproveMcpToolChangeRequest,
   type AuthenticatedSession,
   type CapacityRevisionRequest,
   type CompleteConnectionOAuthRequest,
@@ -106,6 +107,11 @@ import {
   type WorkflowGraph,
   type WorkflowSummary,
 } from "@/types/verticeApi";
+import {
+  IDEMPOTENCY_TTL_MS,
+  computeIdempotencyPayloadHash,
+  isValidIdempotencyKey,
+} from "@/domain/idempotency";
 import { ENDPOINT_ACCESS, type ApiEndpointMethod } from "@/domain/endpointAccess";
 import { resolveEffectivePermissions } from "@/domain/permissions";
 import { computeNavigationCounts, computeOverview } from "./mockOverview";
@@ -264,10 +270,18 @@ function isolateSerialized<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
+interface ExecuteApiIdempotency {
+  key: string;
+  payload: unknown;
+  platformScoped?: boolean;
+}
+
 interface ExecuteApiOptions {
   save?: boolean;
   /** Persiste alterações de estado no store mesmo quando o handler lança erro (ex.: tentativas de login). */
   saveOnError?: boolean;
+  /** Controle de idempotência na janela de 24 h (LV-51 / A02). */
+  idempotency?: ExecuteApiIdempotency;
 }
 
 /**
@@ -362,8 +376,59 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
       }
     }
 
+    let idempotencyEntry: { compositeKey: string; payloadHash: string } | null = null;
+    if (options?.idempotency) {
+      const rawKey = typeof options.idempotency.key === "string" ? options.idempotency.key : "";
+      if (!isValidIdempotencyKey(rawKey)) {
+        throw new VerticeApiError(
+          "VALIDATION_ERROR",
+          422,
+          "Chave de idempotência (idempotency_key) ausente ou em formato inválido.",
+          [
+            {
+              field: "idempotency_key",
+              message:
+                "Informe uma chave de idempotência válida (16 a 128 caracteres em [A-Za-z0-9_-:.]).",
+              code: "INVALID_IDEMPOTENCY_KEY",
+            },
+          ],
+        );
+      }
+
+      const scopeOrg = options.idempotency.platformScoped ? "platform" : getActiveOrgId(store);
+      const userId = store.session.user.id;
+      const compositeKey = `${scopeOrg}:${userId}:${method}:${rawKey}`;
+      const payloadHash = computeIdempotencyPayloadHash(options.idempotency.payload);
+      store.idempotency_records ??= {};
+
+      const existing = store.idempotency_records[compositeKey];
+      if (existing) {
+        const ageMs = Date.now() - Date.parse(existing.created_at);
+        if (Number.isFinite(ageMs) && ageMs < IDEMPOTENCY_TTL_MS) {
+          if (existing.payload_hash === payloadHash) {
+            return isolateSerialized(existing.response as T);
+          }
+          throw new VerticeApiError(
+            "IDEMPOTENCY_KEY_REUSED",
+            409,
+            "A chave de idempotência informada já foi utilizada com um payload diferente.",
+          );
+        }
+        delete store.idempotency_records[compositeKey];
+      }
+
+      idempotencyEntry = { compositeKey, payloadHash };
+    }
+
     try {
       const result = handler(store);
+      if (idempotencyEntry) {
+        store.idempotency_records[idempotencyEntry.compositeKey] = {
+          payload_hash: idempotencyEntry.payloadHash,
+          response: isolateSerialized(result),
+          created_at: new Date().toISOString(),
+        };
+      }
       if (options?.save) {
         this.repo.save(store);
       }
@@ -567,6 +632,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   startRun(req: StartRunRequest): Promise<RunDetail> {
     return this.executeApi("startRun", (store) => startRunOp(store, req), {
       save: true,
+      idempotency: { key: req.idempotency_key, payload: req },
     });
   }
 
@@ -578,13 +644,17 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "reconcileExternalOp",
       (store) => reconcileExternalOpOp(store, idOrRunId, req),
-      { save: true },
+      {
+        save: true,
+        idempotency: { key: req.idempotency_key, payload: { ...req, __target_id: idOrRunId } },
+      },
     );
   }
 
   reconcileRun(id: string, req: ReconcileRequest): Promise<RunDetail> {
     return this.executeApi("reconcileRun", (store) => reconcileRunOp(store, id, req), {
       save: true,
+      idempotency: { key: req.idempotency_key, payload: { ...req, __target_id: id } },
     });
   }
 
@@ -599,6 +669,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   decideApproval(id: string, req: DecideApprovalRequest): Promise<Approval> {
     return this.executeApi("decideApproval", (store) => decideApprovalOp(store, id, req), {
       save: true,
+      idempotency: { key: req.idempotency_key, payload: { ...req, __target_id: id } },
     });
   }
 
@@ -619,6 +690,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   resolveQuarantine(id: string, req: ResolveQuarantineRequest): Promise<QuarantineRecord> {
     return this.executeApi("resolveQuarantine", (store) => resolveQuarantineOp(store, id, req), {
       save: true,
+      idempotency: { key: req.idempotency_key, payload: { ...req, __target_id: id } },
     });
   }
 
@@ -811,6 +883,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   createMcpConnection(req: CreateMcpConnectionRequest): Promise<ConnectorConnection> {
     return this.executeApi("createMcpConnection", (store) => createMcpConnectionOp(store, req), {
       save: true,
+      idempotency: { key: req.idempotency_key, payload: req },
     });
   }
 
@@ -825,11 +898,21 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     );
   }
 
-  approveMcpToolChange(connectionId: string, toolKey: string): Promise<ConnectorConnection> {
+  approveMcpToolChange(
+    connectionId: string,
+    toolKey: string,
+    req: ApproveMcpToolChangeRequest,
+  ): Promise<ConnectorConnection> {
     return this.executeApi(
       "approveMcpToolChange",
       (store) => approveMcpToolChangeOp(store, connectionId, toolKey),
-      { save: true },
+      {
+        save: true,
+        idempotency: {
+          key: req.idempotency_key,
+          payload: { ...req, __connection_id: connectionId, __tool_key: toolKey },
+        },
+      },
     );
   }
 
@@ -1097,6 +1180,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   createOrganization(req: CreateOrganizationRequest): Promise<OrganizationSummary> {
     return this.executeApi("createOrganization", (store) => createOrganizationOp(store, req), {
       save: true,
+      idempotency: { key: req.idempotency_key, payload: req, platformScoped: true },
     });
   }
 

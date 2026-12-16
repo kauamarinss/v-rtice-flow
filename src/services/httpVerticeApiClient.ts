@@ -1,4 +1,5 @@
 import type * as z from "zod";
+import { isValidIdempotencyKey } from "@/domain/idempotency";
 import { readCookie } from "@/lib/cookies";
 import {
   VerticeApiError,
@@ -13,6 +14,7 @@ import {
   type ApiErrorDetails,
   type Approval,
   type ApprovalStatus,
+  type ApproveMcpToolChangeRequest,
   type AuthenticatedSession,
   type BlockingDependency,
   type CapacityRevisionRequest,
@@ -130,8 +132,6 @@ export interface HttpVerticeApiClientOptions {
   fetchImpl?: typeof fetch;
   /** Provedor dinâmico do `X-Organization-Id` ativo (opcional; o cliente também rastreia pela sessão). */
   getOrganizationId?: () => string | null | undefined;
-  /** Gerador de `Idempotency-Key` para mutações críticas (padrão: `crypto.randomUUID()`). */
-  generateIdempotencyKey?: () => string;
 }
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -145,8 +145,10 @@ interface HttpRequestOptions<T = unknown> {
   body?: unknown;
   /** Envia `X-Organization-Id` quando conhecido (padrão: `true`). */
   includeOrgHeader?: boolean;
-  /** `true` gera UUID automático; string utiliza chave explícita. */
-  idempotencyKey?: boolean | string;
+  /** Exige chave de idempotência explícita e válida proveniente do DTO (falha 422 antes do `fetch`). */
+  enforceIdempotency?: boolean;
+  /** Chave de idempotência explícita proveniente do DTO (espelhada no header `Idempotency-Key`). */
+  idempotencyKey?: string;
   /** Revisão esperada para cabeçalho `If-Match` (controle otimista). */
   expectedRevision?: number;
   /** Sinal externo opcional para cancelamento explícito. */
@@ -194,16 +196,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function normalizeBaseUrl(raw?: string): string {
   if (!raw) return "";
   return raw.trim().replace(/\/+$/, "");
-}
-
-function defaultGenerateIdempotencyKey(): string {
-  if (
-    typeof globalThis.crypto !== "undefined" &&
-    typeof globalThis.crypto.randomUUID === "function"
-  ) {
-    return globalThis.crypto.randomUUID();
-  }
-  return `idem_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
 }
 
 function encodeSegment(segment: string): string {
@@ -444,7 +436,7 @@ export async function normalizeHttpErrorResponse(response: Response): Promise<Ve
  * - Utiliza exclusivamente `fetch` nativo (zero bibliotecas HTTP adicionais, zero `any`).
  * - Autenticação via cookies `HttpOnly` (`credentials: 'include'`).
  * - Isolamento multi-tenant automático via cabeçalho `X-Organization-Id`.
- * - Idempotência automática (`Idempotency-Key`) em mutações críticas e `If-Match` em revisões otimistas.
+ * - Idempotência explícita (`Idempotency-Key` vinda do DTO) em mutações críticas e `If-Match` em revisões otimistas.
  */
 export class HttpVerticeApiClient implements IVerticeApiClient {
   public readonly isMockMode = false;
@@ -453,7 +445,6 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
   private readonly getOrganizationIdFn: (() => string | null | undefined) | undefined;
-  private readonly generateIdempotencyKey: () => string;
   private activeOrganizationId: string | null = null;
 
   constructor(options: HttpVerticeApiClientOptions = {}) {
@@ -465,7 +456,6 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     this.timeoutMs = options.timeoutMs ?? DEFAULT_HTTP_TIMEOUT_MS;
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
     this.getOrganizationIdFn = options.getOrganizationId;
-    this.generateIdempotencyKey = options.generateIdempotencyKey ?? defaultGenerateIdempotencyKey;
   }
 
   /** Atualiza manualmente o `X-Organization-Id` ativo enviado nas requisições subsequentes. */
@@ -528,10 +518,24 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       }
     }
 
-    if (options.idempotencyKey === true) {
-      headers["Idempotency-Key"] = this.generateIdempotencyKey();
-    } else if (typeof options.idempotencyKey === "string" && options.idempotencyKey.trim()) {
-      headers["Idempotency-Key"] = options.idempotencyKey.trim();
+    if (options.enforceIdempotency || options.idempotencyKey !== undefined) {
+      const rawKey = typeof options.idempotencyKey === "string" ? options.idempotencyKey : "";
+      if (!isValidIdempotencyKey(rawKey)) {
+        throw new VerticeApiError(
+          "VALIDATION_ERROR",
+          422,
+          "Chave de idempotência (idempotency_key) ausente ou em formato inválido.",
+          [
+            {
+              field: "idempotency_key",
+              message:
+                "Informe uma chave de idempotência válida (16 a 128 caracteres em [A-Za-z0-9_-:.]).",
+              code: "INVALID_IDEMPOTENCY_KEY",
+            },
+          ],
+        );
+      }
+      headers["Idempotency-Key"] = rawKey;
     }
 
     if (options.expectedRevision !== undefined) {
@@ -917,7 +921,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<RunDetail>({
       method: "POST",
       path: "/runs",
-      idempotencyKey: true,
+      enforceIdempotency: true,
+      idempotencyKey: req.idempotency_key,
       body: req,
     });
   }
@@ -926,7 +931,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<RunDetail>({
       method: "POST",
       path: `/runs/${encodeSegment(id)}/reconcile`,
-      idempotencyKey: true,
+      enforceIdempotency: true,
+      idempotencyKey: req.idempotency_key,
       body: req,
     });
   }
@@ -942,7 +948,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<ExternalOp>({
       method: "POST",
       path: `/external-ops/${encodeSegment(idOrRunId)}/reconcile`,
-      idempotencyKey: true,
+      enforceIdempotency: true,
+      idempotencyKey: req.idempotency_key,
       ...(req.expected_revision !== undefined ? { expectedRevision: req.expected_revision } : {}),
       body: req,
     });
@@ -967,7 +974,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<Approval>({
       method: "POST",
       path: `/approvals/${encodeSegment(id)}/decide`,
-      idempotencyKey: req.idempotency_key || true,
+      enforceIdempotency: true,
+      idempotencyKey: req.idempotency_key,
       ...(req.expected_revision !== undefined ? { expectedRevision: req.expected_revision } : {}),
       body: req,
     });
@@ -1001,7 +1009,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<QuarantineRecord>({
       method: "POST",
       path: `/quarantines/${encodeSegment(id)}/resolve`,
-      idempotencyKey: true,
+      enforceIdempotency: true,
+      idempotencyKey: req.idempotency_key,
       expectedRevision: req.expected_revision,
       body: req,
     });
@@ -1192,7 +1201,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<ConnectorConnection>({
       method: "POST",
       path: "/mcp/connections",
-      idempotencyKey: true,
+      enforceIdempotency: true,
+      idempotencyKey: req.idempotency_key,
       body: req,
     });
   }
@@ -1208,11 +1218,17 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     });
   }
 
-  approveMcpToolChange(connectionId: string, toolKey: string): Promise<ConnectorConnection> {
+  approveMcpToolChange(
+    connectionId: string,
+    toolKey: string,
+    req: ApproveMcpToolChangeRequest,
+  ): Promise<ConnectorConnection> {
     return this.request<ConnectorConnection>({
       method: "POST",
       path: `/mcp/connections/${encodeSegment(connectionId)}/tools/${encodeSegment(toolKey)}/approve-change`,
-      idempotencyKey: true,
+      enforceIdempotency: true,
+      idempotencyKey: req.idempotency_key,
+      body: req,
     });
   }
 
@@ -1674,7 +1690,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "POST",
       path: "/admin/organizations",
       includeOrgHeader: false,
-      idempotencyKey: true,
+      enforceIdempotency: true,
+      idempotencyKey: req.idempotency_key,
       body: req,
     });
   }

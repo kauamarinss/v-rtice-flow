@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { SESSION_QUERY_KEY } from "@/components/vt/session";
 import { VtButton, VtSelect } from "@/components/vt/surfaces";
 import { VtModal } from "@/components/vt/VtModal";
+import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { formatCentsForInput, parseBrlInputToCents } from "@/lib/format";
 import {
   AI_BILLING_MODE_LABELS,
@@ -61,6 +62,8 @@ export function CreateOrganizationModal({
   onCreated,
 }: CreateOrganizationModalProps) {
   const qc = useQueryClient();
+  const { key: getCreateOrgIdempotencyKey, reset: resetCreateOrgIdempotencyKey } =
+    useIdempotencyKey();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
@@ -82,6 +85,7 @@ export function CreateOrganizationModal({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    resetCreateOrgIdempotencyKey();
     if (!open) return;
     setName("");
     setSlug("");
@@ -100,7 +104,7 @@ export function CreateOrganizationModal({
     setAdminName("");
     setAdminEmail("");
     setErrorMessage(null);
-  }, [open]);
+  }, [open, resetCreateOrgIdempotencyKey]);
 
   const handleNameChange = (value: string) => {
     setName(value);
@@ -143,6 +147,7 @@ export function CreateOrganizationModal({
     }) => {
       const api = getApiClient();
       const created = await api.createOrganization({
+        idempotency_key: getCreateOrgIdempotencyKey(),
         name: payload.name,
         slug: payload.slug,
         segment: payload.segment,
@@ -168,6 +173,7 @@ export function CreateOrganizationModal({
       return { ...created, entitlements };
     },
     onSuccess: async (created) => {
+      resetCreateOrgIdempotencyKey();
       await Promise.all([
         qc.invalidateQueries({ queryKey: SESSION_QUERY_KEY }),
         qc.invalidateQueries({ queryKey: queryKeys.platform.all() }),

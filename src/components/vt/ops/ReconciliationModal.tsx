@@ -17,6 +17,7 @@ import { VtButton } from "@/components/vt/surfaces";
 import { VtModal } from "@/components/vt/VtModal";
 import { usePermissions } from "@/components/vt/permissions";
 import { useActiveOrgId } from "@/components/vt/session";
+import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { formatCentsBRL, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -107,10 +108,16 @@ export function ReconciliationModal({
     enabled: open && activeOrgId !== null && Boolean(externalOpOrRunId),
   });
 
+  const { key: getReconcileIdempotencyKey, reset: resetReconcileIdempotencyKey } =
+    useIdempotencyKey();
   const [selectedAction, setSelectedAction] = useState<ReconcileAction>("verify_remote");
   const [remoteRef, setRemoteRef] = useState("");
   const [note, setNote] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    resetReconcileIdempotencyKey();
+  }, [open, externalOpOrRunId, resetReconcileIdempotencyKey]);
 
   const hydratedOpIdRef = useRef<string | null>(null);
 
@@ -133,6 +140,7 @@ export function ReconciliationModal({
       return getApiClient().reconcileExternalOp(op.id, req);
     },
     onSuccess: (updated, variables) => {
+      resetReconcileIdempotencyKey();
       void qc.invalidateQueries({ queryKey: queryKeys.inbox.all(activeOrgId) });
       void qc.invalidateQueries({ queryKey: queryKeys.runs.all(activeOrgId) });
       void qc.invalidateQueries({ queryKey: queryKeys.settings.notifications(activeOrgId) });
@@ -191,6 +199,7 @@ export function ReconciliationModal({
     }
 
     reconcileMutation.mutate({
+      idempotency_key: getReconcileIdempotencyKey(),
       action: selectedAction,
       expected_revision: op.revision,
       ...(trimmedRemoteRef ? { remote_ref: trimmedRemoteRef } : {}),

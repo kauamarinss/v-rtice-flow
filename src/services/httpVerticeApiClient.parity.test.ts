@@ -181,7 +181,6 @@ interface ParityCase {
 }
 
 const ORG_ID = "org_atlas_varejo";
-const GEN_IDEM = "idem-parity-uuid-01";
 
 const VALID_HARD_DELETE = (id: string): DeletionResult => ({
   id,
@@ -512,23 +511,42 @@ const PARITY_CASES: readonly ParityCase[] = [
   {
     label: "startRun",
     methodName: "startRun",
-    invoke: (c) => c.startRun({ workflow_id: "wf_auto_01", mode: "shadow", reference: "REF-1" }),
+    invoke: (c) =>
+      c.startRun({
+        idempotency_key: "idem-parity-start-run-01",
+        workflow_id: "wf_auto_01",
+        mode: "shadow",
+        reference: "REF-1",
+      }),
     expectedMethod: "POST",
     expectedPath: "/api/v1/runs",
     expectedOrgHeader: ORG_ID,
-    expectedIdempotencyKey: GEN_IDEM,
-    expectedBody: { workflow_id: "wf_auto_01", mode: "shadow", reference: "REF-1" },
+    expectedIdempotencyKey: "idem-parity-start-run-01",
+    expectedBody: {
+      idempotency_key: "idem-parity-start-run-01",
+      workflow_id: "wf_auto_01",
+      mode: "shadow",
+      reference: "REF-1",
+    },
   },
   {
     label: "reconcileRun",
     methodName: "reconcileRun",
     invoke: (c) =>
-      c.reconcileRun("run_1040", { action: "abort", note: "Cancelado pelo fornecedor" }),
+      c.reconcileRun("run_1040", {
+        idempotency_key: "idem-parity-reconcile-run-02",
+        action: "abort",
+        note: "Cancelado pelo fornecedor",
+      }),
     expectedMethod: "POST",
     expectedPath: "/api/v1/runs/run_1040/reconcile",
     expectedOrgHeader: ORG_ID,
-    expectedIdempotencyKey: GEN_IDEM,
-    expectedBody: { action: "abort", note: "Cancelado pelo fornecedor" },
+    expectedIdempotencyKey: "idem-parity-reconcile-run-02",
+    expectedBody: {
+      idempotency_key: "idem-parity-reconcile-run-02",
+      action: "abort",
+      note: "Cancelado pelo fornecedor",
+    },
   },
   {
     label: "getExternalOp",
@@ -543,6 +561,7 @@ const PARITY_CASES: readonly ParityCase[] = [
     methodName: "reconcileExternalOp",
     invoke: (c) =>
       c.reconcileExternalOp("ext_901", {
+        idempotency_key: "idem-parity-reconcile-ext-03",
         action: "mark_already_committed",
         remote_ref: "SAP-1",
         note: "Confirmado",
@@ -551,9 +570,10 @@ const PARITY_CASES: readonly ParityCase[] = [
     expectedMethod: "POST",
     expectedPath: "/api/v1/external-ops/ext_901/reconcile",
     expectedOrgHeader: ORG_ID,
-    expectedIdempotencyKey: GEN_IDEM,
+    expectedIdempotencyKey: "idem-parity-reconcile-ext-03",
     expectedIfMatch: '"2"',
     expectedBody: {
+      idempotency_key: "idem-parity-reconcile-ext-03",
       action: "mark_already_committed",
       remote_ref: "SAP-1",
       note: "Confirmado",
@@ -642,6 +662,7 @@ const PARITY_CASES: readonly ParityCase[] = [
     methodName: "resolveQuarantine",
     invoke: (c) =>
       c.resolveQuarantine("qtn_301", {
+        idempotency_key: "idem-parity-quarantine-05",
         action: "release",
         justification: "Verificado",
         expected_revision: 1,
@@ -649,9 +670,14 @@ const PARITY_CASES: readonly ParityCase[] = [
     expectedMethod: "POST",
     expectedPath: "/api/v1/quarantines/qtn_301/resolve",
     expectedOrgHeader: ORG_ID,
-    expectedIdempotencyKey: GEN_IDEM,
+    expectedIdempotencyKey: "idem-parity-quarantine-05",
     expectedIfMatch: '"1"',
-    expectedBody: { action: "release", justification: "Verificado", expected_revision: 1 },
+    expectedBody: {
+      idempotency_key: "idem-parity-quarantine-05",
+      action: "release",
+      justification: "Verificado",
+      expected_revision: 1,
+    },
   },
   {
     label: "getOperationsOverview",
@@ -901,6 +927,7 @@ const PARITY_CASES: readonly ParityCase[] = [
     methodName: "createMcpConnection",
     invoke: (c) =>
       c.createMcpConnection({
+        idempotency_key: "idem-parity-mcp-connect-06",
         account_label: "MCP ERP",
         environment: "shadow",
         endpoint_url: "https://mcp.atlasvarejo.interno/sse",
@@ -924,7 +951,7 @@ const PARITY_CASES: readonly ParityCase[] = [
     expectedMethod: "POST",
     expectedPath: "/api/v1/mcp/connections",
     expectedOrgHeader: ORG_ID,
-    expectedIdempotencyKey: GEN_IDEM,
+    expectedIdempotencyKey: "idem-parity-mcp-connect-06",
   },
   {
     label: "updateMcpToolPolicies",
@@ -938,11 +965,15 @@ const PARITY_CASES: readonly ParityCase[] = [
   {
     label: "approveMcpToolChange",
     methodName: "approveMcpToolChange",
-    invoke: (c) => c.approveMcpToolChange("conn_mcp_1", "lookup_po"),
+    invoke: (c) =>
+      c.approveMcpToolChange("conn_mcp_1", "lookup_po", {
+        idempotency_key: "idem-parity-mcp-approve-07",
+      }),
     expectedMethod: "POST",
     expectedPath: "/api/v1/mcp/connections/conn_mcp_1/tools/lookup_po/approve-change",
     expectedOrgHeader: ORG_ID,
-    expectedIdempotencyKey: GEN_IDEM,
+    expectedIdempotencyKey: "idem-parity-mcp-approve-07",
+    expectedBody: { idempotency_key: "idem-parity-mcp-approve-07" },
   },
   {
     label: "checkMcpServerChanges",
@@ -1530,6 +1561,7 @@ const PARITY_CASES: readonly ParityCase[] = [
     methodName: "createOrganization",
     invoke: (c) =>
       c.createOrganization({
+        idempotency_key: "idem-parity-create-org-08",
         name: "Nova Corp",
         slug: "nova-corp",
         segment: "financeiro",
@@ -1543,7 +1575,7 @@ const PARITY_CASES: readonly ParityCase[] = [
     expectedMethod: "POST",
     expectedPath: "/api/v1/admin/organizations",
     expectedOrgHeader: null,
-    expectedIdempotencyKey: GEN_IDEM,
+    expectedIdempotencyKey: "idem-parity-create-org-08",
   },
   {
     label: "updateOrganizationAdmin",
@@ -1652,7 +1684,6 @@ describe("LV-34 (A21) — Paridade 100% do HttpVerticeApiClient contra o contrat
         baseUrl: "https://api.vertice.ai",
         fetchImpl: fetchMock,
         getOrganizationId: () => ORG_ID,
-        generateIdempotencyKey: () => GEN_IDEM,
       });
 
       const actualResponse = await invoke(client);
@@ -1675,6 +1706,10 @@ describe("LV-34 (A21) — Paridade 100% do HttpVerticeApiClient contra o contrat
 
       if (expectedIdempotencyKey !== undefined) {
         expect(getHeader(init, "Idempotency-Key")).toBe(expectedIdempotencyKey);
+        if (expectedIdempotencyKey !== null) {
+          const parsedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+          expect(parsedBody["idempotency_key"]).toBe(expectedIdempotencyKey);
+        }
       }
 
       if (expectedIfMatch !== undefined) {

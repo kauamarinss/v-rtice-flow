@@ -72,6 +72,7 @@ import type {
   UserProfile,
 } from "./domains/tenant";
 import type {
+  ApproveMcpToolChangeRequest,
   CapabilityRiskDeclaredBy,
   CapabilityRiskProfile,
   CapabilitySource,
@@ -188,6 +189,7 @@ export type {
   AiProviderKind,
   AiProviderStatus,
   AnonymousSession,
+  ApproveMcpToolChangeRequest,
   AuthenticatedSession,
   CapabilityRiskDeclaredBy,
   CapabilityRiskProfile,
@@ -669,6 +671,7 @@ export interface DecideApprovalRequest {
 }
 
 export interface StartRunRequest {
+  idempotency_key: string;
   workflow_id: string;
   mode: RunMode;
   reference?: string;
@@ -677,6 +680,7 @@ export interface StartRunRequest {
 }
 
 export interface ReconcileRequest {
+  idempotency_key: string;
   action: ReconcileAction;
   note?: string;
   remote_ref?: string;
@@ -717,6 +721,7 @@ export interface ExternalOp {
 }
 
 export interface ReconcileExternalOpRequest {
+  idempotency_key: string;
   action: ReconcileAction;
   note?: string;
   remote_ref?: string;
@@ -885,6 +890,7 @@ export interface QuarantineRecord {
 }
 
 export interface ResolveQuarantineRequest {
+  idempotency_key: string;
   action: "release" | "discard";
   justification?: string;
   expected_revision: number;
@@ -1077,7 +1083,11 @@ export interface IVerticeApiClient {
     connectionId: string,
     req: UpdateMcpToolPoliciesRequest,
   ): Promise<ConnectorConnection>;
-  approveMcpToolChange(connectionId: string, toolKey: string): Promise<ConnectorConnection>;
+  approveMcpToolChange(
+    connectionId: string,
+    toolKey: string,
+    req: ApproveMcpToolChangeRequest,
+  ): Promise<ConnectorConnection>;
   checkMcpServerChanges(connectionId: string): Promise<ConnectorConnection>;
   deleteMcpServer(connectionId: string): Promise<DeletionResult>;
   listMcpDomainRules(): Promise<McpDomainAllowlistRule[]>;

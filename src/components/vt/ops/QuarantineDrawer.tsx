@@ -20,6 +20,7 @@ import { VtDrawer } from "@/components/vt/VtDrawer";
 import { usePermissions } from "@/components/vt/permissions";
 import { useActiveOrgId } from "@/components/vt/session";
 import { useIsCompactFooter } from "@/hooks/use-mobile";
+import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { useResizableDrawer } from "@/hooks/useResizableDrawer";
 import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
 import { buildQuarantineCsv, formatCentsBRL, formatDateTime, formatDecimalBRL } from "@/lib/format";
@@ -62,8 +63,13 @@ export function QuarantineDrawer({
     enabled: open && activeOrgId !== null && Boolean(quarantineId),
   });
 
+  const { key: getResolveIdempotencyKey, reset: resetResolveIdempotencyKey } = useIdempotencyKey();
   const [justification, setJustification] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    resetResolveIdempotencyKey();
+  }, [open, quarantineId, resetResolveIdempotencyKey]);
 
   const hydratedRecordKeyRef = useRef<string | null>(null);
 
@@ -83,12 +89,14 @@ export function QuarantineDrawer({
     mutationFn: ({ action, text }: { action: "release" | "discard"; text: string }) => {
       if (!record) throw new Error("Quarentena não carregada.");
       return getApiClient().resolveQuarantine(record.id, {
+        idempotency_key: getResolveIdempotencyKey(),
         action,
         justification: text,
         expected_revision: record.revision,
       });
     },
     onSuccess: (updated, variables) => {
+      resetResolveIdempotencyKey();
       toast.success(
         variables.action === "release"
           ? `Linhas da Quarentena liberadas para reprocessamento${isMockMode ? " (simulação local)" : ""}`

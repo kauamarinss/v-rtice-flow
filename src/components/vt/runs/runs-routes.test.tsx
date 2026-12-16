@@ -151,6 +151,7 @@ describe("Rotas /runs e /runs/:id — Histórico, Monitoramento e Trilha Auditá
   it("displays newly simulated run from startRun immediately in /runs and navigates to /runs/:id via Inspecionar", async () => {
     const api = new MockVerticeApiClient(0);
     const sim = await api.startRun({
+      idempotency_key: "idem-runs-route-sim-001",
       workflow_id: "wf_auto_01",
       mode: "simulation",
       reference: "Simulação recém-criada no editor LV-05",
