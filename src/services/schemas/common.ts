@@ -4,11 +4,43 @@ import type {
   ApiErrorDetails,
   BlockingDependency,
   DeletionResult,
+  JsonValue,
+  PageRequest,
   PaginatedResponse,
   PlatformRole,
 } from "@/types/verticeApi";
 
 export const intCentsSchema = z.number().int();
+
+export const isoDateTimeSchema = z
+  .string()
+  .min(1)
+  .refine((value) => !Number.isNaN(Date.parse(value)), {
+    message: "Timestamp ISO-8601 inválido.",
+  });
+
+export const voidResponseSchema = z.void() satisfies z.ZodType<void>;
+
+export const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
+  z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.null(),
+    z.array(jsonValueSchema),
+    z.record(z.string(), jsonValueSchema),
+  ]),
+);
+
+export const jsonRecordSchema = z.record(z.string(), jsonValueSchema) satisfies z.ZodType<
+  Record<string, JsonValue>
+>;
+
+export const pageRequestSchema = z.object({
+  cursor: z.string().exactOptional(),
+  limit: z.number().int().exactOptional(),
+  search: z.string().exactOptional(),
+}) satisfies z.ZodType<PageRequest>;
 
 export const platformRoleSchema = z.enum([
   "super_admin",

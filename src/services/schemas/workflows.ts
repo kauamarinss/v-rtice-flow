@@ -1,15 +1,147 @@
 import * as z from "zod";
-import type { PaginatedResponse, WorkflowStatus, WorkflowSummary } from "@/types/verticeApi";
-import { paginatedResponseSchema } from "./common";
+import type {
+  CreateWorkflowRequest,
+  GraphEdge,
+  GraphNode,
+  NodeCategory,
+  NodeInputMapping,
+  NodeKind,
+  NodeOutputField,
+  NodeTestResult,
+  PaginatedResponse,
+  PatchDraftRequest,
+  PatchOp,
+  TransitionWorkflowStatusRequest,
+  ValidationIssue,
+  ValidationReport,
+  ValidationSource,
+  WorkflowCreationOrigin,
+  WorkflowDetail,
+  WorkflowFilter,
+  WorkflowGraph,
+  WorkflowStatus,
+  WorkflowSummary,
+  WorkflowVersionRecord,
+} from "@/types/verticeApi";
+import { intCentsSchema, jsonRecordSchema, paginatedResponseSchema } from "./common";
 
-const workflowStatusSchema = z.enum([
+export const workflowStatusSchema = z.enum([
   "draft_only",
   "shadow",
   "published",
   "archived",
 ]) satisfies z.ZodType<WorkflowStatus>;
 
-const workflowSummarySchema = z.object({
+export const validationSourceSchema = z.enum([
+  "server_compiler",
+]) satisfies z.ZodType<ValidationSource>;
+
+export const nodeKindSchema = z.enum([
+  "source",
+  "deterministic",
+  "ai_agent",
+  "decision",
+  "approval",
+  "action",
+  "terminal",
+]) satisfies z.ZodType<NodeKind>;
+
+export const nodeCategorySchema = z.enum([
+  "trigger",
+  "logic",
+  "data",
+  "action",
+  "ai",
+  "governance",
+]) satisfies z.ZodType<NodeCategory>;
+
+export const nodeInputMappingSchema = z.object({
+  target_field: z.string(),
+  expression: z.string(),
+  source_node_id: z.string().exactOptional(),
+}) satisfies z.ZodType<NodeInputMapping>;
+
+export const nodeOutputFieldSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  type: z.string(),
+  example: z.string(),
+}) satisfies z.ZodType<NodeOutputField>;
+
+const graphNodeConfigValueSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+
+export const graphNodeSchema = z.object({
+  id: z.string(),
+  kind: nodeKindSchema,
+  label: z.string(),
+  description: z.string().exactOptional(),
+  config: z.record(z.string(), graphNodeConfigValueSchema),
+  position: z.object({
+    x: z.number(),
+    y: z.number(),
+  }),
+  category: nodeCategorySchema.exactOptional(),
+  subtype: z.string().exactOptional(),
+  connection_id: z.string().nullable().exactOptional(),
+  connector_slug: z.string().nullable().exactOptional(),
+  capability_key: z.string().nullable().exactOptional(),
+  agent_id: z.string().nullable().exactOptional(),
+  provider_id: z.string().nullable().exactOptional(),
+  model_id: z.string().nullable().exactOptional(),
+  input_mappings: z.array(nodeInputMappingSchema).exactOptional(),
+  output_schema: z.array(nodeOutputFieldSchema).exactOptional(),
+}) satisfies z.ZodType<GraphNode>;
+
+const graphNodeChangesSchema = z.object({
+  kind: nodeKindSchema.exactOptional(),
+  label: z.string().exactOptional(),
+  description: z.string().exactOptional(),
+  config: z.record(z.string(), graphNodeConfigValueSchema).exactOptional(),
+  position: z
+    .object({
+      x: z.number(),
+      y: z.number(),
+    })
+    .exactOptional(),
+  category: nodeCategorySchema.exactOptional(),
+  subtype: z.string().exactOptional(),
+  connection_id: z.string().nullable().exactOptional(),
+  connector_slug: z.string().nullable().exactOptional(),
+  capability_key: z.string().nullable().exactOptional(),
+  agent_id: z.string().nullable().exactOptional(),
+  provider_id: z.string().nullable().exactOptional(),
+  model_id: z.string().nullable().exactOptional(),
+  input_mappings: z.array(nodeInputMappingSchema).exactOptional(),
+  output_schema: z.array(nodeOutputFieldSchema).exactOptional(),
+}) satisfies z.ZodType<Partial<Omit<GraphNode, "id">>>;
+
+export const graphEdgeSchema = z.object({
+  id: z.string(),
+  source: z.string(),
+  target: z.string(),
+  condition: z.string().exactOptional(),
+}) satisfies z.ZodType<GraphEdge>;
+
+export const workflowGraphSchema = z.object({
+  nodes: z.array(graphNodeSchema),
+  edges: z.array(graphEdgeSchema),
+}) satisfies z.ZodType<WorkflowGraph>;
+
+export const workflowVersionRecordSchema = z.object({
+  revision: z.number().int(),
+  saved_at: z.string(),
+  summary: z.string(),
+  status: workflowStatusSchema,
+  graph: workflowGraphSchema,
+}) satisfies z.ZodType<WorkflowVersionRecord>;
+
+export const workflowCreationOriginSchema = z.enum([
+  "blank_assistant",
+  "template_three_way_match",
+  "template_anti_rupture_curve_a",
+]) satisfies z.ZodType<WorkflowCreationOrigin>;
+
+export const workflowSummarySchema = z.object({
   id: z.string(),
   organization_id: z.string().exactOptional(),
   code: z.string(),
@@ -31,6 +163,116 @@ const workflowSummarySchema = z.object({
   deleted_at: z.string().nullable().exactOptional(),
 }) satisfies z.ZodType<WorkflowSummary>;
 
+export const workflowDetailSchema = workflowSummarySchema.extend({
+  graph: workflowGraphSchema,
+  budget_cap_cents: intCentsSchema.nullable(),
+  currency: z.literal("BRL"),
+  created_from: workflowCreationOriginSchema.exactOptional(),
+  assistant_starter_prompt: z.string().exactOptional(),
+  versions: z.array(workflowVersionRecordSchema).exactOptional(),
+  last_edited_by_email: z.string().exactOptional(),
+}) satisfies z.ZodType<WorkflowDetail>;
+
 export const paginatedWorkflowsSchema = paginatedResponseSchema(
   workflowSummarySchema,
 ) satisfies z.ZodType<PaginatedResponse<WorkflowSummary>>;
+
+export const workflowFilterSchema = z.object({
+  cursor: z.string().exactOptional(),
+  limit: z.number().int().exactOptional(),
+  search: z.string().exactOptional(),
+  status: workflowStatusSchema.exactOptional(),
+  department: z.string().exactOptional(),
+}) satisfies z.ZodType<WorkflowFilter>;
+
+export const createWorkflowRequestSchema = z.object({
+  origin: workflowCreationOriginSchema,
+  name: z.string().exactOptional(),
+  description: z.string().exactOptional(),
+  department: z.string().exactOptional(),
+  owner: z.string().exactOptional(),
+  assistant_prompt: z.string().exactOptional(),
+}) satisfies z.ZodType<CreateWorkflowRequest>;
+
+export const patchOpSchema = z.discriminatedUnion("op", [
+  z.object({
+    op: z.literal("add_node"),
+    node: graphNodeSchema,
+  }),
+  z.object({
+    op: z.literal("update_node"),
+    node_id: z.string(),
+    changes: graphNodeChangesSchema,
+  }),
+  z.object({
+    op: z.literal("remove_node"),
+    node_id: z.string(),
+  }),
+  z.object({
+    op: z.literal("add_edge"),
+    edge: graphEdgeSchema,
+  }),
+  z.object({
+    op: z.literal("remove_edge"),
+    edge_id: z.string(),
+  }),
+  z.object({
+    op: z.literal("update_metadata"),
+    changes: z.object({
+      name: z.string().exactOptional(),
+      description: z.string().exactOptional(),
+    }),
+  }),
+]) satisfies z.ZodType<PatchOp>;
+
+export const patchDraftRequestSchema = z.object({
+  expected_revision: z.number().int(),
+  ops: z.array(patchOpSchema),
+}) satisfies z.ZodType<PatchDraftRequest>;
+
+export const transitionWorkflowStatusRequestSchema = z.object({
+  target_status: workflowStatusSchema,
+  expected_revision: z.number().int(),
+  note: z.string().exactOptional(),
+}) satisfies z.ZodType<TransitionWorkflowStatusRequest>;
+
+export const validateWorkflowBodySchema = z.object({
+  draft_graph: workflowGraphSchema.exactOptional(),
+}) satisfies z.ZodType<{ draft_graph?: WorkflowGraph }>;
+
+export const validationIssueSchema = z.object({
+  severity: z.enum(["error", "warning"]),
+  code: z.string(),
+  message: z.string(),
+  node_id: z.string().exactOptional(),
+}) satisfies z.ZodType<ValidationIssue>;
+
+export const validationReportSchema = z.object({
+  workflow_id: z.string(),
+  revision: z.number().int(),
+  validation_source: validationSourceSchema,
+  valid: z.boolean(),
+  issues: z.array(validationIssueSchema),
+  checked_at: z.string(),
+}) satisfies z.ZodType<ValidationReport>;
+
+export const restoreWorkflowVersionBodySchema = z.object({
+  expected_revision: z.number().int(),
+}) satisfies z.ZodType<{ expected_revision: number }>;
+
+export const testWorkflowNodeBodySchema = z.object({
+  draft_graph: workflowGraphSchema,
+}) satisfies z.ZodType<{ draft_graph: WorkflowGraph }>;
+
+export const nodeTestResultSchema = z.object({
+  workflow_id: z.string(),
+  node_id: z.string(),
+  node_label: z.string(),
+  tested_at: z.string(),
+  duration_ms: z.number().int(),
+  status: z.enum(["succeeded", "warning"]),
+  resolved_input: jsonRecordSchema,
+  output_payload: jsonRecordSchema,
+  warnings: z.array(z.string()),
+  simulation_notice: z.string(),
+}) satisfies z.ZodType<NodeTestResult>;

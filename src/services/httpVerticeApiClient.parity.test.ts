@@ -1,20 +1,36 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ApiEndpointMethod } from "@/domain/endpointAccess";
+import { CONTRACT_ROUTES, type ContractRoute } from "@/services/contractRoutes";
 import { HttpVerticeApiClient } from "@/services/httpVerticeApiClient";
 import {
   VerticeApiError,
+  type Approval,
+  type CapacityRevisionRequest,
   type CustomRoleEntity,
   type DeletionResult,
+  type ExternalOp,
   type FreezeWindowEntity,
-  type IVerticeApiClient,
+  type InviteTokenResolution,
+  type NavigationCounts,
+  type NodeTestResult,
+  type NotificationItem,
+  type NotificationPreferences,
+  type OperationsOverview,
   type OrgSecuritySettings,
+  type OrganizationEntitlements,
+  type OrganizationSummary,
+  type OrganizationUsageSummary,
   type PaginatedResponse,
+  type QuarantineRecord,
+  type RunDetail,
   type RunSummary,
   type SessionState,
+  type UserProfile,
+  type ValidationReport,
+  type WorkflowDetail,
   type WorkflowGraph,
   type WorkflowSummary,
 } from "@/types/verticeApi";
-
-type AsyncApiMethodKey = Exclude<keyof IVerticeApiClient, "isMockMode">;
 
 function jsonResponse(
   body: unknown,
@@ -44,6 +60,44 @@ function getHeader(init: RequestInit | undefined, name: string): string | null {
   return null;
 }
 
+function resolveTemplatePath(template: string, params: Record<string, string> = {}): string {
+  return template.replace(/\{([^}]+)\}/g, (_match, key: string) => {
+    const value = params[key];
+    if (value === undefined) {
+      throw new Error(`Parâmetro de path "{${key}}" ausente na fixture para "${template}".`);
+    }
+    return encodeURIComponent(value);
+  });
+}
+
+const ORG_ID = "org_atlas_varejo";
+
+const VALID_ENTITLEMENTS: OrganizationEntitlements = {
+  contract_label: "Contrato Corporativo Enterprise",
+  external_contract_ref: "CPQ-ATLAS-2026",
+  monthly_run_limit: 25_000,
+  max_active_agents: 25,
+  max_active_flows: 50,
+  ai_billing_mode: "byok",
+  monthly_ai_budget_cents: 1_500_000,
+  enabled_modules: ["core_governance", "enterprise_security_sso", "freeze_windows_sod"],
+  updated_at: "2026-11-29T12:00:00Z",
+};
+
+const VALID_ORG: OrganizationSummary = {
+  id: ORG_ID,
+  slug: "atlas-varejo",
+  name: "Grupo Atlas Varejo",
+  segment: "varejo",
+  cnpj: "08.441.200/0001-76",
+  status: "active",
+  plan: "enterprise",
+  monthly_run_limit: 25_000,
+  monthly_ai_budget_cents: 1_500_000,
+  entitlements: VALID_ENTITLEMENTS,
+  created_at: "2025-03-14T12:00:00Z",
+};
+
 const VALID_AUTH_SESSION: SessionState = {
   authenticated: true,
   expires_at: "2026-12-31T23:59:59.000Z",
@@ -56,86 +110,348 @@ const VALID_AUTH_SESSION: SessionState = {
     role_id: "role_atlas_org_admin",
     platform_role: "org_admin",
     approval_ceiling_cents: null,
-    organization_ids: ["org_atlas_varejo"],
-    active_organization_id: "org_atlas_varejo",
+    organization_ids: [ORG_ID],
+    active_organization_id: ORG_ID,
     department_ids: ["financeiro_fiscal"],
   },
-  active_organization: {
-    id: "org_atlas_varejo",
-    slug: "atlas-varejo",
-    name: "Grupo Atlas Varejo",
-    segment: "varejo",
-    cnpj: "08.441.200/0001-76",
-    status: "active",
-    plan: "enterprise",
-    monthly_run_limit: 25_000,
-    monthly_ai_budget_cents: 1_500_000,
-    created_at: "2025-03-14T12:00:00Z",
-  },
-  available_organizations: [],
+  active_organization: VALID_ORG,
+  available_organizations: [VALID_ORG],
 };
 
 const VALID_ANON_SESSION: SessionState = { authenticated: false };
 
+const VALID_PROFILE: UserProfile = {
+  display_name: "Ricardo Almeida",
+  job_title: "Controller",
+  mfa_enrolled: true,
+};
+
+const VALID_NOTIF_PREFS: NotificationPreferences = {
+  sla_email: true,
+  reconciliation_immediate: true,
+  daily_digest: false,
+};
+
+const VALID_INVITE: InviteTokenResolution = {
+  status: "valid",
+  token: "inv-token-1",
+  organization_id: ORG_ID,
+  organization_name: "Grupo Atlas Varejo",
+  segment: "varejo",
+  role: "operator",
+  role_name: "Operador",
+  approval_ceiling_cents: 1_000_000,
+  invited_name: "Camila",
+  invited_email: "camila@atlas.com",
+};
+
+const EMPTY_GRAPH: WorkflowGraph = { nodes: [], edges: [] };
+
+const VALID_WORKFLOW_SUMMARY: WorkflowSummary = {
+  id: "wf_auto_01",
+  organization_id: ORG_ID,
+  code: "AUTO-01",
+  name: "Auditoria 3-Way Match",
+  description: "Conciliação fiscal",
+  department: "financeiro_fiscal",
+  status: "shadow",
+  revision: 7,
+  active_version: "v1.7-sombra",
+  owner: "Controladoria",
+  updated_at: "2026-11-29T12:00:00Z",
+  node_count: 12,
+  deterministic_node_count: 11,
+  ai_node_count: 1,
+  success_rate_7d_tenths: 984,
+  runs_7d_count: 142,
+  has_run_history: true,
+  spark_7d: [18, 22, 19, 24, 21, 20, 18],
+};
+
+const VALID_WORKFLOW_DETAIL: WorkflowDetail = {
+  ...VALID_WORKFLOW_SUMMARY,
+  graph: EMPTY_GRAPH,
+  budget_cap_cents: 25_000_000,
+  currency: "BRL",
+};
+
 const VALID_WORKFLOW_PAGE: PaginatedResponse<WorkflowSummary> = {
-  items: [
-    {
-      id: "wf_auto_01",
-      organization_id: "org_atlas_varejo",
-      code: "AUTO-01",
-      name: "Auditoria 3-Way Match",
-      description: "Conciliação fiscal",
-      department: "financeiro_fiscal",
-      status: "shadow",
-      revision: 7,
-      active_version: "v1.7-sombra",
-      owner: "Controladoria",
-      updated_at: "2026-11-29T12:00:00Z",
-      node_count: 12,
-      deterministic_node_count: 11,
-      ai_node_count: 1,
-      success_rate_7d_tenths: 984,
-      runs_7d_count: 142,
-      has_run_history: true,
-      spark_7d: [18, 22, 19, 24, 21, 20, 18],
-    },
-  ],
+  items: [VALID_WORKFLOW_SUMMARY],
   next_cursor: null,
   total: 1,
   status_counts: { all: 1, shadow: 1, published: 0, draft_only: 0 },
 };
 
-const VALID_RUN_PAGE: PaginatedResponse<RunSummary> = {
-  items: [
+const VALID_VALIDATION_REPORT: ValidationReport = {
+  workflow_id: "wf_auto_01",
+  revision: 7,
+  validation_source: "server_compiler",
+  valid: true,
+  issues: [],
+  checked_at: "2026-11-29T12:00:00Z",
+};
+
+const VALID_NODE_TEST_RESULT: NodeTestResult = {
+  workflow_id: "wf_auto_01",
+  node_id: "src_nfe_xml",
+  node_label: "Parse XML NFe",
+  tested_at: "2026-11-29T12:00:00Z",
+  duration_ms: 115,
+  status: "succeeded",
+  resolved_input: { workflow_code: "AUTO-01" },
+  output_payload: { status: "ok" },
+  warnings: [],
+  simulation_notice: "Teste local com dados demonstrativos",
+};
+
+const VALID_RUN_SUMMARY: RunSummary = {
+  id: "run_1042",
+  organization_id: ORG_ID,
+  workflow_id: "wf_auto_01",
+  workflow_code: "AUTO-01",
+  workflow_name: "Auditoria 3-Way Match",
+  workflow_version: "v1.7-sombra",
+  mode: "shadow",
+  status: "waiting_approval",
+  started_at: "2026-11-29T14:00:00Z",
+  finished_at: null,
+  duration_ms: 1_850,
+  estimated_ai_cost_cents: 42,
+  amount_decimal: "48230.75",
+  reference: "NFe-080412",
+  pending_summary: "Aprovação pendente",
+  has_pending_approval: true,
+  has_open_quarantine: false,
+  has_uncertain_external_op: false,
+};
+
+const VALID_RUN_DETAIL: RunDetail = {
+  ...VALID_RUN_SUMMARY,
+  idempotency_key: "idem-parity-start-run-01",
+  steps: [
     {
-      id: "run_1042",
-      organization_id: "org_atlas_varejo",
-      workflow_id: "wf_auto_01",
-      workflow_code: "AUTO-01",
-      workflow_name: "Auditoria 3-Way Match",
-      workflow_version: "v1.7-sombra",
-      mode: "shadow",
-      status: "waiting_approval",
+      node_id: "src_nfe_xml",
+      label: "Parse XML NFe",
+      node_kind: "source",
+      status: "succeeded",
       started_at: "2026-11-29T14:00:00Z",
-      finished_at: null,
-      duration_ms: 1_850,
-      estimated_ai_cost_cents: 42,
-      amount_decimal: "48230.75",
-      reference: "NFe-080412",
-      pending_summary: "Aprovação pendente",
-      has_pending_approval: true,
-      has_open_quarantine: false,
-      has_uncertain_external_op: false,
+      finished_at: "2026-11-29T14:00:01Z",
+      duration_ms: 1_000,
     },
   ],
+};
+
+const VALID_RUN_PAGE: PaginatedResponse<RunSummary> = {
+  items: [VALID_RUN_SUMMARY],
   next_cursor: null,
   total: 1,
   status_counts: { all: 1, waiting_action: 1, reconciliation: 0, succeeded: 0, failed_other: 0 },
 };
 
+const VALID_EXTERNAL_OP: ExternalOp = {
+  id: "ext_901",
+  organization_id: ORG_ID,
+  run_id: "run_1040",
+  workflow_code: "AUTO-01",
+  target_system: "SAP S/4HANA",
+  operation_label: "Lançamento MIRO",
+  idempotency_key: "idem-ext-901-000001",
+  amount_cents: 4_823_075,
+  status: "uncertain",
+  failure_reason: "Timeout de rede após envio",
+  dispatched_at: "2026-11-29T14:05:00Z",
+  remote_ref: null,
+  last_verification: null,
+  audit_log: [],
+  revision: 2,
+};
+
+const VALID_APPROVAL: Approval = {
+  id: "apr_501",
+  organization_id: ORG_ID,
+  run_id: "run_1042",
+  workflow_code: "AUTO-01",
+  title: "Divergência NFe 080412",
+  reason: "Quantidade faturada acima do recebido",
+  status: "pending",
+  mode: "shadow",
+  target_system: "SAP S/4HANA",
+  expected_preview_sha256: "sha256-abc",
+  suggested_total_cents: 4_823_075,
+  approved_total_cents: 4_823_075,
+  amount_decimal: "48230.75",
+  requested_at: "2026-11-29T14:00:00Z",
+  sla_due_at: "2026-11-30T14:00:00Z",
+  revision: 3,
+  items: [
+    {
+      id: "item_1",
+      sku: "SKU-001",
+      description: "Produto A",
+      unit: "UN",
+      suggested_qty: 118,
+      approved_qty: 118,
+      approved_qty_decimal: "118",
+      unit_price_cents: 40_192,
+      selected: true,
+      evidence: {
+        kind: "three_way_match",
+        divergence_summary: "2 unidades avariadas",
+        nfe_xml: {
+          access_key: "35261142108911000180550010000804121445109281",
+          invoice_number: "080412",
+          ncm: "8471.30.12",
+          billed_qty: 120,
+          unit_price_cents: 40_192,
+          issued_at: "2026-11-29T10:00:00Z",
+        },
+        purchase_order: {
+          po_number: "PO-4500081920",
+          buyer: "Mariana Costa",
+          ordered_qty: 120,
+          contracted_price_cents: 40_192,
+          tolerance_rule: "±0%",
+        },
+        dock_receipt: {
+          receipt_id: "REC-JND-9941",
+          dock: "Doca 03",
+          inspector: "Lucas Ferreira",
+          received_qty: 118,
+          damaged_qty: 2,
+          received_at: "2026-11-29T13:00:00Z",
+        },
+      },
+    },
+  ],
+};
+
+const VALID_QUARANTINE: QuarantineRecord = {
+  id: "qtn_301",
+  organization_id: ORG_ID,
+  run_id: "run_1041",
+  workflow_code: "AUTO-01",
+  title: "Linhas retidas NFe",
+  reason: "NCM inválido",
+  target_system: "SAP S/4HANA",
+  total_rows_ingested: 20,
+  valid_rows_forwarded: 19,
+  rows: [
+    {
+      id: "qrow_1",
+      line_number: 4,
+      source_ref: "NFe-080410",
+      sku: "SKU-009",
+      field: "ncm",
+      raw_value: "0000",
+      expected_rule: "8 dígitos válidos",
+      error_code: "INVALID_NCM",
+      reason: "NCM ausente na tabela TIPI",
+      amount_cents: 120_000,
+    },
+  ],
+  amount_decimal: "1200.00",
+  detected_at: "2026-11-29T11:00:00Z",
+  status: "open",
+  revision: 1,
+};
+
+const VALID_OVERVIEW: OperationsOverview = {
+  period: "7d",
+  reference_at: "2026-11-29T15:00:00Z",
+  from: "2026-11-22",
+  to: "2026-11-29",
+  tz: "America/Sao_Paulo",
+  range_label: "Últimos 7 dias",
+  active_automations: { value: 2, total: 3 },
+  eligible_runs: { value: 142, previous: 128, spark: [18, 22, 19, 24, 21, 20, 18] },
+  simulated_hours: { value_tenths: 284, ai_cost_cents: 5_396, spark: [18, 22, 19] },
+  human_pending: { value: 3, sla_near: 1, reconciliation: 1, spark: [1, 0, 2] },
+  series: [
+    {
+      label: "29/11",
+      current_runs: 18,
+      previous_runs: 15,
+      current_interventions: 1,
+      previous_interventions: 2,
+    },
+  ],
+  health: { succeeded: 138, total: 142 },
+  by_department: [{ department: "financeiro_fiscal", label: "Financeiro/Fiscal", count: 90 }],
+  heatmap: [[1, 2, 3, 4]],
+  queue: [],
+};
+
+const VALID_NAV_COUNTS: NavigationCounts = {
+  inbox_pending: 3,
+  runs_attention: 2,
+};
+
+const VALID_NOTIFICATION: NotificationItem = {
+  id: "ntf_1",
+  organization_id: ORG_ID,
+  severity: "warning",
+  kind: "approval_sla",
+  title: "SLA próximo",
+  description: "Aprovação pendente há 12h",
+  target_route: "/inbox",
+  read: false,
+  created_at: "2026-11-29T14:00:00Z",
+};
+
+const VALID_NOTIFICATION_PAGE: PaginatedResponse<NotificationItem> = {
+  items: [VALID_NOTIFICATION],
+  next_cursor: null,
+  total: 1,
+};
+
+const VALID_CAPACITY_REVISION: CapacityRevisionRequest = {
+  id: "cap_1",
+  organization_id: ORG_ID,
+  requested_monthly_runs: 100_000,
+  notes: "Q4",
+  status: "requested",
+  created_at: "2026-11-29T14:00:00Z",
+};
+
+const VALID_USAGE: OrganizationUsageSummary = {
+  organization_id: ORG_ID,
+  plan: "enterprise",
+  billing_cycle_label: "01/11/2026 – 30/11/2026",
+  runs_used: 19_500,
+  runs_limit: 25_000,
+  ai_tokens_used: 1_200_000,
+  ai_spend_cents: 420_000,
+  ai_budget_cents: 1_500_000,
+  active_members: 12,
+  members_limit: 50,
+  active_workflows: 4,
+  workflows_limit: 50,
+  active_agents: 3,
+  agents_limit: 25,
+  entitlements: VALID_ENTITLEMENTS,
+  capacity_revision_requests: [VALID_CAPACITY_REVISION],
+  by_department: [{ department_name: "Financeiro/Fiscal", runs: 19_500, ai_spend_cents: 420_000 }],
+  by_user: [
+    {
+      member_name: "Ricardo Almeida",
+      runs_triggered: 19_500,
+      approvals_decided: 12,
+      ai_spend_cents: 420_000,
+    },
+  ],
+  invoices: [
+    {
+      id: "inv_1",
+      month_label: "Novembro / 2026",
+      amount_cents: 499_000,
+      status: "open",
+    },
+  ],
+};
+
 const VALID_ROLE: CustomRoleEntity = {
   id: "role_atlas_org_admin",
-  organization_id: "org_atlas_varejo",
+  organization_id: ORG_ID,
   name: "Admin da Empresa",
   base_role: "org_admin",
   is_system: true,
@@ -145,7 +461,7 @@ const VALID_ROLE: CustomRoleEntity = {
 
 const VALID_FREEZE: FreezeWindowEntity = {
   id: "frz_001",
-  organization_id: "org_atlas_varejo",
+  organization_id: ORG_ID,
   title: "Fechamento Mensal",
   reason: "Congelamento contábil",
   starts_at: "2026-12-28T00:00:00Z",
@@ -155,7 +471,7 @@ const VALID_FREEZE: FreezeWindowEntity = {
 };
 
 const VALID_SECURITY: OrgSecuritySettings = {
-  organization_id: "org_atlas_varejo",
+  organization_id: ORG_ID,
   sod_enforced: true,
   mfa_policy: "admins_only",
   sso_enabled: false,
@@ -163,25 +479,6 @@ const VALID_SECURITY: OrgSecuritySettings = {
   sso_domain: "atlasvarejo.com.br",
   session_timeout_minutes: 480,
 };
-
-const EMPTY_GRAPH: WorkflowGraph = { nodes: [], edges: [] };
-
-interface ParityCase {
-  label: string;
-  methodName: AsyncApiMethodKey;
-  invoke: (client: HttpVerticeApiClient) => Promise<unknown>;
-  mockResponse?: () => Response;
-  expectedMethod: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-  expectedPath: string;
-  expectedQuery?: Record<string, string>;
-  expectedOrgHeader: string | null;
-  expectedIdempotencyKey?: string | null;
-  expectedIfMatch?: string | null;
-  expectedBody?: unknown;
-  expectedResponse?: unknown;
-}
-
-const ORG_ID = "org_atlas_varejo";
 
 const VALID_HARD_DELETE = (id: string): DeletionResult => ({
   id,
@@ -195,82 +492,61 @@ const VALID_SOFT_DELETE = (id: string): DeletionResult => ({
   deleted_at: "2026-12-08T20:00:00Z",
 });
 
+interface InvocationFixture {
+  invoke: (client: HttpVerticeApiClient) => Promise<unknown>;
+  pathParams?: Record<string, string>;
+  mockResponse?: () => Response;
+  expectedQuery?: Record<string, string>;
+  expectedIdempotencyKey?: string;
+  expectedIfMatch?: string | null;
+  expectedBody?: unknown;
+  expectedResponse?: unknown;
+}
+
+interface MethodParityFixture extends InvocationFixture {
+  variants?: Record<string, InvocationFixture>;
+}
+
 /**
- * Tabela de paridade 100% dos 125 métodos de `IVerticeApiClient` contra
- * `docs/20-CONTRATO-ENDPOINTS-FASTAPI.md` (incluindo variantes POST/PUT, 204 e 200 DeletionResult).
+ * Fixtures de invocação para 100% dos 125 métodos de `CONTRACT_ROUTES` (e suas variantes).
+ * Método HTTP, path template, `X-Organization-Id`, `Idempotency-Key`, `If-Match` e status
+ * são lidos diretamente de `CONTRACT_ROUTES`.
  */
-const PARITY_CASES: readonly ParityCase[] = [
-  // ── 5.1 Sessão, Conta Pessoal, MFA, SSO & Multi-Tenant (22 métodos) ──────
-  {
-    label: "getSession",
-    methodName: "getSession",
+const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
+  // ── 5.1 Sessão, Conta Pessoal, MFA, SSO & Multi-Tenant (22) ───────────────
+  getSession: {
     invoke: (c) => c.getSession(),
     mockResponse: () => jsonResponse(VALID_AUTH_SESSION),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/session",
-    expectedOrgHeader: ORG_ID,
   },
-  {
-    label: "renewSession",
-    methodName: "renewSession",
+  renewSession: {
     invoke: (c) => c.renewSession(),
     mockResponse: () => jsonResponse(VALID_AUTH_SESSION),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/auth/session/renew",
-    expectedOrgHeader: ORG_ID,
   },
-  {
-    label: "switchOrganization",
-    methodName: "switchOrganization",
+  switchOrganization: {
     invoke: (c) => c.switchOrganization("org_prisma_contabil"),
     mockResponse: () => jsonResponse(VALID_AUTH_SESSION),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/session/organization",
-    expectedOrgHeader: ORG_ID,
     expectedBody: { organization_id: "org_prisma_contabil" },
   },
-  {
-    label: "enterCeoSupportMode",
-    methodName: "enterCeoSupportMode",
+  enterCeoSupportMode: {
     invoke: (c) => c.enterCeoSupportMode("org_prisma_contabil", "Auditoria fiscal"),
     mockResponse: () => jsonResponse(VALID_AUTH_SESSION),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/session/support-mode",
-    expectedOrgHeader: ORG_ID,
     expectedBody: { organization_id: "org_prisma_contabil", reason: "Auditoria fiscal" },
   },
-  {
-    label: "exitCeoSupportMode",
-    methodName: "exitCeoSupportMode",
+  exitCeoSupportMode: {
     invoke: (c) => c.exitCeoSupportMode(),
     mockResponse: () => jsonResponse(VALID_AUTH_SESSION),
-    expectedMethod: "DELETE",
-    expectedPath: "/api/v1/session/support-mode",
-    expectedOrgHeader: ORG_ID,
   },
-  {
-    label: "login",
-    methodName: "login",
+  login: {
     invoke: (c) => c.login("ricardo@atlas.com", "Vertice2026"),
     mockResponse: () => jsonResponse({ status: "authenticated", session: VALID_AUTH_SESSION }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/auth/login",
-    expectedOrgHeader: null,
     expectedBody: { email: "ricardo@atlas.com", password: "Vertice2026" },
   },
-  {
-    label: "verifyMfaChallenge",
-    methodName: "verifyMfaChallenge",
+  verifyMfaChallenge: {
     invoke: (c) => c.verifyMfaChallenge({ challenge_id: "mfa_chal_1", code: "123456" }),
     mockResponse: () => jsonResponse(VALID_AUTH_SESSION),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/auth/mfa/verify",
-    expectedOrgHeader: null,
     expectedBody: { challenge_id: "mfa_chal_1", code: "123456" },
   },
-  {
-    label: "discoverSso",
-    methodName: "discoverSso",
+  discoverSso: {
     invoke: (c) => c.discoverSso({ email: "patricia.lima@prismacontabil.com.br" }),
     mockResponse: () =>
       jsonResponse({
@@ -278,96 +554,56 @@ const PARITY_CASES: readonly ParityCase[] = [
         provider: "google_workspace_saml",
         organization_name: "Contabilidade Prisma Ltda.",
       }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/auth/sso/discover",
-    expectedOrgHeader: null,
     expectedBody: { email: "patricia.lima@prismacontabil.com.br" },
   },
-  {
-    label: "startSso",
-    methodName: "startSso",
+  startSso: {
     invoke: (c) => c.startSso({ email: "patricia.lima@prismacontabil.com.br", redirect: "/flows" }),
     mockResponse: () =>
       jsonResponse({
         authorization_url: "https://idp.prismacontabil.com.br/sso/saml?state=abc123",
       }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/auth/sso/start",
-    expectedOrgHeader: null,
     expectedBody: { email: "patricia.lima@prismacontabil.com.br", redirect: "/flows" },
   },
-  {
-    label: "logout",
-    methodName: "logout",
+  logout: {
     invoke: (c) => c.logout(),
     mockResponse: () => jsonResponse(VALID_ANON_SESSION),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/auth/logout",
-    expectedOrgHeader: ORG_ID,
   },
-  {
-    label: "requestPasswordReset",
-    methodName: "requestPasswordReset",
+  requestPasswordReset: {
     invoke: (c) => c.requestPasswordReset("ricardo@atlas.com"),
     mockResponse: () => new Response(null, { status: 204 }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/auth/password-reset",
-    expectedOrgHeader: null,
     expectedBody: { email: "ricardo@atlas.com" },
   },
-  {
-    label: "confirmPasswordReset",
-    methodName: "confirmPasswordReset",
+  confirmPasswordReset: {
     invoke: (c) => c.confirmPasswordReset("tok_1", "NovaSenha2026"),
     mockResponse: () => new Response(null, { status: 204 }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/auth/password-reset/confirm",
-    expectedOrgHeader: null,
     expectedBody: { token: "tok_1", new_password: "NovaSenha2026" },
   },
-  {
-    label: "resolveInviteToken",
-    methodName: "resolveInviteToken",
+  resolveInviteToken: {
     invoke: (c) => c.resolveInviteToken("inv-token-1"),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/auth/invites/inv-token-1",
-    expectedOrgHeader: null,
+    pathParams: { token: "inv-token-1" },
+    mockResponse: () => jsonResponse(VALID_INVITE),
   },
-  {
-    label: "acceptInvite",
-    methodName: "acceptInvite",
+  acceptInvite: {
     invoke: (c) =>
       c.acceptInvite("inv-token-1", {
         name: "Camila",
         email: "camila@atlas.com",
         password: "Convite2026",
       }),
+    pathParams: { token: "inv-token-1" },
     mockResponse: () => jsonResponse(VALID_AUTH_SESSION),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/auth/invites/inv-token-1/accept",
-    expectedOrgHeader: null,
     expectedBody: { name: "Camila", email: "camila@atlas.com", password: "Convite2026" },
   },
-  {
-    label: "getMyProfile",
-    methodName: "getMyProfile",
+  getMyProfile: {
     invoke: (c) => c.getMyProfile(),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/me/profile",
-    expectedOrgHeader: ORG_ID,
+    mockResponse: () => jsonResponse(VALID_PROFILE),
   },
-  {
-    label: "updateMyProfile",
-    methodName: "updateMyProfile",
+  updateMyProfile: {
     invoke: (c) => c.updateMyProfile({ display_name: "Ricardo A.", job_title: "CFO" }),
-    expectedMethod: "PATCH",
-    expectedPath: "/api/v1/me/profile",
-    expectedOrgHeader: ORG_ID,
+    mockResponse: () => jsonResponse(VALID_PROFILE),
     expectedBody: { display_name: "Ricardo A.", job_title: "CFO" },
   },
-  {
-    label: "startMfaEnrollment",
-    methodName: "startMfaEnrollment",
+  startMfaEnrollment: {
     invoke: (c) => c.startMfaEnrollment(),
     mockResponse: () =>
       jsonResponse({
@@ -375,21 +611,12 @@ const PARITY_CASES: readonly ParityCase[] = [
         secret_preview: "VRTF 7K2M 9Q4P X8N3",
         expires_at: "2026-12-16T12:05:00.000Z",
       }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/me/mfa/enrollment",
-    expectedOrgHeader: ORG_ID,
   },
-  {
-    label: "confirmMfaEnrollment",
-    methodName: "confirmMfaEnrollment",
+  confirmMfaEnrollment: {
     invoke: (c) => c.confirmMfaEnrollment({ code: "123456" }),
     mockResponse: () =>
       jsonResponse({
-        profile: {
-          display_name: "Ricardo Almeida",
-          job_title: "Controller",
-          mfa_enrolled: true,
-        },
+        profile: VALID_PROFILE,
         recovery_codes: [
           "VRT1-9A2B",
           "VRT2-7C4D",
@@ -403,61 +630,29 @@ const PARITY_CASES: readonly ParityCase[] = [
           "VRT0-1W4X",
         ],
       }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/me/mfa/enrollment/confirm",
-    expectedOrgHeader: ORG_ID,
     expectedBody: { code: "123456" },
   },
-  {
-    label: "disableMfa",
-    methodName: "disableMfa",
+  disableMfa: {
     invoke: (c) => c.disableMfa({ code: "123456" }),
-    mockResponse: () =>
-      jsonResponse({
-        display_name: "Ricardo Almeida",
-        job_title: "Controller",
-        mfa_enrolled: false,
-      }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/me/mfa/disable",
-    expectedOrgHeader: ORG_ID,
+    mockResponse: () => jsonResponse({ ...VALID_PROFILE, mfa_enrolled: false }),
     expectedBody: { code: "123456" },
   },
-  {
-    label: "getNotificationPreferences",
-    methodName: "getNotificationPreferences",
+  getNotificationPreferences: {
     invoke: (c) => c.getNotificationPreferences(),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/me/notification-preferences",
-    expectedOrgHeader: ORG_ID,
+    mockResponse: () => jsonResponse(VALID_NOTIF_PREFS),
   },
-  {
-    label: "updateNotificationPreferences",
-    methodName: "updateNotificationPreferences",
-    invoke: (c) =>
-      c.updateNotificationPreferences({
-        sla_email: true,
-        reconciliation_immediate: true,
-        daily_digest: false,
-      }),
-    expectedMethod: "PUT",
-    expectedPath: "/api/v1/me/notification-preferences",
-    expectedOrgHeader: ORG_ID,
-    expectedBody: { sla_email: true, reconciliation_immediate: true, daily_digest: false },
+  updateNotificationPreferences: {
+    invoke: (c) => c.updateNotificationPreferences(VALID_NOTIF_PREFS),
+    mockResponse: () => jsonResponse(VALID_NOTIF_PREFS),
+    expectedBody: VALID_NOTIF_PREFS,
   },
-  {
-    label: "listOrganizations",
-    methodName: "listOrganizations",
+  listOrganizations: {
     invoke: (c) => c.listOrganizations(),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/organizations",
-    expectedOrgHeader: ORG_ID,
+    mockResponse: () => jsonResponse([VALID_ORG]),
   },
 
-  // ── 5.2 Automações / Workflows (9 métodos) ───────────────────────────────
-  {
-    label: "listWorkflows",
-    methodName: "listWorkflows",
+  // ── 5.2 Automações / Workflows (10) ───────────────────────────────────────
+  listWorkflows: {
     invoke: (c) =>
       c.listWorkflows({
         cursor: "cur_1",
@@ -467,8 +662,6 @@ const PARITY_CASES: readonly ParityCase[] = [
         department: "financeiro_fiscal",
       }),
     mockResponse: () => jsonResponse(VALID_WORKFLOW_PAGE),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/workflows",
     expectedQuery: {
       cursor: "cur_1",
       limit: "20",
@@ -476,110 +669,69 @@ const PARITY_CASES: readonly ParityCase[] = [
       status: "shadow",
       department: "financeiro_fiscal",
     },
-    expectedOrgHeader: ORG_ID,
   },
-  {
-    label: "getWorkflow",
-    methodName: "getWorkflow",
+  getWorkflow: {
     invoke: (c) => c.getWorkflow("wf_auto_01"),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/workflows/wf_auto_01",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { id: "wf_auto_01" },
+    mockResponse: () => jsonResponse(VALID_WORKFLOW_DETAIL),
   },
-  {
-    label: "createWorkflow",
-    methodName: "createWorkflow",
+  createWorkflow: {
     invoke: (c) => c.createWorkflow({ origin: "blank_assistant", name: "Fluxo X" }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/workflows",
-    expectedOrgHeader: ORG_ID,
+    mockResponse: () => jsonResponse(VALID_WORKFLOW_DETAIL),
     expectedBody: { origin: "blank_assistant", name: "Fluxo X" },
   },
-  {
-    label: "duplicateWorkflow",
-    methodName: "duplicateWorkflow",
+  duplicateWorkflow: {
     invoke: (c) => c.duplicateWorkflow("wf_auto_01"),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/workflows/wf_auto_01/duplicate",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { id: "wf_auto_01" },
+    mockResponse: () => jsonResponse(VALID_WORKFLOW_DETAIL),
   },
-  {
-    label: "patchWorkflowDraft",
-    methodName: "patchWorkflowDraft",
+  patchWorkflowDraft: {
     invoke: (c) => c.patchWorkflowDraft("wf_auto_01", { expected_revision: 7, ops: [] }),
-    expectedMethod: "PATCH",
-    expectedPath: "/api/v1/workflows/wf_auto_01/draft",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { id: "wf_auto_01" },
+    mockResponse: () => jsonResponse(VALID_WORKFLOW_DETAIL),
     expectedIfMatch: '"7"',
     expectedBody: { expected_revision: 7, ops: [] },
   },
-  {
-    label: "transitionWorkflowStatus",
-    methodName: "transitionWorkflowStatus",
+  transitionWorkflowStatus: {
     invoke: (c) =>
       c.transitionWorkflowStatus("wf_auto_01", {
         target_status: "published",
         expected_revision: 7,
         note: "Go-live",
       }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/workflows/wf_auto_01/status",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { id: "wf_auto_01" },
+    mockResponse: () => jsonResponse(VALID_WORKFLOW_DETAIL),
     expectedIfMatch: '"7"',
     expectedBody: { target_status: "published", expected_revision: 7, note: "Go-live" },
   },
-  {
-    label: "validateWorkflow (with draftGraph)",
-    methodName: "validateWorkflow",
+  validateWorkflow: {
     invoke: (c) => c.validateWorkflow("wf_auto_01", EMPTY_GRAPH),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/workflows/wf_auto_01/validate",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { id: "wf_auto_01" },
+    mockResponse: () => jsonResponse(VALID_VALIDATION_REPORT),
     expectedBody: { draft_graph: EMPTY_GRAPH },
   },
-  {
-    label: "validateWorkflow (without draftGraph)",
-    methodName: "validateWorkflow",
-    invoke: (c) => c.validateWorkflow("wf_auto_01"),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/workflows/wf_auto_01/validate",
-    expectedOrgHeader: ORG_ID,
-    expectedBody: {},
-  },
-  {
-    label: "restoreWorkflowVersion",
-    methodName: "restoreWorkflowVersion",
+  restoreWorkflowVersion: {
     invoke: (c) => c.restoreWorkflowVersion("wf_auto_01", 4, 7),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/workflows/wf_auto_01/versions/4/restore",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { id: "wf_auto_01", revision: "4" },
+    mockResponse: () => jsonResponse(VALID_WORKFLOW_DETAIL),
     expectedIfMatch: '"7"',
     expectedBody: { expected_revision: 7 },
   },
-  {
-    label: "testWorkflowNode",
-    methodName: "testWorkflowNode",
+  testWorkflowNode: {
     invoke: (c) => c.testWorkflowNode("wf_auto_01", "src_nfe_xml", EMPTY_GRAPH),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/workflows/wf_auto_01/nodes/src_nfe_xml/test",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { workflowId: "wf_auto_01", nodeId: "src_nfe_xml" },
+    mockResponse: () => jsonResponse(VALID_NODE_TEST_RESULT),
     expectedBody: { draft_graph: EMPTY_GRAPH },
   },
-  {
-    label: "deleteWorkflow (200 JSON DeletionResult)",
-    methodName: "deleteWorkflow",
+  deleteWorkflow: {
     invoke: (c) => c.deleteWorkflow("wf_auto_02"),
+    pathParams: { workflowId: "wf_auto_02" },
     mockResponse: () => jsonResponse(VALID_SOFT_DELETE("wf_auto_02"), { status: 200 }),
-    expectedMethod: "DELETE",
-    expectedPath: "/api/v1/workflows/wf_auto_02",
-    expectedOrgHeader: ORG_ID,
     expectedResponse: VALID_SOFT_DELETE("wf_auto_02"),
   },
 
-  // ── 5.3 Execuções, Aprovações, Quarentena, Reconciliação & Overview (15 métodos) ─
-  {
-    label: "listRuns",
-    methodName: "listRuns",
+  // ── 5.3 Execuções, Aprovações, Quarentena, Reconciliação & Overview (15) ──
+  listRuns: {
     invoke: (c) =>
       c.listRuns({
         cursor: "c2",
@@ -592,8 +744,6 @@ const PARITY_CASES: readonly ParityCase[] = [
         to: "2026-11-30",
       }),
     mockResponse: () => jsonResponse(VALID_RUN_PAGE),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/runs",
     expectedQuery: {
       cursor: "c2",
       limit: "15",
@@ -604,19 +754,13 @@ const PARITY_CASES: readonly ParityCase[] = [
       from: "2026-11-01",
       to: "2026-11-30",
     },
-    expectedOrgHeader: ORG_ID,
   },
-  {
-    label: "getRun",
-    methodName: "getRun",
+  getRun: {
     invoke: (c) => c.getRun("run_1042"),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/runs/run_1042",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { id: "run_1042" },
+    mockResponse: () => jsonResponse(VALID_RUN_DETAIL),
   },
-  {
-    label: "startRun",
-    methodName: "startRun",
+  startRun: {
     invoke: (c) =>
       c.startRun({
         idempotency_key: "idem-parity-start-run-01",
@@ -624,9 +768,7 @@ const PARITY_CASES: readonly ParityCase[] = [
         mode: "shadow",
         reference: "REF-1",
       }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/runs",
-    expectedOrgHeader: ORG_ID,
+    mockResponse: () => jsonResponse(VALID_RUN_DETAIL),
     expectedIdempotencyKey: "idem-parity-start-run-01",
     expectedBody: {
       idempotency_key: "idem-parity-start-run-01",
@@ -635,18 +777,15 @@ const PARITY_CASES: readonly ParityCase[] = [
       reference: "REF-1",
     },
   },
-  {
-    label: "reconcileRun",
-    methodName: "reconcileRun",
+  reconcileRun: {
     invoke: (c) =>
       c.reconcileRun("run_1040", {
         idempotency_key: "idem-parity-reconcile-run-02",
         action: "abort",
         note: "Cancelado pelo fornecedor",
       }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/runs/run_1040/reconcile",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { id: "run_1040" },
+    mockResponse: () => jsonResponse(VALID_RUN_DETAIL),
     expectedIdempotencyKey: "idem-parity-reconcile-run-02",
     expectedBody: {
       idempotency_key: "idem-parity-reconcile-run-02",
@@ -654,17 +793,12 @@ const PARITY_CASES: readonly ParityCase[] = [
       note: "Cancelado pelo fornecedor",
     },
   },
-  {
-    label: "getExternalOp",
-    methodName: "getExternalOp",
+  getExternalOp: {
     invoke: (c) => c.getExternalOp("ext_901"),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/external-ops/ext_901",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { idOrRunId: "ext_901" },
+    mockResponse: () => jsonResponse(VALID_EXTERNAL_OP),
   },
-  {
-    label: "reconcileExternalOp",
-    methodName: "reconcileExternalOp",
+  reconcileExternalOp: {
     invoke: (c) =>
       c.reconcileExternalOp("ext_901", {
         idempotency_key: "idem-parity-reconcile-ext-03",
@@ -673,9 +807,8 @@ const PARITY_CASES: readonly ParityCase[] = [
         note: "Confirmado",
         expected_revision: 2,
       }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/external-ops/ext_901/reconcile",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { idOrRunId: "ext_901" },
+    mockResponse: () => jsonResponse(VALID_EXTERNAL_OP),
     expectedIdempotencyKey: "idem-parity-reconcile-ext-03",
     expectedIfMatch: '"2"',
     expectedBody: {
@@ -686,26 +819,17 @@ const PARITY_CASES: readonly ParityCase[] = [
       expected_revision: 2,
     },
   },
-  {
-    label: "listApprovals",
-    methodName: "listApprovals",
+  listApprovals: {
     invoke: (c) => c.listApprovals("pending"),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/approvals",
+    mockResponse: () => jsonResponse([VALID_APPROVAL]),
     expectedQuery: { status: "pending" },
-    expectedOrgHeader: ORG_ID,
   },
-  {
-    label: "getApproval",
-    methodName: "getApproval",
+  getApproval: {
     invoke: (c) => c.getApproval("apr_501"),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/approvals/apr_501",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { id: "apr_501" },
+    mockResponse: () => jsonResponse(VALID_APPROVAL),
   },
-  {
-    label: "decideApproval",
-    methodName: "decideApproval",
+  decideApproval: {
     invoke: (c) =>
       c.decideApproval("apr_501", {
         idempotency_key: "idem-explicit-501",
@@ -713,9 +837,8 @@ const PARITY_CASES: readonly ParityCase[] = [
         decision: "approved",
         expected_revision: 3,
       }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/approvals/apr_501/decide",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { id: "apr_501" },
+    mockResponse: () => jsonResponse(VALID_APPROVAL),
     expectedIdempotencyKey: "idem-explicit-501",
     expectedIfMatch: '"3"',
     expectedBody: {
@@ -725,47 +848,25 @@ const PARITY_CASES: readonly ParityCase[] = [
       expected_revision: 3,
     },
   },
-  {
-    label: "escalateApproval (with body & expected_revision)",
-    methodName: "escalateApproval",
+  escalateApproval: {
     invoke: (c) =>
       c.escalateApproval("apr_501", { reason: "Acima da alçada", expected_revision: 3 }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/approvals/apr_501/escalate",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { id: "apr_501" },
+    mockResponse: () => jsonResponse(VALID_APPROVAL),
     expectedIfMatch: '"3"',
     expectedBody: { reason: "Acima da alçada", expected_revision: 3 },
   },
-  {
-    label: "escalateApproval (empty)",
-    methodName: "escalateApproval",
-    invoke: (c) => c.escalateApproval("apr_501"),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/approvals/apr_501/escalate",
-    expectedOrgHeader: ORG_ID,
-    expectedIfMatch: null,
-    expectedBody: {},
-  },
-  {
-    label: "listQuarantines",
-    methodName: "listQuarantines",
+  listQuarantines: {
     invoke: (c) => c.listQuarantines("run_1041"),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/quarantines",
+    mockResponse: () => jsonResponse([VALID_QUARANTINE]),
     expectedQuery: { run_id: "run_1041" },
-    expectedOrgHeader: ORG_ID,
   },
-  {
-    label: "getQuarantine",
-    methodName: "getQuarantine",
+  getQuarantine: {
     invoke: (c) => c.getQuarantine("qtn_301"),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/quarantines/qtn_301",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { id: "qtn_301" },
+    mockResponse: () => jsonResponse(VALID_QUARANTINE),
   },
-  {
-    label: "resolveQuarantine",
-    methodName: "resolveQuarantine",
+  resolveQuarantine: {
     invoke: (c) =>
       c.resolveQuarantine("qtn_301", {
         idempotency_key: "idem-parity-quarantine-05",
@@ -773,9 +874,8 @@ const PARITY_CASES: readonly ParityCase[] = [
         justification: "Verificado",
         expected_revision: 1,
       }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/quarantines/qtn_301/resolve",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { id: "qtn_301" },
+    mockResponse: () => jsonResponse(VALID_QUARANTINE),
     expectedIdempotencyKey: "idem-parity-quarantine-05",
     expectedIfMatch: '"1"',
     expectedBody: {
@@ -785,9 +885,7 @@ const PARITY_CASES: readonly ParityCase[] = [
       expected_revision: 1,
     },
   },
-  {
-    label: "getOperationsOverview",
-    methodName: "getOperationsOverview",
+  getOperationsOverview: {
     invoke: (c) =>
       c.getOperationsOverview({
         period: "7d",
@@ -795,148 +893,85 @@ const PARITY_CASES: readonly ParityCase[] = [
         to: "2026-11-29",
         tz: "America/Sao_Paulo",
       }),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/operations/overview",
+    mockResponse: () => jsonResponse(VALID_OVERVIEW),
     expectedQuery: {
       period: "7d",
       from: "2026-11-22",
       to: "2026-11-29",
       tz: "America/Sao_Paulo",
     },
-    expectedOrgHeader: ORG_ID,
   },
-  {
-    label: "getNavigationCounts",
-    methodName: "getNavigationCounts",
+  getNavigationCounts: {
     invoke: (c) => c.getNavigationCounts(),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/navigation/counts",
-    expectedOrgHeader: ORG_ID,
+    mockResponse: () => jsonResponse(VALID_NAV_COUNTS),
   },
 
-  // ── 5.4 Central de Integrações v2 & Variáveis (17 métodos) ───────────────
-  {
-    label: "listConnectors",
-    methodName: "listConnectors",
+  // ── 5.4 Central de Integrações v2 & Variáveis (17) ────────────────────────
+  listConnectors: {
     invoke: (c) => c.listConnectors(),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/connectors",
-    expectedOrgHeader: ORG_ID,
   },
-  {
-    label: "getConnector",
-    methodName: "getConnector",
+  getConnector: {
     invoke: (c) => c.getConnector("sap-s4hana"),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/connectors/sap-s4hana",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { slug: "sap-s4hana" },
   },
-  {
-    label: "listConnections",
-    methodName: "listConnections",
+  listConnections: {
     invoke: (c) => c.listConnections("sap-s4hana"),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/connections",
     expectedQuery: { connector_slug: "sap-s4hana" },
-    expectedOrgHeader: ORG_ID,
   },
-  {
-    label: "createConnection",
-    methodName: "createConnection",
+  createConnection: {
     invoke: (c) =>
       c.createConnection({
         connector_slug: "sap-s4hana",
         account_label: "SAP Matriz",
         environment: "production",
       }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/connections",
-    expectedOrgHeader: ORG_ID,
     expectedBody: {
       connector_slug: "sap-s4hana",
       account_label: "SAP Matriz",
       environment: "production",
     },
   },
-  {
-    label: "updateConnection",
-    methodName: "updateConnection",
+  updateConnection: {
     invoke: (c) => c.updateConnection("conn_1", { account_label: "SAP Filial" }),
-    expectedMethod: "PATCH",
-    expectedPath: "/api/v1/connections/conn_1",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { id: "conn_1" },
     expectedBody: { account_label: "SAP Filial" },
   },
-  {
-    label: "testConnection (by id)",
-    methodName: "testConnection",
-    invoke: (c) => c.testConnection("conn_1"),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/connections/conn_1/test",
-    expectedOrgHeader: ORG_ID,
-    expectedBody: {},
-  },
-  {
-    label: "testConnection (pre-save DTO)",
-    methodName: "testConnection",
+  testConnection: {
     invoke: (c) => c.testConnection({ connector_slug: "sap-s4hana", environment: "shadow" }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/connections/test",
-    expectedOrgHeader: ORG_ID,
     expectedBody: { connector_slug: "sap-s4hana", environment: "shadow" },
+    variants: {
+      by_id: {
+        invoke: (c) => c.testConnection("conn_1"),
+        pathParams: { id: "conn_1" },
+        expectedBody: {},
+      },
+    },
   },
-  {
-    label: "disconnectConnection",
-    methodName: "disconnectConnection",
+  disconnectConnection: {
     invoke: (c) => c.disconnectConnection("conn_1"),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/connections/conn_1/disconnect",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { id: "conn_1" },
   },
-  {
-    label: "initiateConnectionOAuth",
-    methodName: "initiateConnectionOAuth",
+  initiateConnectionOAuth: {
     invoke: (c) => c.initiateConnectionOAuth("conn_1"),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/connections/conn_1/oauth/start",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { connectionId: "conn_1" },
   },
-  {
-    label: "completeConnectionOAuth",
-    methodName: "completeConnectionOAuth",
+  completeConnectionOAuth: {
     invoke: (c) => c.completeConnectionOAuth({ code: "code_1", state: "state_1" }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/connections/oauth/complete",
-    expectedOrgHeader: ORG_ID,
     expectedBody: { code: "code_1", state: "state_1" },
   },
-  {
-    label: "reauthorizeConnection",
-    methodName: "reauthorizeConnection",
+  reauthorizeConnection: {
     invoke: (c) => c.reauthorizeConnection("conn_1"),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/connections/conn_1/reauthorize",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { connectionId: "conn_1" },
   },
-  {
-    label: "listConnectionCapabilities",
-    methodName: "listConnectionCapabilities",
+  listConnectionCapabilities: {
     invoke: (c) => c.listConnectionCapabilities("conn_1"),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/connections/conn_1/capabilities",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { connectionId: "conn_1" },
   },
-  {
-    label: "refreshConnectionCapabilities",
-    methodName: "refreshConnectionCapabilities",
+  refreshConnectionCapabilities: {
     invoke: (c) => c.refreshConnectionCapabilities("conn_1"),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/connections/conn_1/capabilities/refresh",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { connectionId: "conn_1" },
   },
-  {
-    label: "upsertCustomHttpOperation",
-    methodName: "upsertCustomHttpOperation",
+  upsertCustomHttpOperation: {
     invoke: (c) =>
       c.upsertCustomHttpOperation("conn_http", {
         label: "Buscar pedido",
@@ -951,31 +986,18 @@ const PARITY_CASES: readonly ParityCase[] = [
         },
         input_fields: [],
       }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/connections/conn_http/operations",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { connectionId: "conn_http" },
   },
-  {
-    label: "listConnectionUsage",
-    methodName: "listConnectionUsage",
+  listConnectionUsage: {
     invoke: (c) => c.listConnectionUsage("conn_1", { cursor: "u1", limit: 10 }),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/connections/conn_1/usage",
+    pathParams: { connectionId: "conn_1" },
     expectedQuery: { cursor: "u1", limit: "10" },
-    expectedOrgHeader: ORG_ID,
   },
-  {
-    label: "listVariables",
-    methodName: "listVariables",
+  listVariables: {
     invoke: (c) => c.listVariables("production"),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/variables",
     expectedQuery: { environment: "production" },
-    expectedOrgHeader: ORG_ID,
   },
-  {
-    label: "upsertVariable (create POST)",
-    methodName: "upsertVariable",
+  upsertVariable: {
     invoke: (c) =>
       c.upsertVariable({
         key: "SAP_URL",
@@ -984,53 +1006,389 @@ const PARITY_CASES: readonly ParityCase[] = [
         environment: "production",
         description: "Endpoint SAP",
       }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/variables",
-    expectedOrgHeader: ORG_ID,
+    variants: {
+      update: {
+        invoke: (c) =>
+          c.upsertVariable({
+            id: "var_1",
+            key: "SAP_URL",
+            value: "https://sap2.local",
+            is_secret: false,
+            environment: "production",
+            description: "Endpoint SAP",
+          }),
+        pathParams: { id: "var_1" },
+      },
+    },
   },
-  {
-    label: "upsertVariable (update PUT)",
-    methodName: "upsertVariable",
-    invoke: (c) =>
-      c.upsertVariable({
-        id: "var_1",
-        key: "SAP_URL",
-        value: "https://sap2.local",
-        is_secret: false,
-        environment: "production",
-        description: "Endpoint SAP",
-      }),
-    expectedMethod: "PUT",
-    expectedPath: "/api/v1/variables/var_1",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "deleteVariable",
-    methodName: "deleteVariable",
+  deleteVariable: {
     invoke: (c) => c.deleteVariable("var_1"),
+    pathParams: { id: "var_1" },
     mockResponse: () => new Response(null, { status: 204 }),
-    expectedMethod: "DELETE",
-    expectedPath: "/api/v1/variables/var_1",
-    expectedOrgHeader: ORG_ID,
   },
 
-  // ── 5.8 Servidores MCP Governados (8 métodos) ────────────────────────────
-  {
-    label: "discoverMcpServer",
-    methodName: "discoverMcpServer",
+  // ── 5.5 Provedores de IA (BYOK) & Agentes (17) ────────────────────────────
+  listAiProviders: {
+    invoke: (c) => c.listAiProviders(),
+  },
+  upsertAiProvider: {
+    invoke: (c) =>
+      c.upsertAiProvider({
+        kind: "openai",
+        display_name: "OpenAI Corp",
+        monthly_budget_cents: 500_000,
+      }),
+    variants: {
+      update: {
+        invoke: (c) =>
+          c.upsertAiProvider({
+            id: "aip_1",
+            kind: "openai",
+            display_name: "OpenAI Corp",
+            monthly_budget_cents: 600_000,
+          }),
+        pathParams: { id: "aip_1" },
+      },
+    },
+  },
+  addAiProviderKey: {
+    invoke: (c) =>
+      c.addAiProviderKey("aip_1", {
+        label: "Prod",
+        raw_key: "sk-test-1234567890",
+        scope: "organization",
+      }),
+    pathParams: { providerId: "aip_1" },
+  },
+  revokeAiProviderKey: {
+    invoke: (c) => c.revokeAiProviderKey("aip_1", "key_1"),
+    pathParams: { providerId: "aip_1", keyId: "key_1" },
+  },
+  validateAiKeyFormat: {
+    invoke: (c) => c.validateAiKeyFormat("aip_1", "key_1"),
+    pathParams: { providerId: "aip_1", keyId: "key_1" },
+  },
+  setDefaultAiModel: {
+    invoke: (c) => c.setDefaultAiModel("aip_1", "gpt-4.1"),
+    pathParams: { providerId: "aip_1" },
+    expectedBody: { model_id: "gpt-4.1" },
+  },
+  getAiFallbackPolicy: {
+    invoke: (c) => c.getAiFallbackPolicy(),
+  },
+  saveAiFallbackPolicy: {
+    invoke: (c) =>
+      c.saveAiFallbackPolicy({
+        enabled: true,
+        trigger_on: ["rate_limit_429"],
+        ordered_chain: [{ provider_id: "aip_1", model_id: "gpt-4.1" }],
+      }),
+  },
+  deleteAiProvider: {
+    invoke: (c) => c.deleteAiProvider("aip_1"),
+    pathParams: { providerId: "aip_1" },
+    mockResponse: () => jsonResponse(VALID_HARD_DELETE("aip_1"), { status: 200 }),
+    expectedResponse: VALID_HARD_DELETE("aip_1"),
+  },
+  listAgents: {
+    invoke: (c) => c.listAgents(),
+  },
+  getAgent: {
+    invoke: (c) => c.getAgent("agt_01"),
+    pathParams: { id: "agt_01" },
+  },
+  createAgent: {
+    invoke: (c) =>
+      c.createAgent({
+        name: "Auditor NFe",
+        role_kind: "specialist",
+        department_label: "Financeiro/Fiscal",
+        description: "Analisa divergências fiscais",
+      }),
+  },
+  updateAgent: {
+    invoke: (c) => c.updateAgent("agt_01", { expected_revision: 3, name: "Auditor v2" }),
+    pathParams: { id: "agt_01" },
+    expectedIfMatch: '"3"',
+    expectedBody: { expected_revision: 3, name: "Auditor v2" },
+  },
+  duplicateAgent: {
+    invoke: (c) => c.duplicateAgent("agt_01"),
+    pathParams: { id: "agt_01" },
+  },
+  restoreAgentVersion: {
+    invoke: (c) => c.restoreAgentVersion("agt_01", 2),
+    pathParams: { id: "agt_01", version: "2" },
+  },
+  runAgentPlayground: {
+    invoke: (c) => c.runAgentPlayground("agt_01", "Analisar NFe 123"),
+    pathParams: { id: "agt_01" },
+    expectedBody: { prompt: "Analisar NFe 123" },
+  },
+  deleteAgent: {
+    invoke: (c) => c.deleteAgent("agt_01"),
+    pathParams: { agentId: "agt_01" },
+    mockResponse: () => jsonResponse(VALID_SOFT_DELETE("agt_01"), { status: 200 }),
+    expectedResponse: VALID_SOFT_DELETE("agt_01"),
+  },
+
+  // ── 5.6 Equipe, Governança, Templates, Notificações & Cotas (26) ──────────
+  listDepartments: {
+    invoke: (c) => c.listDepartments(),
+  },
+  upsertDepartment: {
+    invoke: (c) => c.upsertDepartment({ name: "Jurídico", color_hint: "neutral" }),
+    variants: {
+      update: {
+        invoke: (c) => c.upsertDepartment({ id: "dept_1", name: "Jurídico", color_hint: "ai" }),
+        pathParams: { id: "dept_1" },
+      },
+    },
+  },
+  deleteDepartment: {
+    invoke: (c) => c.deleteDepartment("dept_1"),
+    pathParams: { id: "dept_1" },
+    mockResponse: () => new Response(null, { status: 204 }),
+  },
+  listTeams: {
+    invoke: (c) => c.listTeams(),
+  },
+  upsertTeam: {
+    invoke: (c) => c.upsertTeam({ department_id: "dept_1", name: "Mesa Fiscal", member_ids: [] }),
+    variants: {
+      update: {
+        invoke: (c) =>
+          c.upsertTeam({
+            id: "team_1",
+            department_id: "dept_1",
+            name: "Mesa Fiscal",
+            member_ids: [],
+          }),
+        pathParams: { id: "team_1" },
+      },
+    },
+  },
+  listRoles: {
+    invoke: (c) => c.listRoles(),
+    mockResponse: () => jsonResponse([VALID_ROLE]),
+  },
+  upsertRole: {
+    invoke: (c) =>
+      c.upsertRole({
+        name: "Auditor",
+        base_role: "operator",
+        permissions: ["inbox.view"],
+        default_approval_ceiling_cents: 0,
+      }),
+    mockResponse: () => jsonResponse(VALID_ROLE),
+    variants: {
+      update: {
+        invoke: (c) =>
+          c.upsertRole({
+            id: "role_1",
+            name: "Auditor",
+            base_role: "operator",
+            permissions: ["inbox.view"],
+            default_approval_ceiling_cents: 500_000,
+          }),
+        pathParams: { id: "role_1" },
+        mockResponse: () => jsonResponse(VALID_ROLE),
+      },
+    },
+  },
+  listMembers: {
+    invoke: (c) => c.listMembers({ cursor: "m1", limit: 25, search: "Ricardo" }),
+    expectedQuery: { cursor: "m1", limit: "25", search: "Ricardo" },
+  },
+  getMemberActivitySummary: {
+    invoke: (c) => c.getMemberActivitySummary("mem_atlas_001"),
+    pathParams: { memberId: "mem_atlas_001" },
+  },
+  inviteMember: {
+    invoke: (c) =>
+      c.inviteMember({
+        name: "João Silva",
+        email: "joao@atlas.com",
+        role_id: "role_atlas_operator",
+        department_ids: ["dept_atlas_fin"],
+        approval_ceiling_cents: 1_000_000,
+      }),
+  },
+  updateMember: {
+    invoke: (c) => c.updateMember("mem_1", { mfa_enabled: true }),
+    pathParams: { id: "mem_1" },
+    expectedBody: { mfa_enabled: true },
+  },
+  toggleMemberStatus: {
+    invoke: (c) => c.toggleMemberStatus("mem_1"),
+    pathParams: { id: "mem_1" },
+  },
+  removeTeamMember: {
+    invoke: (c) => c.removeTeamMember("mem_1"),
+    pathParams: { memberId: "mem_1" },
+    mockResponse: () => jsonResponse(VALID_HARD_DELETE("mem_1"), { status: 200 }),
+    expectedResponse: VALID_HARD_DELETE("mem_1"),
+  },
+  listFreezeWindows: {
+    invoke: (c) => c.listFreezeWindows(),
+    mockResponse: () => jsonResponse([VALID_FREEZE]),
+  },
+  upsertFreezeWindow: {
+    invoke: (c) =>
+      c.upsertFreezeWindow({
+        title: "Fechamento",
+        reason: "Balanço",
+        starts_at: "2026-12-28T00:00:00Z",
+        ends_at: "2026-12-31T23:59:00Z",
+        scope: "all_production",
+        active: true,
+      }),
+    mockResponse: () => jsonResponse(VALID_FREEZE),
+    variants: {
+      update: {
+        invoke: (c) =>
+          c.upsertFreezeWindow({
+            id: "frz_001",
+            title: "Fechamento",
+            reason: "Balanço",
+            starts_at: "2026-12-28T00:00:00Z",
+            ends_at: "2026-12-31T23:59:00Z",
+            scope: "all_production",
+            active: false,
+          }),
+        pathParams: { id: "frz_001" },
+        mockResponse: () => jsonResponse(VALID_FREEZE),
+      },
+    },
+  },
+  deleteFreezeWindow: {
+    invoke: (c) => c.deleteFreezeWindow("frz_001"),
+    pathParams: { id: "frz_001" },
+    mockResponse: () => new Response(null, { status: 204 }),
+  },
+  getOrgSecuritySettings: {
+    invoke: (c) => c.getOrgSecuritySettings(),
+    mockResponse: () => jsonResponse(VALID_SECURITY),
+  },
+  saveOrgSecuritySettings: {
+    invoke: (c) =>
+      c.saveOrgSecuritySettings({
+        sod_enforced: true,
+        mfa_policy: "admins_only",
+        sso_enabled: false,
+        sso_provider: "none",
+        sso_domain: "atlasvarejo.com.br",
+        session_timeout_minutes: 480,
+      }),
+    mockResponse: () => jsonResponse(VALID_SECURITY),
+  },
+  listTemplates: {
+    invoke: (c) => c.listTemplates("workflow", "varejo"),
+    expectedQuery: { kind: "workflow", segment: "varejo" },
+  },
+  installTemplate: {
+    invoke: (c) => c.installTemplate("tpl_3way"),
+    pathParams: { templateId: "tpl_3way" },
+  },
+  listNotifications: {
+    invoke: (c) => c.listNotifications({ cursor: "n1", limit: 20 }),
+    mockResponse: () => jsonResponse(VALID_NOTIFICATION_PAGE),
+    expectedQuery: { cursor: "n1", limit: "20" },
+  },
+  markNotificationRead: {
+    invoke: (c) => c.markNotificationRead("ntf_1"),
+    pathParams: { id: "ntf_1" },
+    mockResponse: () => jsonResponse({ ...VALID_NOTIFICATION, read: true }),
+  },
+  markAllNotificationsRead: {
+    invoke: (c) => c.markAllNotificationsRead(),
+    mockResponse: () => jsonResponse([{ ...VALID_NOTIFICATION, read: true }]),
+  },
+  getOrganizationUsage: {
+    invoke: (c) => c.getOrganizationUsage(),
+    mockResponse: () => jsonResponse(VALID_USAGE),
+  },
+  requestCapacityRevision: {
+    invoke: (c) => c.requestCapacityRevision({ requested_monthly_runs: 100_000, notes: "Q4" }),
+    mockResponse: () => jsonResponse(VALID_CAPACITY_REVISION),
+    expectedBody: { requested_monthly_runs: 100_000, notes: "Q4" },
+  },
+  listCapacityRevisionRequests: {
+    invoke: (c) => c.listCapacityRevisionRequests(ORG_ID),
+    mockResponse: () => jsonResponse([VALID_CAPACITY_REVISION]),
+    expectedQuery: { organization_id: ORG_ID },
+  },
+
+  // ── 5.7 Painel Executivo Vértice (CEO — 9 métodos /admin/*) ──────────────
+  updateOrganizationEntitlements: {
+    invoke: (c) =>
+      c.updateOrganizationEntitlements(ORG_ID, {
+        monthly_run_limit: 200_000,
+        monthly_ai_budget_cents: 2_000_000,
+      }),
+    pathParams: { orgId: ORG_ID },
+    mockResponse: () => jsonResponse(VALID_ENTITLEMENTS),
+    expectedBody: { monthly_run_limit: 200_000, monthly_ai_budget_cents: 2_000_000 },
+  },
+  getPlatformOverview: {
+    invoke: (c) => c.getPlatformOverview(),
+  },
+  getPlatformAdminDetails: {
+    invoke: (c) => c.getPlatformAdminDetails(),
+  },
+  createOrganization: {
+    invoke: (c) =>
+      c.createOrganization({
+        idempotency_key: "idem-parity-create-org-08",
+        name: "Nova Corp",
+        slug: "nova-corp",
+        segment: "financeiro",
+        cnpj: "12.345.678/0001-90",
+        plan: "growth",
+        admin_name: "Ana",
+        admin_email: "ana@nova.com",
+        monthly_run_limit: 20_000,
+        monthly_ai_budget_cents: 500_000,
+      }),
+    mockResponse: () => jsonResponse(VALID_ORG),
+    expectedIdempotencyKey: "idem-parity-create-org-08",
+  },
+  updateOrganizationAdmin: {
+    invoke: (c) => c.updateOrganizationAdmin(ORG_ID, { status: "active" }),
+    pathParams: { orgId: ORG_ID },
+    mockResponse: () => jsonResponse(VALID_ORG),
+    expectedBody: { status: "active" },
+  },
+  deleteOrganization: {
+    invoke: (c) => c.deleteOrganization(ORG_ID),
+    pathParams: { organizationId: ORG_ID },
+    mockResponse: () => jsonResponse(VALID_SOFT_DELETE(ORG_ID), { status: 200 }),
+    expectedResponse: VALID_SOFT_DELETE(ORG_ID),
+  },
+  updateGlobalConnectorAvailability: {
+    invoke: (c) => c.updateGlobalConnectorAvailability("bigquery", "beta_preview"),
+    pathParams: { slug: "bigquery" },
+    expectedBody: { availability: "beta_preview" },
+  },
+  listGlobalSupportTickets: {
+    invoke: (c) => c.listGlobalSupportTickets(),
+  },
+  resolveSupportTicket: {
+    invoke: (c) => c.resolveSupportTicket("tkt_1", "in_progress"),
+    pathParams: { ticketId: "tkt_1" },
+    expectedBody: { status: "in_progress" },
+  },
+
+  // ── 5.8 Servidores MCP Governados & Allowlist Global (9) ──────────────────
+  discoverMcpServer: {
     invoke: (c) =>
       c.discoverMcpServer({
         endpoint_url: "https://mcp.atlasvarejo.interno/sse",
         transport: "streamable_http",
         auth_method: "secret_ref",
       }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/mcp/discover",
-    expectedOrgHeader: ORG_ID,
   },
-  {
-    label: "createMcpConnection",
-    methodName: "createMcpConnection",
+  createMcpConnection: {
     invoke: (c) =>
       c.createMcpConnection({
         idempotency_key: "idem-parity-mcp-connect-06",
@@ -1054,697 +1412,124 @@ const PARITY_CASES: readonly ParityCase[] = [
         },
         tool_policies: [],
       }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/mcp/connections",
-    expectedOrgHeader: ORG_ID,
     expectedIdempotencyKey: "idem-parity-mcp-connect-06",
   },
-  {
-    label: "updateMcpToolPolicies",
-    methodName: "updateMcpToolPolicies",
+  updateMcpToolPolicies: {
     invoke: (c) => c.updateMcpToolPolicies("conn_mcp_1", { tool_policies: [] }),
-    expectedMethod: "PUT",
-    expectedPath: "/api/v1/mcp/connections/conn_mcp_1/policies",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { connectionId: "conn_mcp_1" },
     expectedBody: { tool_policies: [] },
   },
-  {
-    label: "approveMcpToolChange",
-    methodName: "approveMcpToolChange",
+  approveMcpToolChange: {
     invoke: (c) =>
       c.approveMcpToolChange("conn_mcp_1", "lookup_po", {
         idempotency_key: "idem-parity-mcp-approve-07",
       }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/mcp/connections/conn_mcp_1/tools/lookup_po/approve-change",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { connectionId: "conn_mcp_1", toolKey: "lookup_po" },
     expectedIdempotencyKey: "idem-parity-mcp-approve-07",
     expectedBody: { idempotency_key: "idem-parity-mcp-approve-07" },
   },
-  {
-    label: "checkMcpServerChanges",
-    methodName: "checkMcpServerChanges",
+  checkMcpServerChanges: {
     invoke: (c) => c.checkMcpServerChanges("conn_mcp_1"),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/mcp/connections/conn_mcp_1/check-changes",
-    expectedOrgHeader: ORG_ID,
+    pathParams: { connectionId: "conn_mcp_1" },
     expectedBody: {},
   },
-  {
-    label: "deleteMcpServer (200 JSON DeletionResult)",
-    methodName: "deleteMcpServer",
+  deleteMcpServer: {
     invoke: (c) => c.deleteMcpServer("conn_mcp_1"),
+    pathParams: { connectionId: "conn_mcp_1" },
     mockResponse: () => jsonResponse(VALID_HARD_DELETE("conn_mcp_1"), { status: 200 }),
-    expectedMethod: "DELETE",
-    expectedPath: "/api/v1/mcp/connections/conn_mcp_1",
-    expectedOrgHeader: ORG_ID,
     expectedResponse: VALID_HARD_DELETE("conn_mcp_1"),
   },
-  {
-    label: "listMcpDomainRules",
-    methodName: "listMcpDomainRules",
+  listMcpDomainRules: {
     invoke: (c) => c.listMcpDomainRules(),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/admin/mcp-domains",
-    expectedOrgHeader: null,
   },
-  {
-    label: "upsertMcpDomainRule (create POST)",
-    methodName: "upsertMcpDomainRule",
+  upsertMcpDomainRule: {
     invoke: (c) =>
       c.upsertMcpDomainRule({
         domain_pattern: "*.interno",
         status: "allowed",
         note: "Rede interna",
       }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/admin/mcp-domains",
-    expectedOrgHeader: null,
+    variants: {
+      update: {
+        invoke: (c) =>
+          c.upsertMcpDomainRule({
+            id: "mcp_dom_01",
+            domain_pattern: "*.interno",
+            status: "blocked",
+            note: "Bloqueado",
+          }),
+        pathParams: { id: "mcp_dom_01" },
+      },
+    },
   },
-  {
-    label: "upsertMcpDomainRule (update PUT)",
-    methodName: "upsertMcpDomainRule",
-    invoke: (c) =>
-      c.upsertMcpDomainRule({
-        id: "mcp_dom_01",
-        domain_pattern: "*.interno",
-        status: "blocked",
-        note: "Bloqueado",
-      }),
-    expectedMethod: "PUT",
-    expectedPath: "/api/v1/admin/mcp-domains/mcp_dom_01",
-    expectedOrgHeader: null,
-  },
-  {
-    label: "deleteMcpDomainRule",
-    methodName: "deleteMcpDomainRule",
+  deleteMcpDomainRule: {
     invoke: (c) => c.deleteMcpDomainRule("mcp_dom_01"),
+    pathParams: { id: "mcp_dom_01" },
     mockResponse: () => new Response(null, { status: 204 }),
-    expectedMethod: "DELETE",
-    expectedPath: "/api/v1/admin/mcp-domains/mcp_dom_01",
-    expectedOrgHeader: null,
   },
+};
 
-  // ── 5.5 Provedores de IA (BYOK) & Agentes (15 métodos) ───────────────────
-  {
-    label: "listAiProviders",
-    methodName: "listAiProviders",
-    invoke: (c) => c.listAiProviders(),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/ai/providers",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "upsertAiProvider (create POST)",
-    methodName: "upsertAiProvider",
-    invoke: (c) =>
-      c.upsertAiProvider({
-        kind: "openai",
-        display_name: "OpenAI Corp",
-        monthly_budget_cents: 500_000,
-      }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/ai/providers",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "upsertAiProvider (update PUT)",
-    methodName: "upsertAiProvider",
-    invoke: (c) =>
-      c.upsertAiProvider({
-        id: "aip_1",
-        kind: "openai",
-        display_name: "OpenAI Corp",
-        monthly_budget_cents: 600_000,
-      }),
-    expectedMethod: "PUT",
-    expectedPath: "/api/v1/ai/providers/aip_1",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "addAiProviderKey",
-    methodName: "addAiProviderKey",
-    invoke: (c) =>
-      c.addAiProviderKey("aip_1", {
-        label: "Prod",
-        raw_key: "sk-test-1234567890",
-        scope: "organization",
-      }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/ai/providers/aip_1/keys",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "revokeAiProviderKey",
-    methodName: "revokeAiProviderKey",
-    invoke: (c) => c.revokeAiProviderKey("aip_1", "key_1"),
-    expectedMethod: "DELETE",
-    expectedPath: "/api/v1/ai/providers/aip_1/keys/key_1",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "validateAiKeyFormat",
-    methodName: "validateAiKeyFormat",
-    invoke: (c) => c.validateAiKeyFormat("aip_1", "key_1"),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/ai/providers/aip_1/keys/key_1/validate",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "setDefaultAiModel",
-    methodName: "setDefaultAiModel",
-    invoke: (c) => c.setDefaultAiModel("aip_1", "gpt-4.1"),
-    expectedMethod: "PUT",
-    expectedPath: "/api/v1/ai/providers/aip_1/default-model",
-    expectedOrgHeader: ORG_ID,
-    expectedBody: { model_id: "gpt-4.1" },
-  },
-  {
-    label: "getAiFallbackPolicy",
-    methodName: "getAiFallbackPolicy",
-    invoke: (c) => c.getAiFallbackPolicy(),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/ai/fallback-policy",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "saveAiFallbackPolicy",
-    methodName: "saveAiFallbackPolicy",
-    invoke: (c) =>
-      c.saveAiFallbackPolicy({
-        enabled: true,
-        trigger_on: ["rate_limit_429"],
-        ordered_chain: [{ provider_id: "aip_1", model_id: "gpt-4.1" }],
-      }),
-    expectedMethod: "PUT",
-    expectedPath: "/api/v1/ai/fallback-policy",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "deleteAiProvider (200 JSON DeletionResult)",
-    methodName: "deleteAiProvider",
-    invoke: (c) => c.deleteAiProvider("aip_1"),
-    mockResponse: () => jsonResponse(VALID_HARD_DELETE("aip_1"), { status: 200 }),
-    expectedMethod: "DELETE",
-    expectedPath: "/api/v1/ai/providers/aip_1",
-    expectedOrgHeader: ORG_ID,
-    expectedResponse: VALID_HARD_DELETE("aip_1"),
-  },
-  {
-    label: "listAgents",
-    methodName: "listAgents",
-    invoke: (c) => c.listAgents(),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/agents",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "getAgent",
-    methodName: "getAgent",
-    invoke: (c) => c.getAgent("agt_01"),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/agents/agt_01",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "createAgent",
-    methodName: "createAgent",
-    invoke: (c) =>
-      c.createAgent({
-        name: "Auditor NFe",
-        role_kind: "specialist",
-        department_label: "Financeiro/Fiscal",
-        description: "Analisa divergências fiscais",
-      }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/agents",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "updateAgent",
-    methodName: "updateAgent",
-    invoke: (c) => c.updateAgent("agt_01", { expected_revision: 3, name: "Auditor v2" }),
-    expectedMethod: "PATCH",
-    expectedPath: "/api/v1/agents/agt_01",
-    expectedOrgHeader: ORG_ID,
-    expectedIfMatch: '"3"',
-    expectedBody: { expected_revision: 3, name: "Auditor v2" },
-  },
-  {
-    label: "duplicateAgent",
-    methodName: "duplicateAgent",
-    invoke: (c) => c.duplicateAgent("agt_01"),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/agents/agt_01/duplicate",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "restoreAgentVersion",
-    methodName: "restoreAgentVersion",
-    invoke: (c) => c.restoreAgentVersion("agt_01", 2),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/agents/agt_01/versions/2/restore",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "runAgentPlayground",
-    methodName: "runAgentPlayground",
-    invoke: (c) => c.runAgentPlayground("agt_01", "Analisar NFe 123"),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/agents/agt_01/playground",
-    expectedOrgHeader: ORG_ID,
-    expectedBody: { prompt: "Analisar NFe 123" },
-  },
-  {
-    label: "deleteAgent (200 JSON DeletionResult)",
-    methodName: "deleteAgent",
-    invoke: (c) => c.deleteAgent("agt_01"),
-    mockResponse: () => jsonResponse(VALID_SOFT_DELETE("agt_01"), { status: 200 }),
-    expectedMethod: "DELETE",
-    expectedPath: "/api/v1/agents/agt_01",
-    expectedOrgHeader: ORG_ID,
-    expectedResponse: VALID_SOFT_DELETE("agt_01"),
-  },
+interface ResolvedParityCase {
+  label: string;
+  methodName: ApiEndpointMethod;
+  expectedMethod: ContractRoute["method"];
+  expectedPath: string;
+  expectedOrgHeader: string | null;
+  expectsIdempotency: boolean;
+  expectsIfMatch: boolean;
+  fixture: InvocationFixture;
+}
 
-  // ── 5.6 Equipe, Governança, Templates, Notificações & Cotas (26 métodos) ─
-  {
-    label: "listDepartments",
-    methodName: "listDepartments",
-    invoke: (c) => c.listDepartments(),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/departments",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "upsertDepartment (create POST)",
-    methodName: "upsertDepartment",
-    invoke: (c) => c.upsertDepartment({ name: "Jurídico", color_hint: "neutral" }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/departments",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "upsertDepartment (update PUT)",
-    methodName: "upsertDepartment",
-    invoke: (c) => c.upsertDepartment({ id: "dept_1", name: "Jurídico", color_hint: "ai" }),
-    expectedMethod: "PUT",
-    expectedPath: "/api/v1/departments/dept_1",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "deleteDepartment",
-    methodName: "deleteDepartment",
-    invoke: (c) => c.deleteDepartment("dept_1"),
-    mockResponse: () => new Response(null, { status: 204 }),
-    expectedMethod: "DELETE",
-    expectedPath: "/api/v1/departments/dept_1",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "listTeams",
-    methodName: "listTeams",
-    invoke: (c) => c.listTeams(),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/teams",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "upsertTeam (create POST)",
-    methodName: "upsertTeam",
-    invoke: (c) => c.upsertTeam({ department_id: "dept_1", name: "Mesa Fiscal", member_ids: [] }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/teams",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "upsertTeam (update PUT)",
-    methodName: "upsertTeam",
-    invoke: (c) =>
-      c.upsertTeam({ id: "team_1", department_id: "dept_1", name: "Mesa Fiscal", member_ids: [] }),
-    expectedMethod: "PUT",
-    expectedPath: "/api/v1/teams/team_1",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "listRoles",
-    methodName: "listRoles",
-    invoke: (c) => c.listRoles(),
-    mockResponse: () => jsonResponse([VALID_ROLE]),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/roles",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "upsertRole (create POST)",
-    methodName: "upsertRole",
-    invoke: (c) =>
-      c.upsertRole({
-        name: "Auditor",
-        base_role: "operator",
-        permissions: ["inbox.view"],
-        default_approval_ceiling_cents: 0,
-      }),
-    mockResponse: () => jsonResponse(VALID_ROLE),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/roles",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "upsertRole (update PUT)",
-    methodName: "upsertRole",
-    invoke: (c) =>
-      c.upsertRole({
-        id: "role_1",
-        name: "Auditor",
-        base_role: "operator",
-        permissions: ["inbox.view"],
-        default_approval_ceiling_cents: 500_000,
-      }),
-    mockResponse: () => jsonResponse(VALID_ROLE),
-    expectedMethod: "PUT",
-    expectedPath: "/api/v1/roles/role_1",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "listMembers",
-    methodName: "listMembers",
-    invoke: (c) => c.listMembers({ cursor: "m1", limit: 25, search: "Ricardo" }),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/members",
-    expectedQuery: { cursor: "m1", limit: "25", search: "Ricardo" },
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "getMemberActivitySummary",
-    methodName: "getMemberActivitySummary",
-    invoke: (c) => c.getMemberActivitySummary("mem_atlas_001"),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/members/mem_atlas_001/activity",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "inviteMember",
-    methodName: "inviteMember",
-    invoke: (c) =>
-      c.inviteMember({
-        name: "João Silva",
-        email: "joao@atlas.com",
-        role_id: "role_atlas_operator",
-        department_ids: ["dept_atlas_fin"],
-        approval_ceiling_cents: 1_000_000,
-      }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/members/invite",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "updateMember",
-    methodName: "updateMember",
-    invoke: (c) => c.updateMember("mem_1", { mfa_enabled: true }),
-    expectedMethod: "PATCH",
-    expectedPath: "/api/v1/members/mem_1",
-    expectedOrgHeader: ORG_ID,
-    expectedBody: { mfa_enabled: true },
-  },
-  {
-    label: "toggleMemberStatus",
-    methodName: "toggleMemberStatus",
-    invoke: (c) => c.toggleMemberStatus("mem_1"),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/members/mem_1/toggle-status",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "removeTeamMember (200 JSON DeletionResult)",
-    methodName: "removeTeamMember",
-    invoke: (c) => c.removeTeamMember("mem_1"),
-    mockResponse: () => jsonResponse(VALID_HARD_DELETE("mem_1"), { status: 200 }),
-    expectedMethod: "DELETE",
-    expectedPath: "/api/v1/members/mem_1",
-    expectedOrgHeader: ORG_ID,
-    expectedResponse: VALID_HARD_DELETE("mem_1"),
-  },
-  {
-    label: "listFreezeWindows",
-    methodName: "listFreezeWindows",
-    invoke: (c) => c.listFreezeWindows(),
-    mockResponse: () => jsonResponse([VALID_FREEZE]),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/governance/freeze-windows",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "upsertFreezeWindow (create POST)",
-    methodName: "upsertFreezeWindow",
-    invoke: (c) =>
-      c.upsertFreezeWindow({
-        title: "Fechamento",
-        reason: "Balanço",
-        starts_at: "2026-12-28T00:00:00Z",
-        ends_at: "2026-12-31T23:59:00Z",
-        scope: "all_production",
-        active: true,
-      }),
-    mockResponse: () => jsonResponse(VALID_FREEZE),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/governance/freeze-windows",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "upsertFreezeWindow (update PUT)",
-    methodName: "upsertFreezeWindow",
-    invoke: (c) =>
-      c.upsertFreezeWindow({
-        id: "frz_001",
-        title: "Fechamento",
-        reason: "Balanço",
-        starts_at: "2026-12-28T00:00:00Z",
-        ends_at: "2026-12-31T23:59:00Z",
-        scope: "all_production",
-        active: false,
-      }),
-    mockResponse: () => jsonResponse(VALID_FREEZE),
-    expectedMethod: "PUT",
-    expectedPath: "/api/v1/governance/freeze-windows/frz_001",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "deleteFreezeWindow",
-    methodName: "deleteFreezeWindow",
-    invoke: (c) => c.deleteFreezeWindow("frz_001"),
-    mockResponse: () => new Response(null, { status: 204 }),
-    expectedMethod: "DELETE",
-    expectedPath: "/api/v1/governance/freeze-windows/frz_001",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "getOrgSecuritySettings",
-    methodName: "getOrgSecuritySettings",
-    invoke: (c) => c.getOrgSecuritySettings(),
-    mockResponse: () => jsonResponse(VALID_SECURITY),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/governance/security-settings",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "saveOrgSecuritySettings",
-    methodName: "saveOrgSecuritySettings",
-    invoke: (c) =>
-      c.saveOrgSecuritySettings({
-        sod_enforced: true,
-        mfa_policy: "admins_only",
-        sso_enabled: false,
-        sso_provider: "none",
-        sso_domain: "atlasvarejo.com.br",
-        session_timeout_minutes: 480,
-      }),
-    mockResponse: () => jsonResponse(VALID_SECURITY),
-    expectedMethod: "PUT",
-    expectedPath: "/api/v1/governance/security-settings",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "listTemplates",
-    methodName: "listTemplates",
-    invoke: (c) => c.listTemplates("workflow", "varejo"),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/templates",
-    expectedQuery: { kind: "workflow", segment: "varejo" },
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "installTemplate",
-    methodName: "installTemplate",
-    invoke: (c) => c.installTemplate("tpl_3way"),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/templates/tpl_3way/install",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "listNotifications",
-    methodName: "listNotifications",
-    invoke: (c) => c.listNotifications({ cursor: "n1", limit: 20 }),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/notifications",
-    expectedQuery: { cursor: "n1", limit: "20" },
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "markNotificationRead",
-    methodName: "markNotificationRead",
-    invoke: (c) => c.markNotificationRead("ntf_1"),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/notifications/ntf_1/read",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "markAllNotificationsRead",
-    methodName: "markAllNotificationsRead",
-    invoke: (c) => c.markAllNotificationsRead(),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/notifications/read-all",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "getOrganizationUsage",
-    methodName: "getOrganizationUsage",
-    invoke: (c) => c.getOrganizationUsage(),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/usage",
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "requestCapacityRevision",
-    methodName: "requestCapacityRevision",
-    invoke: (c) => c.requestCapacityRevision({ requested_monthly_runs: 100_000, notes: "Q4" }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/capacity-revisions",
-    expectedOrgHeader: ORG_ID,
-    expectedBody: { requested_monthly_runs: 100_000, notes: "Q4" },
-  },
-  {
-    label: "listCapacityRevisionRequests",
-    methodName: "listCapacityRevisionRequests",
-    invoke: (c) => c.listCapacityRevisionRequests(ORG_ID),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/capacity-revisions",
-    expectedQuery: { organization_id: ORG_ID },
-    expectedOrgHeader: ORG_ID,
-  },
-  {
-    label: "updateOrganizationEntitlements",
-    methodName: "updateOrganizationEntitlements",
-    invoke: (c) =>
-      c.updateOrganizationEntitlements(ORG_ID, {
-        monthly_run_limit: 200_000,
-        monthly_ai_budget_cents: 2_000_000,
-      }),
-    expectedMethod: "PUT",
-    expectedPath: `/api/v1/admin/organizations/${ORG_ID}/entitlements`,
-    expectedOrgHeader: null,
-    expectedBody: { monthly_run_limit: 200_000, monthly_ai_budget_cents: 2_000_000 },
-  },
+function buildParityCasesFromContractRoutes(): ResolvedParityCase[] {
+  const cases: ResolvedParityCase[] = [];
+  const entries = Object.entries(CONTRACT_ROUTES) as Array<[ApiEndpointMethod, ContractRoute]>;
 
-  // ── 5.7 Painel Executivo Vértice (CEO — 9 métodos /admin/*) ──────────────
-  {
-    label: "getPlatformOverview",
-    methodName: "getPlatformOverview",
-    invoke: (c) => c.getPlatformOverview(),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/admin/overview",
-    expectedOrgHeader: null,
-  },
-  {
-    label: "getPlatformAdminDetails",
-    methodName: "getPlatformAdminDetails",
-    invoke: (c) => c.getPlatformAdminDetails(),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/admin/details",
-    expectedOrgHeader: null,
-  },
-  {
-    label: "createOrganization",
-    methodName: "createOrganization",
-    invoke: (c) =>
-      c.createOrganization({
-        idempotency_key: "idem-parity-create-org-08",
-        name: "Nova Corp",
-        slug: "nova-corp",
-        segment: "financeiro",
-        cnpj: "12.345.678/0001-90",
-        plan: "growth",
-        admin_name: "Ana",
-        admin_email: "ana@nova.com",
-        monthly_run_limit: 20_000,
-        monthly_ai_budget_cents: 500_000,
-      }),
-    expectedMethod: "POST",
-    expectedPath: "/api/v1/admin/organizations",
-    expectedOrgHeader: null,
-    expectedIdempotencyKey: "idem-parity-create-org-08",
-  },
-  {
-    label: "updateOrganizationAdmin",
-    methodName: "updateOrganizationAdmin",
-    invoke: (c) => c.updateOrganizationAdmin(ORG_ID, { status: "active" }),
-    expectedMethod: "PATCH",
-    expectedPath: `/api/v1/admin/organizations/${ORG_ID}`,
-    expectedOrgHeader: null,
-    expectedBody: { status: "active" },
-  },
-  {
-    label: "deleteOrganization (200 JSON DeletionResult)",
-    methodName: "deleteOrganization",
-    invoke: (c) => c.deleteOrganization(ORG_ID),
-    mockResponse: () => jsonResponse(VALID_SOFT_DELETE(ORG_ID), { status: 200 }),
-    expectedMethod: "DELETE",
-    expectedPath: `/api/v1/admin/organizations/${ORG_ID}`,
-    expectedOrgHeader: null,
-    expectedResponse: VALID_SOFT_DELETE(ORG_ID),
-  },
-  {
-    label: "updateGlobalConnectorAvailability",
-    methodName: "updateGlobalConnectorAvailability",
-    invoke: (c) => c.updateGlobalConnectorAvailability("bigquery", "beta_preview"),
-    expectedMethod: "PATCH",
-    expectedPath: "/api/v1/admin/connectors/bigquery/availability",
-    expectedOrgHeader: null,
-    expectedBody: { availability: "beta_preview" },
-  },
-  {
-    label: "listGlobalSupportTickets",
-    methodName: "listGlobalSupportTickets",
-    invoke: (c) => c.listGlobalSupportTickets(),
-    expectedMethod: "GET",
-    expectedPath: "/api/v1/admin/support-tickets",
-    expectedOrgHeader: null,
-  },
-  {
-    label: "resolveSupportTicket (with status)",
-    methodName: "resolveSupportTicket",
-    invoke: (c) => c.resolveSupportTicket("tkt_1", "in_progress"),
-    expectedMethod: "PATCH",
-    expectedPath: "/api/v1/admin/support-tickets/tkt_1",
-    expectedOrgHeader: null,
-    expectedBody: { status: "in_progress" },
-  },
-  {
-    label: "resolveSupportTicket (default)",
-    methodName: "resolveSupportTicket",
-    invoke: (c) => c.resolveSupportTicket("tkt_1"),
-    expectedMethod: "PATCH",
-    expectedPath: "/api/v1/admin/support-tickets/tkt_1",
-    expectedOrgHeader: null,
-    expectedBody: {},
-  },
-];
+  for (const [methodName, route] of entries) {
+    const fixture = PARITY_FIXTURES[methodName];
+    cases.push({
+      label: methodName,
+      methodName,
+      expectedMethod: route.method,
+      expectedPath: `/api/v1${resolveTemplatePath(route.path, fixture.pathParams)}`,
+      expectedOrgHeader: route.orgHeader ? ORG_ID : null,
+      expectsIdempotency: route.idempotency,
+      expectsIfMatch: route.ifMatch,
+      fixture,
+    });
 
-describe("LV-34 (A21) — Paridade 100% do HttpVerticeApiClient contra o contrato FastAPI", () => {
+    if (route.variants) {
+      for (const variant of route.variants) {
+        const variantFixture = fixture.variants?.[variant.name];
+        if (!variantFixture) {
+          throw new Error(
+            `Fixture ausente para variante "${variant.name}" do método "${methodName}".`,
+          );
+        }
+        cases.push({
+          label: `${methodName} [${variant.name}]`,
+          methodName,
+          expectedMethod: variant.method,
+          expectedPath: `/api/v1${resolveTemplatePath(variant.path, variantFixture.pathParams)}`,
+          expectedOrgHeader: route.orgHeader ? ORG_ID : null,
+          expectsIdempotency: route.idempotency,
+          expectsIfMatch: route.ifMatch,
+          fixture: variantFixture,
+        });
+      }
+    }
+  }
+
+  return cases;
+}
+
+const CONTRACT_PARITY_CASES = buildParityCasesFromContractRoutes();
+
+describe("LV-55 (B10) — Paridade 100% do HttpVerticeApiClient dirigida por CONTRACT_ROUTES", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("cobre exatamente 100% dos métodos de IVerticeApiClient implementados em HttpVerticeApiClient", () => {
+  it("cobre exatamente 100% dos 125 métodos de CONTRACT_ROUTES e todas as suas variantes", () => {
     const nonApiMethods = new Set([
       "constructor",
       "setActiveOrganizationId",
@@ -1762,29 +1547,28 @@ describe("LV-34 (A21) — Paridade 100% do HttpVerticeApiClient contra o contrat
       )
       .sort();
 
-    const coveredMethods = [...new Set(PARITY_CASES.map((c) => c.methodName))].sort();
+    const coveredMethods = [...new Set(CONTRACT_PARITY_CASES.map((c) => c.methodName))].sort();
 
     expect(coveredMethods).toEqual(adapterMethods);
     expect(coveredMethods).toHaveLength(125);
+    expect(CONTRACT_PARITY_CASES).toHaveLength(133);
   });
 
-  it.each(PARITY_CASES)(
+  it.each(CONTRACT_PARITY_CASES)(
     "$label → $expectedMethod $expectedPath",
     async ({
-      invoke,
-      mockResponse,
       expectedMethod,
       expectedPath,
-      expectedQuery,
       expectedOrgHeader,
-      expectedIdempotencyKey,
-      expectedIfMatch,
-      expectedBody,
-      expectedResponse,
+      expectsIdempotency,
+      expectsIfMatch,
+      fixture,
     }) => {
       const fetchMock = vi
         .fn<typeof fetch>()
-        .mockImplementation(async () => (mockResponse ? mockResponse() : jsonResponse({})));
+        .mockImplementation(async () =>
+          fixture.mockResponse ? fixture.mockResponse() : jsonResponse({}),
+        );
 
       const client = new HttpVerticeApiClient({
         baseUrl: "https://api.vertice.ai",
@@ -1792,7 +1576,7 @@ describe("LV-34 (A21) — Paridade 100% do HttpVerticeApiClient contra o contrat
         getOrganizationId: () => ORG_ID,
       });
 
-      const actualResponse = await invoke(client);
+      const actualResponse = await fixture.invoke(client);
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const [rawUrl, init] = fetchMock.mock.calls[0]!;
@@ -1804,34 +1588,60 @@ describe("LV-34 (A21) — Paridade 100% do HttpVerticeApiClient contra o contrat
       expect(getHeader(init, "Accept")).toBe("application/json");
       expect(getHeader(init, "X-Organization-Id")).toBe(expectedOrgHeader);
 
-      if (expectedQuery) {
-        for (const [key, value] of Object.entries(expectedQuery)) {
+      if (fixture.expectedQuery) {
+        for (const [key, value] of Object.entries(fixture.expectedQuery)) {
           expect(parsedUrl.searchParams.get(key)).toBe(value);
         }
       }
 
-      if (expectedIdempotencyKey !== undefined) {
-        expect(getHeader(init, "Idempotency-Key")).toBe(expectedIdempotencyKey);
-        if (expectedIdempotencyKey !== null) {
-          const parsedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
-          expect(parsedBody["idempotency_key"]).toBe(expectedIdempotencyKey);
-        }
+      if (expectsIdempotency) {
+        expect(fixture.expectedIdempotencyKey).toBeTruthy();
+        expect(getHeader(init, "Idempotency-Key")).toBe(fixture.expectedIdempotencyKey);
+        const parsedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        expect(parsedBody["idempotency_key"]).toBe(fixture.expectedIdempotencyKey);
+      } else {
+        expect(getHeader(init, "Idempotency-Key")).toBeNull();
       }
 
-      if (expectedIfMatch !== undefined) {
-        expect(getHeader(init, "If-Match")).toBe(expectedIfMatch);
+      if (expectsIfMatch) {
+        expect(getHeader(init, "If-Match")).toBe(fixture.expectedIfMatch);
+      } else {
+        expect(getHeader(init, "If-Match")).toBeNull();
       }
 
-      if (expectedBody !== undefined) {
+      if (fixture.expectedBody !== undefined) {
         expect(getHeader(init, "Content-Type")).toBe("application/json");
-        expect(JSON.parse(String(init?.body))).toEqual(expectedBody);
+        expect(JSON.parse(String(init?.body))).toEqual(fixture.expectedBody);
       }
 
-      if (expectedResponse !== undefined) {
-        expect(actualResponse).toEqual(expectedResponse);
+      if (fixture.expectedResponse !== undefined) {
+        expect(actualResponse).toEqual(fixture.expectedResponse);
       }
     },
   );
+
+  it("cobre ramos opcionais (validateWorkflow sem draftGraph, escalateApproval vazio e resolveSupportTicket sem status)", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse(VALID_VALIDATION_REPORT))
+      .mockResolvedValueOnce(jsonResponse(VALID_APPROVAL))
+      .mockResolvedValueOnce(jsonResponse({}));
+
+    const client = new HttpVerticeApiClient({
+      baseUrl: "https://api.vertice.ai",
+      fetchImpl: fetchMock,
+      getOrganizationId: () => ORG_ID,
+    });
+
+    await client.validateWorkflow("wf_auto_01");
+    await client.escalateApproval("apr_501");
+    await client.resolveSupportTicket("tkt_1");
+
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({});
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({});
+    expect(getHeader(fetchMock.mock.calls[1]?.[1], "If-Match")).toBeNull();
+    expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual({});
+  });
 
   it("sincroniza e limpa activeOrganizationId em setActiveOrganizationId, logout e sessão anônima", async () => {
     const fetchMock = vi
@@ -1856,7 +1666,7 @@ describe("LV-34 (A21) — Paridade 100% do HttpVerticeApiClient contra o contrat
     expect(client.getActiveOrganizationId()).toBeNull();
   });
 
-  it("trata AbortSignal já abortado, erros HTTP 404/408/429/503 e corpo texto puro", async () => {
+  it("trata erros HTTP 404/408/429/503 e corpo texto puro", async () => {
     const fetchMock = vi.fn<typeof fetch>();
     const client = new HttpVerticeApiClient({
       baseUrl: "https://api.vertice.ai",
@@ -1905,7 +1715,7 @@ describe("LV-34 (A21) — Paridade 100% do HttpVerticeApiClient contra o contrat
   });
 });
 
-describe("LV-34 (A10) — Validação Runtime com Zod v4 no HttpVerticeApiClient", () => {
+describe("LV-34 & LV-55 (B09 parte A) — Validação Runtime com Zod v4 no HttpVerticeApiClient", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -1954,35 +1764,72 @@ describe("LV-34 (A10) — Validação Runtime com Zod v4 no HttpVerticeApiClient
     expect(errorSpy).toHaveBeenCalledTimes(2);
   });
 
+  it("rejeita payloads malformados em métodos da parte A (getWorkflow, getApproval, getOrganizationUsage, getOperationsOverview, getRun, getExternalOp) com VerticeApiError 502", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      // 1. getWorkflow com budget_cap_cents em float
+      .mockResolvedValueOnce(jsonResponse({ ...VALID_WORKFLOW_DETAIL, budget_cap_cents: 150.25 }))
+      // 2. getApproval com suggested_total_cents em float
+      .mockResolvedValueOnce(jsonResponse({ ...VALID_APPROVAL, suggested_total_cents: 42.5 }))
+      // 3. getOrganizationUsage com ai_spend_cents em float
+      .mockResolvedValueOnce(jsonResponse({ ...VALID_USAGE, ai_spend_cents: 19.99 }))
+      // 4. getOperationsOverview com period inválido
+      .mockResolvedValueOnce(jsonResponse({ ...VALID_OVERVIEW, period: "90d" }))
+      // 5. getRun sem steps obrigatórios
+      .mockResolvedValueOnce(jsonResponse({ ...VALID_RUN_SUMMARY, idempotency_key: "k" }))
+      // 6. getExternalOp com amount_cents em float
+      .mockResolvedValueOnce(jsonResponse({ ...VALID_EXTERNAL_OP, amount_cents: 10.5 }));
+
+    const client = new HttpVerticeApiClient({
+      baseUrl: "https://api.vertice.ai",
+      fetchImpl: fetchMock,
+      getOrganizationId: () => ORG_ID,
+    });
+
+    const malformedChecks: Array<() => Promise<unknown>> = [
+      () => client.getWorkflow("wf_auto_01"),
+      () => client.getApproval("apr_501"),
+      () => client.getOrganizationUsage(),
+      () => client.getOperationsOverview({ period: "7d" }),
+      () => client.getRun("run_1042"),
+      () => client.getExternalOp("ext_901"),
+    ];
+
+    for (const runCheck of malformedChecks) {
+      await expect(runCheck()).rejects.toMatchObject({
+        name: "VerticeApiError",
+        code: "INTERNAL_ERROR",
+        status: 502,
+        message: "Resposta da API fora do contrato.",
+      });
+    }
+
+    expect(errorSpy).toHaveBeenCalledTimes(malformedChecks.length);
+  });
+
   it("rejeita SessionState malformado, float em RunSummary/CustomRoleEntity e corpo vazio com 502 INTERNAL_ERROR", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const fetchMock = vi
       .fn<typeof fetch>()
-      // 1. SessionState autenticado sem `user`
       .mockResolvedValueOnce(jsonResponse({ authenticated: true }))
-      // 2. RunSummary com float em estimated_ai_cost_cents
       .mockResolvedValueOnce(
         jsonResponse({
           ...VALID_RUN_PAGE,
           items: [{ ...VALID_RUN_PAGE.items[0]!, estimated_ai_cost_cents: 12.5 }],
         }),
       )
-      // 3. CustomRoleEntity com float em default_approval_ceiling_cents
       .mockResolvedValueOnce(
         jsonResponse([{ ...VALID_ROLE, default_approval_ceiling_cents: 250.75 }]),
       )
-      // 4. OrgSecuritySettings com mfa_policy inválida
       .mockResolvedValueOnce(jsonResponse({ ...VALID_SECURITY, mfa_policy: "invalid_mode" }))
-      // 5. FreezeWindowEntity com scope inválido
       .mockResolvedValueOnce(jsonResponse([{ ...VALID_FREEZE, scope: "unknown_scope" }]))
-      // 6. PaginatedResponse<WorkflowSummary> com float em status_counts
       .mockResolvedValueOnce(
         jsonResponse({
           ...VALID_WORKFLOW_PAGE,
           status_counts: { all: 1.5 },
         }),
       )
-      // 7. Corpo vazio em endpoint com schema obrigatório
       .mockResolvedValueOnce(new Response("", { status: 200 }));
 
     const client = new HttpVerticeApiClient({

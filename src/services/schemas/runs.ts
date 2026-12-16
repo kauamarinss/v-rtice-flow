@@ -1,10 +1,52 @@
 import * as z from "zod";
-import type { PaginatedResponse, RunMode, RunStatus, RunSummary } from "@/types/verticeApi";
-import { intCentsSchema, paginatedResponseSchema } from "./common";
+import type {
+  Approval,
+  ApprovalBatchItem,
+  ApprovalItemEvidence,
+  ApprovalStatus,
+  DecideApprovalRequest,
+  EscalateApprovalRequest,
+  ExternalOp,
+  NavigationCounts,
+  OperationalQueueItem,
+  OperationsOverview,
+  OverviewFilter,
+  OverviewPeriod,
+  PaginatedResponse,
+  QuarantineRecord,
+  QuarantineRow,
+  QueueKind,
+  ReconcileAction,
+  ReconcileAuditEntry,
+  ReconcileExternalOpRequest,
+  ReconcileRequest,
+  RemoteVerificationResult,
+  ResolveQuarantineRequest,
+  RunDetail,
+  RunFilter,
+  RunMode,
+  RunStatus,
+  RunStatusGroup,
+  RunStatusQuery,
+  RunStep,
+  RunSummary,
+  SeriesPoint,
+  StartRunRequest,
+  StepAuditKind,
+  StepAuditNote,
+  StockTurnoverEvidence,
+  ThreeWayMatchEvidence,
+} from "@/types/verticeApi";
+import { intCentsSchema, jsonRecordSchema, paginatedResponseSchema } from "./common";
+import { nodeKindSchema, workflowGraphSchema } from "./workflows";
 
-const runModeSchema = z.enum(["simulation", "shadow", "production"]) satisfies z.ZodType<RunMode>;
+export const runModeSchema = z.enum([
+  "simulation",
+  "shadow",
+  "production",
+]) satisfies z.ZodType<RunMode>;
 
-const runStatusSchema = z.enum([
+export const runStatusSchema = z.enum([
   "queued",
   "running",
   "waiting_approval",
@@ -15,7 +57,71 @@ const runStatusSchema = z.enum([
   "expired",
 ]) satisfies z.ZodType<RunStatus>;
 
-const runSummarySchema = z.object({
+export const runStatusGroupSchema = z.enum([
+  "waiting_action",
+  "reconciliation",
+  "failed_other",
+]) satisfies z.ZodType<RunStatusGroup>;
+
+export const runStatusQuerySchema = z.enum([
+  "queued",
+  "running",
+  "waiting_approval",
+  "requires_reconciliation",
+  "succeeded",
+  "failed",
+  "cancelled",
+  "expired",
+  "waiting_action",
+  "reconciliation",
+  "failed_other",
+]) satisfies z.ZodType<RunStatusQuery>;
+
+export const runFilterSchema = z.object({
+  cursor: z.string().exactOptional(),
+  limit: z.number().int().exactOptional(),
+  search: z.string().exactOptional(),
+  workflow_id: z.string().exactOptional(),
+  status: runStatusQuerySchema.exactOptional(),
+  mode: runModeSchema.exactOptional(),
+  from: z.string().exactOptional(),
+  to: z.string().exactOptional(),
+}) satisfies z.ZodType<RunFilter>;
+
+export const stepAuditKindSchema = z.enum([
+  "approval",
+  "quarantine",
+  "reconciliation",
+  "system",
+]) satisfies z.ZodType<StepAuditKind>;
+
+export const stepAuditNoteSchema = z.object({
+  at: z.string(),
+  kind: stepAuditKindSchema,
+  actor: z.string(),
+  summary: z.string(),
+  remote_ref: z.string().exactOptional(),
+  justification: z.string().exactOptional(),
+}) satisfies z.ZodType<StepAuditNote>;
+
+export const runStepSchema = z.object({
+  node_id: z.string(),
+  label: z.string(),
+  node_kind: nodeKindSchema.exactOptional(),
+  status: runStatusSchema,
+  started_at: z.string().nullable(),
+  finished_at: z.string().nullable(),
+  duration_ms: z.number().int().nullable().exactOptional(),
+  output_summary: z.string().exactOptional(),
+  quarantine_port: z.boolean().exactOptional(),
+  quarantined_rows_count: z.number().int().exactOptional(),
+  idempotency_key: z.string().nullable().exactOptional(),
+  input_payload: jsonRecordSchema.exactOptional(),
+  output_payload: jsonRecordSchema.exactOptional(),
+  audit_notes: z.array(stepAuditNoteSchema).exactOptional(),
+}) satisfies z.ZodType<RunStep>;
+
+export const runSummarySchema = z.object({
   id: z.string(),
   organization_id: z.string().exactOptional(),
   workflow_id: z.string(),
@@ -36,6 +142,342 @@ const runSummarySchema = z.object({
   has_uncertain_external_op: z.boolean().exactOptional(),
 }) satisfies z.ZodType<RunSummary>;
 
+export const runDetailSchema = runSummarySchema.extend({
+  steps: z.array(runStepSchema),
+  idempotency_key: z.string(),
+}) satisfies z.ZodType<RunDetail>;
+
 export const paginatedRunsSchema = paginatedResponseSchema(runSummarySchema) satisfies z.ZodType<
   PaginatedResponse<RunSummary>
 >;
+
+export const startRunRequestSchema = z.object({
+  idempotency_key: z.string(),
+  workflow_id: z.string(),
+  mode: runModeSchema,
+  reference: z.string().exactOptional(),
+  draft_graph: workflowGraphSchema.exactOptional(),
+}) satisfies z.ZodType<StartRunRequest>;
+
+export const reconcileActionSchema = z.enum([
+  "verify_remote",
+  "mark_already_committed",
+  "authorize_single_retry",
+  "abort",
+]) satisfies z.ZodType<ReconcileAction>;
+
+export const reconcileRequestSchema = z.object({
+  idempotency_key: z.string(),
+  action: reconcileActionSchema,
+  note: z.string().exactOptional(),
+  remote_ref: z.string().exactOptional(),
+}) satisfies z.ZodType<ReconcileRequest>;
+
+export const remoteVerificationResultSchema = z.object({
+  checked_at: z.string(),
+  remote_found: z.boolean(),
+  remote_status: z.string(),
+  suggested_remote_ref: z.string().nullable(),
+  summary: z.string(),
+}) satisfies z.ZodType<RemoteVerificationResult>;
+
+export const reconcileAuditEntrySchema = z.object({
+  at: z.string(),
+  action: reconcileActionSchema,
+  note: z.string().exactOptional(),
+  remote_ref: z.string().exactOptional(),
+}) satisfies z.ZodType<ReconcileAuditEntry>;
+
+export const externalOpSchema = z.object({
+  id: z.string(),
+  organization_id: z.string().exactOptional(),
+  run_id: z.string(),
+  workflow_code: z.string(),
+  target_system: z.string(),
+  operation_label: z.string(),
+  idempotency_key: z.string(),
+  amount_cents: intCentsSchema.nullable(),
+  status: z.enum(["uncertain", "committed", "retry_authorized", "aborted"]),
+  failure_reason: z.string(),
+  dispatched_at: z.string(),
+  remote_ref: z.string().nullable(),
+  last_verification: remoteVerificationResultSchema.nullable(),
+  audit_log: z.array(reconcileAuditEntrySchema),
+  revision: z.number().int(),
+}) satisfies z.ZodType<ExternalOp>;
+
+export const reconcileExternalOpRequestSchema = z.object({
+  idempotency_key: z.string(),
+  action: reconcileActionSchema,
+  note: z.string().exactOptional(),
+  remote_ref: z.string().exactOptional(),
+  expected_revision: z.number().int().exactOptional(),
+}) satisfies z.ZodType<ReconcileExternalOpRequest>;
+
+export const approvalStatusSchema = z.enum([
+  "pending",
+  "approved",
+  "rejected",
+  "expired",
+  "cancelled",
+]) satisfies z.ZodType<ApprovalStatus>;
+
+export const listApprovalsQuerySchema = z.object({
+  status: approvalStatusSchema.exactOptional(),
+}) satisfies z.ZodType<{ status?: ApprovalStatus }>;
+
+export const threeWayMatchEvidenceSchema = z.object({
+  kind: z.literal("three_way_match"),
+  divergence_summary: z.string(),
+  nfe_xml: z.object({
+    access_key: z.string(),
+    invoice_number: z.string(),
+    ncm: z.string(),
+    billed_qty: z.number(),
+    unit_price_cents: intCentsSchema,
+    issued_at: z.string(),
+  }),
+  purchase_order: z.object({
+    po_number: z.string(),
+    buyer: z.string(),
+    ordered_qty: z.number(),
+    contracted_price_cents: intCentsSchema,
+    tolerance_rule: z.string(),
+  }),
+  dock_receipt: z.object({
+    receipt_id: z.string(),
+    dock: z.string(),
+    inspector: z.string(),
+    received_qty: z.number(),
+    damaged_qty: z.number(),
+    received_at: z.string(),
+  }),
+}) satisfies z.ZodType<ThreeWayMatchEvidence>;
+
+export const stockTurnoverEvidenceSchema = z.object({
+  kind: z.literal("stock_turnover"),
+  divergence_summary: z.string(),
+  wms_position: z.object({
+    warehouse: z.string(),
+    free_stock_qty: z.number(),
+    in_transit_qty: z.number(),
+    safety_stock_qty: z.number(),
+    coverage_days_decimal: z.string(),
+  }),
+  turnover_history: z.object({
+    abc_class: z.enum(["A", "B", "C"]),
+    avg_daily_consumption: z.number(),
+    consumed_30d: z.number(),
+    consumed_60d: z.number(),
+    consumed_90d: z.number(),
+  }),
+  replenishment_policy: z.object({
+    supplier_name: z.string(),
+    lead_time_days: z.number().int(),
+    min_lot_qty: z.number(),
+    budget_cap_cents: intCentsSchema,
+  }),
+}) satisfies z.ZodType<StockTurnoverEvidence>;
+
+export const approvalItemEvidenceSchema = z.discriminatedUnion("kind", [
+  threeWayMatchEvidenceSchema,
+  stockTurnoverEvidenceSchema,
+]) satisfies z.ZodType<ApprovalItemEvidence>;
+
+export const approvalBatchItemSchema = z.object({
+  id: z.string(),
+  sku: z.string(),
+  description: z.string(),
+  unit: z.string(),
+  suggested_qty: z.number(),
+  approved_qty: z.number(),
+  approved_qty_decimal: z.string(),
+  unit_price_cents: intCentsSchema,
+  selected: z.boolean(),
+  evidence: approvalItemEvidenceSchema,
+}) satisfies z.ZodType<ApprovalBatchItem>;
+
+export const approvalSchema = z.object({
+  id: z.string(),
+  organization_id: z.string().exactOptional(),
+  run_id: z.string(),
+  workflow_code: z.string(),
+  title: z.string(),
+  reason: z.string(),
+  status: approvalStatusSchema,
+  mode: runModeSchema,
+  target_system: z.string(),
+  expected_preview_sha256: z.string(),
+  suggested_total_cents: intCentsSchema,
+  approved_total_cents: intCentsSchema,
+  amount_decimal: z.string().nullable(),
+  requested_at: z.string(),
+  sla_due_at: z.string(),
+  revision: z.number().int(),
+  items: z.array(approvalBatchItemSchema),
+  justification: z.string().exactOptional(),
+  decision_comment: z.string().exactOptional(),
+  decision_idempotency_key: z.string().exactOptional(),
+  decided_at: z.string().exactOptional(),
+  escalated_to_role: z.enum(["manager", "org_admin"]).nullable().exactOptional(),
+  escalated_to_name: z.string().nullable().exactOptional(),
+  escalated_by_name: z.string().nullable().exactOptional(),
+  escalated_at: z.string().nullable().exactOptional(),
+  escalation_reason: z.string().nullable().exactOptional(),
+}) satisfies z.ZodType<Approval>;
+
+export const approvalListSchema = z.array(approvalSchema) satisfies z.ZodType<Approval[]>;
+
+export const decideApprovalRequestSchema = z.object({
+  idempotency_key: z.string(),
+  expected_preview_sha256: z.string(),
+  decision: z.enum(["approved", "rejected"]),
+  selected_item_ids: z.array(z.string()).exactOptional(),
+  item_overrides: z.record(z.string(), z.string()).exactOptional(),
+  justification: z.string().exactOptional(),
+  expected_revision: z.number().int().exactOptional(),
+}) satisfies z.ZodType<DecideApprovalRequest>;
+
+export const escalateApprovalRequestSchema = z.object({
+  reason: z.string().exactOptional(),
+  expected_revision: z.number().int().exactOptional(),
+}) satisfies z.ZodType<EscalateApprovalRequest>;
+
+export const quarantineRowSchema = z.object({
+  id: z.string(),
+  line_number: z.number().int(),
+  source_ref: z.string(),
+  sku: z.string(),
+  field: z.string(),
+  raw_value: z.string(),
+  expected_rule: z.string(),
+  error_code: z.string(),
+  reason: z.string(),
+  amount_cents: intCentsSchema,
+}) satisfies z.ZodType<QuarantineRow>;
+
+export const quarantineRecordSchema = z.object({
+  id: z.string(),
+  organization_id: z.string().exactOptional(),
+  run_id: z.string(),
+  workflow_code: z.string(),
+  title: z.string(),
+  reason: z.string(),
+  target_system: z.string(),
+  total_rows_ingested: z.number().int(),
+  valid_rows_forwarded: z.number().int(),
+  rows: z.array(quarantineRowSchema),
+  amount_decimal: z.string().nullable(),
+  detected_at: z.string(),
+  status: z.enum(["open", "released", "discarded"]),
+  revision: z.number().int(),
+  discard_justification: z.string().exactOptional(),
+  resolution_justification: z.string().exactOptional(),
+  resolved_at: z.string().exactOptional(),
+}) satisfies z.ZodType<QuarantineRecord>;
+
+export const quarantineRecordListSchema = z.array(quarantineRecordSchema) satisfies z.ZodType<
+  QuarantineRecord[]
+>;
+
+export const listQuarantinesQuerySchema = z.object({
+  run_id: z.string().exactOptional(),
+}) satisfies z.ZodType<{ run_id?: string }>;
+
+export const resolveQuarantineRequestSchema = z.object({
+  idempotency_key: z.string(),
+  action: z.enum(["release", "discard"]),
+  justification: z.string().exactOptional(),
+  expected_revision: z.number().int(),
+}) satisfies z.ZodType<ResolveQuarantineRequest>;
+
+export const overviewPeriodSchema = z.enum([
+  "today",
+  "7d",
+  "30d",
+]) satisfies z.ZodType<OverviewPeriod>;
+
+export const overviewFilterSchema = z.object({
+  period: overviewPeriodSchema.exactOptional(),
+  from: z.string().exactOptional(),
+  to: z.string().exactOptional(),
+  tz: z.string().exactOptional(),
+}) satisfies z.ZodType<OverviewFilter>;
+
+export const queueKindSchema = z.enum([
+  "approval",
+  "quarantine",
+  "reconciliation",
+]) satisfies z.ZodType<QueueKind>;
+
+export const operationalQueueItemSchema = z.object({
+  id: z.string(),
+  kind: queueKindSchema,
+  ref_id: z.string(),
+  run_id: z.string(),
+  workflow_code: z.string(),
+  title: z.string(),
+  detail: z.string(),
+  mode: runModeSchema,
+  run_status: runStatusSchema,
+  amount_decimal: z.string().nullable(),
+  due_at: z.string().nullable(),
+  sla_near: z.boolean(),
+  revision: z.number().int(),
+}) satisfies z.ZodType<OperationalQueueItem>;
+
+export const seriesPointSchema = z.object({
+  label: z.string(),
+  current_runs: z.number().int(),
+  previous_runs: z.number().int(),
+  current_interventions: z.number().int(),
+  previous_interventions: z.number().int(),
+}) satisfies z.ZodType<SeriesPoint>;
+
+export const operationsOverviewSchema = z.object({
+  period: overviewPeriodSchema,
+  reference_at: z.string(),
+  from: z.string().exactOptional(),
+  to: z.string().exactOptional(),
+  tz: z.string().exactOptional(),
+  range_label: z.string().exactOptional(),
+  active_automations: z.object({
+    value: z.number().int(),
+    total: z.number().int(),
+  }),
+  eligible_runs: z.object({
+    value: z.number().int(),
+    previous: z.number().int(),
+    spark: z.array(z.number().int()),
+  }),
+  simulated_hours: z.object({
+    value_tenths: z.number().int(),
+    ai_cost_cents: intCentsSchema,
+    spark: z.array(z.number().int()),
+  }),
+  human_pending: z.object({
+    value: z.number().int(),
+    sla_near: z.number().int(),
+    reconciliation: z.number().int(),
+    spark: z.array(z.number().int()),
+  }),
+  series: z.array(seriesPointSchema),
+  health: z.object({
+    succeeded: z.number().int(),
+    total: z.number().int(),
+  }),
+  by_department: z.array(
+    z.object({
+      department: z.string(),
+      label: z.string(),
+      count: z.number().int(),
+    }),
+  ),
+  heatmap: z.array(z.array(z.number().int())),
+  queue: z.array(operationalQueueItemSchema),
+}) satisfies z.ZodType<OperationsOverview>;
+
+export const navigationCountsSchema = z.object({
+  inbox_pending: z.number().int(),
+  runs_attention: z.number().int(),
+}) satisfies z.ZodType<NavigationCounts>;

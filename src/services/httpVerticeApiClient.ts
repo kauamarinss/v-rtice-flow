@@ -117,24 +117,7 @@ import {
   type WorkflowGraph,
   type WorkflowSummary,
 } from "@/types/verticeApi";
-import {
-  authenticatedSessionSchema,
-  confirmMfaEnrollmentResultSchema,
-  customRoleEntitySchema,
-  customRoleListSchema,
-  deletionResultSchema,
-  freezeWindowEntitySchema,
-  freezeWindowListSchema,
-  loginResultSchema,
-  mfaEnrollmentSchema,
-  orgSecuritySettingsSchema,
-  paginatedRunsSchema,
-  paginatedWorkflowsSchema,
-  sessionStateSchema,
-  ssoDiscoveryResultSchema,
-  startSsoResultSchema,
-  userProfileSchema,
-} from "./schemas";
+import { CONTRACT_ROUTES } from "./contractRoutes";
 
 const DEFAULT_HTTP_TIMEOUT_MS = 30_000;
 const API_V1_PREFIX = "/api/v1";
@@ -174,6 +157,10 @@ interface HttpRequestOptions<T = unknown> {
   timeoutMs?: number;
   /** Indica resposta sem corpo esperado (ex.: 204 No Content). */
   expectVoid?: boolean;
+  /** Schema Zod opcional para validação em runtime dos parâmetros de query em DEV/test. */
+  querySchema?: z.ZodType;
+  /** Schema Zod opcional para validação em runtime do payload de requisição em DEV/test. */
+  requestSchema?: z.ZodType;
   /** Schema Zod opcional para validação em runtime da resposta JSON. */
   schema?: z.ZodType<T>;
 }
@@ -231,6 +218,19 @@ function buildPageQuery(page?: PageRequest): Record<string, QueryParamValue> {
     limit: page.limit,
     search: page.search,
   };
+}
+
+function stripUndefinedQueryParams(
+  query: Record<string, QueryParamValue> | undefined,
+): Record<string, Exclude<QueryParamValue, undefined>> {
+  if (!query) return {};
+  const cleaned: Record<string, Exclude<QueryParamValue, undefined>> = {};
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined) {
+      cleaned[key] = value;
+    }
+  }
+  return cleaned;
 }
 
 function mapStatusToErrorCode(status: number): ApiErrorCode {
@@ -564,6 +564,41 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       headers["If-Match"] = `"${options.expectedRevision}"`;
     }
 
+    if (import.meta.env.DEV || import.meta.env.MODE === "test") {
+      if (options.querySchema) {
+        const cleanedQuery = stripUndefinedQueryParams(options.query);
+        const parsedQuery = options.querySchema.safeParse(cleanedQuery);
+        if (!parsedQuery.success) {
+          console.error("[HttpVerticeApiClient] Parâmetros de query fora do contrato:", {
+            method: options.method,
+            path: options.path,
+            issues: parsedQuery.error.issues,
+          });
+          throw new VerticeApiError(
+            "VALIDATION_ERROR",
+            422,
+            "Parâmetros de query fora do contrato.",
+          );
+        }
+      }
+
+      if (options.requestSchema) {
+        const parsedRequest = options.requestSchema.safeParse(options.body);
+        if (!parsedRequest.success) {
+          console.error("[HttpVerticeApiClient] Payload de requisição fora do contrato:", {
+            method: options.method,
+            path: options.path,
+            issues: parsedRequest.error.issues,
+          });
+          throw new VerticeApiError(
+            "VALIDATION_ERROR",
+            422,
+            "Payload de requisição fora do contrato.",
+          );
+        }
+      }
+    }
+
     const controller = new AbortController();
     const timeoutMs = options.timeoutMs ?? this.timeoutMs;
     let timedOut = false;
@@ -685,7 +720,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     const session = await this.request<SessionState>({
       method: "GET",
       path: "/session",
-      schema: sessionStateSchema,
+      schema: CONTRACT_ROUTES.getSession.responseSchema,
     });
     return this.syncOrgFromSession(session);
   }
@@ -694,7 +729,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     const session = await this.request<AuthenticatedSession>({
       method: "POST",
       path: "/auth/session/renew",
-      schema: authenticatedSessionSchema,
+      schema: CONTRACT_ROUTES.renewSession.responseSchema,
     });
     return this.syncOrgFromSession(session);
   }
@@ -704,7 +739,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "POST",
       path: "/session/organization",
       body: { organization_id: orgId },
-      schema: sessionStateSchema,
+      requestSchema: CONTRACT_ROUTES.switchOrganization.requestSchema,
+      schema: CONTRACT_ROUTES.switchOrganization.responseSchema,
     });
     return this.syncOrgFromSession(session);
   }
@@ -714,7 +750,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "POST",
       path: "/session/support-mode",
       body: { organization_id: orgId, reason },
-      schema: sessionStateSchema,
+      requestSchema: CONTRACT_ROUTES.enterCeoSupportMode.requestSchema,
+      schema: CONTRACT_ROUTES.enterCeoSupportMode.responseSchema,
     });
     return this.syncOrgFromSession(session);
   }
@@ -723,7 +760,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     const session = await this.request<SessionState>({
       method: "DELETE",
       path: "/session/support-mode",
-      schema: sessionStateSchema,
+      schema: CONTRACT_ROUTES.exitCeoSupportMode.responseSchema,
     });
     return this.syncOrgFromSession(session);
   }
@@ -734,7 +771,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       path: "/auth/login",
       includeOrgHeader: false,
       body: { email, password },
-      schema: loginResultSchema,
+      requestSchema: CONTRACT_ROUTES.login.requestSchema,
+      schema: CONTRACT_ROUTES.login.responseSchema,
     });
     if (result.status === "authenticated" || result.status === "mfa_enrollment_required") {
       this.syncOrgFromSession(result.session);
@@ -748,7 +786,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       path: "/auth/mfa/verify",
       includeOrgHeader: false,
       body: { challenge_id: req.challenge_id, code: req.code },
-      schema: authenticatedSessionSchema,
+      requestSchema: CONTRACT_ROUTES.verifyMfaChallenge.requestSchema,
+      schema: CONTRACT_ROUTES.verifyMfaChallenge.responseSchema,
     });
     return this.syncOrgFromSession(session);
   }
@@ -759,7 +798,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       path: "/auth/sso/discover",
       includeOrgHeader: false,
       body: { email: req.email },
-      schema: ssoDiscoveryResultSchema,
+      requestSchema: CONTRACT_ROUTES.discoverSso.requestSchema,
+      schema: CONTRACT_ROUTES.discoverSso.responseSchema,
     });
   }
 
@@ -773,7 +813,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       path: "/auth/sso/start",
       includeOrgHeader: false,
       body,
-      schema: startSsoResultSchema,
+      requestSchema: CONTRACT_ROUTES.startSso.requestSchema,
+      schema: CONTRACT_ROUTES.startSso.responseSchema,
     });
     if (!isValidHttpsUrl(result.authorization_url)) {
       throw new VerticeApiError(
@@ -789,7 +830,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     const session = await this.request<SessionState>({
       method: "POST",
       path: "/auth/logout",
-      schema: sessionStateSchema,
+      schema: CONTRACT_ROUTES.logout.responseSchema,
     });
     return this.syncOrgFromSession(session);
   }
@@ -801,6 +842,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       includeOrgHeader: false,
       expectVoid: true,
       body: { email },
+      requestSchema: CONTRACT_ROUTES.requestPasswordReset.requestSchema,
+      schema: CONTRACT_ROUTES.requestPasswordReset.responseSchema,
     });
   }
 
@@ -811,6 +854,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       includeOrgHeader: false,
       expectVoid: true,
       body: { token, new_password: newPassword },
+      requestSchema: CONTRACT_ROUTES.confirmPasswordReset.requestSchema,
+      schema: CONTRACT_ROUTES.confirmPasswordReset.responseSchema,
     });
   }
 
@@ -819,6 +864,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "GET",
       path: `/auth/invites/${encodeSegment(token)}`,
       includeOrgHeader: false,
+      schema: CONTRACT_ROUTES.resolveInviteToken.responseSchema,
     });
   }
 
@@ -828,7 +874,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       path: `/auth/invites/${encodeSegment(token)}/accept`,
       includeOrgHeader: false,
       body: req,
-      schema: sessionStateSchema,
+      requestSchema: CONTRACT_ROUTES.acceptInvite.requestSchema,
+      schema: CONTRACT_ROUTES.acceptInvite.responseSchema,
     });
     return this.syncOrgFromSession(session);
   }
@@ -837,6 +884,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<UserProfile>({
       method: "GET",
       path: "/me/profile",
+      schema: CONTRACT_ROUTES.getMyProfile.responseSchema,
     });
   }
 
@@ -845,6 +893,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "PATCH",
       path: "/me/profile",
       body: req,
+      requestSchema: CONTRACT_ROUTES.updateMyProfile.requestSchema,
+      schema: CONTRACT_ROUTES.updateMyProfile.responseSchema,
     });
   }
 
@@ -852,7 +902,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<MfaEnrollment>({
       method: "POST",
       path: "/me/mfa/enrollment",
-      schema: mfaEnrollmentSchema,
+      schema: CONTRACT_ROUTES.startMfaEnrollment.responseSchema,
     });
   }
 
@@ -861,7 +911,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "POST",
       path: "/me/mfa/enrollment/confirm",
       body: { code: req.code },
-      schema: confirmMfaEnrollmentResultSchema,
+      requestSchema: CONTRACT_ROUTES.confirmMfaEnrollment.requestSchema,
+      schema: CONTRACT_ROUTES.confirmMfaEnrollment.responseSchema,
     });
   }
 
@@ -870,7 +921,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "POST",
       path: "/me/mfa/disable",
       body: { code: req.code },
-      schema: userProfileSchema,
+      requestSchema: CONTRACT_ROUTES.disableMfa.requestSchema,
+      schema: CONTRACT_ROUTES.disableMfa.responseSchema,
     });
   }
 
@@ -878,6 +930,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<NotificationPreferences>({
       method: "GET",
       path: "/me/notification-preferences",
+      schema: CONTRACT_ROUTES.getNotificationPreferences.responseSchema,
     });
   }
 
@@ -886,6 +939,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "PUT",
       path: "/me/notification-preferences",
       body: req,
+      requestSchema: CONTRACT_ROUTES.updateNotificationPreferences.requestSchema,
+      schema: CONTRACT_ROUTES.updateNotificationPreferences.responseSchema,
     });
   }
 
@@ -893,10 +948,11 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<OrganizationSummary[]>({
       method: "GET",
       path: "/organizations",
+      schema: CONTRACT_ROUTES.listOrganizations.responseSchema,
     });
   }
 
-  /* ── Automações / Workflows (9 endpoints) ──────────────────────────────── */
+  /* ── Automações / Workflows (10 endpoints) ─────────────────────────────── */
 
   listWorkflows(filter?: WorkflowFilter): Promise<PaginatedResponse<WorkflowSummary>> {
     return this.request<PaginatedResponse<WorkflowSummary>>({
@@ -907,7 +963,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
         status: filter?.status,
         department: filter?.department,
       },
-      schema: paginatedWorkflowsSchema,
+      querySchema: CONTRACT_ROUTES.listWorkflows.querySchema,
+      schema: CONTRACT_ROUTES.listWorkflows.responseSchema,
     });
   }
 
@@ -915,6 +972,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<WorkflowDetail>({
       method: "GET",
       path: `/workflows/${encodeSegment(id)}`,
+      schema: CONTRACT_ROUTES.getWorkflow.responseSchema,
     });
   }
 
@@ -923,6 +981,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "POST",
       path: "/workflows",
       body: req,
+      requestSchema: CONTRACT_ROUTES.createWorkflow.requestSchema,
+      schema: CONTRACT_ROUTES.createWorkflow.responseSchema,
     });
   }
 
@@ -930,6 +990,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<WorkflowDetail>({
       method: "POST",
       path: `/workflows/${encodeSegment(id)}/duplicate`,
+      schema: CONTRACT_ROUTES.duplicateWorkflow.responseSchema,
     });
   }
 
@@ -939,6 +1000,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       path: `/workflows/${encodeSegment(id)}/draft`,
       expectedRevision: req.expected_revision,
       body: req,
+      requestSchema: CONTRACT_ROUTES.patchWorkflowDraft.requestSchema,
+      schema: CONTRACT_ROUTES.patchWorkflowDraft.responseSchema,
     });
   }
 
@@ -951,6 +1014,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       path: `/workflows/${encodeSegment(id)}/status`,
       expectedRevision: req.expected_revision,
       body: req,
+      requestSchema: CONTRACT_ROUTES.transitionWorkflowStatus.requestSchema,
+      schema: CONTRACT_ROUTES.transitionWorkflowStatus.responseSchema,
     });
   }
 
@@ -959,6 +1024,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "POST",
       path: `/workflows/${encodeSegment(id)}/validate`,
       body: draftGraph ? { draft_graph: draftGraph } : {},
+      requestSchema: CONTRACT_ROUTES.validateWorkflow.requestSchema,
+      schema: CONTRACT_ROUTES.validateWorkflow.responseSchema,
     });
   }
 
@@ -972,6 +1039,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       path: `/workflows/${encodeSegment(id)}/versions/${revision}/restore`,
       expectedRevision,
       body: { expected_revision: expectedRevision },
+      requestSchema: CONTRACT_ROUTES.restoreWorkflowVersion.requestSchema,
+      schema: CONTRACT_ROUTES.restoreWorkflowVersion.responseSchema,
     });
   }
 
@@ -984,6 +1053,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "POST",
       path: `/workflows/${encodeSegment(workflowId)}/nodes/${encodeSegment(nodeId)}/test`,
       body: { draft_graph: draftGraph },
+      requestSchema: CONTRACT_ROUTES.testWorkflowNode.requestSchema,
+      schema: CONTRACT_ROUTES.testWorkflowNode.responseSchema,
     });
   }
 
@@ -991,7 +1062,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<DeletionResult>({
       method: "DELETE",
       path: `/workflows/${encodeSegment(workflowId)}`,
-      schema: deletionResultSchema,
+      schema: CONTRACT_ROUTES.deleteWorkflow.responseSchema,
     });
   }
 
@@ -1009,7 +1080,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
         from: filter?.from,
         to: filter?.to,
       },
-      schema: paginatedRunsSchema,
+      querySchema: CONTRACT_ROUTES.listRuns.querySchema,
+      schema: CONTRACT_ROUTES.listRuns.responseSchema,
     });
   }
 
@@ -1017,6 +1089,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<RunDetail>({
       method: "GET",
       path: `/runs/${encodeSegment(id)}`,
+      schema: CONTRACT_ROUTES.getRun.responseSchema,
     });
   }
 
@@ -1027,6 +1100,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       enforceIdempotency: true,
       idempotencyKey: req.idempotency_key,
       body: req,
+      requestSchema: CONTRACT_ROUTES.startRun.requestSchema,
+      schema: CONTRACT_ROUTES.startRun.responseSchema,
     });
   }
 
@@ -1037,6 +1112,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       enforceIdempotency: true,
       idempotencyKey: req.idempotency_key,
       body: req,
+      requestSchema: CONTRACT_ROUTES.reconcileRun.requestSchema,
+      schema: CONTRACT_ROUTES.reconcileRun.responseSchema,
     });
   }
 
@@ -1044,6 +1121,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<ExternalOp>({
       method: "GET",
       path: `/external-ops/${encodeSegment(idOrRunId)}`,
+      schema: CONTRACT_ROUTES.getExternalOp.responseSchema,
     });
   }
 
@@ -1055,6 +1133,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       idempotencyKey: req.idempotency_key,
       ...(req.expected_revision !== undefined ? { expectedRevision: req.expected_revision } : {}),
       body: req,
+      requestSchema: CONTRACT_ROUTES.reconcileExternalOp.requestSchema,
+      schema: CONTRACT_ROUTES.reconcileExternalOp.responseSchema,
     });
   }
 
@@ -1063,6 +1143,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "GET",
       path: "/approvals",
       query: { status },
+      querySchema: CONTRACT_ROUTES.listApprovals.querySchema,
+      schema: CONTRACT_ROUTES.listApprovals.responseSchema,
     });
   }
 
@@ -1070,6 +1152,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<Approval>({
       method: "GET",
       path: `/approvals/${encodeSegment(id)}`,
+      schema: CONTRACT_ROUTES.getApproval.responseSchema,
     });
   }
 
@@ -1081,6 +1164,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       idempotencyKey: req.idempotency_key,
       ...(req.expected_revision !== undefined ? { expectedRevision: req.expected_revision } : {}),
       body: req,
+      requestSchema: CONTRACT_ROUTES.decideApproval.requestSchema,
+      schema: CONTRACT_ROUTES.decideApproval.responseSchema,
     });
   }
 
@@ -1090,6 +1175,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       path: `/approvals/${encodeSegment(id)}/escalate`,
       ...(req?.expected_revision !== undefined ? { expectedRevision: req.expected_revision } : {}),
       body: req ?? {},
+      requestSchema: CONTRACT_ROUTES.escalateApproval.requestSchema,
+      schema: CONTRACT_ROUTES.escalateApproval.responseSchema,
     });
   }
 
@@ -1098,6 +1185,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "GET",
       path: "/quarantines",
       query: { run_id: runId },
+      querySchema: CONTRACT_ROUTES.listQuarantines.querySchema,
+      schema: CONTRACT_ROUTES.listQuarantines.responseSchema,
     });
   }
 
@@ -1105,6 +1194,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<QuarantineRecord>({
       method: "GET",
       path: `/quarantines/${encodeSegment(id)}`,
+      schema: CONTRACT_ROUTES.getQuarantine.responseSchema,
     });
   }
 
@@ -1116,6 +1206,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       idempotencyKey: req.idempotency_key,
       expectedRevision: req.expected_revision,
       body: req,
+      requestSchema: CONTRACT_ROUTES.resolveQuarantine.requestSchema,
+      schema: CONTRACT_ROUTES.resolveQuarantine.responseSchema,
     });
   }
 
@@ -1129,6 +1221,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
         to: filter.to,
         tz: filter.tz,
       },
+      querySchema: CONTRACT_ROUTES.getOperationsOverview.querySchema,
+      schema: CONTRACT_ROUTES.getOperationsOverview.responseSchema,
     });
   }
 
@@ -1136,6 +1230,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<NavigationCounts>({
       method: "GET",
       path: "/navigation/counts",
+      schema: CONTRACT_ROUTES.getNavigationCounts.responseSchema,
     });
   }
 
@@ -1347,7 +1442,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<DeletionResult>({
       method: "DELETE",
       path: `/mcp/connections/${encodeSegment(connectionId)}`,
-      schema: deletionResultSchema,
+      schema: CONTRACT_ROUTES.deleteMcpServer.responseSchema,
     });
   }
 
@@ -1458,7 +1553,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<DeletionResult>({
       method: "DELETE",
       path: `/ai/providers/${encodeSegment(providerId)}`,
-      schema: deletionResultSchema,
+      schema: CONTRACT_ROUTES.deleteAiProvider.responseSchema,
     });
   }
 
@@ -1519,7 +1614,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<DeletionResult>({
       method: "DELETE",
       path: `/agents/${encodeSegment(agentId)}`,
-      schema: deletionResultSchema,
+      schema: CONTRACT_ROUTES.deleteAgent.responseSchema,
     });
   }
 
@@ -1581,7 +1676,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<CustomRoleEntity[]>({
       method: "GET",
       path: "/roles",
-      schema: customRoleListSchema,
+      schema: CONTRACT_ROUTES.listRoles.responseSchema,
     });
   }
 
@@ -1591,14 +1686,14 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
         method: "PUT",
         path: `/roles/${encodeSegment(req.id)}`,
         body: req,
-        schema: customRoleEntitySchema,
+        schema: CONTRACT_ROUTES.upsertRole.responseSchema,
       });
     }
     return this.request<CustomRoleEntity>({
       method: "POST",
       path: "/roles",
       body: req,
-      schema: customRoleEntitySchema,
+      schema: CONTRACT_ROUTES.upsertRole.responseSchema,
     });
   }
 
@@ -1644,7 +1739,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<DeletionResult>({
       method: "DELETE",
       path: `/members/${encodeSegment(memberId)}`,
-      schema: deletionResultSchema,
+      schema: CONTRACT_ROUTES.removeTeamMember.responseSchema,
     });
   }
 
@@ -1652,7 +1747,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<FreezeWindowEntity[]>({
       method: "GET",
       path: "/governance/freeze-windows",
-      schema: freezeWindowListSchema,
+      schema: CONTRACT_ROUTES.listFreezeWindows.responseSchema,
     });
   }
 
@@ -1662,14 +1757,14 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
         method: "PUT",
         path: `/governance/freeze-windows/${encodeSegment(req.id)}`,
         body: req,
-        schema: freezeWindowEntitySchema,
+        schema: CONTRACT_ROUTES.upsertFreezeWindow.responseSchema,
       });
     }
     return this.request<FreezeWindowEntity>({
       method: "POST",
       path: "/governance/freeze-windows",
       body: req,
-      schema: freezeWindowEntitySchema,
+      schema: CONTRACT_ROUTES.upsertFreezeWindow.responseSchema,
     });
   }
 
@@ -1685,7 +1780,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<OrgSecuritySettings>({
       method: "GET",
       path: "/governance/security-settings",
-      schema: orgSecuritySettingsSchema,
+      schema: CONTRACT_ROUTES.getOrgSecuritySettings.responseSchema,
     });
   }
 
@@ -1694,7 +1789,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "PUT",
       path: "/governance/security-settings",
       body: req,
-      schema: orgSecuritySettingsSchema,
+      schema: CONTRACT_ROUTES.saveOrgSecuritySettings.responseSchema,
     });
   }
 
@@ -1718,6 +1813,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "GET",
       path: "/notifications",
       query: buildPageQuery(page),
+      querySchema: CONTRACT_ROUTES.listNotifications.querySchema,
+      schema: CONTRACT_ROUTES.listNotifications.responseSchema,
     });
   }
 
@@ -1725,6 +1822,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<NotificationItem>({
       method: "POST",
       path: `/notifications/${encodeSegment(id)}/read`,
+      schema: CONTRACT_ROUTES.markNotificationRead.responseSchema,
     });
   }
 
@@ -1732,6 +1830,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<NotificationItem[]>({
       method: "POST",
       path: "/notifications/read-all",
+      schema: CONTRACT_ROUTES.markAllNotificationsRead.responseSchema,
     });
   }
 
@@ -1739,6 +1838,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<OrganizationUsageSummary>({
       method: "GET",
       path: "/usage",
+      schema: CONTRACT_ROUTES.getOrganizationUsage.responseSchema,
     });
   }
 
@@ -1747,6 +1847,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "POST",
       path: "/capacity-revisions",
       body: req,
+      requestSchema: CONTRACT_ROUTES.requestCapacityRevision.requestSchema,
+      schema: CONTRACT_ROUTES.requestCapacityRevision.responseSchema,
     });
   }
 
@@ -1755,6 +1857,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "GET",
       path: "/capacity-revisions",
       query: { organization_id: orgId },
+      querySchema: CONTRACT_ROUTES.listCapacityRevisionRequests.querySchema,
+      schema: CONTRACT_ROUTES.listCapacityRevisionRequests.responseSchema,
     });
   }
 
@@ -1767,6 +1871,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       path: `/admin/organizations/${encodeSegment(orgId)}/entitlements`,
       includeOrgHeader: false,
       body: req,
+      requestSchema: CONTRACT_ROUTES.updateOrganizationEntitlements.requestSchema,
+      schema: CONTRACT_ROUTES.updateOrganizationEntitlements.responseSchema,
     });
   }
 
@@ -1796,6 +1902,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       enforceIdempotency: true,
       idempotencyKey: req.idempotency_key,
       body: req,
+      requestSchema: CONTRACT_ROUTES.createOrganization.requestSchema,
+      schema: CONTRACT_ROUTES.createOrganization.responseSchema,
     });
   }
 
@@ -1808,6 +1916,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       path: `/admin/organizations/${encodeSegment(orgId)}`,
       includeOrgHeader: false,
       body: req,
+      requestSchema: CONTRACT_ROUTES.updateOrganizationAdmin.requestSchema,
+      schema: CONTRACT_ROUTES.updateOrganizationAdmin.responseSchema,
     });
   }
 
@@ -1816,7 +1926,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "DELETE",
       path: `/admin/organizations/${encodeSegment(organizationId)}`,
       includeOrgHeader: false,
-      schema: deletionResultSchema,
+      schema: CONTRACT_ROUTES.deleteOrganization.responseSchema,
     });
   }
 

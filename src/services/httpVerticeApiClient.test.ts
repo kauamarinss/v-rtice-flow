@@ -43,6 +43,130 @@ function getHeaderValue(init: RequestInit | undefined, name: string): string | n
   return null;
 }
 
+const SAMPLE_ENTITLEMENTS = {
+  contract_label: "Enterprise 2026",
+  monthly_run_limit: 250_000,
+  max_active_agents: 25,
+  max_active_flows: 50,
+  ai_billing_mode: "byok" as const,
+  monthly_ai_budget_cents: 2_500_000,
+  enabled_modules: ["core_governance" as const],
+  updated_at: "2026-11-29T12:00:00Z",
+};
+
+const SAMPLE_APPROVAL = {
+  id: "apr_101",
+  run_id: "run_101",
+  workflow_code: "AUTO-01",
+  title: "Aprovação NFe",
+  reason: "Divergência",
+  status: "approved" as const,
+  mode: "shadow" as const,
+  target_system: "SAP S/4HANA",
+  expected_preview_sha256: "abc123",
+  suggested_total_cents: 100_000,
+  approved_total_cents: 100_000,
+  amount_decimal: "1000.00",
+  requested_at: "2026-11-29T12:00:00Z",
+  sla_due_at: "2026-11-30T12:00:00Z",
+  revision: 5,
+  items: [],
+};
+
+const SAMPLE_QUARANTINE = {
+  id: "q_201",
+  run_id: "run_201",
+  workflow_code: "AUTO-01",
+  title: "Quarentena NFe",
+  reason: "NCM inválido",
+  target_system: "SAP S/4HANA",
+  total_rows_ingested: 10,
+  valid_rows_forwarded: 9,
+  rows: [],
+  amount_decimal: "500.00",
+  detected_at: "2026-11-29T12:00:00Z",
+  status: "released" as const,
+  revision: 3,
+};
+
+const SAMPLE_EXTERNAL_OP = {
+  id: "ext_901",
+  run_id: "run_901",
+  workflow_code: "AUTO-01",
+  target_system: "SAP S/4HANA",
+  operation_label: "MIRO",
+  idempotency_key: "idem-reconcile-explicit-03",
+  amount_cents: 100_000,
+  status: "uncertain" as const,
+  failure_reason: "Timeout",
+  dispatched_at: "2026-11-29T12:00:00Z",
+  remote_ref: null,
+  last_verification: null,
+  audit_log: [],
+  revision: 8,
+};
+
+const SAMPLE_RUN_DETAIL = {
+  id: "run_1045",
+  workflow_id: "wf_auto_01",
+  workflow_code: "AUTO-01",
+  workflow_name: "Auditoria 3-Way Match",
+  mode: "shadow" as const,
+  status: "queued" as const,
+  started_at: "2026-11-29T12:00:00Z",
+  finished_at: null,
+  amount_decimal: null,
+  reference: "Manual",
+  idempotency_key: "idem-start-run-explicit-04",
+  steps: [],
+};
+
+const SAMPLE_WORKFLOW_DETAIL = {
+  id: "wf_auto_01",
+  code: "AUTO-01",
+  name: "Auditoria 3-Way Match",
+  description: "Conciliação fiscal",
+  department: "financeiro_fiscal",
+  status: "shadow" as const,
+  revision: 6,
+  active_version: "v1.7-sombra",
+  owner: "Controladoria",
+  updated_at: "2026-11-29T12:00:00Z",
+  node_count: 0,
+  deterministic_node_count: 0,
+  ai_node_count: 0,
+  success_rate_7d_tenths: null,
+  runs_7d_count: 0,
+  has_run_history: false,
+  spark_7d: [0, 0, 0, 0, 0, 0, 0],
+  graph: { nodes: [], edges: [] },
+  budget_cap_cents: null,
+  currency: "BRL" as const,
+};
+
+const SAMPLE_OVERVIEW = {
+  period: "30d" as const,
+  reference_at: "2026-11-29T12:00:00Z",
+  active_automations: { value: 1, total: 1 },
+  eligible_runs: { value: 10, previous: 8, spark: [1, 2, 3] },
+  simulated_hours: { value_tenths: 20, ai_cost_cents: 380, spark: [1, 2, 3] },
+  human_pending: { value: 0, sla_near: 0, reconciliation: 0, spark: [0, 0, 0] },
+  series: [],
+  health: { succeeded: 10, total: 10 },
+  by_department: [],
+  heatmap: [[0, 0, 0, 0]],
+  queue: [],
+};
+
+const SAMPLE_CAPACITY_REVISION = {
+  id: "cap_1",
+  organization_id: "org_atlas_varejo",
+  requested_monthly_runs: 200_000,
+  notes: "Expansão Q4",
+  status: "requested" as const,
+  created_at: "2026-11-29T12:00:00Z",
+};
+
 const SAMPLE_SESSION: SessionState = {
   authenticated: true,
   expires_at: "2026-12-31T23:59:59.000Z",
@@ -115,7 +239,12 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
   it("sends Idempotency-Key mirroring DTO on critical mutations, rejects missing/invalid keys before fetch, and sends If-Match on optimistic writes", async () => {
     const fetchMock = vi
       .fn<typeof fetch>()
-      .mockImplementation(async () => jsonResponse({ id: "ok" }));
+      .mockResolvedValueOnce(jsonResponse(SAMPLE_APPROVAL))
+      .mockResolvedValueOnce(jsonResponse(SAMPLE_QUARANTINE))
+      .mockResolvedValueOnce(jsonResponse(SAMPLE_EXTERNAL_OP))
+      .mockResolvedValueOnce(jsonResponse(SAMPLE_RUN_DETAIL))
+      .mockResolvedValueOnce(jsonResponse(SAMPLE_SESSION.active_organization))
+      .mockResolvedValueOnce(jsonResponse(SAMPLE_WORKFLOW_DETAIL));
 
     const client = new HttpVerticeApiClient({
       baseUrl: "http://localhost:8000",
@@ -225,11 +354,16 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
   });
 
   it("serializes cursor pagination and domain filters cleanly in query strings", async () => {
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockImplementation(async () =>
-        jsonResponse({ items: [], next_cursor: "cur_next_2", total: 42 }),
-      );
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (url) => {
+      const path = new URL(String(url)).pathname;
+      if (path === "/api/v1/operations/overview") {
+        return jsonResponse(SAMPLE_OVERVIEW);
+      }
+      if (path === "/api/v1/navigation/counts") {
+        return jsonResponse({ inbox_pending: 2, runs_attention: 1 });
+      }
+      return jsonResponse({ items: [], next_cursor: "cur_next_2", total: 42 });
+    });
 
     const client = new HttpVerticeApiClient({
       baseUrl: "http://localhost:8000",
@@ -316,9 +450,19 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
   });
 
   it("maps contract v2 integrations, entitlements, capacity-revisions and 204 DELETE endpoints", async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (_url, init) => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
       if (init?.method === "DELETE") {
         return new Response(null, { status: 204 });
+      }
+      const path = new URL(String(url)).pathname;
+      if (path === "/api/v1/capacity-revisions" && init?.method === "POST") {
+        return jsonResponse(SAMPLE_CAPACITY_REVISION);
+      }
+      if (path === "/api/v1/capacity-revisions" && init?.method === "GET") {
+        return jsonResponse([SAMPLE_CAPACITY_REVISION]);
+      }
+      if (path.endsWith("/entitlements")) {
+        return jsonResponse(SAMPLE_ENTITLEMENTS);
       }
       return jsonResponse({});
     });
@@ -859,13 +1003,26 @@ describe("LV-50 (A12, A29, A30, A32, B01) — Contrato de Erros, /admin, Retry-A
   });
 
   it("A30: omite X-Organization-Id em todos os 12 endpoints /admin/* (inclusive entitlements e mcp-domains)", async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (_url, init) => {
-      if (init?.method === "DELETE") {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
+      const path = new URL(String(url)).pathname;
+      if (init?.method === "DELETE" && path.startsWith("/api/v1/admin/organizations/")) {
         return jsonResponse({
           id: "org_1",
           deletion_mode: "soft",
           deleted_at: "2026-12-01T00:00:00Z",
         });
+      }
+      if (init?.method === "DELETE") {
+        return new Response(null, { status: 204 });
+      }
+      if (path.endsWith("/entitlements")) {
+        return jsonResponse(SAMPLE_ENTITLEMENTS);
+      }
+      if (
+        path === "/api/v1/admin/organizations" ||
+        path.startsWith("/api/v1/admin/organizations/")
+      ) {
+        return jsonResponse(SAMPLE_SESSION.active_organization);
       }
       return jsonResponse({});
     });
@@ -929,7 +1086,9 @@ describe("LV-50 (A12, A29, A30, A32, B01) — Contrato de Erros, /admin, Retry-A
       .mockResolvedValueOnce(jsonResponse(SAMPLE_SESSION)) // GET /session
       .mockResolvedValueOnce(jsonResponse({ status: "authenticated", session: SAMPLE_SESSION })) // POST /auth/login
       .mockResolvedValueOnce(jsonResponse({})) // PUT /ai/fallback-policy
-      .mockResolvedValueOnce(jsonResponse({})) // PATCH /me/profile
+      .mockResolvedValueOnce(
+        jsonResponse({ display_name: "Ricardo", job_title: "Controller", mfa_enrolled: true }),
+      ) // PATCH /me/profile
       .mockResolvedValueOnce(new Response(null, { status: 204 })); // DELETE /variables/v1
 
     const client = new HttpVerticeApiClient({

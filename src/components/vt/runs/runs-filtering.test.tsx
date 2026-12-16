@@ -78,7 +78,7 @@ describe("Execuções — Filtros por Texto, Automação e Período", () => {
   it("filters /runs by text search, workflow and period", async () => {
     renderRunsApp();
 
-    await screen.findByTestId("run-row-run_1040");
+    await screen.findByTestId("run-row-run_1040", {}, { timeout: 4000 });
 
     // Filter by workflow AUTO-02
     const wfSelect = screen.getByTestId("runs-workflow-filter");

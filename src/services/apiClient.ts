@@ -1,25 +1,8 @@
 import type * as z from "zod";
 import { isMockBlocked } from "@/domain/deployGuard";
 import { VerticeApiError, type IPrototypeTools, type IVerticeApiClient } from "@/types/verticeApi";
+import { CONTRACT_ROUTES } from "./contractRoutes";
 import { HttpVerticeApiClient, type HttpVerticeApiClientOptions } from "./httpVerticeApiClient";
-import {
-  authenticatedSessionSchema,
-  confirmMfaEnrollmentResultSchema,
-  customRoleEntitySchema,
-  customRoleListSchema,
-  deletionResultSchema,
-  freezeWindowEntitySchema,
-  freezeWindowListSchema,
-  loginResultSchema,
-  mfaEnrollmentSchema,
-  orgSecuritySettingsSchema,
-  paginatedRunsSchema,
-  paginatedWorkflowsSchema,
-  sessionStateSchema,
-  ssoDiscoveryResultSchema,
-  startSsoResultSchema,
-  userProfileSchema,
-} from "./schemas";
 
 /**
  * Controla o adaptador ativo de `IVerticeApiClient`:
@@ -80,53 +63,121 @@ function loadMockClient(): Promise<MockClientInstance> {
 type AsyncApiMethodKey = Exclude<keyof IVerticeApiClient, "isMockMode">;
 type PrototypeToolKey = keyof IPrototypeTools;
 
-type ResponseSchemaMap = {
-  [K in AsyncApiMethodKey]?: z.ZodType<Awaited<ReturnType<IVerticeApiClient[K]>>>;
-};
+function stripUndefinedFields(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return value;
+  }
+  const cleaned: Record<string, unknown> = {};
+  for (const [key, fieldValue] of Object.entries(value as Record<string, unknown>)) {
+    if (fieldValue !== undefined) {
+      cleaned[key] = fieldValue;
+    }
+  }
+  return cleaned;
+}
 
-const MOCK_RESPONSE_SCHEMAS: ResponseSchemaMap = {
-  getSession: sessionStateSchema,
-  renewSession: authenticatedSessionSchema,
-  switchOrganization: sessionStateSchema,
-  enterCeoSupportMode: sessionStateSchema,
-  exitCeoSupportMode: sessionStateSchema,
-  login: loginResultSchema,
-  verifyMfaChallenge: authenticatedSessionSchema,
-  discoverSso: ssoDiscoveryResultSchema,
-  startSso: startSsoResultSchema,
-  logout: sessionStateSchema,
-  acceptInvite: sessionStateSchema,
-  startMfaEnrollment: mfaEnrollmentSchema,
-  confirmMfaEnrollment: confirmMfaEnrollmentResultSchema,
-  disableMfa: userProfileSchema,
-  listWorkflows: paginatedWorkflowsSchema,
-  listRuns: paginatedRunsSchema,
-  listRoles: customRoleListSchema,
-  upsertRole: customRoleEntitySchema,
-  listFreezeWindows: freezeWindowListSchema,
-  upsertFreezeWindow: freezeWindowEntitySchema,
-  getOrgSecuritySettings: orgSecuritySettingsSchema,
-  saveOrgSecuritySettings: orgSecuritySettingsSchema,
-  deleteWorkflow: deletionResultSchema,
-  deleteAgent: deletionResultSchema,
-  deleteMcpServer: deletionResultSchema,
-  deleteAiProvider: deletionResultSchema,
-  removeTeamMember: deletionResultSchema,
-  deleteOrganization: deletionResultSchema,
-};
+function extractRequestBodyForMock(method: AsyncApiMethodKey, args: readonly unknown[]): unknown {
+  switch (method) {
+    case "switchOrganization":
+      return { organization_id: args[0] };
+    case "enterCeoSupportMode":
+      return { organization_id: args[0], reason: args[1] };
+    case "login":
+      return { email: args[0], password: args[1] };
+    case "requestPasswordReset":
+      return { email: args[0] };
+    case "confirmPasswordReset":
+      return { token: args[0], new_password: args[1] };
+    case "validateWorkflow":
+      return args[1] !== undefined ? { draft_graph: args[1] } : {};
+    case "restoreWorkflowVersion":
+      return { expected_revision: args[2] };
+    case "testWorkflowNode":
+      return { draft_graph: args[2] };
+    case "acceptInvite":
+    case "patchWorkflowDraft":
+    case "transitionWorkflowStatus":
+    case "reconcileRun":
+    case "reconcileExternalOp":
+    case "decideApproval":
+    case "resolveQuarantine":
+    case "updateOrganizationEntitlements":
+    case "updateOrganizationAdmin":
+      return args[1];
+    case "escalateApproval":
+      return args[1] ?? {};
+    default:
+      return args[0];
+  }
+}
+
+function extractQueryParamsForMock(method: AsyncApiMethodKey, args: readonly unknown[]): unknown {
+  switch (method) {
+    case "listApprovals":
+      return args[0] !== undefined ? { status: args[0] } : {};
+    case "listQuarantines":
+      return args[0] !== undefined ? { run_id: args[0] } : {};
+    case "listCapacityRevisionRequests":
+      return args[0] !== undefined ? { organization_id: args[0] } : {};
+    case "listConnectionUsage":
+      return stripUndefinedFields(args[1] ?? {});
+    default:
+      return stripUndefinedFields(args[0] ?? {});
+  }
+}
 
 function forwardApi<K extends AsyncApiMethodKey>(method: K): IVerticeApiClient[K] {
   return (async (...args: Parameters<IVerticeApiClient[K]>) => {
+    const route = CONTRACT_ROUTES[method];
+    if (import.meta.env.DEV || import.meta.env.MODE === "test") {
+      const querySchema = route.querySchema as z.ZodType | null;
+      if (querySchema) {
+        const parsedQuery = querySchema.safeParse(extractQueryParamsForMock(method, args));
+        if (!parsedQuery.success) {
+          console.error(
+            `[MockVerticeApiClient] Parâmetros de query fora do contrato em "${method}":`,
+            {
+              issues: parsedQuery.error.issues,
+            },
+          );
+          throw new VerticeApiError(
+            "VALIDATION_ERROR",
+            422,
+            "Parâmetros de query fora do contrato.",
+          );
+        }
+      }
+
+      const requestSchema = route.requestSchema as z.ZodType | null;
+      if (requestSchema) {
+        const parsedRequest = requestSchema.safeParse(extractRequestBodyForMock(method, args));
+        if (!parsedRequest.success) {
+          console.error(
+            `[MockVerticeApiClient] Payload de requisição fora do contrato em "${method}":`,
+            {
+              issues: parsedRequest.error.issues,
+            },
+          );
+          throw new VerticeApiError(
+            "VALIDATION_ERROR",
+            422,
+            "Payload de requisição fora do contrato.",
+          );
+        }
+      }
+    }
+
     const instance = await loadMockClient();
     const fn = instance[method] as (
       ...params: Parameters<IVerticeApiClient[K]>
     ) => ReturnType<IVerticeApiClient[K]>;
     const result = await fn.apply(instance, args);
     if (import.meta.env.DEV || import.meta.env.MODE === "test") {
-      const schema = MOCK_RESPONSE_SCHEMAS[method] as
-        z.ZodType<Awaited<ReturnType<IVerticeApiClient[K]>>> | undefined;
-      if (schema) {
-        const parsed = schema.safeParse(result);
+      const responseSchema = route.responseSchema as z.ZodType<
+        Awaited<ReturnType<IVerticeApiClient[K]>>
+      > | null;
+      if (responseSchema) {
+        const parsed = responseSchema.safeParse(result);
         if (!parsed.success) {
           console.error(`[MockVerticeApiClient] Resposta fora do contrato em "${method}":`, {
             issues: parsed.error.issues,
