@@ -45,6 +45,7 @@ function getHeaderValue(init: RequestInit | undefined, name: string): string | n
 
 const SAMPLE_SESSION: SessionState = {
   authenticated: true,
+  expires_at: "2026-12-31T23:59:59.000Z",
   user: {
     id: "usr_admin",
     name: "Ricardo Almeida",

@@ -127,6 +127,7 @@ import {
 } from "./mock/store";
 import {
   acceptInviteDemoOp,
+  clearExpiredSession,
   confirmPasswordResetOp,
   createOrganizationOp,
   deleteOrganizationOp,
@@ -137,11 +138,13 @@ import {
   getNotificationPreferencesOp,
   getPlatformAdminDetailsOp,
   getPlatformOverviewOp,
+  isStoredSessionExpired,
   listCapacityRevisionRequestsOp,
   listGlobalSupportTicketsOp,
   listOrganizationsOp,
   loginDemoOp,
   logoutDemoOp,
+  renewSessionOp,
   requestCapacityRevisionOp,
   requestPasswordResetOp,
   resolveInviteTokenOp,
@@ -150,6 +153,7 @@ import {
   setSimulatedMfaEnrolledOp,
   switchDemoRoleOp,
   switchOrganizationOp,
+  touchSessionExpiry,
   unlockCeoTestModeOp,
   updateMyProfileOp,
   updateNotificationPreferencesOp,
@@ -329,6 +333,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
       store.session,
       store.roles,
       store.members,
+      store.org_security_settings,
     );
     const orgId = getActiveOrgId(store);
     return resolveEffectivePermissions({
@@ -369,11 +374,23 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
         throw new VerticeApiError("UNAUTHORIZED", 401, "Sessão não autenticada.");
       }
 
+      if (isStoredSessionExpired(store.session)) {
+        clearExpiredSession(store.session);
+        this.repo.save(store);
+        throw new VerticeApiError(
+          "UNAUTHORIZED",
+          401,
+          "Sua sessão expirou. Faça login novamente para continuar.",
+        );
+      }
+
       if (access === "super_admin") {
         this.assertSuperAdmin(store);
       } else if (access !== "authenticated") {
         this.assertPermission(store, access);
       }
+
+      touchSessionExpiry(store);
     }
 
     let idempotencyEntry: { compositeKey: string; payloadHash: string } | null = null;
@@ -406,6 +423,9 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
         const ageMs = Date.now() - Date.parse(existing.created_at);
         if (Number.isFinite(ageMs) && ageMs < IDEMPOTENCY_TTL_MS) {
           if (existing.payload_hash === payloadHash) {
+            if (access !== "public") {
+              this.repo.save(store);
+            }
             return isolateSerialized(existing.response as T);
           }
           throw new VerticeApiError(
@@ -422,6 +442,9 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
 
     try {
       const result = handler(store);
+      if (access !== "public" && store.session.authenticated) {
+        touchSessionExpiry(store);
+      }
       if (idempotencyEntry) {
         store.idempotency_records[idempotencyEntry.compositeKey] = {
           payload_hash: idempotencyEntry.payloadHash,
@@ -429,7 +452,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
           created_at: new Date().toISOString(),
         };
       }
-      if (options?.save) {
+      if (options?.save || (access !== "public" && store.session.authenticated)) {
         this.repo.save(store);
       }
       return isolateSerialized(result);
@@ -444,9 +467,31 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   /* ── Sessão & Multi-Tenant ─────────────────────────────────────────────── */
 
   getSession(): Promise<SessionState> {
-    return this.executeApi("getSession", (store) =>
-      resolveSessionState(store.organizations, store.session, store.roles, store.members),
+    return this.executeApi(
+      "getSession",
+      (store) => {
+        if (!store.session.authenticated) {
+          return { authenticated: false };
+        }
+        if (isStoredSessionExpired(store.session)) {
+          clearExpiredSession(store.session);
+          return { authenticated: false };
+        }
+        touchSessionExpiry(store);
+        return resolveSessionState(
+          store.organizations,
+          store.session,
+          store.roles,
+          store.members,
+          store.org_security_settings,
+        );
+      },
+      { save: true },
     );
+  }
+
+  renewSession(): Promise<AuthenticatedSession> {
+    return this.executeApi("renewSession", (store) => renewSessionOp(store), { save: true });
   }
 
   listOrganizations(): Promise<OrganizationSummary[]> {
@@ -459,7 +504,14 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "switchOrganization",
       (store) =>
-        switchOrganizationOp(store.organizations, store.session, orgId, store.roles, store.members),
+        switchOrganizationOp(
+          store.organizations,
+          store.session,
+          orgId,
+          store.roles,
+          store.members,
+          store.org_security_settings,
+        ),
       { save: true },
     );
   }
@@ -1256,6 +1308,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
       role,
       store.roles,
       store.members,
+      store.org_security_settings,
     );
     this.repo.save(store);
     return isolateSerialized(next);
@@ -1264,7 +1317,12 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   async unlockCeoTestMode(passcode: string): Promise<SessionState> {
     await this.tick();
     const store = this.repo.load();
-    const next = unlockCeoTestModeOp(store.organizations, store.session, passcode);
+    const next = unlockCeoTestModeOp(
+      store.organizations,
+      store.session,
+      passcode,
+      store.org_security_settings,
+    );
     this.repo.save(store);
     return isolateSerialized(next);
   }

@@ -22,6 +22,7 @@ import {
   type OrganizationSegment,
   type OrganizationStatus,
   type OrganizationSummary,
+  type OrgSecuritySettings,
   type PlatformAdminDetails,
   type PlatformOverviewMetrics,
   type PlatformRole,
@@ -35,6 +36,11 @@ import {
   type UserProfile,
 } from "@/types/verticeApi";
 import { isPasswordStrong } from "@/domain/password";
+import {
+  DEFAULT_SESSION_TIMEOUT_MINUTES,
+  computeSessionExpiresAt,
+  computeSessionExpiryState,
+} from "@/domain/session";
 import { formatCentsBRL } from "@/lib/format";
 import {
   ORGANIZATION_PLAN_LABELS,
@@ -59,9 +65,41 @@ export { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID };
 
 export interface StoredSession {
   authenticated: boolean;
+  /** Timestamp ISO-8601 UTC de expiração deslizante da sessão autenticada (`LV-52` / `B02`). */
+  expires_at?: string;
   ceo_session_unlocked?: boolean;
   support_session?: SupportSessionState | null;
   user: SessionUser;
+}
+
+export function getOrgSessionTimeoutMinutes(
+  orgSecuritySettings: Record<string, OrgSecuritySettings> | undefined,
+  orgId: string,
+): number {
+  const configured = orgSecuritySettings?.[orgId]?.session_timeout_minutes;
+  return typeof configured === "number" && Number.isFinite(configured) && configured > 0
+    ? configured
+    : DEFAULT_SESSION_TIMEOUT_MINUTES;
+}
+
+export function touchSessionExpiry(store: MockStore, nowMs = Date.now()): string {
+  const orgId = store.session.user.active_organization_id || DEFAULT_ORG_ID;
+  const timeoutMinutes = getOrgSessionTimeoutMinutes(store.org_security_settings, orgId);
+  const nextExpiresAt = computeSessionExpiresAt(nowMs, timeoutMinutes);
+  store.session.expires_at = nextExpiresAt;
+  return nextExpiresAt;
+}
+
+export function isStoredSessionExpired(session: StoredSession, nowMs = Date.now()): boolean {
+  if (!session.authenticated || !session.expires_at) return false;
+  return computeSessionExpiryState(session.expires_at, nowMs).status === "expired";
+}
+
+export function clearExpiredSession(session: StoredSession): void {
+  session.authenticated = false;
+  session.ceo_session_unlocked = false;
+  session.support_session = null;
+  delete session.expires_at;
 }
 
 export function buildDefaultEntitlementsForOrg(
@@ -201,6 +239,7 @@ export function buildDefaultSession(): StoredSession {
   const preset = ROLE_DEMO_META.org_admin;
   return {
     authenticated: true,
+    expires_at: computeSessionExpiresAt(Date.now(), DEFAULT_SESSION_TIMEOUT_MINUTES),
     ceo_session_unlocked: false,
     user: {
       id: "usr_demo_01",
@@ -249,6 +288,7 @@ export function resolveSessionState(
   session: StoredSession,
   roles?: readonly CustomRoleEntity[],
   members?: readonly OrganizationMember[],
+  orgSecuritySettings?: Record<string, OrgSecuritySettings>,
 ): SessionState {
   if (!session.authenticated) {
     return { authenticated: false };
@@ -266,8 +306,15 @@ export function resolveSessionState(
     session.user.role_id ||
     resolveRoleIdForOrg(roles, members, active.id, session.user.platform_role, session.user.email);
 
+  const timeoutMinutes = getOrgSessionTimeoutMinutes(orgSecuritySettings, active.id);
+  const expiresAt =
+    typeof session.expires_at === "string" && session.expires_at.length > 0
+      ? session.expires_at
+      : computeSessionExpiresAt(Date.now(), timeoutMinutes);
+
   const authenticatedSession: AuthenticatedSession = {
     authenticated: true,
+    expires_at: expiresAt,
     ceo_session_unlocked: Boolean(
       session.ceo_session_unlocked || session.user.platform_role === "super_admin",
     ),
@@ -284,6 +331,21 @@ export function resolveSessionState(
   return cloneValue(authenticatedSession);
 }
 
+export function renewSessionOp(store: MockStore): AuthenticatedSession {
+  touchSessionExpiry(store);
+  const resolved = resolveSessionState(
+    store.organizations,
+    store.session,
+    store.roles,
+    store.members,
+    store.org_security_settings,
+  );
+  if (!resolved.authenticated) {
+    throw new VerticeApiError("UNAUTHORIZED", 401, "Sessão não autenticada.");
+  }
+  return resolved;
+}
+
 export function listOrganizationsOp(organizations: OrganizationSummary[]): OrganizationSummary[] {
   return cloneValue(organizations.filter((org) => org.deleted_at == null));
 }
@@ -294,6 +356,7 @@ export function switchOrganizationOp(
   orgId: string,
   roles?: readonly CustomRoleEntity[],
   members?: readonly OrganizationMember[],
+  orgSecuritySettings?: Record<string, OrgSecuritySettings>,
 ): SessionState {
   const target = organizations.find((org) => org.id === orgId && org.deleted_at == null);
   if (!target) {
@@ -314,7 +377,11 @@ export function switchOrganizationOp(
     session.user.platform_role,
     session.user.email,
   );
-  return resolveSessionState(organizations, session, roles, members);
+  session.expires_at = computeSessionExpiresAt(
+    Date.now(),
+    getOrgSessionTimeoutMinutes(orgSecuritySettings, target.id),
+  );
+  return resolveSessionState(organizations, session, roles, members, orgSecuritySettings);
 }
 
 export function switchDemoRoleOp(
@@ -323,6 +390,7 @@ export function switchDemoRoleOp(
   role: PlatformRole,
   roles?: readonly CustomRoleEntity[],
   members?: readonly OrganizationMember[],
+  orgSecuritySettings?: Record<string, OrgSecuritySettings>,
 ): SessionState {
   const preset = ROLE_DEMO_META[role];
   if (!preset) {
@@ -341,20 +409,22 @@ export function switchDemoRoleOp(
     session.user.name = preset.demoName;
     session.user.email = preset.demoEmail;
   }
-  session.user.role_id = resolveRoleIdForOrg(
-    roles,
-    members,
-    session.user.active_organization_id || DEFAULT_ORG_ID,
-    role,
-    session.user.email,
-  );
-  return resolveSessionState(organizations, session, roles, members);
+  const activeOrgId = session.user.active_organization_id || DEFAULT_ORG_ID;
+  session.user.role_id = resolveRoleIdForOrg(roles, members, activeOrgId, role, session.user.email);
+  if (session.authenticated) {
+    session.expires_at = computeSessionExpiresAt(
+      Date.now(),
+      getOrgSessionTimeoutMinutes(orgSecuritySettings, activeOrgId),
+    );
+  }
+  return resolveSessionState(organizations, session, roles, members, orgSecuritySettings);
 }
 
 export function unlockCeoTestModeOp(
   organizations: OrganizationSummary[],
   session: StoredSession,
   passcode: string,
+  orgSecuritySettings?: Record<string, OrgSecuritySettings>,
 ): SessionState {
   if (passcode.trim() !== CEO_DEMO_PASSCODE) {
     throw new VerticeApiError(
@@ -373,7 +443,14 @@ export function unlockCeoTestModeOp(
   session.user.organization_ids = organizations
     .filter((o) => o.deleted_at == null)
     .map((o) => o.id);
-  return resolveSessionState(organizations, session);
+  session.expires_at = computeSessionExpiresAt(
+    Date.now(),
+    getOrgSessionTimeoutMinutes(
+      orgSecuritySettings,
+      session.user.active_organization_id || DEFAULT_ORG_ID,
+    ),
+  );
+  return resolveSessionState(organizations, session, undefined, undefined, orgSecuritySettings);
 }
 
 const MAX_CONSECUTIVE_LOGIN_FAILURES = 5;
@@ -490,7 +567,14 @@ export function loginDemoOp(
       trimmed,
     );
   }
-  const resolved = resolveSessionState(organizations, session, roles, members);
+  touchSessionExpiry(store, now);
+  const resolved = resolveSessionState(
+    organizations,
+    session,
+    roles,
+    members,
+    store.org_security_settings,
+  );
   if (!resolved.authenticated) {
     throw new VerticeApiError("INTERNAL_ERROR", 500, "Falha ao estabelecer sessão autenticada.");
   }
@@ -690,9 +774,7 @@ export function logoutDemoOp(
   organizations: OrganizationSummary[],
   session: StoredSession,
 ): SessionState {
-  session.authenticated = false;
-  session.ceo_session_unlocked = false;
-  session.support_session = null;
+  clearExpiredSession(session);
   return resolveSessionState(organizations, session);
 }
 
@@ -758,7 +840,14 @@ export function enterCeoSupportModeOp(
     `Modo Suporte Executivo iniciado por ${CEO_DEMO_NAME}. Motivo: "${reason}".`,
   );
 
-  return resolveSessionState(store.organizations, store.session, store.roles, store.members);
+  touchSessionExpiry(store);
+  return resolveSessionState(
+    store.organizations,
+    store.session,
+    store.roles,
+    store.members,
+    store.org_security_settings,
+  );
 }
 
 export function exitCeoSupportModeOp(store: MockStore): SessionState {
@@ -779,7 +868,14 @@ export function exitCeoSupportModeOp(store: MockStore): SessionState {
     store.session.user.email = CEO_DEMO_EMAIL;
     store.session.user.approval_ceiling_cents = null;
   }
-  return resolveSessionState(store.organizations, store.session, store.roles, store.members);
+  touchSessionExpiry(store);
+  return resolveSessionState(
+    store.organizations,
+    store.session,
+    store.roles,
+    store.members,
+    store.org_security_settings,
+  );
 }
 
 export function resolveInviteTokenOp(store: MockStore, rawToken: string): InviteTokenResolution {
@@ -969,8 +1065,15 @@ export function acceptInviteDemoOp(
     resolveRoleIdForOrg(store.roles, store.members, orgId, resolution.role, trimmedEmail);
   store.session.user.approval_ceiling_cents =
     resolution.approval_ceiling_cents ?? ROLE_DEMO_META[resolution.role].approvalCeilingCents;
+  touchSessionExpiry(store);
 
-  return resolveSessionState(store.organizations, store.session, store.roles, store.members);
+  return resolveSessionState(
+    store.organizations,
+    store.session,
+    store.roles,
+    store.members,
+    store.org_security_settings,
+  );
 }
 
 /* ── Painel Executivo Vértice Multi-Tenant (Fundador & CEO · Kauã Marins) ─── */

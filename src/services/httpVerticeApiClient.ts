@@ -657,13 +657,22 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     }
   }
 
-  /* ── Sessão, Conta Pessoal & Multi-Tenant (15 endpoints) ───────────────── */
+  /* ── Sessão, Conta Pessoal & Multi-Tenant (16 endpoints) ───────────────── */
 
   async getSession(): Promise<SessionState> {
     const session = await this.request<SessionState>({
       method: "GET",
       path: "/session",
       schema: sessionStateSchema,
+    });
+    return this.syncOrgFromSession(session);
+  }
+
+  async renewSession(): Promise<AuthenticatedSession> {
+    const session = await this.request<AuthenticatedSession>({
+      method: "POST",
+      path: "/auth/session/renew",
+      schema: authenticatedSessionSchema,
     });
     return this.syncOrgFromSession(session);
   }

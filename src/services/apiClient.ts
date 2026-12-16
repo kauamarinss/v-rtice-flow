@@ -80,6 +80,7 @@ type ResponseSchemaMap = {
 
 const MOCK_RESPONSE_SCHEMAS: ResponseSchemaMap = {
   getSession: sessionStateSchema,
+  renewSession: authenticatedSessionSchema,
   switchOrganization: sessionStateSchema,
   enterCeoSupportMode: sessionStateSchema,
   exitCeoSupportMode: sessionStateSchema,
@@ -148,6 +149,7 @@ function createLazyMockApiClient(): IVerticeApiClient {
   return {
     isMockMode: true,
     getSession: forwardApi("getSession"),
+    renewSession: forwardApi("renewSession"),
     switchOrganization: forwardApi("switchOrganization"),
     enterCeoSupportMode: forwardApi("enterCeoSupportMode"),
     exitCeoSupportMode: forwardApi("exitCeoSupportMode"),

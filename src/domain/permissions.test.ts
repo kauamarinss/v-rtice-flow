@@ -31,6 +31,7 @@ function makeSession(platformRole: PlatformRole, roleId: string): AuthenticatedS
   };
   return {
     authenticated: true,
+    expires_at: "2026-12-31T23:59:59.000Z",
     ceo_session_unlocked: platformRole === "super_admin",
     support_session: null,
     user: {

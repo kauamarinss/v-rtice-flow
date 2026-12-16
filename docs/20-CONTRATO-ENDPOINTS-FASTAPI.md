@@ -58,6 +58,12 @@ O frontend seleciona o adaptador em [`src/services/apiClient.ts`](../src/service
 - **Conflito (mesma chave e payload diferente):** reutilizar a mesma `Idempotency-Key` com payload diferente dentro da janela de 24 h retorna `409 IDEMPOTENCY_KEY_REUSED`.
 - **CORS:** `Idempotency-Key` deve constar em `allow_headers` e `Idempotent-Replayed` deve constar em `expose_headers` no FastAPI.
 
+### Sessão
+
+- **Expiração deslizante (*sliding expiration*):** toda sessão autenticada retorna `expires_at` (timestamp ISO-8601 UTC). Toda requisição autenticada válida renova o prazo no servidor para `agora + session_timeout_minutes`, utilizando o `session_timeout_minutes` configurado nas políticas de segurança da organização ativa (`OrgSecuritySettings`, entre `15` e `1440` minutos; padrão `480`).
+- **Renovação explícita (`renewSession`):** quando a sessão se aproxima do vencimento (janela de aviso de 120 segundos na interface), o frontend chama `POST /api/v1/auth/session/renew` (exige cookie de sessão válido e `X-CSRF-Token`) para renovar explicitamente o prazo e receber o novo `AuthenticatedSession` com `expires_at` atualizado.
+- **Comportamento após expiração:** vencido o prazo de `expires_at`, a sessão deixa de ser válida no servidor; qualquer rota privada passa a retornar `401 UNAUTHORIZED` e `GET /api/v1/session` retorna `AnonymousSession` (`{ authenticated: false }`). O frontend cancela queries em voo, limpa o cache multi-tenant e redireciona para `/login?reason=session_expired`.
+
 ---
 
 ## 3. Paginação por Cursor (`PageRequest` / `PaginatedResponse<T>`)
@@ -155,38 +161,40 @@ O backend FastAPI deve retornar erros JSON no envelope canônico abaixo (o `Http
 
 ## 5. Mapa Completo de Endpoints (`/api/v1/...`)
 
-Total mapeado: **118 métodos** de `IVerticeApiClient` (distribuídos em 8 domínios, incluindo variantes `POST`/`PUT` de upsert, `POST /connections/test` vs `POST /connections/{id}/test`, conclusão OAuth via `POST /connections/oauth/complete`, contagens agregadas de navegação `GET /navigation/counts`, fluxos de conta pessoal `/auth/password-reset*` e `/me/*`, governança de Servidores MCP e as 6 rotas governadas de exclusão com retorno `200 OK` + `DeletionResult`) + **1 endpoint interno** de sincronização de cotas CPQ.
+Total mapeado: **119 métodos** de `IVerticeApiClient` (distribuídos em 8 domínios, incluindo renovação explícita de sessão `POST /auth/session/renew`, variantes `POST`/`PUT` de upsert, `POST /connections/test` vs `POST /connections/{id}/test`, conclusão OAuth via `POST /connections/oauth/complete`, contagens agregadas de navegação `GET /navigation/counts`, fluxos de conta pessoal `/auth/password-reset*` e `/me/*`, governança de Servidores MCP e as 6 rotas governadas de exclusão com retorno `200 OK` + `DeletionResult`) + **1 endpoint interno** de sincronização de cotas CPQ.
 
 > **Contrato comum de exclusões governadas (`DeletionResult` — `200 OK` JSON):**
 > `{ "id": "<id>", "deletion_mode": "hard" | "soft", "deleted_at": "<ISO-8601>" | null }` (`deleted_at` é obrigatoriamente `null` quando `deletion_mode === "hard"` e preenchido com timestamp ISO-8601 quando `deletion_mode === "soft"`). Listagens ativas filtram `deleted_at == null`, preservando `/runs` e trilhas de auditoria. As rotas `DELETE` legadas (`deleteVariable`, `deleteDepartment`, `deleteFreezeWindow`, `deleteMcpDomainRule`) permanecem retornando `204 No Content`.
 
 > **Matriz única de acesso (`src/domain/endpointAccess.ts`):** a coluna **Acesso** em todas as tabelas abaixo corresponde 1-para-1 a `ENDPOINT_ACCESS` (`public`, `authenticated`, `super_admin` ou `PermissionKey`). Toda mutação (`POST`, `PUT`, `PATCH`, `DELETE`) exige `X-CSRF-Token`.
 
-### 5.1 Sessão, Conta Pessoal & Multi-Tenant (15 métodos)
+### 5.1 Sessão, Conta Pessoal & Multi-Tenant (16 métodos)
 
 **Contrato da união discriminada `SessionState` (`AuthenticatedSession | AnonymousSession`):**
 
-- **Estado autenticado (`AuthenticatedSession`):** `{ authenticated: true, ceo_session_unlocked?, support_session?, user: SessionUser, active_organization: OrganizationSummary, available_organizations: OrganizationSummary[] }`.
+- **Estado autenticado (`AuthenticatedSession`):** `{ authenticated: true, expires_at: string, ceo_session_unlocked?, support_session?, user: SessionUser, active_organization: OrganizationSummary, available_organizations: OrganizationSummary[] }`.
+  - `expires_at` é um timestamp **ISO-8601 UTC** representando o limite atual da sessão deslizante (`agora + session_timeout_minutes` da organização ativa).
   - `SessionUser` inclui obrigatoriamente `role_id: string` (identificador do papel de sistema ou personalizado atribuído ao usuário na matriz RBAC da organização), além de `platform_role`, `approval_ceiling_cents`, `organization_ids`, `active_organization_id` e `department_ids`.
-- **Estado anônimo / encerrado (`AnonymousSession`):** `{ authenticated: false }` (sem `user`, `active_organization` ou `available_organizations`). Deve ser retornado por `POST /api/v1/auth/logout` e por `GET /api/v1/session` quando não houver cookie válido (ou `401 UNAUTHORIZED`, que o cliente normaliza para `{ authenticated: false }`).
+- **Estado anônimo / encerrado (`AnonymousSession`):** `{ authenticated: false }` (sem `expires_at`, `user`, `active_organization` ou `available_organizations`). Deve ser retornado por `POST /api/v1/auth/logout` e por `GET /api/v1/session` quando não houver cookie válido ou após expiração da sessão (ou `401 UNAUTHORIZED`, que o cliente normaliza para `{ authenticated: false }`).
 
 | # | Método `IVerticeApiClient` | HTTP & Path | Acesso | Headers | Query / Body / Retorno |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `getSession()` | `GET /api/v1/session` | `public` | Cookie, `X-Organization-Id` (opcional) | Emite/renova cookie `vt_csrf` (inclusive anônimo). Retorna `SessionState` (`AuthenticatedSession` com `user.role_id` e `available_organizations`, ou `AnonymousSession` `{ authenticated: false }`) e sincroniza `X-Organization-Id` no cliente. |
-| 2 | `switchOrganization(orgId)` | `POST /api/v1/session/organization` | `authenticated` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `{ organization_id }`. Retorna `AuthenticatedSession` (atualizando `user.active_organization_id` e `user.role_id` na organização destino). |
-| 3 | `enterCeoSupportMode(orgId, reason)` | `POST /api/v1/session/support-mode` | `super_admin` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Restrito ao Fundador & CEO. Body `{ organization_id, reason }`. Retorna `AuthenticatedSession`. |
-| 4 | `exitCeoSupportMode()` | `DELETE /api/v1/session/support-mode` | `super_admin` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Encerra sessão de suporte executivo. Retorna `AuthenticatedSession`. |
-| 5 | `login(email, password)` | `POST /api/v1/auth/login` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `{ email, password }` (`password` obrigatório). Emite cookie `HttpOnly` e retorna `AuthenticatedSession`. Erros: `401 INVALID_CREDENTIALS` (mensagem genérica), `423 ACCOUNT_LOCKED` (`Retry-After`), `429 RATE_LIMITED` (`Retry-After`). |
-| 6 | `logout()` | `POST /api/v1/auth/logout` | `public` | Cookie, `X-CSRF-Token` | Revoga sessão e limpa cookie `HttpOnly`. Retorna `AnonymousSession` (`{ authenticated: false }`). |
-| 7 | `requestPasswordReset(email)` | `POST /api/v1/auth/password-reset` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `{ email }`. Registra solicitação temporária e dispara instruções por e-mail (sem vazar existência da conta). Retorna `204 No Content`. |
-| 8 | `confirmPasswordReset(token, newPassword)` | `POST /api/v1/auth/password-reset/confirm` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `{ token, new_password }`. Valida token temporário e força mínima da senha (mín. 8 caracteres, letra e número; `422 VALIDATION_ERROR` se inválido/expirado). Retorna `204 No Content`. |
-| 9 | `resolveInviteToken(token)` | `GET /api/v1/auth/invites/{token}` | `public` | — (público, sem `X-Organization-Id`) | Retorna `InviteTokenResolution` (`valid \| invalid \| expired \| used`). |
-| 10 | `acceptInvite(token, req)` | `POST /api/v1/auth/invites/{token}/accept` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `AcceptInviteRequest` (`{ name, email, password }`, `password` obrigatório e validado por força). Emite cookie e retorna `AuthenticatedSession` (com `user.role_id` do papel atribuído ao convite). |
-| 11 | `getMyProfile()` | `GET /api/v1/me/profile` | `authenticated` | Cookie, `X-Organization-Id` (opcional) | Retorna `UserProfile` (`{ display_name, job_title, mfa_enrolled }`). |
-| 12 | `updateMyProfile(req)` | `PATCH /api/v1/me/profile` | `authenticated` | Cookie, `X-Organization-Id` (opcional), `X-CSRF-Token` | Body `UpdateMyProfileRequest` (`{ display_name?, job_title? }`; `mfa_enrolled` é estritamente somente leitura). Retorna `UserProfile`. |
-| 13 | `getNotificationPreferences()` | `GET /api/v1/me/notification-preferences` | `authenticated` | Cookie, `X-Organization-Id` (opcional) | Retorna `NotificationPreferences` (`{ sla_email, reconciliation_immediate, daily_digest }`). |
-| 14 | `updateNotificationPreferences(req)` | `PUT /api/v1/me/notification-preferences` | `authenticated` | Cookie, `X-Organization-Id` (opcional), `X-CSRF-Token` | Body `NotificationPreferences` (`{ sla_email, reconciliation_immediate, daily_digest }`). Retorna `NotificationPreferences`. |
-| 15 | `listOrganizations()` | `GET /api/v1/organizations` | `authenticated` | Cookie, `X-Organization-Id` | Retorna `OrganizationSummary[]` visíveis ao ator. |
+| 1 | `getSession()` | `GET /api/v1/session` | `public` | Cookie, `X-Organization-Id` (opcional) | Emite/renova cookie `vt_csrf` (inclusive anônimo). Quando autenticada e dentro do prazo, aplica expiração deslizante (`expires_at = agora + session_timeout_minutes`) e retorna `AuthenticatedSession` (com `expires_at`, `user.role_id` e `available_organizations`), sincronizando `X-Organization-Id` no cliente; quando sem cookie válido ou expirada, retorna `AnonymousSession` (`{ authenticated: false }`). |
+| 2 | `renewSession()` | `POST /api/v1/auth/session/renew` | `authenticated` | Cookie, `X-Organization-Id` (opcional), `X-CSRF-Token` | Renova explicitamente o prazo deslizante da sessão autenticada (`expires_at = agora + session_timeout_minutes` da organização ativa) e retorna `AuthenticatedSession` atualizado. Retorna `401 UNAUTHORIZED` se anônima ou já expirada. |
+| 3 | `switchOrganization(orgId)` | `POST /api/v1/session/organization` | `authenticated` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `{ organization_id }`. Retorna `AuthenticatedSession` (atualizando `expires_at`, `user.active_organization_id` e `user.role_id` na organização destino). |
+| 4 | `enterCeoSupportMode(orgId, reason)` | `POST /api/v1/session/support-mode` | `super_admin` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Restrito ao Fundador & CEO. Body `{ organization_id, reason }`. Retorna `AuthenticatedSession`. |
+| 5 | `exitCeoSupportMode()` | `DELETE /api/v1/session/support-mode` | `super_admin` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Encerra sessão de suporte executivo. Retorna `AuthenticatedSession`. |
+| 6 | `login(email, password)` | `POST /api/v1/auth/login` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `{ email, password }` (`password` obrigatório). Emite cookie `HttpOnly` e retorna `AuthenticatedSession` com `expires_at`. Erros: `401 INVALID_CREDENTIALS` (mensagem genérica), `423 ACCOUNT_LOCKED` (`Retry-After`), `429 RATE_LIMITED` (`Retry-After`). |
+| 7 | `logout()` | `POST /api/v1/auth/logout` | `public` | Cookie, `X-CSRF-Token` | Revoga sessão e limpa cookie `HttpOnly`. Retorna `AnonymousSession` (`{ authenticated: false }`). |
+| 8 | `requestPasswordReset(email)` | `POST /api/v1/auth/password-reset` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `{ email }`. Registra solicitação temporária e dispara instruções por e-mail (sem vazar existência da conta). Retorna `204 No Content`. |
+| 9 | `confirmPasswordReset(token, newPassword)` | `POST /api/v1/auth/password-reset/confirm` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `{ token, new_password }`. Valida token temporário e força mínima da senha (mín. 8 caracteres, letra e número; `422 VALIDATION_ERROR` se inválido/expirado). Retorna `204 No Content`. |
+| 10 | `resolveInviteToken(token)` | `GET /api/v1/auth/invites/{token}` | `public` | — (público, sem `X-Organization-Id`) | Retorna `InviteTokenResolution` (`valid \| invalid \| expired \| used`). |
+| 11 | `acceptInvite(token, req)` | `POST /api/v1/auth/invites/{token}/accept` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `AcceptInviteRequest` (`{ name, email, password }`, `password` obrigatório e validado por força). Emite cookie e retorna `AuthenticatedSession` (com `expires_at` e `user.role_id` do papel atribuído ao convite). |
+| 12 | `getMyProfile()` | `GET /api/v1/me/profile` | `authenticated` | Cookie, `X-Organization-Id` (opcional) | Retorna `UserProfile` (`{ display_name, job_title, mfa_enrolled }`). |
+| 13 | `updateMyProfile(req)` | `PATCH /api/v1/me/profile` | `authenticated` | Cookie, `X-Organization-Id` (opcional), `X-CSRF-Token` | Body `UpdateMyProfileRequest` (`{ display_name?, job_title? }`; `mfa_enrolled` é estritamente somente leitura). Retorna `UserProfile`. |
+| 14 | `getNotificationPreferences()` | `GET /api/v1/me/notification-preferences` | `authenticated` | Cookie, `X-Organization-Id` (opcional) | Retorna `NotificationPreferences` (`{ sla_email, reconciliation_immediate, daily_digest }`). |
+| 15 | `updateNotificationPreferences(req)` | `PUT /api/v1/me/notification-preferences` | `authenticated` | Cookie, `X-Organization-Id` (opcional), `X-CSRF-Token` | Body `NotificationPreferences` (`{ sla_email, reconciliation_immediate, daily_digest }`). Retorna `NotificationPreferences`. |
+| 16 | `listOrganizations()` | `GET /api/v1/organizations` | `authenticated` | Cookie, `X-Organization-Id` | Retorna `OrganizationSummary[]` visíveis ao ator. |
 
 ### 5.2 Automações / Workflows (10 métodos)
 

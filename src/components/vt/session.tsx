@@ -35,6 +35,7 @@ export interface SessionContextValue {
   unlockCeoTestMode: (passcode: string) => Promise<SessionState>;
   login: (email: string, password: string) => Promise<AuthenticatedSession>;
   logout: () => Promise<SessionState>;
+  renewSession: () => Promise<AuthenticatedSession>;
   refreshSession: () => Promise<void>;
   refetchSession: () => Promise<unknown>;
 }
@@ -121,6 +122,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
   });
 
+  const renewSessionMutation = useMutation({
+    mutationFn: () => getApiClient().renewSession(),
+    onSuccess: (nextSession) => {
+      qc.setQueryData<SessionState>(SESSION_QUERY_KEY, nextSession);
+    },
+  });
+
   const switchOrganization = useCallback(
     (orgId: string) => switchOrgMutation.mutateAsync(orgId),
     [switchOrgMutation],
@@ -152,6 +160,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(() => logoutMutation.mutateAsync(), [logoutMutation]);
+
+  const renewSession = useCallback(
+    () => renewSessionMutation.mutateAsync(),
+    [renewSessionMutation],
+  );
 
   const refreshSession = useCallback(async () => {
     await qc.invalidateQueries({ queryKey: SESSION_QUERY_KEY });
@@ -195,6 +208,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       unlockCeoTestMode,
       login,
       logout,
+      renewSession,
       refreshSession,
       refetchSession,
     };
@@ -216,6 +230,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     unlockCeoTestMode,
     login,
     logout,
+    renewSession,
     refreshSession,
     refetchSession,
   ]);

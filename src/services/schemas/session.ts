@@ -93,8 +93,16 @@ const supportSessionStateSchema = z.object({
   started_at: z.string(),
 }) satisfies z.ZodType<SupportSessionState>;
 
+const isoDateTimeSchema = z
+  .string()
+  .min(1)
+  .refine((value) => !Number.isNaN(Date.parse(value)), {
+    message: "Timestamp ISO-8601 inválido.",
+  });
+
 export const authenticatedSessionSchema = z.object({
   authenticated: z.literal(true),
+  expires_at: isoDateTimeSchema,
   ceo_session_unlocked: z.boolean().exactOptional(),
   support_session: supportSessionStateSchema.nullable().exactOptional(),
   user: sessionUserSchema,

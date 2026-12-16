@@ -35,6 +35,7 @@ import { OrgSwitcherPopover } from "./OrgSwitcherPopover";
 import { usePermissions } from "./permissions";
 import { EnsurePreferencesProvider, usePreferences } from "./preferences";
 import { EnsureSessionProvider, useActiveOrgId, useSession } from "./session";
+import { SessionExpiryWatcher } from "./SessionExpiryWatcher";
 import { AppShellContext } from "./shellContext";
 import { UserSessionPopover } from "./UserSessionPopover";
 
@@ -343,6 +344,7 @@ function ShellInner({ children }: { children: ReactNode }) {
           void navigate({ to: "/flows/$id", params: { id: created.id } });
         }}
       />
+      <SessionExpiryWatcher />
     </div>
   );
 }

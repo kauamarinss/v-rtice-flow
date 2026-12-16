@@ -29,10 +29,16 @@ import type {
   UserProfile,
   WorkflowDetail,
 } from "@/types/verticeApi";
+import { computeSessionExpiresAt } from "@/domain/session";
 import { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY } from "@/lib/storage";
 import { createSeedStore } from "./seed";
 import { DEFAULT_ORG_ID } from "./tenantIds";
-import { buildDefaultEntitlementsForOrg, resolveRoleIdForOrg, type StoredSession } from "./tenants";
+import {
+  buildDefaultEntitlementsForOrg,
+  getOrgSessionTimeoutMinutes,
+  resolveRoleIdForOrg,
+  type StoredSession,
+} from "./tenants";
 
 export { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY };
 
@@ -473,6 +479,15 @@ function normalizeStoreLegacyValues(store: MockStore): { store: MockStore; chang
       store.session.user.active_organization_id || DEFAULT_ORG_ID,
       store.session.user.platform_role,
       store.session.user.email,
+    );
+    changed = true;
+  }
+
+  if (store.session?.authenticated && !store.session.expires_at) {
+    const activeOrgId = store.session.user.active_organization_id || DEFAULT_ORG_ID;
+    store.session.expires_at = computeSessionExpiresAt(
+      Date.now(),
+      getOrgSessionTimeoutMinutes(store.org_security_settings, activeOrgId),
     );
     changed = true;
   }

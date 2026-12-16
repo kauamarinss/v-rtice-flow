@@ -46,6 +46,7 @@ function getHeader(init: RequestInit | undefined, name: string): string | null {
 
 const VALID_AUTH_SESSION: SessionState = {
   authenticated: true,
+  expires_at: "2026-12-31T23:59:59.000Z",
   ceo_session_unlocked: false,
   support_session: null,
   user: {
@@ -195,11 +196,11 @@ const VALID_SOFT_DELETE = (id: string): DeletionResult => ({
 });
 
 /**
- * Tabela de paridade 100% dos 118 métodos de `IVerticeApiClient` contra
+ * Tabela de paridade 100% dos 119 métodos de `IVerticeApiClient` contra
  * `docs/20-CONTRATO-ENDPOINTS-FASTAPI.md` (incluindo variantes POST/PUT, 204 e 200 DeletionResult).
  */
 const PARITY_CASES: readonly ParityCase[] = [
-  // ── 5.1 Sessão, Conta Pessoal & Multi-Tenant (15 métodos) ────────────────
+  // ── 5.1 Sessão, Conta Pessoal & Multi-Tenant (16 métodos) ────────────────
   {
     label: "getSession",
     methodName: "getSession",
@@ -207,6 +208,15 @@ const PARITY_CASES: readonly ParityCase[] = [
     mockResponse: () => jsonResponse(VALID_AUTH_SESSION),
     expectedMethod: "GET",
     expectedPath: "/api/v1/session",
+    expectedOrgHeader: ORG_ID,
+  },
+  {
+    label: "renewSession",
+    methodName: "renewSession",
+    invoke: (c) => c.renewSession(),
+    mockResponse: () => jsonResponse(VALID_AUTH_SESSION),
+    expectedMethod: "POST",
+    expectedPath: "/api/v1/auth/session/renew",
     expectedOrgHeader: ORG_ID,
   },
   {
@@ -1659,7 +1669,7 @@ describe("LV-34 (A21) — Paridade 100% do HttpVerticeApiClient contra o contrat
     const coveredMethods = [...new Set(PARITY_CASES.map((c) => c.methodName))].sort();
 
     expect(coveredMethods).toEqual(adapterMethods);
-    expect(coveredMethods).toHaveLength(118);
+    expect(coveredMethods).toHaveLength(119);
   });
 
   it.each(PARITY_CASES)(

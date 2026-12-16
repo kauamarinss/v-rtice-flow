@@ -996,6 +996,7 @@ export interface IVerticeApiClient {
 
   /* ── Sessão, Conta Pessoal & Multi-Tenant ──────────────────────────────── */
   getSession(): Promise<SessionState>;
+  renewSession(): Promise<AuthenticatedSession>;
   switchOrganization(orgId: string): Promise<SessionState>;
   enterCeoSupportMode(orgId: string, reason: string): Promise<SessionState>;
   exitCeoSupportMode(): Promise<SessionState>;

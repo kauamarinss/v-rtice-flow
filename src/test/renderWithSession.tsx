@@ -25,6 +25,7 @@ export function buildTestSession(role: PlatformRole = "org_admin"): Authenticate
 
   return {
     authenticated: true,
+    expires_at: new Date(Date.now() + 480 * 60_000).toISOString(),
     ceo_session_unlocked: role === "super_admin",
     support_session: null,
     user: {

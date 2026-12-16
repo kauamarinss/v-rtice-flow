@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-import { isUnauthorizedError } from "@/lib/apiErrorHandler";
+import { hasRecentUnauthorizedRedirect, isUnauthorizedError } from "@/lib/apiErrorHandler";
 import type { SessionState } from "@/types/verticeApi";
 import { ApiErrorState } from "./ApiErrorState";
 import { isPublicAuthPath } from "./nav";
@@ -60,6 +60,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!shouldRedirectToLogin) return;
+    if (hasRecentUnauthorizedRedirect(qc)) return;
     const searchStr = typeof location.searchStr === "string" ? location.searchStr : "";
     const target = `${location.pathname}${searchStr}`;
     void navigate({
@@ -67,7 +68,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
       search: target && target !== "/" ? { redirect: target } : {},
       replace: true,
     });
-  }, [shouldRedirectToLogin, location.pathname, location.searchStr, navigate]);
+  }, [shouldRedirectToLogin, location.pathname, location.searchStr, navigate, qc]);
 
   if (isPublic) {
     return <>{children}</>;

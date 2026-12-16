@@ -21,7 +21,7 @@ const HTTP_INTERNAL_METHODS = new Set([
 ]);
 
 describe("LV-50 (A04) — Matriz única de acesso por método (ENDPOINT_ACCESS)", () => {
-  it("cobre exatamente todos os 118 métodos de IVerticeApiClient em tempo de compilação e execução", () => {
+  it("cobre exatamente todos os 119 métodos de IVerticeApiClient em tempo de compilação e execução", () => {
     const httpMethods = Object.getOwnPropertyNames(HttpVerticeApiClient.prototype)
       .filter(
         (name) =>
@@ -40,7 +40,8 @@ describe("LV-50 (A04) — Matriz única de acesso por método (ENDPOINT_ACCESS)"
 
     expect(matrixKeys).toEqual(httpMethods);
     expect(matrixKeys).toEqual(mockClientMethods);
-    expect(matrixKeys).toHaveLength(118);
+    expect(matrixKeys).toHaveLength(119);
+    expect(ENDPOINT_ACCESS.renewSession).toBe("authenticated");
 
     for (const key of matrixKeys) {
       const rule: EndpointAccess = ENDPOINT_ACCESS[key];

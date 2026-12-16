@@ -119,6 +119,8 @@ export interface SupportSessionState {
 
 export interface AuthenticatedSession {
   authenticated: true;
+  /** Timestamp ISO-8601 UTC de expiração deslizante da sessão atual. */
+  expires_at: string;
   /** Indica se o modo de avaliação multi-perfil do Fundador & CEO (Kauã Marins) foi desbloqueado no ambiente de teste. */
   ceo_session_unlocked?: boolean;
   /** Sessão de Modo Suporte Executivo ativa quando o CEO atua em uma empresa cliente. */

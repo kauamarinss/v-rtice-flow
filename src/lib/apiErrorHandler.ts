@@ -239,6 +239,16 @@ const UNAUTHORIZED_COOLDOWN_MS = 1_500;
 const unauthorizedTimestampByClient = new WeakMap<QueryClient, number>();
 
 /**
+ * Indica se este `QueryClient` já iniciou um redirecionamento de `401 UNAUTHORIZED`
+ * / sessão expirada nos últimos instantes (evita sobrescrever `/login?reason=session_expired`).
+ */
+export function hasRecentUnauthorizedRedirect(queryClient: QueryClient): boolean {
+  const lastHandled = unauthorizedTimestampByClient.get(queryClient);
+  if (lastHandled === undefined) return false;
+  return Date.now() - lastHandled < UNAUTHORIZED_COOLDOWN_MS;
+}
+
+/**
  * Interceptador central de `VerticeApiError` para `QueryCache` e `MutationCache`:
  * - `401 UNAUTHORIZED`: invalida sessão autenticada e redireciona para `/login?redirect=...&reason=session_expired` com toast.
  * - `403 FORBIDDEN`: exibe toast claro de permissão negada sem quebrar a tela.
