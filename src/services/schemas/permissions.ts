@@ -47,7 +47,7 @@ const mfaPolicySchema = z.enum([
   "required_all",
 ]) satisfies z.ZodType<MfaPolicy>;
 
-const ssoProviderSchema = z.enum([
+export const ssoProviderSchema = z.enum([
   "none",
   "okta",
   "microsoft_entra",

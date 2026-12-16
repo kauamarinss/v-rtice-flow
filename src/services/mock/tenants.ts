@@ -13,6 +13,7 @@ import {
   type DeletionResult,
   type DepartmentEntity,
   type DisableMfaRequest,
+  type DiscoverSsoRequest,
   type EnabledPlatformModule,
   type FieldValidationError,
   type GlobalReconciliationSummary,
@@ -33,6 +34,9 @@ import {
   type PlatformRole,
   type SessionState,
   type SessionUser,
+  type SsoDiscoveryResult,
+  type StartSsoRequest,
+  type StartSsoResult,
   type SupportSessionState,
   type SupportTicket,
   type UpdateMyProfileRequest,
@@ -54,6 +58,7 @@ import {
   computeSessionExpiresAt,
   computeSessionExpiryState,
 } from "@/domain/session";
+import { extractEmailDomain, normalizeSsoDomain, resolveSafeAuthRedirect } from "@/domain/sso";
 import { formatCentsBRL } from "@/lib/format";
 import {
   ORGANIZATION_PLAN_LABELS,
@@ -834,6 +839,121 @@ export function disableMfaOp(store: MockStore, req: DisableMfaRequest): UserProf
   }
 
   return cloneValue(resolveUserProfileRecord(store, user));
+}
+
+function findSsoEnabledOrganizationForDomain(
+  store: MockStore,
+  domain: string,
+): { organization: OrganizationSummary; settings: OrgSecuritySettings } | null {
+  for (const org of store.organizations) {
+    if (org.deleted_at != null || org.status === "suspended") continue;
+    const settings = store.org_security_settings[org.id];
+    if (!settings?.sso_enabled) continue;
+    if (settings.sso_provider === "none") continue;
+    if (normalizeSsoDomain(settings.sso_domain) === domain) {
+      return { organization: org, settings };
+    }
+  }
+  return null;
+}
+
+export function discoverSsoOp(store: MockStore, req: DiscoverSsoRequest): SsoDiscoveryResult {
+  const email = typeof req.email === "string" ? req.email : "";
+  const domain = extractEmailDomain(email);
+  if (!domain) {
+    return { sso_enabled: false };
+  }
+
+  const matched = findSsoEnabledOrganizationForDomain(store, domain);
+  if (!matched) {
+    return { sso_enabled: false };
+  }
+
+  return {
+    sso_enabled: true,
+    provider: matched.settings.sso_provider,
+    organization_name: matched.organization.name,
+  };
+}
+
+export function startSsoOp(store: MockStore, req: StartSsoRequest): StartSsoResult {
+  const rawEmail = typeof req.email === "string" ? req.email : "";
+  const trimmed = rawEmail.trim().toLowerCase();
+  const domain = extractEmailDomain(trimmed);
+  if (!domain) {
+    throw new VerticeApiError(
+      "VALIDATION_ERROR",
+      422,
+      "Informe um endereço de e-mail corporativo válido.",
+      [{ field: "email", message: "Informe um endereço de e-mail corporativo válido." }],
+    );
+  }
+
+  const matched = findSsoEnabledOrganizationForDomain(store, domain);
+  if (!matched) {
+    throw new VerticeApiError(
+      "SSO_DOMAIN_NOT_ALLOWED",
+      403,
+      "O domínio do e-mail informado não possui autenticação SSO habilitada.",
+    );
+  }
+
+  const { organization } = matched;
+  const matchedMember = store.members.find(
+    (m) => m.organization_id === organization.id && m.email.toLowerCase() === trimmed,
+  );
+
+  if (matchedMember?.status === "disabled") {
+    throw new VerticeApiError(
+      "SSO_USER_NOT_PROVISIONED",
+      403,
+      "Sua conta está desativada para autenticação via SSO nesta organização.",
+    );
+  }
+
+  const nextUser: SessionUser = cloneValue(store.session.user);
+  nextUser.email = trimmed;
+  nextUser.active_organization_id = organization.id;
+  nextUser.organization_ids = [organization.id];
+
+  if (matchedMember) {
+    nextUser.id = matchedMember.id;
+    nextUser.name = matchedMember.name;
+    nextUser.platform_role = matchedMember.platform_role;
+    nextUser.role_id = matchedMember.role_id;
+    nextUser.approval_ceiling_cents = matchedMember.approval_ceiling_cents;
+    nextUser.department_ids = [...matchedMember.department_ids];
+  } else {
+    nextUser.id = `usr_sso_${organization.slug}`;
+    nextUser.name = deriveNameFromEmail(trimmed);
+    nextUser.platform_role = "operator";
+    nextUser.role_id = resolveRoleIdForOrg(
+      store.roles,
+      store.members,
+      organization.id,
+      "operator",
+      trimmed,
+    );
+    nextUser.approval_ceiling_cents = ROLE_DEMO_META.operator.approvalCeilingCents;
+    nextUser.department_ids = store.departments
+      .filter((d) => d.organization_id === organization.id)
+      .map((d) => d.slug);
+  }
+
+  store.session.authenticated = true;
+  store.session.ceo_session_unlocked = false;
+  store.session.support_session = null;
+  store.session.user = nextUser;
+  touchSessionExpiry(store);
+
+  const safeRedirect = resolveSafeAuthRedirect(req.redirect);
+  const params = new URLSearchParams();
+  params.set("sso", "success");
+  params.set("redirect", safeRedirect);
+
+  return {
+    authorization_url: `/login?${params.toString()}`,
+  };
 }
 
 const PASSWORD_RESET_TTL_MS = 30 * 60_000;

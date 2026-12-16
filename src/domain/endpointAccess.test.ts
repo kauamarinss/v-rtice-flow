@@ -21,7 +21,7 @@ const HTTP_INTERNAL_METHODS = new Set([
 ]);
 
 describe("LV-50 (A04) — Matriz única de acesso por método (ENDPOINT_ACCESS)", () => {
-  it("cobre exatamente todos os 123 métodos de IVerticeApiClient em tempo de compilação e execução", () => {
+  it("cobre exatamente todos os 125 métodos de IVerticeApiClient em tempo de compilação e execução", () => {
     const httpMethods = Object.getOwnPropertyNames(HttpVerticeApiClient.prototype)
       .filter(
         (name) =>
@@ -40,9 +40,11 @@ describe("LV-50 (A04) — Matriz única de acesso por método (ENDPOINT_ACCESS)"
 
     expect(matrixKeys).toEqual(httpMethods);
     expect(matrixKeys).toEqual(mockClientMethods);
-    expect(matrixKeys).toHaveLength(123);
+    expect(matrixKeys).toHaveLength(125);
     expect(ENDPOINT_ACCESS.renewSession).toBe("authenticated");
     expect(ENDPOINT_ACCESS.verifyMfaChallenge).toBe("public");
+    expect(ENDPOINT_ACCESS.discoverSso).toBe("public");
+    expect(ENDPOINT_ACCESS.startSso).toBe("public");
     expect(ENDPOINT_ACCESS.startMfaEnrollment).toBe("authenticated");
     expect(ENDPOINT_ACCESS.confirmMfaEnrollment).toBe("authenticated");
     expect(ENDPOINT_ACCESS.disableMfa).toBe("authenticated");
@@ -53,7 +55,7 @@ describe("LV-50 (A04) — Matriz única de acesso por método (ENDPOINT_ACCESS)"
     }
   });
 
-  it("classifica corretamente os 8 métodos públicos e todas as rotas /admin/* como super_admin", () => {
+  it("classifica corretamente os 10 métodos públicos e todas as rotas /admin/* como super_admin", () => {
     const publicMethods = Object.entries(ENDPOINT_ACCESS)
       .filter(([, access]) => access === "public")
       .map(([method]) => method)
@@ -62,11 +64,13 @@ describe("LV-50 (A04) — Matriz única de acesso por método (ENDPOINT_ACCESS)"
     expect(publicMethods).toEqual([
       "acceptInvite",
       "confirmPasswordReset",
+      "discoverSso",
       "getSession",
       "login",
       "logout",
       "requestPasswordReset",
       "resolveInviteToken",
+      "startSso",
       "verifyMfaChallenge",
     ]);
 

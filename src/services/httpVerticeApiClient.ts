@@ -1,5 +1,6 @@
 import type * as z from "zod";
 import { isValidIdempotencyKey } from "@/domain/idempotency";
+import { isValidHttpsUrl } from "@/domain/sso";
 import { readCookie } from "@/lib/cookies";
 import {
   VerticeApiError,
@@ -39,6 +40,7 @@ import {
   type DepartmentEntity,
   type DisableMfaRequest,
   type DiscoverMcpServerRequest,
+  type DiscoverSsoRequest,
   type EnvironmentVariable,
   type EscalateApprovalRequest,
   type ExternalOp,
@@ -80,7 +82,10 @@ import {
   type SaveAiFallbackPolicyRequest,
   type SaveOrgSecuritySettingsRequest,
   type SessionState,
+  type SsoDiscoveryResult,
   type StartRunRequest,
+  type StartSsoRequest,
+  type StartSsoResult,
   type SupportTicket,
   type TeamEntity,
   type TemplateItem,
@@ -126,6 +131,8 @@ import {
   paginatedRunsSchema,
   paginatedWorkflowsSchema,
   sessionStateSchema,
+  ssoDiscoveryResultSchema,
+  startSsoResultSchema,
   userProfileSchema,
 } from "./schemas";
 
@@ -184,6 +191,9 @@ const KNOWN_ERROR_CODES: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([
   "ACCOUNT_LOCKED",
   "MFA_INVALID_CODE",
   "MFA_CHALLENGE_EXPIRED",
+  "SSO_DOMAIN_NOT_ALLOWED",
+  "SSO_ASSERTION_INVALID",
+  "SSO_USER_NOT_PROVISIONED",
   "FORBIDDEN",
   "CSRF_TOKEN_INVALID",
   "NOT_FOUND",
@@ -669,7 +679,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     }
   }
 
-  /* ── Sessão, Conta Pessoal, MFA & Multi-Tenant (20 endpoints) ──────────── */
+  /* ── Sessão, Conta Pessoal, MFA, SSO & Multi-Tenant (22 endpoints) ─────── */
 
   async getSession(): Promise<SessionState> {
     const session = await this.request<SessionState>({
@@ -741,6 +751,38 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       schema: authenticatedSessionSchema,
     });
     return this.syncOrgFromSession(session);
+  }
+
+  async discoverSso(req: DiscoverSsoRequest): Promise<SsoDiscoveryResult> {
+    return this.request<SsoDiscoveryResult>({
+      method: "POST",
+      path: "/auth/sso/discover",
+      includeOrgHeader: false,
+      body: { email: req.email },
+      schema: ssoDiscoveryResultSchema,
+    });
+  }
+
+  async startSso(req: StartSsoRequest): Promise<StartSsoResult> {
+    const body: { email: string; redirect?: string } = { email: req.email };
+    if (req.redirect !== undefined) {
+      body.redirect = req.redirect;
+    }
+    const result = await this.request<StartSsoResult>({
+      method: "POST",
+      path: "/auth/sso/start",
+      includeOrgHeader: false,
+      body,
+      schema: startSsoResultSchema,
+    });
+    if (!isValidHttpsUrl(result.authorization_url)) {
+      throw new VerticeApiError(
+        "INTERNAL_ERROR",
+        502,
+        "URL de autorização SSO inválida: somente endereços HTTPS são permitidos.",
+      );
+    }
+    return result;
   }
 
   async logout(): Promise<SessionState> {

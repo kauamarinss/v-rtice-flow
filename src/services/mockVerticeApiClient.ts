@@ -34,6 +34,7 @@ import {
   type DepartmentEntity,
   type DisableMfaRequest,
   type DiscoverMcpServerRequest,
+  type DiscoverSsoRequest,
   type EnvironmentVariable,
   type EscalateApprovalRequest,
   type ExternalOp,
@@ -81,7 +82,10 @@ import {
   type SaveAiFallbackPolicyRequest,
   type SaveOrgSecuritySettingsRequest,
   type SessionState,
+  type SsoDiscoveryResult,
   type StartRunRequest,
+  type StartSsoRequest,
+  type StartSsoResult,
   type SupportTicket,
   type TeamEntity,
   type TemplateItem,
@@ -139,6 +143,7 @@ import {
   createOrganizationOp,
   deleteOrganizationOp,
   disableMfaOp,
+  discoverSsoOp,
   enterCeoSupportModeOp,
   exitCeoSupportModeOp,
   getLatestPasswordResetTokenOp,
@@ -159,6 +164,7 @@ import {
   resolveSessionState,
   resolveSupportTicketDemoOp,
   startMfaEnrollmentOp,
+  startSsoOp,
   switchDemoRoleOp,
   switchOrganizationOp,
   touchSessionExpiry,
@@ -550,6 +556,16 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi("verifyMfaChallenge", (store) => verifyMfaChallengeOp(store, req), {
       save: true,
       saveOnError: true,
+    });
+  }
+
+  discoverSso(req: DiscoverSsoRequest): Promise<SsoDiscoveryResult> {
+    return this.executeApi("discoverSso", (store) => discoverSsoOp(store, req));
+  }
+
+  startSso(req: StartSsoRequest): Promise<StartSsoResult> {
+    return this.executeApi("startSso", (store) => startSsoOp(store, req), {
+      save: true,
     });
   }
 

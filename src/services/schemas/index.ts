@@ -10,6 +10,8 @@ export {
   loginResultSchema,
   mfaEnrollmentSchema,
   sessionStateSchema,
+  ssoDiscoveryResultSchema,
+  startSsoResultSchema,
   userProfileSchema,
   verifyMfaChallengeRequestSchema,
 } from "./session";

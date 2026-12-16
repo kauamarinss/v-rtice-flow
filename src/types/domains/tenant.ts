@@ -165,6 +165,25 @@ export interface DisableMfaRequest {
   code: string;
 }
 
+export interface DiscoverSsoRequest {
+  email: string;
+}
+
+export interface SsoDiscoveryResult {
+  sso_enabled: boolean;
+  provider?: SsoProvider;
+  organization_name?: string;
+}
+
+export interface StartSsoRequest {
+  email: string;
+  redirect?: string;
+}
+
+export interface StartSsoResult {
+  authorization_url: string;
+}
+
 export type InviteTokenStatus = "valid" | "invalid" | "expired" | "used";
 
 export interface InviteTokenResolution {

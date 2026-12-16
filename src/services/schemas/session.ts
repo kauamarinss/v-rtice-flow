@@ -14,11 +14,14 @@ import type {
   OrganizationSummary,
   SessionState,
   SessionUser,
+  SsoDiscoveryResult,
+  StartSsoResult,
   SupportSessionState,
   UserProfile,
 } from "@/types/verticeApi";
 import { isRecoveryCode, isTotpCode, MFA_RECOVERY_CODES_COUNT } from "@/domain/mfa";
 import { intCentsSchema, platformRoleSchema } from "./common";
+import { ssoProviderSchema } from "./permissions";
 
 const enabledPlatformModuleSchema = z.enum([
   "core_governance",
@@ -170,3 +173,13 @@ export const confirmMfaEnrollmentResultSchema = z.object({
     )
     .length(MFA_RECOVERY_CODES_COUNT),
 }) satisfies z.ZodType<ConfirmMfaEnrollmentResult>;
+
+export const ssoDiscoveryResultSchema = z.object({
+  sso_enabled: z.boolean(),
+  provider: ssoProviderSchema.exactOptional(),
+  organization_name: z.string().min(1).exactOptional(),
+}) satisfies z.ZodType<SsoDiscoveryResult>;
+
+export const startSsoResultSchema = z.object({
+  authorization_url: z.string().min(1),
+}) satisfies z.ZodType<StartSsoResult>;

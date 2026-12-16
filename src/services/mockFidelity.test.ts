@@ -47,7 +47,7 @@ describe("LV-34 (A21 & A10) — Fidelidade do Mock (401/403, isolamento, failure
     expect(session2.user.name).not.toBe("Hacker");
   });
 
-  it("retorna 401 UNAUTHORIZED para métodos privados quando sessão está anônima e mantém os 8 métodos públicos + IPrototypeTools acessíveis", async () => {
+  it("retorna 401 UNAUTHORIZED para métodos privados quando sessão está anônima e mantém os 10 métodos públicos + IPrototypeTools acessíveis", async () => {
     const loggedOut = await api.logout();
     expect(loggedOut).toEqual({ authenticated: false });
 
@@ -88,9 +88,14 @@ describe("LV-34 (A21 & A10) — Fidelidade do Mock (401/403, isolamento, failure
       });
     }
 
-    // Lista exata dos 8 métodos públicos isentos de 401
+    // Lista exata dos 10 métodos públicos isentos de 401
     expect(await api.getSession()).toEqual({ authenticated: false });
     expect(await api.logout()).toEqual({ authenticated: false });
+    const ssoDiscovered = await api.discoverSso({ email: "patricia.lima@prismacontabil.com.br" });
+    expect(ssoDiscovered.sso_enabled).toBe(true);
+    const ssoStarted = await api.startSso({ email: "patricia.lima@prismacontabil.com.br" });
+    expect(ssoStarted.authorization_url).toContain("/login?sso=success");
+    await api.logout();
     await expect(
       api.requestPasswordReset("ricardo.almeida@atlasvarejo.com.br"),
     ).resolves.toBeUndefined();

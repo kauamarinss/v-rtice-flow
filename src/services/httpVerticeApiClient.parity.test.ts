@@ -196,11 +196,11 @@ const VALID_SOFT_DELETE = (id: string): DeletionResult => ({
 });
 
 /**
- * Tabela de paridade 100% dos 123 métodos de `IVerticeApiClient` contra
+ * Tabela de paridade 100% dos 125 métodos de `IVerticeApiClient` contra
  * `docs/20-CONTRATO-ENDPOINTS-FASTAPI.md` (incluindo variantes POST/PUT, 204 e 200 DeletionResult).
  */
 const PARITY_CASES: readonly ParityCase[] = [
-  // ── 5.1 Sessão, Conta Pessoal & Multi-Tenant (16 métodos) ────────────────
+  // ── 5.1 Sessão, Conta Pessoal, MFA, SSO & Multi-Tenant (22 métodos) ──────
   {
     label: "getSession",
     methodName: "getSession",
@@ -267,6 +267,34 @@ const PARITY_CASES: readonly ParityCase[] = [
     expectedPath: "/api/v1/auth/mfa/verify",
     expectedOrgHeader: null,
     expectedBody: { challenge_id: "mfa_chal_1", code: "123456" },
+  },
+  {
+    label: "discoverSso",
+    methodName: "discoverSso",
+    invoke: (c) => c.discoverSso({ email: "patricia.lima@prismacontabil.com.br" }),
+    mockResponse: () =>
+      jsonResponse({
+        sso_enabled: true,
+        provider: "google_workspace_saml",
+        organization_name: "Contabilidade Prisma Ltda.",
+      }),
+    expectedMethod: "POST",
+    expectedPath: "/api/v1/auth/sso/discover",
+    expectedOrgHeader: null,
+    expectedBody: { email: "patricia.lima@prismacontabil.com.br" },
+  },
+  {
+    label: "startSso",
+    methodName: "startSso",
+    invoke: (c) => c.startSso({ email: "patricia.lima@prismacontabil.com.br", redirect: "/flows" }),
+    mockResponse: () =>
+      jsonResponse({
+        authorization_url: "https://idp.prismacontabil.com.br/sso/saml?state=abc123",
+      }),
+    expectedMethod: "POST",
+    expectedPath: "/api/v1/auth/sso/start",
+    expectedOrgHeader: null,
+    expectedBody: { email: "patricia.lima@prismacontabil.com.br", redirect: "/flows" },
   },
   {
     label: "logout",
@@ -1737,7 +1765,7 @@ describe("LV-34 (A21) — Paridade 100% do HttpVerticeApiClient contra o contrat
     const coveredMethods = [...new Set(PARITY_CASES.map((c) => c.methodName))].sort();
 
     expect(coveredMethods).toEqual(adapterMethods);
-    expect(coveredMethods).toHaveLength(123);
+    expect(coveredMethods).toHaveLength(125);
   });
 
   it.each(PARITY_CASES)(

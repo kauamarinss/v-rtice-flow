@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Building2,
   FlaskConical,
   KeyRound,
   Lock,
@@ -17,19 +18,30 @@ import { CeoAccessModal } from "@/components/vt/CeoAccessModal";
 import { VtButton } from "@/components/vt/surfaces";
 import { useOptionalSession } from "@/components/vt/session";
 import { isRecoveryCode, isTotpCode } from "@/domain/mfa";
+import {
+  extractEmailDomain,
+  getSsoCallbackErrorMessage,
+  isValidHttpsUrl,
+  resolveSafeAuthRedirect,
+} from "@/domain/sso";
 import { extractFieldErrors, isVerticeApiError } from "@/lib/apiErrorHandler";
+import { SSO_PROVIDER_LABELS } from "@/lib/team";
 import { ROLE_DEMO_META, formatApprovalCeiling } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, getPrototypeTools, isMockMode } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
-import type { PlatformRole } from "@/types/verticeApi";
+import type { PlatformRole, SsoDiscoveryResult } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/login")({
-  validateSearch: (search: Record<string, unknown>): { redirect?: string; reason?: string } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { redirect?: string; reason?: string; sso?: string; sso_error?: string } => ({
     ...(typeof search["redirect"] === "string" && search["redirect"].startsWith("/")
       ? { redirect: search["redirect"] }
       : {}),
     ...(typeof search["reason"] === "string" ? { reason: search["reason"] } : {}),
+    ...(typeof search["sso"] === "string" ? { sso: search["sso"] } : {}),
+    ...(typeof search["sso_error"] === "string" ? { sso_error: search["sso_error"] } : {}),
   }),
   head: () => ({
     meta: [
@@ -58,13 +70,6 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const CLIENT_DEMO_ROLES: readonly PlatformRole[] = ["org_admin", "manager", "operator"];
 
-function resolveSafeRedirect(raw: string | undefined): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/login")) {
-    return "/inbox";
-  }
-  return raw;
-}
-
 function formatAccountLockedMessage(retryAfterSeconds?: number): string {
   if (
     typeof retryAfterSeconds === "number" &&
@@ -82,14 +87,18 @@ function formatAccountLockedMessage(retryAfterSeconds?: number): string {
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const session = useOptionalSession();
-  const { searchRedirect, searchReason } = useRouterState({
+  const { searchRedirect, searchReason, searchSso, searchSsoError } = useRouterState({
     select: (s) => {
       const searchObj = s.location.search as Record<string, unknown>;
       return {
         searchRedirect:
           typeof searchObj["redirect"] === "string" ? searchObj["redirect"] : undefined,
         searchReason: typeof searchObj["reason"] === "string" ? searchObj["reason"] : undefined,
+        searchSso: typeof searchObj["sso"] === "string" ? searchObj["sso"] : undefined,
+        searchSsoError:
+          typeof searchObj["sso_error"] === "string" ? searchObj["sso_error"] : undefined,
       };
     },
   });
@@ -102,6 +111,15 @@ export function LoginPage() {
   }>({});
   const [submitting, setSubmitting] = useState(false);
   const [ceoModalOpen, setCeoModalOpen] = useState(false);
+  const [ssoDiscovery, setSsoDiscovery] = useState<{
+    domain: string;
+    result: SsoDiscoveryResult;
+  } | null>(null);
+  const [ssoDiscovering, setSsoDiscovering] = useState(false);
+  const [ssoStarting, setSsoStarting] = useState(false);
+  const [ssoCompleting, setSsoCompleting] = useState(false);
+  const [ssoError, setSsoError] = useState<string | null>(null);
+  const discoveryReqIdRef = useRef(0);
   const [mfaChallenge, setMfaChallenge] = useState<{
     challenge_id: string;
     expires_at: string;
@@ -120,7 +138,174 @@ export function LoginPage() {
   });
   const ceoHints = demoHintsQuery.data;
 
-  const destination = resolveSafeRedirect(searchRedirect);
+  const destination = resolveSafeAuthRedirect(searchRedirect);
+
+  const activeSsoProvider =
+    ssoDiscovery?.result.sso_enabled &&
+    ssoDiscovery.result.provider &&
+    ssoDiscovery.result.provider !== "none"
+      ? ssoDiscovery.result.provider
+      : null;
+  const activeSsoOrgName = ssoDiscovery?.result.organization_name;
+  const effectiveSsoError =
+    ssoError ?? (searchSsoError ? getSsoCallbackErrorMessage(searchSsoError) : null);
+
+  useEffect(() => {
+    if (searchSso !== "success") return;
+
+    let cancelled = false;
+    setSsoCompleting(true);
+    setSsoError(null);
+
+    const completeSsoCallback = async () => {
+      try {
+        const api = getApiClient();
+        const nextSession = await queryClient.fetchQuery({
+          queryKey: queryKeys.session.all(),
+          queryFn: () => api.getSession(),
+          staleTime: 0,
+        });
+        if (cancelled) return;
+
+        if (!nextSession.authenticated) {
+          setSsoError(
+            "Não foi possível confirmar a sessão SSO. Tente entrar novamente com seu provedor.",
+          );
+          return;
+        }
+
+        await queryClient.invalidateQueries({
+          predicate: (query) => query.queryKey[0] !== queryKeys.session.all()[0],
+        });
+        if (cancelled) return;
+
+        toast.success(
+          api.isMockMode
+            ? "Autenticação SSO concluída (Mocks Locais)."
+            : "Autenticação SSO concluída com sucesso.",
+        );
+        void navigate({ to: resolveSafeAuthRedirect(searchRedirect), replace: true });
+      } catch (err) {
+        if (cancelled) return;
+        const extracted = extractFieldErrors(err);
+        setSsoError(
+          extracted.formMessage || "Não foi possível validar sua sessão SSO. Tente novamente.",
+        );
+      } finally {
+        if (!cancelled) {
+          setSsoCompleting(false);
+        }
+      }
+    };
+
+    void completeSsoCallback();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [searchSso, searchRedirect, queryClient, navigate]);
+
+  const runSsoDiscovery = async (rawEmail: string) => {
+    const trimmed = rawEmail.trim();
+    const domain = extractEmailDomain(trimmed);
+    if (!domain) {
+      discoveryReqIdRef.current += 1;
+      setSsoDiscovery(null);
+      setSsoDiscovering(false);
+      return;
+    }
+
+    if (ssoDiscovery && ssoDiscovery.domain === domain) {
+      return;
+    }
+
+    const reqId = discoveryReqIdRef.current + 1;
+    discoveryReqIdRef.current = reqId;
+    setSsoDiscovering(true);
+    try {
+      const result = await getApiClient().discoverSso({ email: trimmed });
+      if (discoveryReqIdRef.current !== reqId) return;
+      setSsoDiscovery({ domain, result });
+    } catch {
+      if (discoveryReqIdRef.current !== reqId) return;
+      setSsoDiscovery(null);
+    } finally {
+      if (discoveryReqIdRef.current === reqId) {
+        setSsoDiscovering(false);
+      }
+    }
+  };
+
+  const handleStartSso = async () => {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !EMAIL_RE.test(trimmedEmail)) {
+      setErrors((prev) => ({
+        ...prev,
+        email: "Informe um endereço de e-mail válido (ex.: nome@empresa.com.br).",
+      }));
+      return;
+    }
+
+    setSsoError(null);
+    setSsoStarting(true);
+    try {
+      const api = getApiClient();
+      const result = await api.startSso({
+        email: trimmedEmail,
+        redirect: destination,
+      });
+
+      if (!api.isMockMode) {
+        if (!isValidHttpsUrl(result.authorization_url)) {
+          const msg = "URL de autorização SSO inválida: somente endereços HTTPS são permitidos.";
+          setSsoError(msg);
+          toast.error(msg);
+          return;
+        }
+        window.location.assign(result.authorization_url);
+        return;
+      }
+
+      try {
+        const parsed = new URL(result.authorization_url, window.location.origin);
+        if (parsed.pathname === "/login") {
+          const nextSso = parsed.searchParams.get("sso") ?? undefined;
+          const nextSsoError = parsed.searchParams.get("sso_error") ?? undefined;
+          const nextRedirect = parsed.searchParams.get("redirect") ?? undefined;
+          void navigate({
+            to: "/login",
+            search: {
+              ...(nextRedirect ? { redirect: nextRedirect } : {}),
+              ...(nextSso ? { sso: nextSso } : {}),
+              ...(nextSsoError ? { sso_error: nextSsoError } : {}),
+            },
+            replace: true,
+          });
+          return;
+        }
+      } catch {
+        // Fallback abaixo
+      }
+
+      void navigate({ href: result.authorization_url });
+    } catch (err) {
+      if (
+        isVerticeApiError(err) &&
+        (err.code === "SSO_DOMAIN_NOT_ALLOWED" ||
+          err.code === "SSO_ASSERTION_INVALID" ||
+          err.code === "SSO_USER_NOT_PROVISIONED")
+      ) {
+        setSsoError(getSsoCallbackErrorMessage(err.code));
+        return;
+      }
+      const extracted = extractFieldErrors(err);
+      setSsoError(
+        extracted.formMessage || "Não foi possível iniciar a autenticação via SSO corporativo.",
+      );
+    } finally {
+      setSsoStarting(false);
+    }
+  };
 
   const performLogin = async (targetEmail: string, targetPassword: string) => {
     setSubmitting(true);
@@ -462,6 +647,26 @@ export function LoginPage() {
                 </span>
               </div>
             )}
+            {ssoCompleting && (
+              <div
+                role="status"
+                data-testid="login-sso-completing"
+                className="mb-4 flex items-start gap-2 rounded-control border border-vt-info/40 bg-vt-info-bg px-3.5 py-2.5 text-xs font-medium text-vt-info"
+              >
+                <ShieldCheck aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                <span>Validando autenticação SSO e restaurando sua sessão…</span>
+              </div>
+            )}
+            {effectiveSsoError && (
+              <div
+                role="alert"
+                data-testid="login-sso-error-banner"
+                className="mb-4 flex items-start gap-2 rounded-control border border-vt-danger/40 bg-vt-danger-bg px-3.5 py-2.5 text-xs font-medium text-vt-danger"
+              >
+                <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                <span>{effectiveSsoError}</span>
+              </div>
+            )}
             <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div>
                 <label
@@ -482,8 +687,16 @@ export function LoginPage() {
                     autoComplete="email"
                     value={email}
                     onChange={(ev) => {
-                      setEmail(ev.target.value);
+                      const nextEmail = ev.target.value;
+                      setEmail(nextEmail);
                       if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+                      if (ssoError) setSsoError(null);
+                      if (ssoDiscovery && extractEmailDomain(nextEmail) !== ssoDiscovery.domain) {
+                        setSsoDiscovery(null);
+                      }
+                    }}
+                    onBlur={() => {
+                      void runSsoDiscovery(email);
                     }}
                     aria-invalid={Boolean(errors.email)}
                     aria-describedby={errors.email ? "login-email-error" : undefined}
@@ -494,6 +707,11 @@ export function LoginPage() {
                     )}
                   />
                 </div>
+                {ssoDiscovering && (
+                  <p className="mt-1.5 text-[11px] text-vt-muted-text">
+                    Verificando provedor SSO do domínio…
+                  </p>
+                )}
                 {errors.email && (
                   <p
                     id="login-email-error"
@@ -505,6 +723,36 @@ export function LoginPage() {
                   </p>
                 )}
               </div>
+
+              {activeSsoProvider && (
+                <div
+                  data-testid="login-sso-panel"
+                  className="space-y-2.5 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3.5"
+                >
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-vt-graphite">
+                    <Building2 aria-hidden className="size-3.5 text-vt-orange-deep" />
+                    <span>
+                      SSO corporativo ativo
+                      {activeSsoOrgName ? ` · ${activeSsoOrgName}` : ""}
+                    </span>
+                  </p>
+                  <VtButton
+                    type="button"
+                    variant="primary"
+                    disabled={ssoStarting || submitting || ssoCompleting}
+                    data-testid="login-sso-btn"
+                    onClick={() => void handleStartSso()}
+                    className="w-full"
+                  >
+                    <span>
+                      {ssoStarting
+                        ? "Redirecionando para o provedor…"
+                        : `Entrar com ${SSO_PROVIDER_LABELS[activeSsoProvider]}`}
+                    </span>
+                    <ArrowRight aria-hidden className="size-4" />
+                  </VtButton>
+                </div>
+              )}
 
               <div>
                 <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -559,8 +807,8 @@ export function LoginPage() {
 
               <VtButton
                 type="submit"
-                variant="primary"
-                disabled={submitting}
+                variant={activeSsoProvider ? "secondary" : "primary"}
+                disabled={submitting || ssoStarting || ssoCompleting}
                 data-testid="login-submit-btn"
                 className="w-full"
               >
@@ -662,6 +910,22 @@ export function LoginPage() {
                         </li>
                       );
                     })}
+                    <li
+                      data-testid="demo-account-hint-sso"
+                      className="flex flex-wrap items-center justify-between gap-1 border-t border-vt-border-subtle pt-1"
+                    >
+                      <span>
+                        <strong className="font-semibold text-vt-graphite">Prisma Contábil</strong>{" "}
+                        ·{" "}
+                        <code className="font-mono text-[10.5px]">
+                          patricia.lima@prismacontabil.com.br
+                        </code>
+                        <span className="ml-1 rounded bg-vt-info-bg px-1 py-0.5 text-[10px] font-semibold text-vt-info">
+                          SSO ativo
+                        </span>
+                      </span>
+                      <span className="text-[10.5px]">Google Workspace SAML</span>
+                    </li>
                   </ul>
                 </div>
               </div>

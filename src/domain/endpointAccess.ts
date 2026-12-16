@@ -17,7 +17,7 @@ export type ApiEndpointMethod = Exclude<keyof IVerticeApiClient, "isMockMode">;
  * do backend FastAPI deve aplicar (via dependências de autenticação, tenant e RBAC).
  */
 export const ENDPOINT_ACCESS = {
-  /* ── 5.1 Sessão, Conta Pessoal, MFA & Multi-Tenant (20) ────────────────── */
+  /* ── 5.1 Sessão, Conta Pessoal, MFA, SSO & Multi-Tenant (22) ───────────── */
   getSession: "public",
   renewSession: "authenticated",
   switchOrganization: "authenticated",
@@ -25,6 +25,8 @@ export const ENDPOINT_ACCESS = {
   exitCeoSupportMode: "super_admin",
   login: "public",
   verifyMfaChallenge: "public",
+  discoverSso: "public",
+  startSso: "public",
   logout: "public",
   requestPasswordReset: "public",
   confirmPasswordReset: "public",

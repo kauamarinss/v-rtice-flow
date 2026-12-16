@@ -23,6 +23,7 @@ import type {
   DepartmentEntity,
   DepartmentUsageBreakdown,
   DisableMfaRequest,
+  DiscoverSsoRequest,
   EnabledPlatformModule,
   FreezeWindowEntity,
   FreezeWindowScope,
@@ -59,7 +60,10 @@ import type {
   SaveOrgSecuritySettingsRequest,
   SessionState,
   SessionUser,
+  SsoDiscoveryResult,
   SsoProvider,
+  StartSsoRequest,
+  StartSsoResult,
   SupportSessionState,
   SupportTicket,
   SupportTicketDemo,
@@ -232,6 +236,7 @@ export type {
   DepartmentUsageBreakdown,
   DisableMfaRequest,
   DiscoverMcpServerRequest,
+  DiscoverSsoRequest,
   EnabledPlatformModule,
   EnvironmentVariable,
   EnvironmentVariableWorkflowRef,
@@ -285,7 +290,10 @@ export type {
   SaveOrgSecuritySettingsRequest,
   SessionState,
   SessionUser,
+  SsoDiscoveryResult,
   SsoProvider,
+  StartSsoRequest,
+  StartSsoResult,
   SupportSessionState,
   SupportTicket,
   SupportTicketDemo,
@@ -783,6 +791,9 @@ export type ApiErrorCode =
   | "ACCOUNT_LOCKED"
   | "MFA_INVALID_CODE"
   | "MFA_CHALLENGE_EXPIRED"
+  | "SSO_DOMAIN_NOT_ALLOWED"
+  | "SSO_ASSERTION_INVALID"
+  | "SSO_USER_NOT_PROVISIONED"
   | "FORBIDDEN"
   | "CSRF_TOKEN_INVALID"
   | "NOT_FOUND"
@@ -1016,6 +1027,8 @@ export interface IVerticeApiClient {
   exitCeoSupportMode(): Promise<SessionState>;
   login(email: string, password: string): Promise<LoginResult>;
   verifyMfaChallenge(req: VerifyMfaChallengeRequest): Promise<AuthenticatedSession>;
+  discoverSso(req: DiscoverSsoRequest): Promise<SsoDiscoveryResult>;
+  startSso(req: StartSsoRequest): Promise<StartSsoResult>;
   logout(): Promise<SessionState>;
   requestPasswordReset(email: string): Promise<void>;
   confirmPasswordReset(token: string, newPassword: string): Promise<void>;

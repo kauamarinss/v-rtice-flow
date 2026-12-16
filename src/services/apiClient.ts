@@ -16,6 +16,8 @@ import {
   paginatedRunsSchema,
   paginatedWorkflowsSchema,
   sessionStateSchema,
+  ssoDiscoveryResultSchema,
+  startSsoResultSchema,
   userProfileSchema,
 } from "./schemas";
 
@@ -90,6 +92,8 @@ const MOCK_RESPONSE_SCHEMAS: ResponseSchemaMap = {
   exitCeoSupportMode: sessionStateSchema,
   login: loginResultSchema,
   verifyMfaChallenge: authenticatedSessionSchema,
+  discoverSso: ssoDiscoveryResultSchema,
+  startSso: startSsoResultSchema,
   logout: sessionStateSchema,
   acceptInvite: sessionStateSchema,
   startMfaEnrollment: mfaEnrollmentSchema,
@@ -163,6 +167,8 @@ function createLazyMockApiClient(): IVerticeApiClient {
     exitCeoSupportMode: forwardApi("exitCeoSupportMode"),
     login: forwardApi("login"),
     verifyMfaChallenge: forwardApi("verifyMfaChallenge"),
+    discoverSso: forwardApi("discoverSso"),
+    startSso: forwardApi("startSso"),
     logout: forwardApi("logout"),
     requestPasswordReset: forwardApi("requestPasswordReset"),
     confirmPasswordReset: forwardApi("confirmPasswordReset"),

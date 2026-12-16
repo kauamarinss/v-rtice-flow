@@ -144,6 +144,9 @@ O backend FastAPI deve retornar erros JSON no envelope canônico abaixo (o `Http
 | `401` | `INVALID_CREDENTIALS` | Exclusivo de `POST /api/v1/auth/login` com e-mail/senha incorretos e mensagem genérica (sem vazar se o e-mail existe). **Não** dispara fluxo de sessão expirada; `login.tsx` exibe `"E-mail ou senha incorretos."`. |
 | `401` | `MFA_INVALID_CODE` | Código TOTP de 6 dígitos ou código de recuperação inválido (ou código de recuperação já consumido) em `verifyMfaChallenge`, `confirmMfaEnrollment` ou `disableMfa`. **Não** dispara fluxo de sessão expirada; a UI exibe erro inline no campo de código. |
 | `401` | `MFA_CHALLENGE_EXPIRED` | Desafio de login MFA ou sessão de inscrição MFA expirada (validade de 5 minutos) ou inexistente. **Não** dispara fluxo de sessão expirada; a UI instrui o usuário a reiniciar o fluxo. |
+| `401` | `SSO_ASSERTION_INVALID` | Asserção SAML ou token/estado OIDC inválido, adulterado ou expirado no callback `GET /api/v1/auth/sso/callback` (redirecionado como `/login?sso_error=SSO_ASSERTION_INVALID`). **Não** dispara fluxo de sessão expirada; `login.tsx` exibe mensagem amigável. |
+| `403` | `SSO_DOMAIN_NOT_ALLOWED` | Domínio do e-mail não possui SSO habilitado ou não corresponde ao `sso_domain` da organização em `POST /api/v1/auth/sso/start` ou `GET /api/v1/auth/sso/callback` (`/login?sso_error=SSO_DOMAIN_NOT_ALLOWED`). |
+| `403` | `SSO_USER_NOT_PROVISIONED` | Usuário autenticado no IdP não está provisionado ou está desativado na organização (`/login?sso_error=SSO_USER_NOT_PROVISIONED`). |
 | `403` | `CSRF_TOKEN_INVALID` | **Não** tratado como `FORBIDDEN` genérico. O interceptador invalida a query de sessão (disparando `GET /api/v1/session` para reemitir `vt_csrf`) e exibe `"Sua sessão de segurança foi renovada. Tente a ação novamente."`. |
 | `403` | `FORBIDDEN` | Exibe toast claro de permissão negada (com `request_id` se presente) sem quebrar a tela atual nem encerrar a sessão. |
 | `404` | `NOT_FOUND` | Propagado para o estado de recurso não encontrado da tela chamadora. |
@@ -163,14 +166,14 @@ O backend FastAPI deve retornar erros JSON no envelope canônico abaixo (o `Http
 
 ## 5. Mapa Completo de Endpoints (`/api/v1/...`)
 
-Total mapeado: **123 métodos** de `IVerticeApiClient` (distribuídos em 8 domínios, incluindo renovação explícita de sessão `POST /auth/session/renew`, desafio e ciclo de vida de MFA `/auth/mfa/verify` e `/me/mfa/*`, variantes `POST`/`PUT` de upsert, `POST /connections/test` vs `POST /connections/{id}/test`, conclusão OAuth via `POST /connections/oauth/complete`, contagens agregadas de navegação `GET /navigation/counts`, fluxos de conta pessoal `/auth/password-reset*` e `/me/*`, governança de Servidores MCP e as 6 rotas governadas de exclusão com retorno `200 OK` + `DeletionResult`) + **1 endpoint interno** de sincronização de cotas CPQ.
+Total mapeado: **125 métodos** de `IVerticeApiClient` (distribuídos em 8 domínios, incluindo renovação explícita de sessão `POST /auth/session/renew`, desafio e ciclo de vida de MFA `/auth/mfa/verify` e `/me/mfa/*`, descoberta e início de SSO `/auth/sso/discover` e `/auth/sso/start`, variantes `POST`/`PUT` de upsert, `POST /connections/test` vs `POST /connections/{id}/test`, conclusão OAuth via `POST /connections/oauth/complete`, contagens agregadas de navegação `GET /navigation/counts`, fluxos de conta pessoal `/auth/password-reset*` e `/me/*`, governança de Servidores MCP e as 6 rotas governadas de exclusão com retorno `200 OK` + `DeletionResult`) + **1 endpoint de callback de servidor** (`GET /api/v1/auth/sso/callback`) + **1 endpoint interno** de sincronização de cotas CPQ.
 
 > **Contrato comum de exclusões governadas (`DeletionResult` — `200 OK` JSON):**
 > `{ "id": "<id>", "deletion_mode": "hard" | "soft", "deleted_at": "<ISO-8601>" | null }` (`deleted_at` é obrigatoriamente `null` quando `deletion_mode === "hard"` e preenchido com timestamp ISO-8601 quando `deletion_mode === "soft"`). Listagens ativas filtram `deleted_at == null`, preservando `/runs` e trilhas de auditoria. As rotas `DELETE` legadas (`deleteVariable`, `deleteDepartment`, `deleteFreezeWindow`, `deleteMcpDomainRule`) permanecem retornando `204 No Content`.
 
 > **Matriz única de acesso (`src/domain/endpointAccess.ts`):** a coluna **Acesso** em todas as tabelas abaixo corresponde 1-para-1 a `ENDPOINT_ACCESS` (`public`, `authenticated`, `super_admin` ou `PermissionKey`). Toda mutação (`POST`, `PUT`, `PATCH`, `DELETE`) exige `X-CSRF-Token`.
 
-### 5.1 Sessão, Conta Pessoal, MFA & Multi-Tenant (20 métodos)
+### 5.1 Sessão, Conta Pessoal, MFA, SSO & Multi-Tenant (22 métodos)
 
 **Contrato da união discriminada `SessionState` (`AuthenticatedSession | AnonymousSession`):**
 
@@ -188,19 +191,21 @@ Total mapeado: **123 métodos** de `IVerticeApiClient` (distribuídos em 8 domí
 | 5 | `exitCeoSupportMode()` | `DELETE /api/v1/session/support-mode` | `super_admin` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Encerra sessão de suporte executivo. Retorna `AuthenticatedSession`. |
 | 6 | `login(email, password)` | `POST /api/v1/auth/login` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `{ email, password }` (`password` obrigatório). Retorna `LoginResult`: `{ status: "authenticated", session }` (cookie `HttpOnly` emitido), `{ status: "mfa_required", challenge_id, methods: ["totp"], expires_at }` (sem autenticar ainda; desafio válido por 5 min) ou `{ status: "mfa_enrollment_required", session }` (autentica e orienta inscrição MFA em `/settings` quando exigido por `mfa_policy`). Erros: `401 INVALID_CREDENTIALS` (mensagem genérica), `423 ACCOUNT_LOCKED` (`Retry-After`), `429 RATE_LIMITED` (`Retry-After`). |
 | 7 | `verifyMfaChallenge(req)` | `POST /api/v1/auth/mfa/verify` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `{ challenge_id, code }` (`code` aceita TOTP de 6 dígitos `^\d{6}$` ou código de recuperação `^[A-Z0-9]{4}-[A-Z0-9]{4}$` de uso único). Emite cookie `HttpOnly` e retorna `AuthenticatedSession` com `expires_at`. Erros: `401 MFA_INVALID_CODE`, `401 MFA_CHALLENGE_EXPIRED`. |
-| 8 | `logout()` | `POST /api/v1/auth/logout` | `public` | Cookie, `X-CSRF-Token` | Revoga sessão e limpa cookie `HttpOnly`. Retorna `AnonymousSession` (`{ authenticated: false }`). |
-| 9 | `requestPasswordReset(email)` | `POST /api/v1/auth/password-reset` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `{ email }`. Registra solicitação temporária e dispara instruções por e-mail (sem vazar existência da conta). Retorna `204 No Content`. |
-| 10 | `confirmPasswordReset(token, newPassword)` | `POST /api/v1/auth/password-reset/confirm` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `{ token, new_password }`. Valida token temporário e força mínima da senha (mín. 8 caracteres, letra e número; `422 VALIDATION_ERROR` se inválido/expirado). Retorna `204 No Content`. |
-| 11 | `resolveInviteToken(token)` | `GET /api/v1/auth/invites/{token}` | `public` | — (público, sem `X-Organization-Id`) | Retorna `InviteTokenResolution` (`valid \| invalid \| expired \| used`). |
-| 12 | `acceptInvite(token, req)` | `POST /api/v1/auth/invites/{token}/accept` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `AcceptInviteRequest` (`{ name, email, password }`, `password` obrigatório e validado por força). Emite cookie e retorna `AuthenticatedSession` (com `expires_at` e `user.role_id` do papel atribuído ao convite). |
-| 13 | `getMyProfile()` | `GET /api/v1/me/profile` | `authenticated` | Cookie, `X-Organization-Id` (opcional) | Retorna `UserProfile` (`{ display_name, job_title, mfa_enrolled }`). |
-| 14 | `updateMyProfile(req)` | `PATCH /api/v1/me/profile` | `authenticated` | Cookie, `X-Organization-Id` (opcional), `X-CSRF-Token` | Body `UpdateMyProfileRequest` (`{ display_name?, job_title? }`; `mfa_enrolled` é estritamente somente leitura). Retorna `UserProfile`. |
-| 15 | `startMfaEnrollment()` | `POST /api/v1/me/mfa/enrollment` | `authenticated` | Cookie, `X-Organization-Id` (opcional), `X-CSRF-Token` | Inicia inscrição TOTP para o usuário autenticado. Retorna `MfaEnrollment` (`{ otpauth_uri, secret_preview, expires_at }`, válido por 5 minutos). |
-| 16 | `confirmMfaEnrollment(req)` | `POST /api/v1/me/mfa/enrollment/confirm` | `authenticated` | Cookie, `X-Organization-Id` (opcional), `X-CSRF-Token` | Body `{ code }` (TOTP de 6 dígitos). Ativa MFA no perfil e retorna `{ profile: UserProfile, recovery_codes: string[] }` com **10 códigos** no formato `XXXX-XXXX` exibidos uma única vez. Erros: `401 MFA_INVALID_CODE`, `401 MFA_CHALLENGE_EXPIRED`. |
-| 17 | `disableMfa(req)` | `POST /api/v1/me/mfa/disable` | `authenticated` | Cookie, `X-Organization-Id` (opcional), `X-CSRF-Token` | Body `{ code }` (TOTP de 6 dígitos ou código de recuperação válido). Desativa MFA, invalida códigos de recuperação remanescentes e retorna `UserProfile` (`mfa_enrolled: false`). Erros: `401 MFA_INVALID_CODE`. |
-| 18 | `getNotificationPreferences()` | `GET /api/v1/me/notification-preferences` | `authenticated` | Cookie, `X-Organization-Id` (opcional) | Retorna `NotificationPreferences` (`{ sla_email, reconciliation_immediate, daily_digest }`). |
-| 19 | `updateNotificationPreferences(req)` | `PUT /api/v1/me/notification-preferences` | `authenticated` | Cookie, `X-Organization-Id` (opcional), `X-CSRF-Token` | Body `NotificationPreferences` (`{ sla_email, reconciliation_immediate, daily_digest }`). Retorna `NotificationPreferences`. |
-| 20 | `listOrganizations()` | `GET /api/v1/organizations` | `authenticated` | Cookie, `X-Organization-Id` | Retorna `OrganizationSummary[]` visíveis ao ator. |
+| 8 | `discoverSso(req)` | `POST /api/v1/auth/sso/discover` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `{ email }`. Retorna `SsoDiscoveryResult` (`{ sso_enabled, provider?, organization_name? }`) com base exclusiva no domínio configurado em `OrgSecuritySettings` (`sso_enabled: true` + `sso_domain`). Para domínios desconhecidos ou sem SSO, devolve `{ sso_enabled: false }` sem revelar se o e-mail existe. |
+| 9 | `startSso(req)` | `POST /api/v1/auth/sso/start` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `{ email, redirect? }`. Gera transação/estado anti-CSRF no backend e retorna `{ authorization_url }` (`https://...` em produção). Erros: `403 SSO_DOMAIN_NOT_ALLOWED`, `403 SSO_USER_NOT_PROVISIONED`, `422 VALIDATION_ERROR`. |
+| 10 | `logout()` | `POST /api/v1/auth/logout` | `public` | Cookie, `X-CSRF-Token` | Revoga sessão e limpa cookie `HttpOnly`. Retorna `AnonymousSession` (`{ authenticated: false }`). |
+| 11 | `requestPasswordReset(email)` | `POST /api/v1/auth/password-reset` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `{ email }`. Registra solicitação temporária e dispara instruções por e-mail (sem vazar existência da conta). Retorna `204 No Content`. |
+| 12 | `confirmPasswordReset(token, newPassword)` | `POST /api/v1/auth/password-reset/confirm` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `{ token, new_password }`. Valida token temporário e força mínima da senha (mín. 8 caracteres, letra e número; `422 VALIDATION_ERROR` se inválido/expirado). Retorna `204 No Content`. |
+| 13 | `resolveInviteToken(token)` | `GET /api/v1/auth/invites/{token}` | `public` | — (público, sem `X-Organization-Id`) | Retorna `InviteTokenResolution` (`valid \| invalid \| expired \| used`). |
+| 14 | `acceptInvite(token, req)` | `POST /api/v1/auth/invites/{token}/accept` | `public` | `X-CSRF-Token` (público, sem `X-Organization-Id`) | Body `AcceptInviteRequest` (`{ name, email, password }`, `password` obrigatório e validado por força). Emite cookie e retorna `AuthenticatedSession` (com `expires_at` e `user.role_id` do papel atribuído ao convite). |
+| 15 | `getMyProfile()` | `GET /api/v1/me/profile` | `authenticated` | Cookie, `X-Organization-Id` (opcional) | Retorna `UserProfile` (`{ display_name, job_title, mfa_enrolled }`). |
+| 16 | `updateMyProfile(req)` | `PATCH /api/v1/me/profile` | `authenticated` | Cookie, `X-Organization-Id` (opcional), `X-CSRF-Token` | Body `UpdateMyProfileRequest` (`{ display_name?, job_title? }`; `mfa_enrolled` é estritamente somente leitura). Retorna `UserProfile`. |
+| 17 | `startMfaEnrollment()` | `POST /api/v1/me/mfa/enrollment` | `authenticated` | Cookie, `X-Organization-Id` (opcional), `X-CSRF-Token` | Inicia inscrição TOTP para o usuário autenticado. Retorna `MfaEnrollment` (`{ otpauth_uri, secret_preview, expires_at }`, válido por 5 minutos). |
+| 18 | `confirmMfaEnrollment(req)` | `POST /api/v1/me/mfa/enrollment/confirm` | `authenticated` | Cookie, `X-Organization-Id` (opcional), `X-CSRF-Token` | Body `{ code }` (TOTP de 6 dígitos). Ativa MFA no perfil e retorna `{ profile: UserProfile, recovery_codes: string[] }` com **10 códigos** no formato `XXXX-XXXX` exibidos uma única vez. Erros: `401 MFA_INVALID_CODE`, `401 MFA_CHALLENGE_EXPIRED`. |
+| 19 | `disableMfa(req)` | `POST /api/v1/me/mfa/disable` | `authenticated` | Cookie, `X-Organization-Id` (opcional), `X-CSRF-Token` | Body `{ code }` (TOTP de 6 dígitos ou código de recuperação válido). Desativa MFA, invalida códigos de recuperação remanescentes e retorna `UserProfile` (`mfa_enrolled: false`). Erros: `401 MFA_INVALID_CODE`. |
+| 20 | `getNotificationPreferences()` | `GET /api/v1/me/notification-preferences` | `authenticated` | Cookie, `X-Organization-Id` (opcional) | Retorna `NotificationPreferences` (`{ sla_email, reconciliation_immediate, daily_digest }`). |
+| 21 | `updateNotificationPreferences(req)` | `PUT /api/v1/me/notification-preferences` | `authenticated` | Cookie, `X-Organization-Id` (opcional), `X-CSRF-Token` | Body `NotificationPreferences` (`{ sla_email, reconciliation_immediate, daily_digest }`). Retorna `NotificationPreferences`. |
+| 22 | `listOrganizations()` | `GET /api/v1/organizations` | `authenticated` | Cookie, `X-Organization-Id` | Retorna `OrganizationSummary[]` visíveis ao ator. |
 
 #### MFA
 
@@ -222,6 +227,24 @@ Total mapeado: **123 métodos** de `IVerticeApiClient` (distribuídos em 8 domí
   - **Uso único:** cada código de recuperação pode autenticar **uma única vez** em `verifyMfaChallenge`; após consumido, o mesmo código deve retornar `401 MFA_INVALID_CODE`.
   - **Pendência de backend:** a verificação criptográfica TOTP (RFC 6238) e o armazenamento exclusivo do **hash** (nunca texto claro) dos códigos de recuperação serão implementados no backend FastAPI.
 - **Isolamento de erros 401 de MFA:** nem `401 MFA_INVALID_CODE` nem `401 MFA_CHALLENGE_EXPIRED` disparam o fluxo de sessão expirada (`isUnauthorizedError` verifica exclusivamente `code === "UNAUTHORIZED"`).
+
+#### SSO
+
+- **Descoberta por domínio (`POST /api/v1/auth/sso/discover` — `public`):**
+  - Recebe `{ "email": "usuario@empresa.com.br" }` e retorna `SsoDiscoveryResult` (`{ "sso_enabled": boolean, "provider"?: SsoProvider, "organization_name"?: string }`).
+  - Quando o domínio do e-mail corresponde ao `sso_domain` de uma organização ativa com `sso_enabled: true`, retorna `sso_enabled: true`, `provider` e `organization_name`.
+  - Para domínios desconhecidos, inválidos ou sem SSO habilitado, devolve **sempre** `{ "sso_enabled": false }` sem revelar se o endereço de e-mail existe na plataforma.
+- **Início do fluxo (`POST /api/v1/auth/sso/start` — `public`):**
+  - Recebe `{ "email": "usuario@empresa.com.br", "redirect"?: "/rota-interna" }`, registra o estado anti-CSRF/nonce no servidor e retorna `{ "authorization_url": "https://..." }`.
+  - Em modo HTTP (`VITE_USE_MOCK_API=false`), tanto o `HttpVerticeApiClient` quanto `login.tsx` recusam qualquer `authorization_url` que não utilize estritamente `https://` antes de invocar `window.location.assign(authorization_url)`.
+- **Callback de servidor (`GET /api/v1/auth/sso/callback` — rota de servidor FastAPI, fora de `IVerticeApiClient`):**
+  - O provedor de identidade (Okta, Microsoft Entra ID ou Google Workspace SAML/OIDC) retorna diretamente para `GET /api/v1/auth/sso/callback` no backend FastAPI (nunca expondo asserções/tokens ao JavaScript do navegador).
+  - Em caso de sucesso: o backend valida a assinatura da asserção/token e o `state`/`RelayState`, verifica o domínio e o provisionamento do usuário na organização, emite o cookie de sessão `HttpOnly` e responde com **HTTP 302** para `/login?sso=success&redirect=<rota_segura>` (sanitizada para caminho estritamente interno). Ao receber `?sso=success`, `login.tsx` refaz `GET /api/v1/session`, invalida o cache multi-tenant e navega para `<rota_segura>` (fallback `/inbox`).
+  - Em caso de falha: o backend **não** cria cookie de sessão e responde com **HTTP 302** para `/login?sso_error=<código>` utilizando um dos códigos canônicos abaixo:
+    - `SSO_DOMAIN_NOT_ALLOWED`: domínio do e-mail não autorizado para SSO na organização.
+    - `SSO_ASSERTION_INVALID`: asserção SAML ou token/estado OIDC inválido, adulterado ou expirado.
+    - `SSO_USER_NOT_PROVISIONED`: usuário autenticado no IdP não está provisionado ou está desativado na organização.
+  - **Pendência de backend:** a integração criptográfica SAML 2.0 / OIDC (validação de certificados/JWKS do IdP, `RelayState`/PKCE e provisionamento JIT/SCIM) será implementada no servidor FastAPI.
 
 ### 5.2 Automações / Workflows (10 métodos)
 

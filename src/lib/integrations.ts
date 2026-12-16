@@ -29,6 +29,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { isValidHttpsUrl } from "@/domain/sso";
+
 export {
   CONNECTOR_AUTH_TYPE_LABELS,
   CONNECTOR_AVAILABILITY_LABELS,
@@ -85,10 +87,5 @@ export function getConnectorIcon(iconKey: string): LucideIcon {
 
 /** Valida que uma URL de autorização OAuth externa utiliza estritamente HTTPS. */
 export function isValidHttpsOAuthUrl(rawUrl: string): boolean {
-  try {
-    const parsed = new URL(rawUrl);
-    return parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
+  return isValidHttpsUrl(rawUrl);
 }
