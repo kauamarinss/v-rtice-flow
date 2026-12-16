@@ -167,6 +167,120 @@ const SAMPLE_CAPACITY_REVISION = {
   created_at: "2026-11-29T12:00:00Z",
 };
 
+const SAMPLE_CAPABILITY = {
+  key: "consultar_saldo",
+  kind: "action" as const,
+  label: "Consultar saldo",
+  description: "Consulta saldo via API REST",
+  source: "http_operation" as const,
+  input_schema: { type: "object" as const, properties: {} },
+  risk_profile: {
+    reads_external: true,
+    writes_external: false,
+    destructive: false,
+    idempotent: true,
+    declared_by: "org_override" as const,
+  },
+  schema_hash: "sha256-cap-1",
+  sample_output_fields: [],
+};
+
+const SAMPLE_CONNECTION = {
+  id: "conn_1",
+  organization_id: "org_atlas_varejo",
+  connector_slug: "sap-s4hana",
+  account_label: "SAP Matriz",
+  environment: "production" as const,
+  status: "active" as const,
+  auth_type: "oauth2" as const,
+  masked_credential_preview: "oauth_***_9f12",
+  scopes: ["read:orders"],
+  config_summary: { host: "sap.atlas.local" },
+  last_tested_at: "2026-11-29T12:00:00Z",
+  last_test_note: "OK",
+  created_at: "2026-11-01T10:00:00Z",
+  usage_workflow_ids: [],
+};
+
+const SAMPLE_OAUTH_INIT = {
+  connection_id: "conn_1",
+  connector_slug: "sap-s4hana",
+  authorization_url: "https://idp.sap.local/oauth/authorize",
+  state: "state_xyz",
+  status: "pending_authorization" as const,
+  expires_at: "2026-11-29T12:15:00Z",
+  simulated: true,
+  notice: "Fluxo OAuth simulado",
+};
+
+const SAMPLE_TEST_RESULT = {
+  ok: true,
+  latency_ms: 84,
+  http_status: 200,
+  missing_scopes: [],
+  certificate_expires_in_days: 90,
+  summary: "Conexão validada",
+  tested_at: "2026-11-29T12:00:00Z",
+};
+
+const SAMPLE_CONNECTOR_DEF = {
+  slug: "bigquery",
+  name: "BigQuery",
+  short_description: "Data Warehouse analítico",
+  category: "data" as const,
+  availability: "beta_preview" as const,
+  auth_type: "oauth2" as const,
+  icon_key: "bigquery",
+  scopes: ["bigquery.readonly"],
+  config_fields: [],
+  capabilities: [],
+  docs_notes: "Conector BigQuery",
+};
+
+const SAMPLE_PLATFORM_OVERVIEW = {
+  total_organizations: 3,
+  active_organizations: 2,
+  trial_organizations: 1,
+  suspended_organizations: 0,
+  total_runs_30d: 1200,
+  total_ai_spend_cents: 450_000,
+  open_reconciliations_global: 1,
+  open_support_tickets: 2,
+};
+
+const SAMPLE_PLATFORM_DETAILS = {
+  org_usage: [],
+  connector_active_orgs: { "sap-s4hana": 2 },
+  open_reconciliations: [],
+  audit_logs: [],
+};
+
+const SAMPLE_SUPPORT_TICKET = {
+  id: "tkt_1",
+  organization_id: "org_atlas_varejo",
+  organization_name: "Atlas Varejo S.A.",
+  subject: "Timeout SAP",
+  severity: "high" as const,
+  status: "resolved" as const,
+  created_at: "2026-11-29T12:00:00Z",
+};
+
+const SAMPLE_MCP_DOMAIN_RULE = {
+  id: "mcp_1",
+  domain_pattern: "*.interno",
+  status: "allowed" as const,
+  note: "ok",
+  updated_at: "2026-11-29T12:00:00Z",
+  updated_by: "Kauã Marins",
+};
+
+const SAMPLE_AI_FALLBACK_POLICY = {
+  organization_id: "org_atlas_varejo",
+  enabled: true,
+  trigger_on: ["rate_limit_429" as const],
+  ordered_chain: [{ provider_id: "aip_1", model_id: "gpt-4.1" }],
+};
+
 const SAMPLE_SESSION: SessionState = {
   authenticated: true,
   expires_at: "2026-12-31T23:59:59.000Z",
@@ -455,6 +569,24 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
         return new Response(null, { status: 204 });
       }
       const path = new URL(String(url)).pathname;
+      if (path === "/api/v1/connections/conn_1/capabilities") {
+        return jsonResponse([SAMPLE_CAPABILITY]);
+      }
+      if (path === "/api/v1/connections/conn_1/oauth/start") {
+        return jsonResponse(SAMPLE_OAUTH_INIT);
+      }
+      if (path === "/api/v1/connections/oauth/complete") {
+        return jsonResponse(SAMPLE_CONNECTION);
+      }
+      if (path === "/api/v1/connections/conn_1/test" || path === "/api/v1/connections/test") {
+        return jsonResponse(SAMPLE_TEST_RESULT);
+      }
+      if (path === "/api/v1/mcp/connections/conn_mcp_1/check-changes") {
+        return jsonResponse(SAMPLE_CONNECTION);
+      }
+      if (path === "/api/v1/connections/conn_http/operations") {
+        return jsonResponse(SAMPLE_CAPABILITY);
+      }
       if (path === "/api/v1/capacity-revisions" && init?.method === "POST") {
         return jsonResponse(SAMPLE_CAPACITY_REVISION);
       }
@@ -1018,6 +1150,27 @@ describe("LV-50 (A12, A29, A30, A32, B01) — Contrato de Erros, /admin, Retry-A
       if (path.endsWith("/entitlements")) {
         return jsonResponse(SAMPLE_ENTITLEMENTS);
       }
+      if (path === "/api/v1/admin/overview") {
+        return jsonResponse(SAMPLE_PLATFORM_OVERVIEW);
+      }
+      if (path === "/api/v1/admin/details") {
+        return jsonResponse(SAMPLE_PLATFORM_DETAILS);
+      }
+      if (path.endsWith("/availability")) {
+        return jsonResponse(SAMPLE_CONNECTOR_DEF);
+      }
+      if (path === "/api/v1/admin/support-tickets") {
+        return jsonResponse([SAMPLE_SUPPORT_TICKET]);
+      }
+      if (path.startsWith("/api/v1/admin/support-tickets/")) {
+        return jsonResponse(SAMPLE_SUPPORT_TICKET);
+      }
+      if (path === "/api/v1/admin/mcp-domains" && init?.method === "GET") {
+        return jsonResponse([SAMPLE_MCP_DOMAIN_RULE]);
+      }
+      if (path === "/api/v1/admin/mcp-domains" || path.startsWith("/api/v1/admin/mcp-domains/")) {
+        return jsonResponse(SAMPLE_MCP_DOMAIN_RULE);
+      }
       if (
         path === "/api/v1/admin/organizations" ||
         path.startsWith("/api/v1/admin/organizations/")
@@ -1085,7 +1238,7 @@ describe("LV-50 (A12, A29, A30, A32, B01) — Contrato de Erros, /admin, Retry-A
       .fn<typeof fetch>()
       .mockResolvedValueOnce(jsonResponse(SAMPLE_SESSION)) // GET /session
       .mockResolvedValueOnce(jsonResponse({ status: "authenticated", session: SAMPLE_SESSION })) // POST /auth/login
-      .mockResolvedValueOnce(jsonResponse({})) // PUT /ai/fallback-policy
+      .mockResolvedValueOnce(jsonResponse(SAMPLE_AI_FALLBACK_POLICY)) // PUT /ai/fallback-policy
       .mockResolvedValueOnce(
         jsonResponse({ display_name: "Ricardo", job_title: "Controller", mfa_enrolled: true }),
       ) // PATCH /me/profile

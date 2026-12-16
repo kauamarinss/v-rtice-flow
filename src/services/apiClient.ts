@@ -94,6 +94,16 @@ function extractRequestBodyForMock(method: AsyncApiMethodKey, args: readonly unk
       return { expected_revision: args[2] };
     case "testWorkflowNode":
       return { draft_graph: args[2] };
+    case "setDefaultAiModel":
+      return { model_id: args[1] };
+    case "runAgentPlayground":
+      return { prompt: args[1] };
+    case "updateGlobalConnectorAvailability":
+      return { availability: args[1] };
+    case "resolveSupportTicket":
+      return args[1] !== undefined ? { status: args[1] } : {};
+    case "approveMcpToolChange":
+      return args[2];
     case "acceptInvite":
     case "patchWorkflowDraft":
     case "transitionWorkflowStatus":
@@ -101,6 +111,12 @@ function extractRequestBodyForMock(method: AsyncApiMethodKey, args: readonly unk
     case "reconcileExternalOp":
     case "decideApproval":
     case "resolveQuarantine":
+    case "updateConnection":
+    case "upsertCustomHttpOperation":
+    case "addAiProviderKey":
+    case "updateAgent":
+    case "updateMember":
+    case "updateMcpToolPolicies":
     case "updateOrganizationEntitlements":
     case "updateOrganizationAdmin":
       return args[1];
@@ -117,6 +133,12 @@ function extractQueryParamsForMock(method: AsyncApiMethodKey, args: readonly unk
       return args[0] !== undefined ? { status: args[0] } : {};
     case "listQuarantines":
       return args[0] !== undefined ? { run_id: args[0] } : {};
+    case "listConnections":
+      return args[0] !== undefined ? { connector_slug: args[0] } : {};
+    case "listVariables":
+      return args[0] !== undefined ? { environment: args[0] } : {};
+    case "listTemplates":
+      return stripUndefinedFields({ kind: args[0], segment: args[1] });
     case "listCapacityRevisionRequests":
       return args[0] !== undefined ? { organization_id: args[0] } : {};
     case "listConnectionUsage":
@@ -148,7 +170,10 @@ function forwardApi<K extends AsyncApiMethodKey>(method: K): IVerticeApiClient[K
         }
       }
 
-      const requestSchema = route.requestSchema as z.ZodType | null;
+      const requestSchema =
+        method === "testConnection" && typeof args[0] === "string"
+          ? null
+          : (route.requestSchema as z.ZodType | null);
       if (requestSchema) {
         const parsedRequest = requestSchema.safeParse(extractRequestBodyForMock(method, args));
         if (!parsedRequest.success) {
@@ -175,17 +200,15 @@ function forwardApi<K extends AsyncApiMethodKey>(method: K): IVerticeApiClient[K
     if (import.meta.env.DEV || import.meta.env.MODE === "test") {
       const responseSchema = route.responseSchema as z.ZodType<
         Awaited<ReturnType<IVerticeApiClient[K]>>
-      > | null;
-      if (responseSchema) {
-        const parsed = responseSchema.safeParse(result);
-        if (!parsed.success) {
-          console.error(`[MockVerticeApiClient] Resposta fora do contrato em "${method}":`, {
-            issues: parsed.error.issues,
-          });
-          throw new VerticeApiError("INTERNAL_ERROR", 502, "Resposta da API fora do contrato.");
-        }
-        return parsed.data;
+      >;
+      const parsed = responseSchema.safeParse(result);
+      if (!parsed.success) {
+        console.error(`[MockVerticeApiClient] Resposta fora do contrato em "${method}":`, {
+          issues: parsed.error.issues,
+        });
+        throw new VerticeApiError("INTERNAL_ERROR", 502, "Resposta da API fora do contrato.");
       }
+      return parsed.data;
     }
     return result;
   }) as IVerticeApiClient[K];

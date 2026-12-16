@@ -6,7 +6,10 @@ import type {
   MfaPolicy,
   OrgSecuritySettings,
   PermissionKey,
+  SaveOrgSecuritySettingsRequest,
   SsoProvider,
+  UpsertFreezeWindowRequest,
+  UpsertRoleRequest,
 } from "@/types/verticeApi";
 import { intCentsSchema, platformRoleSchema } from "./common";
 
@@ -85,3 +88,31 @@ export const freezeWindowEntitySchema = z.object({
 export const freezeWindowListSchema = z.array(freezeWindowEntitySchema) satisfies z.ZodType<
   FreezeWindowEntity[]
 >;
+
+export const upsertRoleRequestSchema = z.object({
+  id: z.string().exactOptional(),
+  name: z.string(),
+  base_role: platformRoleSchema,
+  permissions: z.array(permissionKeySchema),
+  default_approval_ceiling_cents: intCentsSchema.nullable(),
+}) satisfies z.ZodType<UpsertRoleRequest>;
+
+export const upsertFreezeWindowRequestSchema = z.object({
+  id: z.string().exactOptional(),
+  title: z.string(),
+  reason: z.string(),
+  starts_at: z.string(),
+  ends_at: z.string(),
+  scope: freezeWindowScopeSchema,
+  department_ids: z.array(z.string()).exactOptional(),
+  active: z.boolean(),
+}) satisfies z.ZodType<UpsertFreezeWindowRequest>;
+
+export const saveOrgSecuritySettingsRequestSchema = z.object({
+  sod_enforced: z.boolean(),
+  mfa_policy: mfaPolicySchema,
+  sso_enabled: z.boolean(),
+  sso_provider: ssoProviderSchema,
+  sso_domain: z.string(),
+  session_timeout_minutes: z.number().int(),
+}) satisfies z.ZodType<SaveOrgSecuritySettingsRequest>;

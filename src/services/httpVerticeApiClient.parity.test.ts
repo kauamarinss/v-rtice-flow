@@ -4,27 +4,50 @@ import { CONTRACT_ROUTES, type ContractRoute } from "@/services/contractRoutes";
 import { HttpVerticeApiClient } from "@/services/httpVerticeApiClient";
 import {
   VerticeApiError,
+  type AgentEntity,
+  type AgentPlaygroundMessage,
+  type AiFallbackPolicy,
+  type AiKeyFormatValidationResult,
+  type AiProviderConfig,
   type Approval,
   type CapacityRevisionRequest,
+  type ConnectionTestResult,
+  type ConnectionUsageLog,
+  type ConnectorCapability,
+  type ConnectorConnection,
+  type ConnectorDefinition,
   type CustomRoleEntity,
   type DeletionResult,
+  type DepartmentEntity,
+  type EnvironmentVariable,
   type ExternalOp,
   type FreezeWindowEntity,
+  type InstalledTemplateResult,
   type InviteTokenResolution,
+  type McpDomainAllowlistRule,
+  type McpServerDiscoveryResult,
+  type MemberActivitySummary,
   type NavigationCounts,
   type NodeTestResult,
   type NotificationItem,
   type NotificationPreferences,
+  type OAuthInitiationResult,
   type OperationsOverview,
   type OrgSecuritySettings,
   type OrganizationEntitlements,
+  type OrganizationMember,
   type OrganizationSummary,
   type OrganizationUsageSummary,
   type PaginatedResponse,
+  type PlatformAdminDetails,
+  type PlatformOverviewMetrics,
   type QuarantineRecord,
   type RunDetail,
   type RunSummary,
   type SessionState,
+  type SupportTicket,
+  type TeamEntity,
+  type TemplateItem,
   type UserProfile,
   type ValidationReport,
   type WorkflowDetail,
@@ -492,6 +515,416 @@ const VALID_SOFT_DELETE = (id: string): DeletionResult => ({
   deleted_at: "2026-12-08T20:00:00Z",
 });
 
+const VALID_CAPABILITY: ConnectorCapability = {
+  key: "get_order",
+  kind: "action",
+  label: "Buscar pedido",
+  description: "Consulta pedido no ERP",
+  source: "http_operation",
+  input_schema: { type: "object", properties: {} },
+  risk_profile: {
+    reads_external: true,
+    writes_external: false,
+    destructive: false,
+    idempotent: true,
+    declared_by: "org_override",
+  },
+  schema_hash: "sha256-cap-001",
+  sample_output_fields: [{ key: "order_id", label: "ID Pedido", type: "string", example: "PO-1" }],
+};
+
+const VALID_CONNECTOR_DEF: ConnectorDefinition = {
+  slug: "sap-s4hana",
+  name: "SAP S/4HANA",
+  short_description: "ERP Corporativo SAP",
+  category: "erp_business",
+  availability: "available",
+  auth_type: "oauth2",
+  icon_key: "sap",
+  scopes: ["read:orders"],
+  config_fields: [
+    {
+      key: "base_url",
+      label: "URL Base",
+      type: "url",
+      required: true,
+    },
+  ],
+  capabilities: [VALID_CAPABILITY],
+  docs_notes: "Integração corporativa SAP.",
+};
+
+const VALID_CONNECTION: ConnectorConnection = {
+  id: "conn_1",
+  organization_id: ORG_ID,
+  connector_slug: "sap-s4hana",
+  account_label: "SAP Matriz",
+  environment: "production",
+  status: "active",
+  auth_type: "oauth2",
+  masked_credential_preview: "oauth_***_9f12",
+  scopes: ["read:orders"],
+  config_summary: { base_url: "https://sap.atlas.local" },
+  last_tested_at: "2026-11-29T12:00:00Z",
+  last_test_note: "Conectado com sucesso",
+  created_at: "2026-11-01T10:00:00Z",
+  usage_workflow_ids: ["wf_auto_01"],
+  usage_agent_ids: ["agt_01"],
+  mcp_metadata: null,
+};
+
+const VALID_CONNECTION_TEST: ConnectionTestResult = {
+  ok: true,
+  latency_ms: 92,
+  http_status: 200,
+  missing_scopes: [],
+  certificate_expires_in_days: 120,
+  summary: "Conexão validada",
+  tested_at: "2026-11-29T12:00:00Z",
+  connection_id: "conn_1",
+};
+
+const VALID_OAUTH_INIT: OAuthInitiationResult = {
+  connection_id: "conn_1",
+  connector_slug: "sap-s4hana",
+  authorization_url: "https://idp.sap.local/oauth/authorize",
+  state: "state_1",
+  status: "pending_authorization",
+  expires_at: "2026-11-29T12:15:00Z",
+  simulated: true,
+  notice: "Fluxo OAuth simulado",
+};
+
+const VALID_CONNECTION_USAGE_PAGE: PaginatedResponse<ConnectionUsageLog> = {
+  items: [
+    {
+      id: "use_1",
+      connection_id: "conn_1",
+      workflow_id: "wf_auto_01",
+      workflow_code: "AUTO-01",
+      workflow_name: "Auditoria 3-Way Match",
+      source_kind: "workflow",
+      capability_key: "get_order",
+      last_used_at: "2026-11-29T12:00:00Z",
+      calls_7d: 42,
+    },
+  ],
+  next_cursor: null,
+  total: 1,
+};
+
+const VALID_VARIABLE: EnvironmentVariable = {
+  id: "var_1",
+  organization_id: ORG_ID,
+  key: "SAP_URL",
+  value_preview: "https://sap.local",
+  is_secret: false,
+  environment: "production",
+  description: "Endpoint SAP",
+  updated_at: "2026-11-29T12:00:00Z",
+  used_in_workflow_ids: ["wf_auto_01"],
+  used_in_workflows: [{ id: "wf_auto_01", code: "AUTO-01", name: "Auditoria 3-Way Match" }],
+  used_in_connection_ids: ["conn_1"],
+};
+
+const VALID_AI_PROVIDER: AiProviderConfig = {
+  id: "aip_1",
+  organization_id: ORG_ID,
+  kind: "openai",
+  display_name: "OpenAI Corp",
+  status: "active",
+  base_url: null,
+  is_default_provider: true,
+  default_model_id: "gpt-4.1",
+  available_models: [
+    {
+      id: "gpt-4.1",
+      label: "GPT-4.1",
+      context_window_tokens: 1_047_576,
+      input_cost_per_1m_cents: 1_100,
+      output_cost_per_1m_cents: 4_400,
+      supports_tools: true,
+      supports_json_schema: true,
+    },
+  ],
+  keys: [
+    {
+      id: "key_1",
+      label: "Prod",
+      masked_key: "sk-proj-••••••••7890",
+      scope: "organization",
+      status: "active",
+      last_checked_at: "2026-11-29T12:00:00Z",
+      monthly_budget_cents: 500_000,
+      estimated_spend_cents: 42_000,
+      estimated_tokens_30d: 350_000,
+      last_check_note: "Formato válido",
+    },
+  ],
+  monthly_token_limit: 5_000_000,
+  monthly_budget_cents: 500_000,
+  estimated_tokens_30d: 350_000,
+  estimated_spend_cents: 42_000,
+  latency_p50_ms: 480,
+};
+
+const VALID_AI_KEY_VALIDATION: AiKeyFormatValidationResult = {
+  provider_id: "aip_1",
+  key_id: "key_1",
+  format_valid: true,
+  checked_at: "2026-11-29T12:00:00Z",
+  message: "Formato compatível com provedor OpenAI.",
+};
+
+const VALID_AI_FALLBACK: AiFallbackPolicy = {
+  organization_id: ORG_ID,
+  enabled: true,
+  trigger_on: ["rate_limit_429"],
+  ordered_chain: [{ provider_id: "aip_1", model_id: "gpt-4.1" }],
+};
+
+const VALID_AGENT: AgentEntity = {
+  id: "agt_01",
+  organization_id: ORG_ID,
+  code: "AGT-01",
+  name: "Auditor NFe",
+  description: "Analisa divergências fiscais",
+  role_kind: "specialist",
+  status: "active",
+  department_label: "Financeiro/Fiscal",
+  tone: "formal_audit",
+  instructions: "Auditar NFe contra PO e recebimento.",
+  provider_id: "aip_1",
+  model_id: "gpt-4.1",
+  temperature_tenths: 2,
+  tool_bindings: [
+    {
+      connection_id: "conn_1",
+      connector_slug: "sap-s4hana",
+      capability_key: "get_order",
+      permission_mode: "read_only",
+    },
+  ],
+  delegated_agent_ids: [],
+  memory_config: {
+    short_term_window_messages: 10,
+    persist_entity_context: true,
+    context_sources: ["erp_po"],
+    max_tokens_per_run: 8_000,
+    max_cost_per_run_cents: 150,
+    require_human_approval_for_writes: true,
+  },
+  shared_with: "organization",
+  revision: 3,
+  versions: [
+    {
+      version: 2,
+      created_at: "2026-11-28T12:00:00Z",
+      summary: "Ajuste fiscal",
+      instructions: "Auditar NFe.",
+      model_id: "gpt-4.1",
+    },
+  ],
+  used_in_workflow_ids: ["wf_auto_01"],
+  linked_workflows: [
+    {
+      id: "wf_auto_01",
+      code: "AUTO-01",
+      name: "Auditoria 3-Way Match",
+      status: "shadow",
+    },
+  ],
+  updated_at: "2026-11-29T12:00:00Z",
+};
+
+const VALID_PLAYGROUND_MESSAGE: AgentPlaygroundMessage = {
+  id: "msg_1",
+  role: "assistant",
+  content: "Análise concluída sem divergências.",
+  simulated_tool_calls: [
+    {
+      tool_label: "SAP · Buscar pedido",
+      permission_mode: "read_only",
+      summary: "PO-4500081920 localizado",
+    },
+  ],
+  would_pause_for_approval: false,
+  estimated_tokens: 420,
+  estimated_cost_cents: 12,
+  created_at: "2026-11-29T12:00:00Z",
+};
+
+const VALID_DEPARTMENT: DepartmentEntity = {
+  id: "dept_1",
+  organization_id: ORG_ID,
+  slug: "juridico",
+  name: "Jurídico",
+  color_hint: "neutral",
+  manager_member_id: "mem_atlas_001",
+};
+
+const VALID_TEAM: TeamEntity = {
+  id: "team_1",
+  organization_id: ORG_ID,
+  department_id: "dept_1",
+  name: "Mesa Fiscal",
+  member_ids: ["mem_atlas_001"],
+};
+
+const VALID_MEMBER: OrganizationMember = {
+  id: "mem_atlas_001",
+  organization_id: ORG_ID,
+  name: "Ricardo Almeida",
+  email: "ricardo.almeida@atlasvarejo.com.br",
+  role_id: "role_atlas_org_admin",
+  role_name: "Admin da Empresa",
+  platform_role: "org_admin",
+  department_ids: ["dept_1"],
+  team_ids: ["team_1"],
+  approval_ceiling_cents: null,
+  delegate_member_id: null,
+  status: "active",
+  mfa_enabled: true,
+  last_active_at: "2026-11-29T12:00:00Z",
+};
+
+const VALID_MEMBER_PAGE: PaginatedResponse<OrganizationMember> = {
+  items: [VALID_MEMBER],
+  next_cursor: null,
+  total: 1,
+};
+
+const VALID_MEMBER_ACTIVITY: MemberActivitySummary = {
+  member_id: "mem_atlas_001",
+  member_name: "Ricardo Almeida",
+  member_email: "ricardo.almeida@atlasvarejo.com.br",
+  role_name: "Admin da Empresa",
+  platform_role: "org_admin",
+  runs_triggered: 14,
+  approvals_decided: 8,
+  quarantines_resolved: 2,
+  reconciliations_executed: 1,
+  ai_tokens_used: 125_000,
+  ai_spend_cents: 4_200,
+  recent_events: [
+    {
+      id: "evt_1",
+      at: "2026-11-29T12:00:00Z",
+      kind: "approval_decided",
+      title: "Aprovação concluída",
+      detail: "NFe 080412 liberada",
+      run_id: "run_1042",
+      workflow_code: "AUTO-01",
+      amount_cents: 4_823_075,
+    },
+  ],
+};
+
+const VALID_TEMPLATE: TemplateItem = {
+  id: "tpl_3way",
+  kind: "workflow",
+  segment: "varejo",
+  name: "Auditoria 3-Way Match",
+  short_description: "Conciliação fiscal automatizada",
+  required_connector_slugs: ["sap-s4hana"],
+  estimated_setup_minutes: 15,
+  deterministic_nodes_count: 8,
+  ai_nodes_count: 1,
+  highlights: ["Zero float financeiro"],
+  preview_steps: ["Ingerir XML NFe", "Conciliar PO"],
+};
+
+const VALID_INSTALLED_TEMPLATE: InstalledTemplateResult = {
+  kind: "workflow",
+  template_id: "tpl_3way",
+  created_id: "wf_auto_01",
+  target_route: "/flows/wf_auto_01",
+  workflow: VALID_WORKFLOW_DETAIL,
+};
+
+const VALID_PLATFORM_OVERVIEW: PlatformOverviewMetrics = {
+  total_organizations: 3,
+  active_organizations: 2,
+  trial_organizations: 1,
+  suspended_organizations: 0,
+  total_runs_30d: 1_540,
+  total_ai_spend_cents: 620_000,
+  open_reconciliations_global: 1,
+  open_support_tickets: 2,
+};
+
+const VALID_PLATFORM_ADMIN_DETAILS: PlatformAdminDetails = {
+  org_usage: [
+    {
+      organization_id: ORG_ID,
+      runs_30d: 820,
+      ai_spend_cents: 420_000,
+      active_members: 12,
+      active_workflows: 4,
+      failed_runs: 10,
+      total_runs: 820,
+      error_rate_tenths: 12,
+      open_reconciliations: 1,
+    },
+  ],
+  connector_active_orgs: { "sap-s4hana": 2 },
+  open_reconciliations: [
+    {
+      external_op_id: "ext_901",
+      run_id: "run_1040",
+      organization_id: ORG_ID,
+      organization_name: "Grupo Atlas Varejo",
+      workflow_code: "AUTO-01",
+      target_system: "SAP S/4HANA",
+      operation_label: "Lançamento MIRO",
+      amount_cents: 4_823_075,
+      dispatched_at: "2026-11-29T14:05:00Z",
+      failure_reason: "Timeout",
+    },
+  ],
+  audit_logs: [
+    {
+      id: "aud_1",
+      at: "2026-11-29T12:00:00Z",
+      actor: "Kauã Marins",
+      action_kind: "org_entitlements_updated",
+      target_label: "Grupo Atlas Varejo",
+      summary: "Limite mensal atualizado",
+    },
+  ],
+};
+
+const VALID_SUPPORT_TICKET: SupportTicket = {
+  id: "tkt_1",
+  organization_id: ORG_ID,
+  organization_name: "Grupo Atlas Varejo",
+  subject: "Dúvida sobre certificado A1",
+  severity: "medium",
+  status: "in_progress",
+  created_at: "2026-11-29T12:00:00Z",
+};
+
+const VALID_MCP_DISCOVERY: McpServerDiscoveryResult = {
+  server_name: "MCP ERP",
+  server_version: "1.0.0",
+  protocol_version: "2025-03-26",
+  detected_auth_method: "secret_ref",
+  resources_count: 2,
+  tools: [],
+  discovered_at: "2026-11-29T12:00:00Z",
+  simulated: true,
+  notice: "Descoberta simulada",
+};
+
+const VALID_MCP_DOMAIN_RULE: McpDomainAllowlistRule = {
+  id: "mcp_dom_01",
+  domain_pattern: "*.interno",
+  status: "allowed",
+  note: "Rede interna",
+  updated_at: "2026-11-29T12:00:00Z",
+  updated_by: "Kauã Marins",
+};
+
 interface InvocationFixture {
   invoke: (client: HttpVerticeApiClient) => Promise<unknown>;
   pathParams?: Record<string, string>;
@@ -909,13 +1342,16 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
   // ── 5.4 Central de Integrações v2 & Variáveis (17) ────────────────────────
   listConnectors: {
     invoke: (c) => c.listConnectors(),
+    mockResponse: () => jsonResponse([VALID_CONNECTOR_DEF]),
   },
   getConnector: {
     invoke: (c) => c.getConnector("sap-s4hana"),
     pathParams: { slug: "sap-s4hana" },
+    mockResponse: () => jsonResponse(VALID_CONNECTOR_DEF),
   },
   listConnections: {
     invoke: (c) => c.listConnections("sap-s4hana"),
+    mockResponse: () => jsonResponse([VALID_CONNECTION]),
     expectedQuery: { connector_slug: "sap-s4hana" },
   },
   createConnection: {
@@ -925,6 +1361,7 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
         account_label: "SAP Matriz",
         environment: "production",
       }),
+    mockResponse: () => jsonResponse(VALID_CONNECTION),
     expectedBody: {
       connector_slug: "sap-s4hana",
       account_label: "SAP Matriz",
@@ -934,15 +1371,18 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
   updateConnection: {
     invoke: (c) => c.updateConnection("conn_1", { account_label: "SAP Filial" }),
     pathParams: { id: "conn_1" },
+    mockResponse: () => jsonResponse(VALID_CONNECTION),
     expectedBody: { account_label: "SAP Filial" },
   },
   testConnection: {
     invoke: (c) => c.testConnection({ connector_slug: "sap-s4hana", environment: "shadow" }),
+    mockResponse: () => jsonResponse(VALID_CONNECTION_TEST),
     expectedBody: { connector_slug: "sap-s4hana", environment: "shadow" },
     variants: {
       by_id: {
         invoke: (c) => c.testConnection("conn_1"),
         pathParams: { id: "conn_1" },
+        mockResponse: () => jsonResponse(VALID_CONNECTION_TEST),
         expectedBody: {},
       },
     },
@@ -950,26 +1390,32 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
   disconnectConnection: {
     invoke: (c) => c.disconnectConnection("conn_1"),
     pathParams: { id: "conn_1" },
+    mockResponse: () => jsonResponse(VALID_CONNECTION),
   },
   initiateConnectionOAuth: {
     invoke: (c) => c.initiateConnectionOAuth("conn_1"),
     pathParams: { connectionId: "conn_1" },
+    mockResponse: () => jsonResponse(VALID_OAUTH_INIT),
   },
   completeConnectionOAuth: {
     invoke: (c) => c.completeConnectionOAuth({ code: "code_1", state: "state_1" }),
+    mockResponse: () => jsonResponse(VALID_CONNECTION),
     expectedBody: { code: "code_1", state: "state_1" },
   },
   reauthorizeConnection: {
     invoke: (c) => c.reauthorizeConnection("conn_1"),
     pathParams: { connectionId: "conn_1" },
+    mockResponse: () => jsonResponse(VALID_CONNECTION),
   },
   listConnectionCapabilities: {
     invoke: (c) => c.listConnectionCapabilities("conn_1"),
     pathParams: { connectionId: "conn_1" },
+    mockResponse: () => jsonResponse([VALID_CAPABILITY]),
   },
   refreshConnectionCapabilities: {
     invoke: (c) => c.refreshConnectionCapabilities("conn_1"),
     pathParams: { connectionId: "conn_1" },
+    mockResponse: () => jsonResponse([VALID_CAPABILITY]),
   },
   upsertCustomHttpOperation: {
     invoke: (c) =>
@@ -987,14 +1433,17 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
         input_fields: [],
       }),
     pathParams: { connectionId: "conn_http" },
+    mockResponse: () => jsonResponse(VALID_CAPABILITY),
   },
   listConnectionUsage: {
     invoke: (c) => c.listConnectionUsage("conn_1", { cursor: "u1", limit: 10 }),
     pathParams: { connectionId: "conn_1" },
+    mockResponse: () => jsonResponse(VALID_CONNECTION_USAGE_PAGE),
     expectedQuery: { cursor: "u1", limit: "10" },
   },
   listVariables: {
     invoke: (c) => c.listVariables("production"),
+    mockResponse: () => jsonResponse([VALID_VARIABLE]),
     expectedQuery: { environment: "production" },
   },
   upsertVariable: {
@@ -1006,6 +1455,7 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
         environment: "production",
         description: "Endpoint SAP",
       }),
+    mockResponse: () => jsonResponse(VALID_VARIABLE),
     variants: {
       update: {
         invoke: (c) =>
@@ -1018,6 +1468,7 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
             description: "Endpoint SAP",
           }),
         pathParams: { id: "var_1" },
+        mockResponse: () => jsonResponse(VALID_VARIABLE),
       },
     },
   },
@@ -1030,6 +1481,7 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
   // ── 5.5 Provedores de IA (BYOK) & Agentes (17) ────────────────────────────
   listAiProviders: {
     invoke: (c) => c.listAiProviders(),
+    mockResponse: () => jsonResponse([VALID_AI_PROVIDER]),
   },
   upsertAiProvider: {
     invoke: (c) =>
@@ -1038,6 +1490,7 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
         display_name: "OpenAI Corp",
         monthly_budget_cents: 500_000,
       }),
+    mockResponse: () => jsonResponse(VALID_AI_PROVIDER),
     variants: {
       update: {
         invoke: (c) =>
@@ -1048,6 +1501,7 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
             monthly_budget_cents: 600_000,
           }),
         pathParams: { id: "aip_1" },
+        mockResponse: () => jsonResponse(VALID_AI_PROVIDER),
       },
     },
   },
@@ -1059,22 +1513,27 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
         scope: "organization",
       }),
     pathParams: { providerId: "aip_1" },
+    mockResponse: () => jsonResponse(VALID_AI_PROVIDER),
   },
   revokeAiProviderKey: {
     invoke: (c) => c.revokeAiProviderKey("aip_1", "key_1"),
     pathParams: { providerId: "aip_1", keyId: "key_1" },
+    mockResponse: () => jsonResponse(VALID_AI_PROVIDER),
   },
   validateAiKeyFormat: {
     invoke: (c) => c.validateAiKeyFormat("aip_1", "key_1"),
     pathParams: { providerId: "aip_1", keyId: "key_1" },
+    mockResponse: () => jsonResponse(VALID_AI_KEY_VALIDATION),
   },
   setDefaultAiModel: {
     invoke: (c) => c.setDefaultAiModel("aip_1", "gpt-4.1"),
     pathParams: { providerId: "aip_1" },
+    mockResponse: () => jsonResponse(VALID_AI_PROVIDER),
     expectedBody: { model_id: "gpt-4.1" },
   },
   getAiFallbackPolicy: {
     invoke: (c) => c.getAiFallbackPolicy(),
+    mockResponse: () => jsonResponse(VALID_AI_FALLBACK),
   },
   saveAiFallbackPolicy: {
     invoke: (c) =>
@@ -1083,6 +1542,7 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
         trigger_on: ["rate_limit_429"],
         ordered_chain: [{ provider_id: "aip_1", model_id: "gpt-4.1" }],
       }),
+    mockResponse: () => jsonResponse(VALID_AI_FALLBACK),
   },
   deleteAiProvider: {
     invoke: (c) => c.deleteAiProvider("aip_1"),
@@ -1092,10 +1552,12 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
   },
   listAgents: {
     invoke: (c) => c.listAgents(),
+    mockResponse: () => jsonResponse([VALID_AGENT]),
   },
   getAgent: {
     invoke: (c) => c.getAgent("agt_01"),
     pathParams: { id: "agt_01" },
+    mockResponse: () => jsonResponse(VALID_AGENT),
   },
   createAgent: {
     invoke: (c) =>
@@ -1105,24 +1567,29 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
         department_label: "Financeiro/Fiscal",
         description: "Analisa divergências fiscais",
       }),
+    mockResponse: () => jsonResponse(VALID_AGENT),
   },
   updateAgent: {
     invoke: (c) => c.updateAgent("agt_01", { expected_revision: 3, name: "Auditor v2" }),
     pathParams: { id: "agt_01" },
+    mockResponse: () => jsonResponse(VALID_AGENT),
     expectedIfMatch: '"3"',
     expectedBody: { expected_revision: 3, name: "Auditor v2" },
   },
   duplicateAgent: {
     invoke: (c) => c.duplicateAgent("agt_01"),
     pathParams: { id: "agt_01" },
+    mockResponse: () => jsonResponse(VALID_AGENT),
   },
   restoreAgentVersion: {
     invoke: (c) => c.restoreAgentVersion("agt_01", 2),
     pathParams: { id: "agt_01", version: "2" },
+    mockResponse: () => jsonResponse(VALID_AGENT),
   },
   runAgentPlayground: {
     invoke: (c) => c.runAgentPlayground("agt_01", "Analisar NFe 123"),
     pathParams: { id: "agt_01" },
+    mockResponse: () => jsonResponse(VALID_PLAYGROUND_MESSAGE),
     expectedBody: { prompt: "Analisar NFe 123" },
   },
   deleteAgent: {
@@ -1135,13 +1602,16 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
   // ── 5.6 Equipe, Governança, Templates, Notificações & Cotas (26) ──────────
   listDepartments: {
     invoke: (c) => c.listDepartments(),
+    mockResponse: () => jsonResponse([VALID_DEPARTMENT]),
   },
   upsertDepartment: {
     invoke: (c) => c.upsertDepartment({ name: "Jurídico", color_hint: "neutral" }),
+    mockResponse: () => jsonResponse(VALID_DEPARTMENT),
     variants: {
       update: {
         invoke: (c) => c.upsertDepartment({ id: "dept_1", name: "Jurídico", color_hint: "ai" }),
         pathParams: { id: "dept_1" },
+        mockResponse: () => jsonResponse(VALID_DEPARTMENT),
       },
     },
   },
@@ -1152,9 +1622,11 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
   },
   listTeams: {
     invoke: (c) => c.listTeams(),
+    mockResponse: () => jsonResponse([VALID_TEAM]),
   },
   upsertTeam: {
     invoke: (c) => c.upsertTeam({ department_id: "dept_1", name: "Mesa Fiscal", member_ids: [] }),
+    mockResponse: () => jsonResponse(VALID_TEAM),
     variants: {
       update: {
         invoke: (c) =>
@@ -1165,6 +1637,7 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
             member_ids: [],
           }),
         pathParams: { id: "team_1" },
+        mockResponse: () => jsonResponse(VALID_TEAM),
       },
     },
   },
@@ -1198,11 +1671,13 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
   },
   listMembers: {
     invoke: (c) => c.listMembers({ cursor: "m1", limit: 25, search: "Ricardo" }),
+    mockResponse: () => jsonResponse(VALID_MEMBER_PAGE),
     expectedQuery: { cursor: "m1", limit: "25", search: "Ricardo" },
   },
   getMemberActivitySummary: {
     invoke: (c) => c.getMemberActivitySummary("mem_atlas_001"),
     pathParams: { memberId: "mem_atlas_001" },
+    mockResponse: () => jsonResponse(VALID_MEMBER_ACTIVITY),
   },
   inviteMember: {
     invoke: (c) =>
@@ -1213,15 +1688,18 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
         department_ids: ["dept_atlas_fin"],
         approval_ceiling_cents: 1_000_000,
       }),
+    mockResponse: () => jsonResponse(VALID_MEMBER),
   },
   updateMember: {
     invoke: (c) => c.updateMember("mem_1", { mfa_enabled: true }),
     pathParams: { id: "mem_1" },
+    mockResponse: () => jsonResponse(VALID_MEMBER),
     expectedBody: { mfa_enabled: true },
   },
   toggleMemberStatus: {
     invoke: (c) => c.toggleMemberStatus("mem_1"),
     pathParams: { id: "mem_1" },
+    mockResponse: () => jsonResponse(VALID_MEMBER),
   },
   removeTeamMember: {
     invoke: (c) => c.removeTeamMember("mem_1"),
@@ -1284,11 +1762,13 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
   },
   listTemplates: {
     invoke: (c) => c.listTemplates("workflow", "varejo"),
+    mockResponse: () => jsonResponse([VALID_TEMPLATE]),
     expectedQuery: { kind: "workflow", segment: "varejo" },
   },
   installTemplate: {
     invoke: (c) => c.installTemplate("tpl_3way"),
     pathParams: { templateId: "tpl_3way" },
+    mockResponse: () => jsonResponse(VALID_INSTALLED_TEMPLATE),
   },
   listNotifications: {
     invoke: (c) => c.listNotifications({ cursor: "n1", limit: 20 }),
@@ -1332,9 +1812,11 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
   },
   getPlatformOverview: {
     invoke: (c) => c.getPlatformOverview(),
+    mockResponse: () => jsonResponse(VALID_PLATFORM_OVERVIEW),
   },
   getPlatformAdminDetails: {
     invoke: (c) => c.getPlatformAdminDetails(),
+    mockResponse: () => jsonResponse(VALID_PLATFORM_ADMIN_DETAILS),
   },
   createOrganization: {
     invoke: (c) =>
@@ -1368,14 +1850,18 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
   updateGlobalConnectorAvailability: {
     invoke: (c) => c.updateGlobalConnectorAvailability("bigquery", "beta_preview"),
     pathParams: { slug: "bigquery" },
+    mockResponse: () =>
+      jsonResponse({ ...VALID_CONNECTOR_DEF, slug: "bigquery", availability: "beta_preview" }),
     expectedBody: { availability: "beta_preview" },
   },
   listGlobalSupportTickets: {
     invoke: (c) => c.listGlobalSupportTickets(),
+    mockResponse: () => jsonResponse([VALID_SUPPORT_TICKET]),
   },
   resolveSupportTicket: {
     invoke: (c) => c.resolveSupportTicket("tkt_1", "in_progress"),
     pathParams: { ticketId: "tkt_1" },
+    mockResponse: () => jsonResponse(VALID_SUPPORT_TICKET),
     expectedBody: { status: "in_progress" },
   },
 
@@ -1387,6 +1873,7 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
         transport: "streamable_http",
         auth_method: "secret_ref",
       }),
+    mockResponse: () => jsonResponse(VALID_MCP_DISCOVERY),
   },
   createMcpConnection: {
     invoke: (c) =>
@@ -1412,11 +1899,13 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
         },
         tool_policies: [],
       }),
+    mockResponse: () => jsonResponse(VALID_CONNECTION),
     expectedIdempotencyKey: "idem-parity-mcp-connect-06",
   },
   updateMcpToolPolicies: {
     invoke: (c) => c.updateMcpToolPolicies("conn_mcp_1", { tool_policies: [] }),
     pathParams: { connectionId: "conn_mcp_1" },
+    mockResponse: () => jsonResponse(VALID_CONNECTION),
     expectedBody: { tool_policies: [] },
   },
   approveMcpToolChange: {
@@ -1425,12 +1914,14 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
         idempotency_key: "idem-parity-mcp-approve-07",
       }),
     pathParams: { connectionId: "conn_mcp_1", toolKey: "lookup_po" },
+    mockResponse: () => jsonResponse(VALID_CONNECTION),
     expectedIdempotencyKey: "idem-parity-mcp-approve-07",
     expectedBody: { idempotency_key: "idem-parity-mcp-approve-07" },
   },
   checkMcpServerChanges: {
     invoke: (c) => c.checkMcpServerChanges("conn_mcp_1"),
     pathParams: { connectionId: "conn_mcp_1" },
+    mockResponse: () => jsonResponse(VALID_CONNECTION),
     expectedBody: {},
   },
   deleteMcpServer: {
@@ -1441,6 +1932,7 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
   },
   listMcpDomainRules: {
     invoke: (c) => c.listMcpDomainRules(),
+    mockResponse: () => jsonResponse([VALID_MCP_DOMAIN_RULE]),
   },
   upsertMcpDomainRule: {
     invoke: (c) =>
@@ -1449,6 +1941,7 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
         status: "allowed",
         note: "Rede interna",
       }),
+    mockResponse: () => jsonResponse(VALID_MCP_DOMAIN_RULE),
     variants: {
       update: {
         invoke: (c) =>
@@ -1459,6 +1952,7 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
             note: "Bloqueado",
           }),
         pathParams: { id: "mcp_dom_01" },
+        mockResponse: () => jsonResponse({ ...VALID_MCP_DOMAIN_RULE, status: "blocked" }),
       },
     },
   },
@@ -1625,7 +2119,7 @@ describe("LV-55 (B10) — Paridade 100% do HttpVerticeApiClient dirigida por CON
       .fn<typeof fetch>()
       .mockResolvedValueOnce(jsonResponse(VALID_VALIDATION_REPORT))
       .mockResolvedValueOnce(jsonResponse(VALID_APPROVAL))
-      .mockResolvedValueOnce(jsonResponse({}));
+      .mockResolvedValueOnce(jsonResponse(VALID_SUPPORT_TICKET));
 
     const client = new HttpVerticeApiClient({
       baseUrl: "https://api.vertice.ai",
@@ -1861,5 +2355,103 @@ describe("LV-34 & LV-55 (B09 parte A) — Validação Runtime com Zod v4 no Http
     }
 
     expect(errorSpy).toHaveBeenCalledTimes(checks.length);
+  });
+});
+
+describe("LV-56 (B09 parte B) — Validação Runtime com Zod v4 para Integrações, IA, Agentes, Equipe e Admin", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("rejeita respostas fora do contrato em listConnections, upsertVariable e deleteAgent com VerticeApiError 502", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      // 1. listConnections com status fora do enum
+      .mockResolvedValueOnce(jsonResponse([{ ...VALID_CONNECTION, status: "connected_unknown" }]))
+      // 2. upsertVariable com environment inválido
+      .mockResolvedValueOnce(jsonResponse({ ...VALID_VARIABLE, environment: "staging" }))
+      // 3. deleteAgent com hard delete contendo deleted_at não-nulo (viola invariante DeletionResult)
+      .mockResolvedValueOnce(
+        jsonResponse({
+          id: "agt_01",
+          deletion_mode: "hard",
+          deleted_at: "2026-12-08T20:00:00Z",
+        }),
+      );
+
+    const client = new HttpVerticeApiClient({
+      baseUrl: "https://api.vertice.ai",
+      fetchImpl: fetchMock,
+      getOrganizationId: () => ORG_ID,
+    });
+
+    const malformedPartBChecks: Array<() => Promise<unknown>> = [
+      () => client.listConnections("sap-s4hana"),
+      () =>
+        client.upsertVariable({
+          key: "SAP_URL",
+          value: "https://sap.local",
+          is_secret: false,
+          environment: "production",
+          description: "Endpoint SAP",
+        }),
+      () => client.deleteAgent("agt_01"),
+    ];
+
+    for (const runCheck of malformedPartBChecks) {
+      await expect(runCheck()).rejects.toMatchObject({
+        name: "VerticeApiError",
+        code: "INTERNAL_ERROR",
+        status: 502,
+        message: "Resposta da API fora do contrato.",
+      });
+    }
+
+    expect(errorSpy).toHaveBeenCalledTimes(malformedPartBChecks.length);
+  });
+
+  it("rejeita resposta de listAiProviders contendo raw_key (na chave BYOK ou na raiz do provedor) com 502 INTERNAL_ERROR", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const providerWithRawKeyInRecord = {
+      ...VALID_AI_PROVIDER,
+      keys: [
+        {
+          ...VALID_AI_PROVIDER.keys[0]!,
+          raw_key: "sk-live-secret-leaked-123456",
+        },
+      ],
+    };
+    const providerWithRawKeyAtRoot = {
+      ...VALID_AI_PROVIDER,
+      raw_key: "sk-live-secret-leaked-root",
+    };
+
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse([providerWithRawKeyInRecord]))
+      .mockResolvedValueOnce(jsonResponse([providerWithRawKeyAtRoot]));
+
+    const client = new HttpVerticeApiClient({
+      baseUrl: "https://api.vertice.ai",
+      fetchImpl: fetchMock,
+      getOrganizationId: () => ORG_ID,
+    });
+
+    await expect(client.listAiProviders()).rejects.toMatchObject({
+      name: "VerticeApiError",
+      code: "INTERNAL_ERROR",
+      status: 502,
+      message: "Resposta da API fora do contrato.",
+    });
+
+    await expect(client.listAiProviders()).rejects.toMatchObject({
+      name: "VerticeApiError",
+      code: "INTERNAL_ERROR",
+      status: 502,
+      message: "Resposta da API fora do contrato.",
+    });
+
+    expect(errorSpy).toHaveBeenCalledTimes(2);
   });
 });

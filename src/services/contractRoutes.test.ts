@@ -7,6 +7,7 @@ import {
   type ContractRoute,
 } from "@/services/contractRoutes";
 import { HttpVerticeApiClient } from "@/services/httpVerticeApiClient";
+import { voidResponseSchema } from "@/services/schemas";
 import { VerticeApiError } from "@/types/verticeApi";
 
 const NON_API_PROTOTYPE_METHODS = new Set([
@@ -124,25 +125,26 @@ describe("LV-55 (B10 / B09 parte A) — Tabela Única CONTRACT_ROUTES e Validaç
     }
   });
 
-  it("garante que 100% dos métodos da parte A possuem responseSchema não nulo e contabiliza parte B", () => {
+  it("garante que 100% dos 125 métodos possuem responseSchema não nulo (0 métodos sem schema) e 204 usam voidResponseSchema", () => {
     expect(PART_A_CONTRACT_METHODS).toHaveLength(57);
     expect(new Set(PART_A_CONTRACT_METHODS).size).toBe(57);
 
-    for (const methodName of PART_A_CONTRACT_METHODS) {
-      const route = CONTRACT_ROUTES[methodName];
-      expect(
-        route.responseSchema,
-        `${methodName} (parte A) deve possuir responseSchema não nulo`,
-      ).not.toBeNull();
+    const entries = Object.entries(CONTRACT_ROUTES) as Array<[ApiEndpointMethod, ContractRoute]>;
+    const withResponseSchema = entries.filter(([, route]) => route.responseSchema != null);
+    const withoutResponseSchema = entries.filter(([, route]) => route.responseSchema == null);
+
+    expect(withResponseSchema).toHaveLength(125);
+    expect(withoutResponseSchema).toHaveLength(0);
+
+    for (const [methodName, route] of entries) {
+      if (route.successStatus === 204) {
+        expect(route.responseSchema, `${methodName} (204) deve usar voidResponseSchema`).toBe(
+          voidResponseSchema,
+        );
+        expect(route.responseSchema.safeParse(undefined).success).toBe(true);
+        expect(route.responseSchema.safeParse({}).success).toBe(false);
+      }
     }
-
-    const allRoutes = Object.values(CONTRACT_ROUTES);
-    const withResponseSchema = allRoutes.filter((r) => r.responseSchema !== null);
-    const withoutResponseSchema = allRoutes.filter((r) => r.responseSchema === null);
-
-    expect(withResponseSchema.length + withoutResponseSchema.length).toBe(125);
-    expect(withResponseSchema.length).toBe(67);
-    expect(withoutResponseSchema.length).toBe(58);
   });
 
   it("espelha exatamente os 8 endpoints idempotentes, 8 de controle otimista (If-Match) e 6 rotas 204", () => {
