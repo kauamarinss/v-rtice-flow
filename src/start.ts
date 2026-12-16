@@ -1,6 +1,7 @@
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
+import { buildSecurityHeaders } from "./lib/securityHeaders";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -24,6 +25,29 @@ const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
+const productionSecurityHeaders = import.meta.env.PROD
+  ? buildSecurityHeaders({
+      apiBaseUrl:
+        typeof import.meta.env["VITE_API_BASE_URL"] === "string"
+          ? import.meta.env["VITE_API_BASE_URL"]
+          : "",
+      frameAncestors:
+        typeof import.meta.env["VITE_CSP_FRAME_ANCESTORS"] === "string"
+          ? import.meta.env["VITE_CSP_FRAME_ANCESTORS"]
+          : "'none'",
+    })
+  : null;
+
+const securityHeadersMiddleware = createMiddleware().server(async ({ next }) => {
+  const result = await next();
+  if (productionSecurityHeaders) {
+    for (const [name, value] of Object.entries(productionSecurityHeaders)) {
+      result.response.headers.set(name, value);
+    }
+  }
+  return result;
+});
+
 // requestMiddleware runs on every request; functionMiddleware only on server functions, where
 // client sendContext is unvalidated input. Append to these arrays, never replace them.
 // Enabling Lovable Cloud adds functionMiddleware: [attachSupabaseAuth], the bearer token that
@@ -31,5 +55,5 @@ const csrfMiddleware = createCsrfMiddleware({
 // user-managed Supabase project is connected, no middleware here sets Authorization, and the
 // project did not intentionally replace it.
 export const startInstance = createStart(() => ({
-  requestMiddleware: [errorMiddleware, csrfMiddleware],
+  requestMiddleware: [errorMiddleware, csrfMiddleware, securityHeadersMiddleware],
 }));

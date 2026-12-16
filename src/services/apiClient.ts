@@ -1,4 +1,5 @@
 import type * as z from "zod";
+import { isMockBlocked } from "@/domain/deployGuard";
 import { VerticeApiError, type IPrototypeTools, type IVerticeApiClient } from "@/types/verticeApi";
 import { HttpVerticeApiClient, type HttpVerticeApiClientOptions } from "./httpVerticeApiClient";
 import {
@@ -21,6 +22,16 @@ import {
  */
 export const isMockMode = import.meta.env["VITE_USE_MOCK_API"] !== "false";
 
+/**
+ * Verdadeiro quando um build de produção tenta rodar em modo mock sem a flag
+ * explícita `VITE_ALLOW_MOCK_IN_PRODUCTION=true`.
+ */
+export const isMockBlockedInProduction = isMockBlocked({
+  isProduction: import.meta.env.PROD,
+  isMockMode,
+  allowMockInProduction: import.meta.env["VITE_ALLOW_MOCK_IN_PRODUCTION"] === "true",
+});
+
 /** URL base do backend FastAPI configurada via `VITE_API_BASE_URL` (usada quando `isMockMode === false`). */
 export const apiBaseUrl =
   typeof import.meta.env["VITE_API_BASE_URL"] === "string"
@@ -39,6 +50,15 @@ type MockClientInstance = IVerticeApiClient & IPrototypeTools;
 let mockClientPromise: Promise<MockClientInstance> | null = null;
 
 function loadMockClient(): Promise<MockClientInstance> {
+  if (isMockBlockedInProduction) {
+    return Promise.reject(
+      new VerticeApiError(
+        "INVALID_STATE",
+        403,
+        "Modo de demonstração bloqueado em produção sem VITE_ALLOW_MOCK_IN_PRODUCTION=true.",
+      ),
+    );
+  }
   if (!mockClientPromise) {
     mockClientPromise = import("./mockVerticeApiClient")
       .then(({ MockVerticeApiClient }) => new MockVerticeApiClient(defaultMockLatencyMs))
@@ -109,7 +129,7 @@ function forwardApi<K extends AsyncApiMethodKey>(method: K): IVerticeApiClient[K
 
 function forwardPrototype<K extends PrototypeToolKey>(method: K): IPrototypeTools[K] {
   return (async (...args: Parameters<IPrototypeTools[K]>) => {
-    if (!isMockMode) {
+    if (!isMockMode || isMockBlockedInProduction) {
       throw new VerticeApiError(
         "INVALID_STATE",
         403,

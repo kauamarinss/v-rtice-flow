@@ -17,12 +17,14 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "../components/vt/AppShell";
 import { ApiErrorState } from "../components/vt/ApiErrorState";
 import { AuthGuard } from "../components/vt/AuthGuard";
+import { MockProductionBlockedView } from "../components/vt/MockProductionBlockedView";
 import { isPublicAuthPath } from "../components/vt/nav";
 import { PreferencesProvider } from "../components/vt/preferences";
 import { SessionProvider } from "../components/vt/session";
 import { OpaqueSurface, VtButton } from "../components/vt/surfaces";
 import { Toaster } from "../components/ui/sonner";
 import { isVerticeApiError } from "../lib/apiErrorHandler";
+import { isMockBlockedInProduction } from "../services/apiClient";
 
 export function NotFoundComponent() {
   return (
@@ -206,6 +208,10 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isPublicAuth = isPublicAuthPath(pathname);
+
+  if (isMockBlockedInProduction) {
+    return <MockProductionBlockedView />;
+  }
 
   return (
     <QueryClientProvider client={queryClient}>
