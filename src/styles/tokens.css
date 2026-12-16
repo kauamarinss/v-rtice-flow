@@ -84,9 +84,9 @@
   --vt-glass-blur-scrim: blur(6px);
 
   /* 5. Tipografia Oficial & Tracking Óptico */
-  --vt-font-brand: Manrope, Inter, -apple-system, BlinkMacSystemFont, sans-serif;
-  --vt-font-ui: Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --vt-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --vt-font-brand: "Manrope Variable", Manrope, "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+  --vt-font-ui: "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --vt-font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
   --vt-fontsize-caption: 12px;
   --vt-fontsize-body-sm: 13px;

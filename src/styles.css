@@ -2,6 +2,9 @@
  * Tailwind v4 entry. Vértice tokens (v2.1.1) live in ./styles/tokens.css, wrapped in
  * @layer base so Tailwind utilities can still override them.
  */
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/jetbrains-mono";
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
