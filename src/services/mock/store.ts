@@ -50,6 +50,11 @@ export interface MockPendingOAuthState {
   expires_at: string;
 }
 
+export interface MockLoginAttemptRecord {
+  failed_count: number;
+  locked_until?: string;
+}
+
 export interface MockStore {
   version: "2.2.0";
   organizations: OrganizationSummary[];
@@ -85,6 +90,8 @@ export interface MockStore {
   notification_preferences_by_user_id: Record<string, NotificationPreferences>;
   /** Tokens temporários de redefinição de senha registrados no mock (LV-30). */
   password_reset_tokens: MockPasswordResetToken[];
+  /** Controle local de tentativas consecutivas de login e lockout por e-mail (LV-50 / A12). */
+  login_attempts_by_email?: Record<string, MockLoginAttemptRecord>;
   /** Sobrescritas globais de disponibilidade de conectores gerenciadas pelo Fundador & CEO · Vértice (LV-15). */
   connector_availability_overrides: Record<string, ConnectorAvailability>;
   /** Regras globais de domínios MCP permitidos/bloqueados pelo Fundador & CEO · Vértice (LV-22). */

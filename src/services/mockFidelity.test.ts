@@ -361,4 +361,134 @@ describe("LV-34 (A21 & A10) — Fidelidade do Mock (401/403, isolamento, failure
 
     expect(errorSpy).toHaveBeenCalledTimes(2);
   });
+
+  it("LV-50 (A12): rejeita senha incorreta com 401 INVALID_CREDENTIALS e bloqueia após 5 falhas com 423 ACCOUNT_LOCKED", async () => {
+    const hints = await api.getDemoAccessHints();
+    expect(hints.demoUserPassword).toBeTruthy();
+
+    await api.logout();
+    const targetEmail = "ricardo.almeida@atlasvarejo.com.br";
+
+    // 4 falhas consecutivas -> 401 INVALID_CREDENTIALS com mensagem genérica
+    for (let i = 1; i <= 4; i += 1) {
+      await expect(api.login(targetEmail, `errada-${i}`)).rejects.toMatchObject({
+        name: "VerticeApiError",
+        code: "INVALID_CREDENTIALS",
+        status: 401,
+        message: "E-mail ou senha incorretos.",
+      });
+    }
+
+    // 5ª falha -> 423 ACCOUNT_LOCKED com retry_after_seconds de 15 minutos (900 s)
+    await expect(api.login(targetEmail, "errada-5")).rejects.toMatchObject({
+      name: "VerticeApiError",
+      code: "ACCOUNT_LOCKED",
+      status: 423,
+      details: { retry_after_seconds: 900 },
+    });
+
+    // Mesmo com a senha correta durante o bloqueio, continua 423 ACCOUNT_LOCKED
+    await expect(api.login(targetEmail, hints.demoUserPassword)).rejects.toMatchObject({
+      code: "ACCOUNT_LOCKED",
+      status: 423,
+    });
+
+    // Outro e-mail não é afetado e autentica com a senha única de demonstração
+    const otherSession = await api.login(
+      "mariana.costa@atlasvarejo.com.br",
+      hints.demoUserPassword,
+    );
+    expect(otherSession.authenticated).toBe(true);
+  });
+
+  it("LV-50 (A29 & A32): retorna 409 DUPLICATE_RESOURCE com field_errors, 409 DEPENDENCY_CONFLICT com details e retryAfterSeconds no failureMode", async () => {
+    // 1. Variável duplicada -> 409 DUPLICATE_RESOURCE com field_errors em key
+    await api.upsertVariable({
+      key: "CHAVE_UNICA_LV50",
+      value: "100",
+      is_secret: false,
+      environment: "production",
+      description: "Original",
+    });
+
+    await expect(
+      api.upsertVariable({
+        key: "CHAVE_UNICA_LV50",
+        value: "200",
+        is_secret: false,
+        environment: "production",
+        description: "Duplicada",
+      }),
+    ).rejects.toMatchObject({
+      code: "DUPLICATE_RESOURCE",
+      status: 409,
+      field_errors: [expect.objectContaining({ field: "key" })],
+    });
+
+    // 2. Departamento duplicado -> 409 DUPLICATE_RESOURCE com field_errors em name
+    await expect(
+      api.upsertDepartment({
+        name: "Financeiro/Fiscal",
+        color_hint: "terracotta",
+      }),
+    ).rejects.toMatchObject({
+      code: "DUPLICATE_RESOURCE",
+      status: 409,
+      field_errors: [expect.objectContaining({ field: "name" })],
+    });
+
+    // 3. Exclusão de departamento com automações -> 409 DEPENDENCY_CONFLICT com details.blocking_dependencies
+    const depts = await api.listDepartments();
+    const finDept = depts.find((d) => d.slug === "financeiro_fiscal")!;
+    await expect(api.deleteDepartment(finDept.id)).rejects.toMatchObject({
+      code: "DEPENDENCY_CONFLICT",
+      status: 409,
+      details: {
+        blocking_dependencies: expect.arrayContaining([
+          expect.objectContaining({ type: "workflow" }),
+        ]),
+      },
+    });
+
+    // 4. Exclusão de variável vinculada a conexão -> 409 DEPENDENCY_CONFLICT com details.blocking_dependencies
+    const secretVar = await api.upsertVariable({
+      key: "SECRET_CONEXAO_LV50",
+      value: "super-secret",
+      is_secret: true,
+      environment: "production",
+      description: "Segredo vinculado",
+    });
+    const conn = await api.createConnection({
+      connector_slug: "custom-rest-api",
+      account_label: "ERP LV-50",
+      environment: "production",
+      config_values: {
+        base_url: "https://erp.lv50.internal/api",
+        auth_header_name: "Authorization (Bearer)",
+        timeout_ms: "5000",
+        credential_secret_ref: secretVar.key,
+      },
+    });
+    await expect(api.deleteVariable(secretVar.id)).rejects.toMatchObject({
+      code: "DEPENDENCY_CONFLICT",
+      status: 409,
+      details: {
+        blocking_dependencies: [{ id: conn.id, label: conn.account_label, type: "connection" }],
+      },
+    });
+
+    // 5. setMockFailureMode com retryAfterSeconds preenche details.retry_after_seconds
+    await api.setMockFailureMode({
+      method: "listWorkflows",
+      status: 429,
+      code: "RATE_LIMITED",
+      retryAfterSeconds: 25,
+    });
+    await expect(api.listWorkflows()).rejects.toMatchObject({
+      code: "RATE_LIMITED",
+      status: 429,
+      details: { retry_after_seconds: 25 },
+    });
+    await api.setMockFailureMode(null);
+  });
 });

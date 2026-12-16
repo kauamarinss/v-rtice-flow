@@ -1,4 +1,9 @@
-export { deletionResultSchema } from "./common";
+export {
+  apiErrorCodeSchema,
+  apiErrorDetailsSchema,
+  blockingDependencySchema,
+  deletionResultSchema,
+} from "./common";
 export { authenticatedSessionSchema, sessionStateSchema } from "./session";
 export {
   customRoleEntitySchema,

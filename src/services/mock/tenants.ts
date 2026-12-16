@@ -44,7 +44,12 @@ import {
   SEGMENT_DEFAULT_DEPARTMENTS,
 } from "@/lib/tenant";
 import { buildDefaultAiDataForNewOrg } from "./ai";
-import { CEO_DEMO_EMAIL, CEO_DEMO_NAME, CEO_DEMO_PASSCODE } from "./demoCredentials";
+import {
+  CEO_DEMO_EMAIL,
+  CEO_DEMO_NAME,
+  CEO_DEMO_PASSCODE,
+  DEMO_USER_PASSWORD,
+} from "./demoCredentials";
 import { computeQuotaTotalsForOrg } from "./notificationsAndBilling";
 import type { MockStore } from "./store";
 import { buildSystemRolesForOrg } from "./team";
@@ -371,14 +376,15 @@ export function unlockCeoTestModeOp(
   return resolveSessionState(organizations, session);
 }
 
+const MAX_CONSECUTIVE_LOGIN_FAILURES = 5;
+const LOGIN_LOCKOUT_SECONDS = 15 * 60;
+
 export function loginDemoOp(
-  organizations: OrganizationSummary[],
-  session: StoredSession,
+  store: MockStore,
   email: string,
   password: string,
-  roles?: readonly CustomRoleEntity[],
-  members?: readonly OrganizationMember[],
 ): AuthenticatedSession {
+  const { organizations, session, roles, members } = store;
   const trimmed = email.trim().toLowerCase();
   if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
     throw new VerticeApiError(
@@ -393,6 +399,53 @@ export function loginDemoOp(
       { field: "password", message: "Informe sua senha para continuar." },
     ]);
   }
+
+  store.login_attempts_by_email ??= {};
+  const attemptsMap = store.login_attempts_by_email;
+  const now = Date.now();
+  const existingAttempt = attemptsMap[trimmed];
+
+  if (existingAttempt?.locked_until) {
+    const remainingMs = Date.parse(existingAttempt.locked_until) - now;
+    if (remainingMs > 0) {
+      const retryAfterSeconds = Math.max(1, Math.ceil(remainingMs / 1000));
+      throw new VerticeApiError(
+        "ACCOUNT_LOCKED",
+        423,
+        "Conta temporariamente bloqueada devido a múltiplas tentativas inválidas.",
+        [],
+        undefined,
+        { retry_after_seconds: retryAfterSeconds },
+      );
+    }
+    delete attemptsMap[trimmed];
+  }
+
+  const expectedPassword =
+    trimmed === CEO_DEMO_EMAIL.toLowerCase() ? CEO_DEMO_PASSCODE : DEMO_USER_PASSWORD;
+
+  if (password !== expectedPassword) {
+    const nextFailedCount = (attemptsMap[trimmed]?.failed_count ?? 0) + 1;
+    if (nextFailedCount >= MAX_CONSECUTIVE_LOGIN_FAILURES) {
+      attemptsMap[trimmed] = {
+        failed_count: nextFailedCount,
+        locked_until: new Date(now + LOGIN_LOCKOUT_SECONDS * 1000).toISOString(),
+      };
+      throw new VerticeApiError(
+        "ACCOUNT_LOCKED",
+        423,
+        "Conta temporariamente bloqueada devido a múltiplas tentativas inválidas.",
+        [],
+        undefined,
+        { retry_after_seconds: LOGIN_LOCKOUT_SECONDS },
+      );
+    }
+    attemptsMap[trimmed] = { failed_count: nextFailedCount };
+    throw new VerticeApiError("INVALID_CREDENTIALS", 401, "E-mail ou senha incorretos.");
+  }
+
+  delete attemptsMap[trimmed];
+
   const matchedRole = findRoleByDemoEmail(trimmed);
   session.authenticated = true;
   session.support_session = null;

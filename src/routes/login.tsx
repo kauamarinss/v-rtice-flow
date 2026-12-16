@@ -15,7 +15,7 @@ import { AuthCardLayout } from "@/components/vt/auth/AuthCardLayout";
 import { CeoAccessModal } from "@/components/vt/CeoAccessModal";
 import { VtButton } from "@/components/vt/surfaces";
 import { useOptionalSession } from "@/components/vt/session";
-import { extractFieldErrors } from "@/lib/apiErrorHandler";
+import { extractFieldErrors, isVerticeApiError } from "@/lib/apiErrorHandler";
 import { ROLE_DEMO_META, formatApprovalCeiling } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getApiClient, getPrototypeTools, isMockMode } from "@/services/apiClient";
@@ -61,6 +61,21 @@ function resolveSafeRedirect(raw: string | undefined): string {
     return "/inbox";
   }
   return raw;
+}
+
+function formatAccountLockedMessage(retryAfterSeconds?: number): string {
+  if (
+    typeof retryAfterSeconds === "number" &&
+    Number.isFinite(retryAfterSeconds) &&
+    retryAfterSeconds > 0
+  ) {
+    if (retryAfterSeconds >= 60) {
+      const minutes = Math.ceil(retryAfterSeconds / 60);
+      return `Conta temporariamente bloqueada por excesso de tentativas. Tente novamente em ${minutes} ${minutes === 1 ? "minuto" : "minutos"}.`;
+    }
+    return `Conta temporariamente bloqueada por excesso de tentativas. Tente novamente em ${Math.ceil(retryAfterSeconds)} s.`;
+  }
+  return "Conta temporariamente bloqueada por excesso de tentativas. Tente novamente mais tarde.";
 }
 
 export function LoginPage() {
@@ -136,6 +151,25 @@ export function LoginPage() {
       );
       void navigate({ to: destination });
     } catch (err) {
+      if (isVerticeApiError(err)) {
+        if (err.code === "INVALID_CREDENTIALS") {
+          setErrors({ password: "E-mail ou senha incorretos." });
+          return;
+        }
+        if (err.code === "ACCOUNT_LOCKED") {
+          setErrors({ password: formatAccountLockedMessage(err.details?.retry_after_seconds) });
+          return;
+        }
+        if (err.code === "RATE_LIMITED") {
+          const retryAfter = err.details?.retry_after_seconds;
+          const rateMsg =
+            typeof retryAfter === "number" && Number.isFinite(retryAfter) && retryAfter > 0
+              ? `Muitas tentativas em sequência. Tente novamente em ${Math.ceil(retryAfter)} s.`
+              : "Muitas tentativas em sequência. Tente novamente em instantes.";
+          setErrors({ password: rateMsg });
+          return;
+        }
+      }
       const extracted = extractFieldErrors(err);
       if (extracted.byField["email"] || extracted.byField["password"]) {
         setErrors({
@@ -163,8 +197,6 @@ export function LoginPage() {
 
     if (!password.trim()) {
       nextErrors.password = "Informe sua senha para continuar.";
-    } else if (password.trim().length < 4) {
-      nextErrors.password = "A senha demonstrativa deve ter pelo menos 4 caracteres.";
     }
 
     if (nextErrors.email || nextErrors.password) {
@@ -362,6 +394,17 @@ export function LoginPage() {
                 <FlaskConical aria-hidden className="size-3 text-vt-warning" />
                 Contas corporativas de referência (use no formulário acima)
               </p>
+              {ceoHints?.demoUserPassword && (
+                <p
+                  data-testid="login-demo-password-hint"
+                  className="mb-2 text-[11px] text-vt-muted-text"
+                >
+                  Senha demonstrativa única:{" "}
+                  <code className="rounded bg-vt-surface px-1 py-0.5 font-mono font-semibold text-vt-graphite">
+                    {ceoHints.demoUserPassword}
+                  </code>
+                </p>
+              )}
               <ul className="space-y-1">
                 {CLIENT_DEMO_ROLES.map((role) => {
                   const meta = ROLE_DEMO_META[role];

@@ -4,9 +4,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiErrorState } from "@/components/vt/ApiErrorState";
 import {
   createVerticeQueryClient,
+  defaultQueryRetryDelay,
   extractFieldErrors,
   handleGlobalApiError,
+  isRevisionConflictError,
+  isUnauthorizedError,
 } from "@/lib/apiErrorHandler";
+import { readCookie } from "@/lib/cookies";
 import { createApiClient, resetApiClientForTests } from "@/services/apiClient";
 import { HttpVerticeApiClient } from "@/services/httpVerticeApiClient";
 import { VerticeApiError, type SessionState } from "@/types/verticeApi";
@@ -337,7 +341,7 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
       "POST http://localhost:8000/api/v1/connections/conn_http/operations",
       "POST http://localhost:8000/api/v1/capacity-revisions",
       "GET http://localhost:8000/api/v1/capacity-revisions?organization_id=org_atlas_varejo",
-      "PUT http://localhost:8000/api/v1/organizations/org_atlas_varejo/entitlements",
+      "PUT http://localhost:8000/api/v1/admin/organizations/org_atlas_varejo/entitlements",
       "DELETE http://localhost:8000/api/v1/variables/var_1",
     ]);
 
@@ -817,5 +821,333 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
       reconciliation_immediate: true,
       daily_digest: false,
     });
+  });
+});
+
+describe("LV-50 (A12, A29, A30, A32, B01) — Contrato de Erros, /admin, Retry-After e CSRF", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.cookie = "vt_csrf=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
+  });
+
+  it("A30: omite X-Organization-Id em todos os 12 endpoints /admin/* (inclusive entitlements e mcp-domains)", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (_url, init) => {
+      if (init?.method === "DELETE") {
+        return jsonResponse({
+          id: "org_1",
+          deletion_mode: "soft",
+          deleted_at: "2026-12-01T00:00:00Z",
+        });
+      }
+      return jsonResponse({});
+    });
+
+    const client = new HttpVerticeApiClient({
+      baseUrl: "http://localhost:8000",
+      fetchImpl: fetchMock,
+      getOrganizationId: () => "org_atlas_varejo",
+    });
+
+    await client.getPlatformOverview();
+    await client.getPlatformAdminDetails();
+    await client.createOrganization({
+      name: "Nova",
+      slug: "nova",
+      segment: "financeiro",
+      cnpj: "12.345.678/0001-90",
+      plan: "growth",
+      admin_name: "Ana",
+      admin_email: "ana@nova.com",
+      monthly_run_limit: 50_000,
+      monthly_ai_budget_cents: 500_000,
+    });
+    await client.updateOrganizationAdmin("org_atlas_varejo", { status: "active" });
+    await client.deleteOrganization("org_atlas_varejo");
+    await client.updateOrganizationEntitlements("org_atlas_varejo", {
+      monthly_run_limit: 120_000,
+    });
+    await client.updateGlobalConnectorAvailability("bigquery", "beta_preview");
+    await client.listGlobalSupportTickets();
+    await client.resolveSupportTicket("tkt_1", "resolved");
+    await client.listMcpDomainRules();
+    await client.upsertMcpDomainRule({
+      domain_pattern: "*.interno",
+      status: "allowed",
+      note: "ok",
+    });
+    await client.upsertMcpDomainRule({
+      id: "mcp_1",
+      domain_pattern: "*.interno",
+      status: "blocked",
+      note: "block",
+    });
+    await client.deleteMcpDomainRule("mcp_1");
+
+    expect(fetchMock).toHaveBeenCalledTimes(13);
+    for (const [url, init] of fetchMock.mock.calls) {
+      expect(String(url)).toContain("/api/v1/admin/");
+      expect(getHeaderValue(init, "X-Organization-Id")).toBeNull();
+    }
+  });
+
+  it("B01: envia X-CSRF-Token lido do cookie vt_csrf em POST/PUT/PATCH/DELETE (inclusive /auth/login) e omite em GET", async () => {
+    document.cookie = "vt_csrf=csrf_tok_lv50_xyz; path=/";
+    expect(readCookie("vt_csrf")).toBe("csrf_tok_lv50_xyz");
+    expect(readCookie("inexistente")).toBeNull();
+
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse(SAMPLE_SESSION)) // GET /session
+      .mockResolvedValueOnce(jsonResponse(SAMPLE_SESSION)) // POST /auth/login
+      .mockResolvedValueOnce(jsonResponse({})) // PUT /ai/fallback-policy
+      .mockResolvedValueOnce(jsonResponse({})) // PATCH /me/profile
+      .mockResolvedValueOnce(new Response(null, { status: 204 })); // DELETE /variables/v1
+
+    const client = new HttpVerticeApiClient({
+      baseUrl: "http://localhost:8000",
+      fetchImpl: fetchMock,
+      getOrganizationId: () => "org_atlas_varejo",
+    });
+
+    await client.getSession();
+    await client.login("ricardo.almeida@atlasvarejo.com.br", "Vertice2026");
+    await client.saveAiFallbackPolicy({
+      enabled: true,
+      trigger_on: ["rate_limit_429"],
+      ordered_chain: [{ provider_id: "aip_1", model_id: "gpt-4.1" }],
+    });
+    await client.updateMyProfile({ display_name: "Ricardo" });
+    await client.deleteVariable("v1");
+
+    expect(getHeaderValue(fetchMock.mock.calls[0]?.[1], "X-CSRF-Token")).toBeNull();
+    expect(getHeaderValue(fetchMock.mock.calls[1]?.[1], "X-CSRF-Token")).toBe("csrf_tok_lv50_xyz");
+    expect(getHeaderValue(fetchMock.mock.calls[2]?.[1], "X-CSRF-Token")).toBe("csrf_tok_lv50_xyz");
+    expect(getHeaderValue(fetchMock.mock.calls[3]?.[1], "X-CSRF-Token")).toBe("csrf_tok_lv50_xyz");
+    expect(getHeaderValue(fetchMock.mock.calls[4]?.[1], "X-CSRF-Token")).toBe("csrf_tok_lv50_xyz");
+  });
+
+  it("A32: lê Retry-After em segundos e em data HTTP em 429, 503 e 423 para details.retry_after_seconds", async () => {
+    const futureDate = new Date(Date.now() + 90_000).toUTCString();
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse(
+          { code: "RATE_LIMITED", message: "Limite atingido." },
+          { status: 429, headers: { "Retry-After": "42" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          { code: "SERVICE_UNAVAILABLE", message: "Manutenção." },
+          { status: 503, headers: { "Retry-After": futureDate } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          { code: "ACCOUNT_LOCKED", message: "Conta bloqueada." },
+          { status: 423, headers: { "Retry-After": "900" } },
+        ),
+      );
+
+    const client = new HttpVerticeApiClient({
+      baseUrl: "http://localhost:8000",
+      fetchImpl: fetchMock,
+    });
+
+    await expect(client.listWorkflows()).rejects.toMatchObject({
+      status: 429,
+      code: "RATE_LIMITED",
+      details: { retry_after_seconds: 42 },
+    });
+
+    try {
+      await client.listRuns();
+      throw new Error("Expected 503");
+    } catch (err) {
+      expect(err).toBeInstanceOf(VerticeApiError);
+      const apiErr = err as VerticeApiError;
+      expect(apiErr.status).toBe(503);
+      expect(apiErr.code).toBe("SERVICE_UNAVAILABLE");
+      expect(apiErr.details?.retry_after_seconds).toBeGreaterThanOrEqual(85);
+      expect(apiErr.details?.retry_after_seconds).toBeLessThanOrEqual(95);
+    }
+
+    await expect(
+      client.login("ricardo.almeida@atlasvarejo.com.br", "errada"),
+    ).rejects.toMatchObject({
+      status: 423,
+      code: "ACCOUNT_LOCKED",
+      details: { retry_after_seconds: 900 },
+    });
+  });
+
+  it("A29 & A12: mapeia 409 sem código conhecido para INVALID_STATE e preserva todos os códigos novos", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse({ message: "Estado inválido genérico." }, { status: 409 }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ code: "CODIGO_DESCONHECIDO", message: "Conflito." }, { status: 409 }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          { code: "INVALID_CREDENTIALS", message: "E-mail ou senha incorretos." },
+          { status: 401 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          { code: "CSRF_TOKEN_INVALID", message: "Token CSRF inválido." },
+          { status: 403 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            code: "DUPLICATE_RESOURCE",
+            message: "Chave duplicada.",
+            field_errors: [{ field: "key", message: "Já existe." }],
+          },
+          { status: 409 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          { code: "IDEMPOTENCY_KEY_REUSED", message: "Chave reutilizada com outro payload." },
+          { status: 409 },
+        ),
+      );
+
+    const client = new HttpVerticeApiClient({
+      baseUrl: "http://localhost:8000",
+      fetchImpl: fetchMock,
+    });
+
+    await expect(client.getWorkflow("wf_1")).rejects.toMatchObject({
+      status: 409,
+      code: "INVALID_STATE",
+    });
+    await expect(client.getWorkflow("wf_2")).rejects.toMatchObject({
+      status: 409,
+      code: "INVALID_STATE",
+    });
+    await expect(client.login("a@b.com", "wrong")).rejects.toMatchObject({
+      status: 401,
+      code: "INVALID_CREDENTIALS",
+    });
+    await expect(client.createWorkflow({ origin: "blank_assistant" })).rejects.toMatchObject({
+      status: 403,
+      code: "CSRF_TOKEN_INVALID",
+    });
+    await expect(
+      client.upsertVariable({
+        key: "DUP_KEY",
+        value: "1",
+        is_secret: false,
+        environment: "production",
+        description: "dup",
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: "DUPLICATE_RESOURCE",
+      field_errors: [{ field: "key", message: "Já existe." }],
+    });
+    await expect(client.startRun({ workflow_id: "wf_1", mode: "shadow" })).rejects.toMatchObject({
+      status: 409,
+      code: "IDEMPOTENCY_KEY_REUSED",
+    });
+  });
+
+  it("A12, A29, A32 & B01: valida isUnauthorizedError, isRevisionConflictError, CSRF_TOKEN_INVALID, RATE_LIMITED e retryDelay", () => {
+    const onUnauthorized = vi.fn();
+    const notifyError = vi.fn();
+    const queryClient = createVerticeQueryClient({
+      onUnauthorized,
+      notify: { error: notifyError },
+      retry: false,
+    });
+    queryClient.setQueryData(["session"], SAMPLE_SESSION);
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+
+    // 1. INVALID_CREDENTIALS (401) NÃO é unauthorized de sessão expirada
+    const invalidCreds = new VerticeApiError(
+      "INVALID_CREDENTIALS",
+      401,
+      "E-mail ou senha incorretos.",
+    );
+    expect(isUnauthorizedError(invalidCreds)).toBe(false);
+    expect(isUnauthorizedError(new VerticeApiError("UNAUTHORIZED", 401, "Expirada"))).toBe(true);
+
+    const credsOutcome = handleGlobalApiError(invalidCreds, {
+      queryClient,
+      source: "mutation",
+      onUnauthorized,
+      notify: { error: notifyError },
+    });
+    expect(credsOutcome).toBe("ignored");
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    expect(notifyError).not.toHaveBeenCalled();
+
+    // 2. isRevisionConflictError retorna true SÓ para REVISION_CONFLICT
+    expect(isRevisionConflictError(new VerticeApiError("REVISION_CONFLICT", 409, "rev"))).toBe(
+      true,
+    );
+    expect(isRevisionConflictError(new VerticeApiError("DEPENDENCY_CONFLICT", 409, "dep"))).toBe(
+      false,
+    );
+    expect(isRevisionConflictError(new VerticeApiError("INVALID_STATE", 409, "state"))).toBe(false);
+    expect(isRevisionConflictError(new VerticeApiError("DUPLICATE_RESOURCE", 409, "dup"))).toBe(
+      false,
+    );
+    expect(
+      isRevisionConflictError(new VerticeApiError("IDEMPOTENCY_KEY_REUSED", 409, "idem")),
+    ).toBe(false);
+
+    // 3. 403 CSRF_TOKEN_INVALID invalida sessão (sem tratar como FORBIDDEN) e mostra mensagem dedicada
+    const csrfErr = new VerticeApiError("CSRF_TOKEN_INVALID", 403, "CSRF mismatch");
+    const csrfOutcome = handleGlobalApiError(csrfErr, {
+      queryClient,
+      source: "mutation",
+      notify: { error: notifyError },
+    });
+    expect(csrfOutcome).toBe("csrf_refreshed");
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["session"] });
+    expect(notifyError).toHaveBeenCalledWith(
+      "Sua sessão de segurança foi renovada. Tente a ação novamente.",
+      { id: "vt-api-csrf" },
+    );
+
+    // 4. 429 RATE_LIMITED em mutação exibe toast com Retry-After em segundos
+    notifyError.mockClear();
+    const rateErr = new VerticeApiError("RATE_LIMITED", 429, "Too many requests", [], undefined, {
+      retry_after_seconds: 18,
+    });
+    const rateOutcome = handleGlobalApiError(rateErr, {
+      queryClient,
+      source: "mutation",
+      notify: { error: notifyError },
+    });
+    expect(rateOutcome).toBe("rate_limited_notified");
+    expect(notifyError).toHaveBeenCalledWith("Muitas requisições. Tente novamente em 18 s.", {
+      id: "vt-api-429",
+    });
+
+    // 5. defaultQueryRetryDelay respeita retry_after_seconds até o limite de 60 s
+    expect(defaultQueryRetryDelay(0, rateErr)).toBe(18_000);
+    expect(
+      defaultQueryRetryDelay(
+        0,
+        new VerticeApiError("SERVICE_UNAVAILABLE", 503, "Busy", [], undefined, {
+          retry_after_seconds: 120,
+        }),
+      ),
+    ).toBe(60_000);
+    expect(defaultQueryRetryDelay(0, new VerticeApiError("INTERNAL_ERROR", 500, "Err"))).toBe(
+      1_000,
+    );
+    expect(defaultQueryRetryDelay(1, new VerticeApiError("INTERNAL_ERROR", 500, "Err"))).toBe(
+      2_000,
+    );
   });
 });

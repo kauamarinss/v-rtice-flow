@@ -1381,11 +1381,16 @@ describe("Equipe, Departamentos DinÃ¢micos, RBAC, SoD, Freeze Windows e SeguranÃ
     expect(createdTeam.name).toBe("Auditoria de Loja");
     expect(createdTeam.member_ids).toEqual(["mem_atlas_002", "mem_atlas_003"]);
 
-    // Deleting a department referenced by existing workflows fails with 409 INVALID_STATE
+    // Deleting a department referenced by existing workflows fails with 409 DEPENDENCY_CONFLICT
     const finDept = initialDepts.find((d) => d.slug === "financeiro_fiscal")!;
     await expect(api.deleteDepartment(finDept.id)).rejects.toMatchObject({
-      code: "INVALID_STATE",
+      code: "DEPENDENCY_CONFLICT",
       status: 409,
+      details: {
+        blocking_dependencies: expect.arrayContaining([
+          expect.objectContaining({ type: "workflow" }),
+        ]),
+      },
     });
 
     // Multi-tenant isolation: Prisma does not see Atlas's custom department
@@ -2065,8 +2070,17 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
       expect(linkedVar.used_in_connection_ids).toContain(restConn.id);
 
       await expect(api.deleteVariable(tokenVar.id)).rejects.toMatchObject({
-        code: "INVALID_STATE",
+        code: "DEPENDENCY_CONFLICT",
         status: 409,
+        details: {
+          blocking_dependencies: [
+            {
+              id: restConn.id,
+              label: restConn.account_label,
+              type: "connection",
+            },
+          ],
+        },
       });
 
       // Register named REST operation

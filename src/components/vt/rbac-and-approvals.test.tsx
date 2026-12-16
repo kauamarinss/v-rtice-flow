@@ -159,7 +159,8 @@ describe("RBAC e Aprovações — Permissões, Supervisão sem Personificação,
 
   it("hides administrative sidebar entries and blocks /billing, /team, /ai-providers, /variables, /settings for operator, while keeping /flows read-only", async () => {
     // Log in directly as Operator (Lucas Ferreira)
-    await getApiClient().login("lucas.ferreira@atlasvarejo.com.br", "senha-demo-123");
+    const hints = await getPrototypeTools().getDemoAccessHints();
+    await getApiClient().login("lucas.ferreira@atlasvarejo.com.br", hints.demoUserPassword);
 
     const { router } = renderRbacApp("/inbox");
     expect(
@@ -245,7 +246,8 @@ describe("RBAC e Aprovações — Permissões, Supervisão sem Personificação,
   }, 15_000);
 
   it("allows Operator to escalate above-ceiling approval in BatchApprovalDrawer and keeps technical hash in collapsible details", async () => {
-    await getApiClient().login("lucas.ferreira@atlasvarejo.com.br", "senha-demo-123");
+    const hints = await getPrototypeTools().getDemoAccessHints();
+    await getApiClient().login("lucas.ferreira@atlasvarejo.com.br", hints.demoUserPassword);
     renderRbacApp("/inbox");
 
     await screen.findByTestId("inbox-operational-queue");

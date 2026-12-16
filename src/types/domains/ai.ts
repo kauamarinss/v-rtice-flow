@@ -108,7 +108,6 @@ export interface AiKeyFormatValidationResult {
 }
 
 export interface SaveAiFallbackPolicyRequest {
-  organization_id?: string;
   enabled: boolean;
   trigger_on: AiFallbackTrigger[];
   ordered_chain: AiFallbackChainEntry[];

@@ -21,6 +21,7 @@ import { LoginPage } from "@/routes/login";
 import { ResetPasswordPage } from "@/routes/reset-password";
 import { RunsPage } from "@/routes/runs.index";
 import { SettingsPage } from "@/routes/settings";
+import { getPrototypeTools } from "@/services/apiClient";
 import { MOCK_STORE_KEY } from "@/services/mockVerticeApiClient";
 
 function TestRootShell() {
@@ -266,12 +267,27 @@ describe("Etapa 8 — Multi-Tenant (Seletor de Organização), Sessão Visual e 
     expect(screen.getByText("Informe sua senha para continuar.")).toBeInTheDocument();
     expect(screen.getByLabelText("E-mail corporativo")).toHaveAttribute("aria-invalid", "true");
 
-    // Valid corporate login restores session and returns to /inbox inside AppShell
+    // Demo password hint visible in mock mode
+    const demoHints = await getPrototypeTools().getDemoAccessHints();
+    expect(await screen.findByTestId("login-demo-password-hint")).toHaveTextContent(
+      demoHints.demoUserPassword,
+    );
+
+    // Wrong password displays "E-mail ou senha incorretos." and does NOT show session-expired banner
     fireEvent.change(screen.getByLabelText("E-mail corporativo"), {
       target: { value: "ricardo.almeida@atlasvarejo.com.br" },
     });
     fireEvent.change(screen.getByLabelText("Senha"), {
-      target: { value: "senha-demo-123" },
+      target: { value: "senha-incorreta" },
+    });
+    fireEvent.click(screen.getByTestId("login-submit-btn"));
+    expect(await screen.findByText("E-mail ou senha incorretos.")).toBeInTheDocument();
+    expect(screen.queryByTestId("login-session-expired-banner")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sua sessão expirou/i)).not.toBeInTheDocument();
+
+    // Valid corporate login restores session and returns to /inbox inside AppShell
+    fireEvent.change(screen.getByLabelText("Senha"), {
+      target: { value: demoHints.demoUserPassword },
     });
     fireEvent.click(screen.getByTestId("login-submit-btn"));
 
@@ -280,6 +296,35 @@ describe("Etapa 8 — Multi-Tenant (Seletor de Organização), Sessão Visual e 
     });
     expect(await screen.findByLabelText("Navegação principal")).toBeInTheDocument();
     expect(screen.getByTestId("user-session-role")).toHaveTextContent("Admin da Empresa");
+  }, 15_000);
+
+  it("shows lockout message with remaining time after 5 failed logins without triggering session-expired flow", async () => {
+    renderMultiTenantApp("/login");
+    expect(await screen.findByTestId("login-page")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("E-mail corporativo"), {
+      target: { value: "bloqueio.teste@atlasvarejo.com.br" },
+    });
+
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      fireEvent.change(screen.getByLabelText("Senha"), {
+        target: { value: `senha-errada-${attempt}` },
+      });
+      fireEvent.click(screen.getByTestId("login-submit-btn"));
+      expect(await screen.findByText("E-mail ou senha incorretos.")).toBeInTheDocument();
+      expect(screen.queryByText(/Sua sessão expirou/i)).not.toBeInTheDocument();
+    }
+
+    fireEvent.change(screen.getByLabelText("Senha"), {
+      target: { value: "senha-errada-5" },
+    });
+    fireEvent.click(screen.getByTestId("login-submit-btn"));
+
+    expect(
+      await screen.findByText(/Conta temporariamente bloqueada.*15 minutos/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("login-session-expired-banner")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sua sessão expirou/i)).not.toBeInTheDocument();
   }, 15_000);
 
   it("renders /reset-password outside AppShell, validates email, transitions to stage 2 (new password strength) and completes", async () => {

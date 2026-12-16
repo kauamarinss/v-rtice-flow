@@ -969,7 +969,7 @@ const PARITY_CASES: readonly ParityCase[] = [
     invoke: (c) => c.listMcpDomainRules(),
     expectedMethod: "GET",
     expectedPath: "/api/v1/admin/mcp-domains",
-    expectedOrgHeader: ORG_ID,
+    expectedOrgHeader: null,
   },
   {
     label: "upsertMcpDomainRule (create POST)",
@@ -982,7 +982,7 @@ const PARITY_CASES: readonly ParityCase[] = [
       }),
     expectedMethod: "POST",
     expectedPath: "/api/v1/admin/mcp-domains",
-    expectedOrgHeader: ORG_ID,
+    expectedOrgHeader: null,
   },
   {
     label: "upsertMcpDomainRule (update PUT)",
@@ -996,7 +996,7 @@ const PARITY_CASES: readonly ParityCase[] = [
       }),
     expectedMethod: "PUT",
     expectedPath: "/api/v1/admin/mcp-domains/mcp_dom_01",
-    expectedOrgHeader: ORG_ID,
+    expectedOrgHeader: null,
   },
   {
     label: "deleteMcpDomainRule",
@@ -1005,7 +1005,7 @@ const PARITY_CASES: readonly ParityCase[] = [
     mockResponse: () => new Response(null, { status: 204 }),
     expectedMethod: "DELETE",
     expectedPath: "/api/v1/admin/mcp-domains/mcp_dom_01",
-    expectedOrgHeader: ORG_ID,
+    expectedOrgHeader: null,
   },
 
   // ── 5.5 Provedores de IA (BYOK) & Agentes (15 métodos) ───────────────────
@@ -1503,19 +1503,19 @@ const PARITY_CASES: readonly ParityCase[] = [
         monthly_ai_budget_cents: 2_000_000,
       }),
     expectedMethod: "PUT",
-    expectedPath: `/api/v1/organizations/${ORG_ID}/entitlements`,
-    expectedOrgHeader: ORG_ID,
+    expectedPath: `/api/v1/admin/organizations/${ORG_ID}/entitlements`,
+    expectedOrgHeader: null,
     expectedBody: { monthly_run_limit: 200_000, monthly_ai_budget_cents: 2_000_000 },
   },
 
-  // ── 5.7 Painel Executivo Vértice (CEO — 7 métodos) ───────────────────────
+  // ── 5.7 Painel Executivo Vértice (CEO — 9 métodos /admin/*) ──────────────
   {
     label: "getPlatformOverview",
     methodName: "getPlatformOverview",
     invoke: (c) => c.getPlatformOverview(),
     expectedMethod: "GET",
     expectedPath: "/api/v1/admin/overview",
-    expectedOrgHeader: ORG_ID,
+    expectedOrgHeader: null,
   },
   {
     label: "getPlatformAdminDetails",
@@ -1523,7 +1523,7 @@ const PARITY_CASES: readonly ParityCase[] = [
     invoke: (c) => c.getPlatformAdminDetails(),
     expectedMethod: "GET",
     expectedPath: "/api/v1/admin/details",
-    expectedOrgHeader: ORG_ID,
+    expectedOrgHeader: null,
   },
   {
     label: "createOrganization",
@@ -1542,7 +1542,7 @@ const PARITY_CASES: readonly ParityCase[] = [
       }),
     expectedMethod: "POST",
     expectedPath: "/api/v1/admin/organizations",
-    expectedOrgHeader: ORG_ID,
+    expectedOrgHeader: null,
     expectedIdempotencyKey: GEN_IDEM,
   },
   {
@@ -1551,7 +1551,7 @@ const PARITY_CASES: readonly ParityCase[] = [
     invoke: (c) => c.updateOrganizationAdmin(ORG_ID, { status: "active" }),
     expectedMethod: "PATCH",
     expectedPath: `/api/v1/admin/organizations/${ORG_ID}`,
-    expectedOrgHeader: ORG_ID,
+    expectedOrgHeader: null,
     expectedBody: { status: "active" },
   },
   {
@@ -1561,7 +1561,7 @@ const PARITY_CASES: readonly ParityCase[] = [
     mockResponse: () => jsonResponse(VALID_SOFT_DELETE(ORG_ID), { status: 200 }),
     expectedMethod: "DELETE",
     expectedPath: `/api/v1/admin/organizations/${ORG_ID}`,
-    expectedOrgHeader: ORG_ID,
+    expectedOrgHeader: null,
     expectedResponse: VALID_SOFT_DELETE(ORG_ID),
   },
   {
@@ -1570,7 +1570,7 @@ const PARITY_CASES: readonly ParityCase[] = [
     invoke: (c) => c.updateGlobalConnectorAvailability("bigquery", "beta_preview"),
     expectedMethod: "PATCH",
     expectedPath: "/api/v1/admin/connectors/bigquery/availability",
-    expectedOrgHeader: ORG_ID,
+    expectedOrgHeader: null,
     expectedBody: { availability: "beta_preview" },
   },
   {
@@ -1579,7 +1579,7 @@ const PARITY_CASES: readonly ParityCase[] = [
     invoke: (c) => c.listGlobalSupportTickets(),
     expectedMethod: "GET",
     expectedPath: "/api/v1/admin/support-tickets",
-    expectedOrgHeader: ORG_ID,
+    expectedOrgHeader: null,
   },
   {
     label: "resolveSupportTicket (with status)",
@@ -1587,7 +1587,7 @@ const PARITY_CASES: readonly ParityCase[] = [
     invoke: (c) => c.resolveSupportTicket("tkt_1", "in_progress"),
     expectedMethod: "PATCH",
     expectedPath: "/api/v1/admin/support-tickets/tkt_1",
-    expectedOrgHeader: ORG_ID,
+    expectedOrgHeader: null,
     expectedBody: { status: "in_progress" },
   },
   {
@@ -1596,7 +1596,7 @@ const PARITY_CASES: readonly ParityCase[] = [
     invoke: (c) => c.resolveSupportTicket("tkt_1"),
     expectedMethod: "PATCH",
     expectedPath: "/api/v1/admin/support-tickets/tkt_1",
-    expectedOrgHeader: ORG_ID,
+    expectedOrgHeader: null,
     expectedBody: {},
   },
 ];

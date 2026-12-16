@@ -1,5 +1,12 @@
 import * as z from "zod";
-import type { DeletionResult, PaginatedResponse, PlatformRole } from "@/types/verticeApi";
+import type {
+  ApiErrorCode,
+  ApiErrorDetails,
+  BlockingDependency,
+  DeletionResult,
+  PaginatedResponse,
+  PlatformRole,
+} from "@/types/verticeApi";
 
 export const intCentsSchema = z.number().int();
 
@@ -9,6 +16,38 @@ export const platformRoleSchema = z.enum([
   "manager",
   "operator",
 ]) satisfies z.ZodType<PlatformRole>;
+
+export const apiErrorCodeSchema = z.enum([
+  "UNAUTHORIZED",
+  "INVALID_CREDENTIALS",
+  "ACCOUNT_LOCKED",
+  "FORBIDDEN",
+  "CSRF_TOKEN_INVALID",
+  "NOT_FOUND",
+  "REVISION_CONFLICT",
+  "DEPENDENCY_CONFLICT",
+  "INVALID_STATE",
+  "DUPLICATE_RESOURCE",
+  "IDEMPOTENCY_KEY_REUSED",
+  "VALIDATION_FAILED",
+  "VALIDATION_ERROR",
+  "RATE_LIMITED",
+  "INTERNAL_ERROR",
+  "SERVICE_UNAVAILABLE",
+  "NETWORK_ERROR",
+  "TIMEOUT_ERROR",
+]) satisfies z.ZodType<ApiErrorCode>;
+
+export const blockingDependencySchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  type: z.string(),
+}) satisfies z.ZodType<BlockingDependency>;
+
+export const apiErrorDetailsSchema = z.object({
+  blocking_dependencies: z.array(blockingDependencySchema).exactOptional(),
+  retry_after_seconds: z.number().int().nonnegative().exactOptional(),
+}) satisfies z.ZodType<ApiErrorDetails>;
 
 export const deletionResultSchema = z
   .object({

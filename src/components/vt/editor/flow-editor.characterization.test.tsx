@@ -362,6 +362,51 @@ describe("Caracterização — Editor de Fluxo Híbrido (src/routes/flows.$id.ts
     });
   });
 
+  it("4d. LV-50 (A29): erros 409 DEPENDENCY_CONFLICT e INVALID_STATE NÃO abrem o banner de revisão", async () => {
+    renderFlowEditor("wf_auto_01");
+    await screen.findByTestId("hybrid-graph-canvas");
+
+    const api = getApiClient();
+    const patchSpy = vi
+      .spyOn(api, "patchWorkflowDraft")
+      .mockRejectedValueOnce(
+        new VerticeApiError(
+          "DEPENDENCY_CONFLICT",
+          409,
+          "Dependência bloqueando gravação.",
+          [],
+          undefined,
+          {
+            blocking_dependencies: [{ id: "conn_1", label: "SAP", type: "connection" }],
+          },
+        ),
+      )
+      .mockRejectedValueOnce(
+        new VerticeApiError("INVALID_STATE", 409, "Operação bloqueada por Freeze Window."),
+      );
+
+    // Faz edição para habilitar o botão Salvar
+    fireEvent.change(screen.getByLabelText("Nome da automação"), {
+      target: { value: "AUTO-01 Teste Não-Revisão" },
+    });
+
+    // 1. DEPENDENCY_CONFLICT (409) não deve abrir revision-conflict-banner
+    fireEvent.click(screen.getByRole("button", { name: /Salvar rascunho/i }));
+    await waitFor(() => {
+      expect(patchSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByTestId("revision-conflict-banner")).not.toBeInTheDocument();
+
+    // 2. INVALID_STATE (409) não deve abrir revision-conflict-banner
+    fireEvent.click(screen.getByRole("button", { name: /Salvar rascunho/i }));
+    await waitFor(() => {
+      expect(patchSpy).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.queryByTestId("revision-conflict-banner")).not.toBeInTheDocument();
+
+    patchSpy.mockRestore();
+  });
+
   it("5. realiza transição de estágio, restauração de versão, bloqueio de navegação (Ficar/Descartar) e beforeunload", async () => {
     const { router } = renderFlowEditor("wf_auto_01");
     await screen.findByTestId("hybrid-graph-canvas");

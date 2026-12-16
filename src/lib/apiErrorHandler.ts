@@ -52,6 +52,8 @@ export interface VerticeQueryClientOptions {
   notify?: GlobalApiErrorOptions["notify"];
   /** Override opcional do retry padrão (em testes costuma ser `false`). */
   retry?: boolean | number | ((failureCount: number, error: unknown) => boolean);
+  /** Override opcional do atraso entre retentativas. */
+  retryDelay?: number | ((attemptIndex: number, error: unknown) => number);
 }
 
 export function isVerticeApiError(error: unknown): error is VerticeApiError {
@@ -59,11 +61,19 @@ export function isVerticeApiError(error: unknown): error is VerticeApiError {
 }
 
 export function isUnauthorizedError(error: unknown): boolean {
-  return isVerticeApiError(error) && (error.status === 401 || error.code === "UNAUTHORIZED");
+  return isVerticeApiError(error) && error.code === "UNAUTHORIZED";
+}
+
+function isCsrfTokenInvalidError(error: unknown): boolean {
+  return isVerticeApiError(error) && error.code === "CSRF_TOKEN_INVALID";
 }
 
 function isForbiddenError(error: unknown): boolean {
-  return isVerticeApiError(error) && (error.status === 403 || error.code === "FORBIDDEN");
+  return (
+    isVerticeApiError(error) &&
+    !isCsrfTokenInvalidError(error) &&
+    (error.status === 403 || error.code === "FORBIDDEN")
+  );
 }
 
 export function isDependencyConflictError(error: unknown): boolean {
@@ -71,11 +81,11 @@ export function isDependencyConflictError(error: unknown): boolean {
 }
 
 export function isRevisionConflictError(error: unknown): boolean {
-  return (
-    isVerticeApiError(error) &&
-    !isDependencyConflictError(error) &&
-    (error.code === "REVISION_CONFLICT" || error.status === 409)
-  );
+  return isVerticeApiError(error) && error.code === "REVISION_CONFLICT";
+}
+
+function isRateLimitedError(error: unknown): boolean {
+  return isVerticeApiError(error) && (error.code === "RATE_LIMITED" || error.status === 429);
 }
 
 function isValidationError(error: unknown): boolean {
@@ -217,9 +227,11 @@ function buildLoginRedirectUrl(redirect: string | undefined): string {
 
 export type GlobalErrorHandlingOutcome =
   | "unauthorized_redirected"
+  | "csrf_refreshed"
   | "forbidden_notified"
   | "conflict_propagated"
   | "validation_propagated"
+  | "rate_limited_notified"
   | "server_or_network_handled"
   | "ignored";
 
@@ -286,7 +298,17 @@ export function handleGlobalApiError(
     return "unauthorized_redirected";
   }
 
-  // 2. 403 FORBIDDEN — toast claro sem quebrar a tela
+  // 2a. 403 CSRF_TOKEN_INVALID — renova cookie vt_csrf via GET /session sem tratar como FORBIDDEN genérico
+  if (isCsrfTokenInvalidError(error)) {
+    void options.queryClient.invalidateQueries({ queryKey: SESSION_KEY });
+    notifier?.error("Sua sessão de segurança foi renovada. Tente a ação novamente.", {
+      id: "vt-api-csrf",
+      ...(error.request_id ? { description: `ID de suporte: ${error.request_id}` } : {}),
+    });
+    return "csrf_refreshed";
+  }
+
+  // 2b. 403 FORBIDDEN — toast claro sem quebrar a tela
   if (isForbiddenError(error)) {
     notifier?.error(error.message || "Você não tem permissão para executar esta operação.", {
       id: "vt-api-403",
@@ -305,7 +327,25 @@ export function handleGlobalApiError(
     return "validation_propagated";
   }
 
-  // 5. 5xx / falha de rede / timeout — preserva para `<ApiErrorState>` em queries e notifica em mutações
+  // 5. 429 RATE_LIMITED — notifica mutações respeitando Retry-After quando informado
+  if (isRateLimitedError(error)) {
+    if (options.source === "mutation") {
+      const retryAfterSeconds = error.details?.retry_after_seconds;
+      const message =
+        typeof retryAfterSeconds === "number" &&
+        Number.isFinite(retryAfterSeconds) &&
+        retryAfterSeconds > 0
+          ? `Muitas requisições. Tente novamente em ${Math.ceil(retryAfterSeconds)} s.`
+          : "Muitas requisições. Tente novamente em instantes.";
+      notifier?.error(message, {
+        id: "vt-api-429",
+        ...(error.request_id ? { description: `ID de suporte: ${error.request_id}` } : {}),
+      });
+    }
+    return "rate_limited_notified";
+  }
+
+  // 6. 5xx / falha de rede / timeout — preserva para `<ApiErrorState>` em queries e notifica em mutações
   if (isServerOrNetworkError(error)) {
     if (options.source === "mutation") {
       notifier?.error(error.message || "Não foi possível concluir a operação no servidor.", {
@@ -317,6 +357,22 @@ export function handleGlobalApiError(
   }
 
   return "ignored";
+}
+
+const MAX_RETRY_AFTER_DELAY_MS = 60_000;
+
+export function defaultQueryRetryDelay(attemptIndex: number, error: unknown): number {
+  if (isVerticeApiError(error)) {
+    const retryAfterSeconds = error.details?.retry_after_seconds;
+    if (
+      typeof retryAfterSeconds === "number" &&
+      Number.isFinite(retryAfterSeconds) &&
+      retryAfterSeconds >= 0
+    ) {
+      return Math.min(Math.round(retryAfterSeconds * 1000), MAX_RETRY_AFTER_DELAY_MS);
+    }
+  }
+  return Math.min(1000 * 2 ** attemptIndex, 30_000);
 }
 
 function defaultQueryRetry(failureCount: number, error: unknown): boolean {
@@ -372,6 +428,7 @@ export function createVerticeQueryClient(options: VerticeQueryClientOptions = {}
       queries: {
         staleTime: STALE_TIMES.DEFAULT,
         retry: options.retry ?? defaultQueryRetry,
+        retryDelay: options.retryDelay ?? defaultQueryRetryDelay,
       },
     },
   });

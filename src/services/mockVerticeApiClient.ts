@@ -106,6 +106,7 @@ import {
   type WorkflowGraph,
   type WorkflowSummary,
 } from "@/types/verticeApi";
+import { ENDPOINT_ACCESS, type ApiEndpointMethod } from "@/domain/endpointAccess";
 import { resolveEffectivePermissions } from "@/domain/permissions";
 import { computeNavigationCounts, computeOverview } from "./mockOverview";
 import { getDemoAccessHintsOp } from "./mock/demoCredentials";
@@ -258,21 +259,6 @@ export { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY };
 
 const delay = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 
-type AsyncApiMethodKey = Exclude<keyof IVerticeApiClient, "isMockMode">;
-
-/**
- * Lista exata de métodos públicos de `IVerticeApiClient` isentos da exigência de sessão autenticada (401).
- */
-const PUBLIC_API_METHODS: ReadonlySet<AsyncApiMethodKey> = new Set<AsyncApiMethodKey>([
-  "getSession",
-  "login",
-  "logout",
-  "resolveInviteToken",
-  "acceptInvite",
-  "requestPasswordReset",
-  "confirmPasswordReset",
-]);
-
 function isolateSerialized<T>(value: T): T {
   if (value === undefined) return value;
   return JSON.parse(JSON.stringify(value)) as T;
@@ -280,8 +266,8 @@ function isolateSerialized<T>(value: T): T {
 
 interface ExecuteApiOptions {
   save?: boolean;
-  requiredPermission?: PermissionKey;
-  requireSuperAdmin?: boolean;
+  /** Persiste alterações de estado no store mesmo quando o handler lança erro (ex.: tentativas de login). */
+  saveOnError?: boolean;
 }
 
 /**
@@ -305,14 +291,21 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     if (this.latencyMs > 0) await delay(this.latencyMs);
   }
 
-  private maybeThrowInjectedFailure(method: AsyncApiMethodKey): void {
+  private maybeThrowInjectedFailure(method: ApiEndpointMethod): void {
     const config = this.failureMode;
     if (!config) return;
     if (config.method !== undefined && config.method !== method) return;
+    const details =
+      config.retryAfterSeconds !== undefined
+        ? { retry_after_seconds: config.retryAfterSeconds }
+        : undefined;
     throw new VerticeApiError(
       config.code,
       config.status,
       config.message ?? `Falha simulada (${config.status} ${config.code}) em ${method}.`,
+      [],
+      undefined,
+      details,
     );
   }
 
@@ -347,7 +340,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   }
 
   private async executeApi<T>(
-    method: AsyncApiMethodKey,
+    method: ApiEndpointMethod,
     handler: (store: MockStore) => T,
     options?: ExecuteApiOptions,
   ): Promise<T> {
@@ -355,24 +348,32 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     this.maybeThrowInjectedFailure(method);
 
     const store = this.repo.load();
+    const access = ENDPOINT_ACCESS[method];
 
-    if (!PUBLIC_API_METHODS.has(method) && !store.session.authenticated) {
-      throw new VerticeApiError("UNAUTHORIZED", 401, "Sessão não autenticada.");
+    if (access !== "public") {
+      if (!store.session.authenticated) {
+        throw new VerticeApiError("UNAUTHORIZED", 401, "Sessão não autenticada.");
+      }
+
+      if (access === "super_admin") {
+        this.assertSuperAdmin(store);
+      } else if (access !== "authenticated") {
+        this.assertPermission(store, access);
+      }
     }
 
-    if (options?.requireSuperAdmin) {
-      this.assertSuperAdmin(store);
+    try {
+      const result = handler(store);
+      if (options?.save) {
+        this.repo.save(store);
+      }
+      return isolateSerialized(result);
+    } catch (error) {
+      if (options?.saveOnError) {
+        this.repo.save(store);
+      }
+      throw error;
     }
-
-    if (options?.requiredPermission) {
-      this.assertPermission(store, options.requiredPermission);
-    }
-
-    const result = handler(store);
-    if (options?.save) {
-      this.repo.save(store);
-    }
-    return isolateSerialized(result);
   }
 
   /* ── Sessão & Multi-Tenant ─────────────────────────────────────────────── */
@@ -413,19 +414,10 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   }
 
   login(email: string, password: string): Promise<AuthenticatedSession> {
-    return this.executeApi(
-      "login",
-      (store) =>
-        loginDemoOp(
-          store.organizations,
-          store.session,
-          email,
-          password,
-          store.roles,
-          store.members,
-        ),
-      { save: true },
-    );
+    return this.executeApi("login", (store) => loginDemoOp(store, email, password), {
+      save: true,
+      saveOnError: true,
+    });
   }
 
   logout(): Promise<SessionState> {
@@ -501,21 +493,18 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   createWorkflow(req: CreateWorkflowRequest): Promise<WorkflowDetail> {
     return this.executeApi("createWorkflow", (store) => createWorkflowOp(store, req), {
       save: true,
-      requiredPermission: "workflows.edit",
     });
   }
 
   duplicateWorkflow(id: string): Promise<WorkflowDetail> {
     return this.executeApi("duplicateWorkflow", (store) => duplicateWorkflowOp(store, id), {
       save: true,
-      requiredPermission: "workflows.edit",
     });
   }
 
   patchWorkflowDraft(id: string, req: PatchDraftRequest): Promise<WorkflowDetail> {
     return this.executeApi("patchWorkflowDraft", (store) => patchWorkflowDraftOp(store, id, req), {
       save: true,
-      requiredPermission: "workflows.edit",
     });
   }
 
@@ -526,11 +515,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "transitionWorkflowStatus",
       (store) => transitionWorkflowStatusOp(store, id, req),
-      {
-        save: true,
-        requiredPermission:
-          req.target_status === "published" ? "workflows.publish" : "workflows.edit",
-      },
+      { save: true },
     );
   }
 
@@ -549,7 +534,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "restoreWorkflowVersion",
       (store) => restoreWorkflowVersionOp(store, id, revision, expectedRevision),
-      { save: true, requiredPermission: "workflows.edit" },
+      { save: true },
     );
   }
 
@@ -566,7 +551,6 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   deleteWorkflow(workflowId: string): Promise<DeletionResult> {
     return this.executeApi("deleteWorkflow", (store) => deleteWorkflowOp(store, workflowId), {
       save: true,
-      requiredPermission: "workflows.edit",
     });
   }
 
@@ -583,7 +567,6 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   startRun(req: StartRunRequest): Promise<RunDetail> {
     return this.executeApi("startRun", (store) => startRunOp(store, req), {
       save: true,
-      requiredPermission: req.mode === "production" ? "workflows.publish" : "workflows.edit",
     });
   }
 
@@ -595,14 +578,13 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "reconcileExternalOp",
       (store) => reconcileExternalOpOp(store, idOrRunId, req),
-      { save: true, requiredPermission: "reconciliation.execute" },
+      { save: true },
     );
   }
 
   reconcileRun(id: string, req: ReconcileRequest): Promise<RunDetail> {
     return this.executeApi("reconcileRun", (store) => reconcileRunOp(store, id, req), {
       save: true,
-      requiredPermission: "reconciliation.execute",
     });
   }
 
@@ -617,14 +599,12 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   decideApproval(id: string, req: DecideApprovalRequest): Promise<Approval> {
     return this.executeApi("decideApproval", (store) => decideApprovalOp(store, id, req), {
       save: true,
-      requiredPermission: "approvals.decide",
     });
   }
 
   escalateApproval(id: string, req?: EscalateApprovalRequest): Promise<Approval> {
     return this.executeApi("escalateApproval", (store) => escalateApprovalOp(store, id, req), {
       save: true,
-      requiredPermission: "approvals.decide",
     });
   }
 
@@ -639,7 +619,6 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   resolveQuarantine(id: string, req: ResolveQuarantineRequest): Promise<QuarantineRecord> {
     return this.executeApi("resolveQuarantine", (store) => resolveQuarantineOp(store, id, req), {
       save: true,
-      requiredPermission: "quarantine.resolve",
     });
   }
 
@@ -660,14 +639,12 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   createConnection(req: CreateConnectionRequest): Promise<ConnectorConnection> {
     return this.executeApi("createConnection", (store) => createConnectionOp(store, req), {
       save: true,
-      requiredPermission: "integrations.manage",
     });
   }
 
   updateConnection(id: string, req: UpdateConnectionRequest): Promise<ConnectorConnection> {
     return this.executeApi("updateConnection", (store) => updateConnectionOp(store, id, req), {
       save: true,
-      requiredPermission: "integrations.manage",
     });
   }
 
@@ -680,7 +657,6 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   disconnectConnection(id: string): Promise<ConnectorConnection> {
     return this.executeApi("disconnectConnection", (store) => disconnectConnectionOp(store, id), {
       save: true,
-      requiredPermission: "integrations.manage",
     });
   }
 
@@ -688,7 +664,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "initiateConnectionOAuth",
       (store) => initiateConnectionOAuthOp(store, connectionId),
-      { save: true, requiredPermission: "integrations.manage" },
+      { save: true },
     );
   }
 
@@ -696,7 +672,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "completeConnectionOAuth",
       (store) => completeConnectionOAuthOp(store, req),
-      { save: true, requiredPermission: "integrations.manage" },
+      { save: true },
     );
   }
 
@@ -704,7 +680,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "reauthorizeConnection",
       (store) => reauthorizeConnectionOp(store, connectionId),
-      { save: true, requiredPermission: "integrations.manage" },
+      { save: true },
     );
   }
 
@@ -718,7 +694,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "refreshConnectionCapabilities",
       (store) => refreshConnectionCapabilitiesOp(store, connectionId),
-      { save: true, requiredPermission: "integrations.manage" },
+      { save: true },
     );
   }
 
@@ -729,7 +705,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "upsertCustomHttpOperation",
       (store) => upsertCustomHttpOperationOp(store, connectionId, op),
-      { save: true, requiredPermission: "integrations.manage" },
+      { save: true },
     );
   }
 
@@ -751,7 +727,6 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   upsertAiProvider(req: UpsertAiProviderRequest): Promise<AiProviderConfig> {
     return this.executeApi("upsertAiProvider", (store) => upsertAiProviderOp(store, req), {
       save: true,
-      requiredPermission: "ai_providers.manage",
     });
   }
 
@@ -759,7 +734,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "addAiProviderKey",
       (store) => addAiProviderKeyOp(store, providerId, req),
-      { save: true, requiredPermission: "ai_providers.manage" },
+      { save: true },
     );
   }
 
@@ -767,7 +742,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "revokeAiProviderKey",
       (store) => revokeAiProviderKeyOp(store, providerId, keyId),
-      { save: true, requiredPermission: "ai_providers.manage" },
+      { save: true },
     );
   }
 
@@ -783,7 +758,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "setDefaultAiModel",
       (store) => setDefaultAiModelOp(store, providerId, modelId),
-      { save: true, requiredPermission: "ai_providers.manage" },
+      { save: true },
     );
   }
 
@@ -795,14 +770,13 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "saveAiFallbackPolicy",
       (store) => saveAiFallbackPolicyOp(store, policy),
-      { save: true, requiredPermission: "ai_providers.manage" },
+      { save: true },
     );
   }
 
   deleteAiProvider(providerId: string): Promise<DeletionResult> {
     return this.executeApi("deleteAiProvider", (store) => deleteAiProviderOp(store, providerId), {
       save: true,
-      requiredPermission: "ai_providers.manage",
     });
   }
 
@@ -815,7 +789,6 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   upsertVariable(req: UpsertVariableRequest): Promise<EnvironmentVariable> {
     return this.executeApi("upsertVariable", (store) => upsertVariableOp(store, req), {
       save: true,
-      requiredPermission: "integrations.manage",
     });
   }
 
@@ -825,7 +798,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
       (store) => {
         deleteVariableOp(store, id);
       },
-      { save: true, requiredPermission: "integrations.manage" },
+      { save: true },
     );
   }
 
@@ -838,7 +811,6 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   createMcpConnection(req: CreateMcpConnectionRequest): Promise<ConnectorConnection> {
     return this.executeApi("createMcpConnection", (store) => createMcpConnectionOp(store, req), {
       save: true,
-      requiredPermission: "integrations.manage",
     });
   }
 
@@ -849,7 +821,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "updateMcpToolPolicies",
       (store) => updateMcpToolPoliciesOp(store, connectionId, req),
-      { save: true, requiredPermission: "integrations.manage" },
+      { save: true },
     );
   }
 
@@ -857,7 +829,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "approveMcpToolChange",
       (store) => approveMcpToolChangeOp(store, connectionId, toolKey),
-      { save: true, requiredPermission: "integrations.manage" },
+      { save: true },
     );
   }
 
@@ -865,27 +837,23 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "checkMcpServerChanges",
       (store) => checkMcpServerChangesOp(store, connectionId),
-      { save: true, requiredPermission: "integrations.manage" },
+      { save: true },
     );
   }
 
   deleteMcpServer(connectionId: string): Promise<DeletionResult> {
     return this.executeApi("deleteMcpServer", (store) => deleteMcpServerOp(store, connectionId), {
       save: true,
-      requiredPermission: "integrations.manage",
     });
   }
 
   listMcpDomainRules(): Promise<McpDomainAllowlistRule[]> {
-    return this.executeApi("listMcpDomainRules", (store) => listMcpDomainRulesOp(store), {
-      requireSuperAdmin: true,
-    });
+    return this.executeApi("listMcpDomainRules", (store) => listMcpDomainRulesOp(store));
   }
 
   upsertMcpDomainRule(req: UpsertMcpDomainRuleRequest): Promise<McpDomainAllowlistRule> {
     return this.executeApi("upsertMcpDomainRule", (store) => upsertMcpDomainRuleOp(store, req), {
       save: true,
-      requireSuperAdmin: true,
     });
   }
 
@@ -895,7 +863,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
       (store) => {
         deleteMcpDomainRuleOp(store, id);
       },
-      { save: true, requireSuperAdmin: true },
+      { save: true },
     );
   }
 
@@ -912,21 +880,18 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   createAgent(req: CreateAgentRequest): Promise<AgentEntity> {
     return this.executeApi("createAgent", (store) => createAgentOp(store, req), {
       save: true,
-      requiredPermission: "agents.manage",
     });
   }
 
   updateAgent(id: string, req: UpdateAgentRequest): Promise<AgentEntity> {
     return this.executeApi("updateAgent", (store) => updateAgentOp(store, id, req), {
       save: true,
-      requiredPermission: "agents.manage",
     });
   }
 
   duplicateAgent(id: string): Promise<AgentEntity> {
     return this.executeApi("duplicateAgent", (store) => duplicateAgentOp(store, id), {
       save: true,
-      requiredPermission: "agents.manage",
     });
   }
 
@@ -934,7 +899,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "restoreAgentVersion",
       (store) => restoreAgentVersionOp(store, id, version),
-      { save: true, requiredPermission: "agents.manage" },
+      { save: true },
     );
   }
 
@@ -947,7 +912,6 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   deleteAgent(agentId: string): Promise<DeletionResult> {
     return this.executeApi("deleteAgent", (store) => deleteAgentOp(store, agentId), {
       save: true,
-      requiredPermission: "agents.manage",
     });
   }
 
@@ -960,7 +924,6 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   upsertDepartment(req: UpsertDepartmentRequest): Promise<DepartmentEntity> {
     return this.executeApi("upsertDepartment", (store) => upsertDepartmentOp(store, req), {
       save: true,
-      requiredPermission: "team.manage",
     });
   }
 
@@ -970,7 +933,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
       (store) => {
         deleteDepartmentOp(store, id);
       },
-      { save: true, requiredPermission: "team.manage" },
+      { save: true },
     );
   }
 
@@ -981,7 +944,6 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   upsertTeam(req: UpsertTeamRequest): Promise<TeamEntity> {
     return this.executeApi("upsertTeam", (store) => upsertTeamOp(store, req), {
       save: true,
-      requiredPermission: "team.manage",
     });
   }
 
@@ -992,7 +954,6 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   upsertRole(req: UpsertRoleRequest): Promise<CustomRoleEntity> {
     return this.executeApi("upsertRole", (store) => upsertRoleOp(store, req), {
       save: true,
-      requiredPermission: "team.manage",
     });
   }
 
@@ -1009,28 +970,24 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   inviteMember(req: InviteMemberRequest): Promise<OrganizationMember> {
     return this.executeApi("inviteMember", (store) => inviteMemberOp(store, req), {
       save: true,
-      requiredPermission: "team.manage",
     });
   }
 
   updateMember(id: string, req: UpdateMemberRequest): Promise<OrganizationMember> {
     return this.executeApi("updateMember", (store) => updateMemberOp(store, id, req), {
       save: true,
-      requiredPermission: "team.manage",
     });
   }
 
   toggleMemberStatus(id: string): Promise<OrganizationMember> {
     return this.executeApi("toggleMemberStatus", (store) => toggleMemberStatusOp(store, id), {
       save: true,
-      requiredPermission: "team.manage",
     });
   }
 
   removeTeamMember(memberId: string): Promise<DeletionResult> {
     return this.executeApi("removeTeamMember", (store) => removeTeamMemberOp(store, memberId), {
       save: true,
-      requiredPermission: "team.manage",
     });
   }
 
@@ -1041,7 +998,6 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   upsertFreezeWindow(req: UpsertFreezeWindowRequest): Promise<FreezeWindowEntity> {
     return this.executeApi("upsertFreezeWindow", (store) => upsertFreezeWindowOp(store, req), {
       save: true,
-      requiredPermission: "settings.manage",
     });
   }
 
@@ -1051,7 +1007,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
       (store) => {
         deleteFreezeWindowOp(store, id);
       },
-      { save: true, requiredPermission: "settings.manage" },
+      { save: true },
     );
   }
 
@@ -1063,7 +1019,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "saveOrgSecuritySettings",
       (store) => saveOrgSecuritySettingsOp(store, req),
-      { save: true, requiredPermission: "settings.manage" },
+      { save: true },
     );
   }
 
@@ -1074,10 +1030,8 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   }
 
   installTemplate(templateId: string): Promise<InstalledTemplateResult> {
-    const templateKind = listTemplatesOp().find((t) => t.id === templateId)?.kind;
     return this.executeApi("installTemplate", (store) => installTemplateOp(store, templateId), {
       save: true,
-      requiredPermission: templateKind === "agent" ? "agents.manage" : "workflows.edit",
     });
   }
 
@@ -1109,7 +1063,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "requestCapacityRevision",
       (store) => requestCapacityRevisionOp(store, req),
-      { save: true, requiredPermission: "billing.view" },
+      { save: true },
     );
   }
 
@@ -1126,28 +1080,23 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "updateOrganizationEntitlements",
       (store) => updateOrganizationEntitlementsOp(store, orgId, req),
-      { save: true, requireSuperAdmin: true },
+      { save: true },
     );
   }
 
   /* ── Painel Executivo Vértice Multi-Tenant (LV-15 / LV-16) ─────────────── */
 
   getPlatformOverview(): Promise<PlatformOverviewMetrics> {
-    return this.executeApi("getPlatformOverview", (store) => getPlatformOverviewOp(store), {
-      requireSuperAdmin: true,
-    });
+    return this.executeApi("getPlatformOverview", (store) => getPlatformOverviewOp(store));
   }
 
   getPlatformAdminDetails(): Promise<PlatformAdminDetails> {
-    return this.executeApi("getPlatformAdminDetails", (store) => getPlatformAdminDetailsOp(store), {
-      requireSuperAdmin: true,
-    });
+    return this.executeApi("getPlatformAdminDetails", (store) => getPlatformAdminDetailsOp(store));
   }
 
   createOrganization(req: CreateOrganizationRequest): Promise<OrganizationSummary> {
     return this.executeApi("createOrganization", (store) => createOrganizationOp(store, req), {
       save: true,
-      requireSuperAdmin: true,
     });
   }
 
@@ -1158,7 +1107,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "updateOrganizationAdmin",
       (store) => updateOrganizationAdminOp(store, orgId, req),
-      { save: true, requireSuperAdmin: true },
+      { save: true },
     );
   }
 
@@ -1166,7 +1115,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "deleteOrganization",
       (store) => deleteOrganizationOp(store, organizationId),
-      { save: true, requireSuperAdmin: true },
+      { save: true },
     );
   }
 
@@ -1177,15 +1126,13 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "updateGlobalConnectorAvailability",
       (store) => updateGlobalConnectorAvailabilityOp(store, slug, availability),
-      { save: true, requireSuperAdmin: true },
+      { save: true },
     );
   }
 
   listGlobalSupportTickets(): Promise<SupportTicket[]> {
-    return this.executeApi(
-      "listGlobalSupportTickets",
-      (store) => listGlobalSupportTicketsOp(store),
-      { requireSuperAdmin: true },
+    return this.executeApi("listGlobalSupportTickets", (store) =>
+      listGlobalSupportTicketsOp(store),
     );
   }
 
@@ -1196,7 +1143,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "resolveSupportTicket",
       (store) => resolveSupportTicketDemoOp(store, ticketId, nextStatus),
-      { save: true, requireSuperAdmin: true },
+      { save: true },
     );
   }
 

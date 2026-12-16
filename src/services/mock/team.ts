@@ -490,11 +490,10 @@ export function upsertDepartmentOp(
         (d.slug === nextSlug || d.name.toLowerCase() === name.toLowerCase()),
     );
     if (duplicate) {
-      throw new VerticeApiError(
-        "VALIDATION_FAILED",
-        422,
-        `Já existe um departamento com o nome ou identificador "${duplicate.name}".`,
-      );
+      const message = `Já existe um departamento com o nome ou identificador "${duplicate.name}".`;
+      throw new VerticeApiError("DUPLICATE_RESOURCE", 409, message, [
+        { field: "name", message, code: "DUPLICATE_RESOURCE" },
+      ]);
     }
     existing.name = name;
     existing.slug = nextSlug;
@@ -505,11 +504,10 @@ export function upsertDepartmentOp(
 
   const rawSlug = req.slug?.trim() ? slugifyDepartment(req.slug) : slugifyDepartment(name);
   if (orgDepts.some((d) => d.name.toLowerCase() === name.toLowerCase())) {
-    throw new VerticeApiError(
-      "VALIDATION_FAILED",
-      422,
-      `O departamento "${name}" já está cadastrado nesta organização.`,
-    );
+    const message = `O departamento "${name}" já está cadastrado nesta organização.`;
+    throw new VerticeApiError("DUPLICATE_RESOURCE", 409, message, [
+      { field: "name", message, code: "DUPLICATE_RESOURCE" },
+    ]);
   }
 
   let slug = rawSlug;
@@ -541,17 +539,26 @@ export function deleteDepartmentOp(store: MockStore, id: string): void {
     throw new VerticeApiError("NOT_FOUND", 404, `Departamento ${id} não encontrado.`);
   }
   const target = store.departments[idx]!;
-  const usedByWorkflow = store.workflows.some(
+  const referencingWorkflows = store.workflows.filter(
     (wf) =>
       (wf.organization_id ?? DEFAULT_ORG_ID) === orgId &&
       wf.deleted_at == null &&
       wf.department === target.slug,
   );
-  if (usedByWorkflow) {
+  if (referencingWorkflows.length > 0) {
     throw new VerticeApiError(
-      "INVALID_STATE",
+      "DEPENDENCY_CONFLICT",
       409,
       `O departamento "${target.name}" possui automações vinculadas e não pode ser removido.`,
+      [],
+      undefined,
+      {
+        blocking_dependencies: referencingWorkflows.map((wf) => ({
+          id: wf.id,
+          label: `${wf.code} · ${wf.name}`,
+          type: "workflow",
+        })),
+      },
     );
   }
   store.departments.splice(idx, 1);

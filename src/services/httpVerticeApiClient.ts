@@ -1,4 +1,5 @@
 import type * as z from "zod";
+import { readCookie } from "@/lib/cookies";
 import {
   VerticeApiError,
   type AcceptInviteRequest,
@@ -118,6 +119,7 @@ import {
 
 const DEFAULT_HTTP_TIMEOUT_MS = 30_000;
 const API_V1_PREFIX = "/api/v1";
+const CSRF_COOKIE_NAME = "vt_csrf";
 
 export interface HttpVerticeApiClientOptions {
   /** URL base do backend FastAPI (ex.: `http://localhost:8000`). Vazio = mesma origem. */
@@ -157,13 +159,25 @@ interface HttpRequestOptions<T = unknown> {
   schema?: z.ZodType<T>;
 }
 
+const STATE_CHANGING_METHODS: ReadonlySet<HttpMethod> = new Set<HttpMethod>([
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
+]);
+
 const KNOWN_ERROR_CODES: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([
   "UNAUTHORIZED",
+  "INVALID_CREDENTIALS",
+  "ACCOUNT_LOCKED",
   "FORBIDDEN",
+  "CSRF_TOKEN_INVALID",
   "NOT_FOUND",
   "REVISION_CONFLICT",
   "DEPENDENCY_CONFLICT",
   "INVALID_STATE",
+  "DUPLICATE_RESOURCE",
+  "IDEMPOTENCY_KEY_REUSED",
   "VALIDATION_FAILED",
   "VALIDATION_ERROR",
   "RATE_LIMITED",
@@ -210,8 +224,9 @@ function mapStatusToErrorCode(status: number): ApiErrorCode {
   if (status === 403) return "FORBIDDEN";
   if (status === 404) return "NOT_FOUND";
   if (status === 408) return "TIMEOUT_ERROR";
-  if (status === 409) return "REVISION_CONFLICT";
+  if (status === 409) return "INVALID_STATE";
   if (status === 422) return "VALIDATION_ERROR";
+  if (status === 423) return "ACCOUNT_LOCKED";
   if (status === 429) return "RATE_LIMITED";
   if (status === 503) return "SERVICE_UNAVAILABLE";
   if (status >= 500) return "INTERNAL_ERROR";
@@ -223,8 +238,10 @@ function defaultMessageForStatus(status: number): string {
   if (status === 403) return "Você não tem permissão para executar esta operação.";
   if (status === 404) return "Recurso não encontrado na organização ativa.";
   if (status === 408) return "A requisição excedeu o tempo limite. Tente novamente.";
-  if (status === 409) return "Conflito de revisão detectado. Recarregue a versão mais recente.";
+  if (status === 409) return "A operação não pôde ser concluída no estado atual do recurso.";
   if (status === 422) return "Alguns campos precisam de correção antes de continuar.";
+  if (status === 423)
+    return "Conta temporariamente bloqueada devido a múltiplas tentativas inválidas.";
   if (status === 429) return "Muitas requisições em sequência. Aguarde alguns instantes.";
   if (status === 503) return "Serviço temporariamente indisponível. Tente novamente em instantes.";
   if (status >= 500) return "Erro interno ao processar a solicitação no servidor da Vértice.";
@@ -289,13 +306,42 @@ function parseBlockingDependencies(raw: unknown): BlockingDependency[] | undefin
   return parsed;
 }
 
+function parseRetryAfterSeconds(headerValue: string | null): number | undefined {
+  if (!headerValue) return undefined;
+  const trimmed = headerValue.trim();
+  if (!trimmed) return undefined;
+
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number.parseInt(trimmed, 10);
+    return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined;
+  }
+
+  const parsedMs = Date.parse(trimmed);
+  if (!Number.isNaN(parsedMs)) {
+    const diffSeconds = Math.ceil((parsedMs - Date.now()) / 1000);
+    return Math.max(0, diffSeconds);
+  }
+
+  return undefined;
+}
+
 function parseErrorDetails(raw: unknown): ApiErrorDetails | undefined {
   if (!isRecord(raw)) return undefined;
   const blockingDependencies = parseBlockingDependencies(raw["blocking_dependencies"]);
-  if (blockingDependencies !== undefined) {
-    return { blocking_dependencies: blockingDependencies };
+  const rawRetryAfter = raw["retry_after_seconds"];
+  const retryAfterSeconds =
+    typeof rawRetryAfter === "number" && Number.isFinite(rawRetryAfter) && rawRetryAfter >= 0
+      ? Math.ceil(rawRetryAfter)
+      : undefined;
+
+  if (blockingDependencies === undefined && retryAfterSeconds === undefined) {
+    return undefined;
   }
-  return undefined;
+
+  return {
+    ...(blockingDependencies !== undefined ? { blocking_dependencies: blockingDependencies } : {}),
+    ...(retryAfterSeconds !== undefined ? { retry_after_seconds: retryAfterSeconds } : {}),
+  };
 }
 
 function parseErrorCode(candidate: unknown, status: number): ApiErrorCode {
@@ -375,6 +421,16 @@ export async function normalizeHttpErrorResponse(response: Response): Promise<Ve
     errorDetails = parseErrorDetails(source["details"] ?? rawBody["details"]);
   } else if (plainText) {
     messageCandidate = plainText;
+  }
+
+  if (status === 423 || status === 429 || status === 503) {
+    const retryAfterSeconds = parseRetryAfterSeconds(response.headers.get("retry-after"));
+    if (retryAfterSeconds !== undefined) {
+      errorDetails = {
+        ...(errorDetails ?? {}),
+        retry_after_seconds: retryAfterSeconds,
+      };
+    }
   }
 
   const code = parseErrorCode(codeCandidate, status);
@@ -462,6 +518,13 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       const orgId = this.getActiveOrganizationId();
       if (orgId) {
         headers["X-Organization-Id"] = orgId;
+      }
+    }
+
+    if (STATE_CHANGING_METHODS.has(options.method)) {
+      const csrfToken = readCookie(CSRF_COOKIE_NAME);
+      if (csrfToken) {
+        headers["X-CSRF-Token"] = csrfToken;
       }
     }
 
@@ -1173,6 +1236,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<McpDomainAllowlistRule[]>({
       method: "GET",
       path: "/admin/mcp-domains",
+      includeOrgHeader: false,
     });
   }
 
@@ -1181,12 +1245,14 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       return this.request<McpDomainAllowlistRule>({
         method: "PUT",
         path: `/admin/mcp-domains/${encodeSegment(req.id)}`,
+        includeOrgHeader: false,
         body: req,
       });
     }
     return this.request<McpDomainAllowlistRule>({
       method: "POST",
       path: "/admin/mcp-domains",
+      includeOrgHeader: false,
       body: req,
     });
   }
@@ -1195,6 +1261,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<void>({
       method: "DELETE",
       path: `/admin/mcp-domains/${encodeSegment(id)}`,
+      includeOrgHeader: false,
       expectVoid: true,
     });
   }
@@ -1578,17 +1645,19 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
   ): Promise<OrganizationEntitlements> {
     return this.request<OrganizationEntitlements>({
       method: "PUT",
-      path: `/organizations/${encodeSegment(orgId)}/entitlements`,
+      path: `/admin/organizations/${encodeSegment(orgId)}/entitlements`,
+      includeOrgHeader: false,
       body: req,
     });
   }
 
-  /* ── Painel Executivo Vértice (CEO) (7 endpoints) ──────────────────────── */
+  /* ── Painel Executivo Vértice (CEO) (9 endpoints /admin/*) ─────────────── */
 
   getPlatformOverview(): Promise<PlatformOverviewMetrics> {
     return this.request<PlatformOverviewMetrics>({
       method: "GET",
       path: "/admin/overview",
+      includeOrgHeader: false,
     });
   }
 
@@ -1596,6 +1665,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<PlatformAdminDetails>({
       method: "GET",
       path: "/admin/details",
+      includeOrgHeader: false,
     });
   }
 
@@ -1603,6 +1673,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<OrganizationSummary>({
       method: "POST",
       path: "/admin/organizations",
+      includeOrgHeader: false,
       idempotencyKey: true,
       body: req,
     });
@@ -1615,6 +1686,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<OrganizationSummary>({
       method: "PATCH",
       path: `/admin/organizations/${encodeSegment(orgId)}`,
+      includeOrgHeader: false,
       body: req,
     });
   }
@@ -1623,6 +1695,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<DeletionResult>({
       method: "DELETE",
       path: `/admin/organizations/${encodeSegment(organizationId)}`,
+      includeOrgHeader: false,
       schema: deletionResultSchema,
     });
   }
@@ -1634,6 +1707,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<ConnectorDefinition>({
       method: "PATCH",
       path: `/admin/connectors/${encodeSegment(slug)}/availability`,
+      includeOrgHeader: false,
       body: { availability },
     });
   }
@@ -1642,6 +1716,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<SupportTicket[]>({
       method: "GET",
       path: "/admin/support-tickets",
+      includeOrgHeader: false,
     });
   }
 
@@ -1652,6 +1727,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.request<SupportTicket>({
       method: "PATCH",
       path: `/admin/support-tickets/${encodeSegment(ticketId)}`,
+      includeOrgHeader: false,
       body: nextStatus !== undefined ? { status: nextStatus } : {},
     });
   }

@@ -750,6 +750,7 @@ export interface BlockingDependency {
 
 export interface ApiErrorDetails {
   blocking_dependencies?: BlockingDependency[];
+  retry_after_seconds?: number;
 }
 
 export interface DeletionResult {
@@ -761,11 +762,16 @@ export interface DeletionResult {
 
 export type ApiErrorCode =
   | "UNAUTHORIZED"
+  | "INVALID_CREDENTIALS"
+  | "ACCOUNT_LOCKED"
   | "FORBIDDEN"
+  | "CSRF_TOKEN_INVALID"
   | "NOT_FOUND"
   | "REVISION_CONFLICT"
   | "DEPENDENCY_CONFLICT"
   | "INVALID_STATE"
+  | "DUPLICATE_RESOURCE"
+  | "IDEMPOTENCY_KEY_REUSED"
   | "VALIDATION_FAILED"
   | "VALIDATION_ERROR"
   | "RATE_LIMITED"
@@ -1153,6 +1159,7 @@ export interface DemoAccessHints {
   ceoName: string;
   ceoEmail: string;
   ceoPasscode: string;
+  demoUserPassword: string;
 }
 
 export interface MockFailureModeConfig {
@@ -1160,6 +1167,7 @@ export interface MockFailureModeConfig {
   status: number;
   code: ApiErrorCode;
   message?: string;
+  retryAfterSeconds?: number;
 }
 
 /**

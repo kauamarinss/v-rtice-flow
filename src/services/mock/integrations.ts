@@ -1592,11 +1592,10 @@ export function upsertVariableOp(
       v.id !== existing?.id,
   );
   if (duplicate) {
-    throw new VerticeApiError(
-      "VALIDATION_FAILED",
-      422,
-      `Já existe uma variável "${key}" configurada para este ambiente na organização ativa.`,
-    );
+    const message = `Já existe uma variável "${key}" configurada para este ambiente na organização ativa.`;
+    throw new VerticeApiError("DUPLICATE_RESOURCE", 409, message, [
+      { field: "key", message, code: "DUPLICATE_RESOURCE" },
+    ]);
   }
 
   if (existing) {
@@ -1678,7 +1677,7 @@ export function deleteVariableOp(store: MockStore, id: string): void {
   if (referencingConnections.length > 0) {
     const labels = referencingConnections.map((c) => `"${c.account_label}"`).join(", ");
     throw new VerticeApiError(
-      "INVALID_STATE",
+      "DEPENDENCY_CONFLICT",
       409,
       `Não é possível excluir "${target.key}" porque ela está vinculada via secret_ref à(s) conexão(ões): ${labels}. Atualize a conexão antes de excluir.`,
       [
@@ -1688,6 +1687,14 @@ export function deleteVariableOp(store: MockStore, id: string): void {
           code: "VARIABLE_REFERENCED_BY_CONNECTION",
         },
       ],
+      undefined,
+      {
+        blocking_dependencies: referencingConnections.map((c) => ({
+          id: c.id,
+          label: c.account_label,
+          type: "connection",
+        })),
+      },
     );
   }
   store.environment_variables.splice(idx, 1);
