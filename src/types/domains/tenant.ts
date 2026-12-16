@@ -136,6 +136,35 @@ export interface AnonymousSession {
 
 export type SessionState = AuthenticatedSession | AnonymousSession;
 
+export type LoginResult =
+  | { status: "authenticated"; session: AuthenticatedSession }
+  | { status: "mfa_required"; challenge_id: string; methods: Array<"totp">; expires_at: string }
+  | { status: "mfa_enrollment_required"; session: AuthenticatedSession };
+
+export interface VerifyMfaChallengeRequest {
+  challenge_id: string;
+  code: string;
+}
+
+export interface MfaEnrollment {
+  otpauth_uri: string;
+  secret_preview: string;
+  expires_at: string;
+}
+
+export interface ConfirmMfaEnrollmentRequest {
+  code: string;
+}
+
+export interface ConfirmMfaEnrollmentResult {
+  profile: UserProfile;
+  recovery_codes: string[];
+}
+
+export interface DisableMfaRequest {
+  code: string;
+}
+
 export type InviteTokenStatus = "valid" | "invalid" | "expired" | "used";
 
 export interface InviteTokenResolution {

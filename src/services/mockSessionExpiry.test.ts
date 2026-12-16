@@ -35,9 +35,11 @@ describe("LV-52 (B02) — Expiração deslizante e renovação de sessão no Moc
 
     // 2. Login às 10:05 → expires_at = 10:35
     vi.setSystemTime(new Date("2026-12-16T10:05:00.000Z"));
-    const loggedIn = await api.login("ricardo.almeida@atlasvarejo.com.br", "Vertice2026");
-    expect(loggedIn.authenticated).toBe(true);
-    expect(loggedIn.expires_at).toBe("2026-12-16T10:35:00.000Z");
+    const loggedIn = await api.login("mariana.costa@atlasvarejo.com.br", "Vertice2026");
+    expect(loggedIn.status).toBe("authenticated");
+    if (loggedIn.status !== "authenticated") throw new Error("Expected authenticated login");
+    expect(loggedIn.session.authenticated).toBe(true);
+    expect(loggedIn.session.expires_at).toBe("2026-12-16T10:35:00.000Z");
 
     // 3. getSession autenticada às 10:15 renova para 10:45
     vi.setSystemTime(new Date("2026-12-16T10:15:00.000Z"));
@@ -73,8 +75,10 @@ describe("LV-52 (B02) — Expiração deslizante e renovação de sessão no Moc
 
     // Login às 10:00 → expira às 10:15
     vi.setSystemTime(new Date("2026-12-16T10:00:00.000Z"));
-    const session0 = await api.login("ricardo.almeida@atlasvarejo.com.br", "Vertice2026");
-    expect(session0.expires_at).toBe("2026-12-16T10:15:00.000Z");
+    const login0 = await api.login("mariana.costa@atlasvarejo.com.br", "Vertice2026");
+    expect(login0.status).toBe("authenticated");
+    if (login0.status !== "authenticated") throw new Error("Expected authenticated login");
+    expect(login0.session.expires_at).toBe("2026-12-16T10:15:00.000Z");
 
     // Chamada privada às 10:10 (ainda dentro do prazo) desliza expires_at para 10:25
     vi.setSystemTime(new Date("2026-12-16T10:10:00.000Z"));

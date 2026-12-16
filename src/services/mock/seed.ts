@@ -23,6 +23,7 @@ import {
 } from "./tenants";
 import { buildSeedConnections, buildSeedMcpDomainRules, buildSeedVariables } from "./integrations";
 import { buildSeedAgents, buildSeedAiData } from "./ai";
+import { DEMO_MFA_RECOVERY_CODE } from "./demoCredentials";
 import { buildSeedTeamData } from "./team";
 
 const n = (
@@ -2595,6 +2596,25 @@ export function createSeedStore(): MockStore {
     user_profiles_by_id: {},
     notification_preferences_by_user_id: {},
     password_reset_tokens: [],
+    mfa_enrolled_by_email: {
+      "ricardo.almeida@atlasvarejo.com.br": true,
+    },
+    mfa_recovery_codes_by_email: {
+      "ricardo.almeida@atlasvarejo.com.br": [
+        DEMO_MFA_RECOVERY_CODE,
+        "VRT2-7C4D",
+        "VRT3-8E5F",
+        "VRT4-2G6H",
+        "VRT5-9J7K",
+        "VRT6-3M8N",
+        "VRT7-4P9Q",
+        "VRT8-5R2S",
+        "VRT9-6T3U",
+        "VRT0-1W4X",
+      ],
+    },
+    pending_mfa_challenges: {},
+    pending_mfa_enrollments_by_email: {},
     idempotency_records: {},
     connector_availability_overrides: {},
     mcp_domain_rules: buildSeedMcpDomainRules(),

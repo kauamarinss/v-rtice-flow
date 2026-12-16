@@ -1,19 +1,52 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
-import { CheckCircle2, KeyRound, Loader2, Save, ShieldCheck, User } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Copy,
+  KeyRound,
+  Loader2,
+  Save,
+  ShieldAlert,
+  ShieldCheck,
+  User,
+} from "lucide-react";
 import { toast } from "sonner";
-import { Switch } from "@/components/ui/switch";
 import { ApiErrorState } from "@/components/vt/ApiErrorState";
 import { useOptionalSession } from "@/components/vt/session";
 import { OpaqueSurface, VtButton } from "@/components/vt/surfaces";
+import { isRecoveryCode, isTotpCode } from "@/domain/mfa";
 import { isPasswordStrong } from "@/domain/password";
-import { extractFieldErrors, isServerOrNetworkError } from "@/lib/apiErrorHandler";
+import {
+  extractFieldErrors,
+  isServerOrNetworkError,
+  isVerticeApiError,
+} from "@/lib/apiErrorHandler";
 import { formatApprovalCeiling, getUserInitials, PLATFORM_ROLE_LABELS } from "@/lib/tenant";
 import { getApiClient, getPrototypeTools, isMockMode } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
-import type { UpdateMyProfileRequest } from "@/types/verticeApi";
+import type { MfaEnrollment, UpdateMyProfileRequest } from "@/types/verticeApi";
 
-export function ProfileSettingsSection() {
+export interface ProfileSettingsSectionProps {
+  /** Quando `true`, destaca o aviso de exigência organizacional de MFA após login com `mfa_enrollment_required`. */
+  mfaEnrollmentRequired?: boolean;
+}
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export function ProfileSettingsSection({
+  mfaEnrollmentRequired = false,
+}: ProfileSettingsSectionProps) {
   const qc = useQueryClient();
   const session = useOptionalSession();
   const user = session?.user;
@@ -26,6 +59,14 @@ export function ProfileSettingsSection() {
     staleTime: STALE_TIMES.DEFAULT,
   });
 
+  const demoHintsQuery = useQuery({
+    queryKey: queryKeys.prototype.demoHints(),
+    queryFn: () => getPrototypeTools().getDemoAccessHints(),
+    enabled: isMockMode,
+    staleTime: STALE_TIMES.CATALOG,
+  });
+  const demoHints = demoHintsQuery.data;
+
   const [displayName, setDisplayName] = useState(user?.name ?? "");
   const [jobTitle, setJobTitle] = useState("Gestão Operacional");
 
@@ -33,6 +74,14 @@ export function ProfileSettingsSection() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
+
+  // Estado local do fluxo de inscrição/desativação de MFA e códigos de recuperação (exibição única)
+  const [enrollment, setEnrollment] = useState<MfaEnrollment | null>(null);
+  const [confirmCode, setConfirmCode] = useState("");
+  const [mfaFlowError, setMfaFlowError] = useState<string | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [disablingOpen, setDisablingOpen] = useState(false);
+  const [disableCode, setDisableCode] = useState("");
 
   useEffect(() => {
     if (profileQuery.data) {
@@ -61,15 +110,67 @@ export function ProfileSettingsSection() {
     },
   });
 
-  const simulatedMfaMutation = useMutation({
-    mutationFn: (enrolled: boolean) => getPrototypeTools().setSimulatedMfaEnrolled(enrolled),
-    onSuccess: (updated) => {
-      qc.setQueryData(queryKeys.settings.profile(), updated);
+  const startEnrollmentMutation = useMutation({
+    mutationFn: () => getApiClient().startMfaEnrollment(),
+    onSuccess: (started) => {
+      setEnrollment(started);
+      setConfirmCode("");
+      setMfaFlowError(null);
+      setRecoveryCodes(null);
     },
     onError: (err) => {
       if (isServerOrNetworkError(err)) return;
       const extracted = extractFieldErrors(err);
-      toast.error(extracted.formMessage ?? "Não foi possível atualizar a simulação de MFA.");
+      setMfaFlowError(extracted.formMessage || "Não foi possível iniciar a configuração de MFA.");
+    },
+  });
+
+  const confirmEnrollmentMutation = useMutation({
+    mutationFn: (code: string) => getApiClient().confirmMfaEnrollment({ code }),
+    onSuccess: (result) => {
+      qc.setQueryData(queryKeys.settings.profile(), result.profile);
+      setEnrollment(null);
+      setConfirmCode("");
+      setMfaFlowError(null);
+      setRecoveryCodes(result.recovery_codes);
+      toast.success("Autenticação em dois fatores ativada com sucesso.");
+    },
+    onError: (err) => {
+      if (isServerOrNetworkError(err)) return;
+      if (isVerticeApiError(err)) {
+        if (err.code === "MFA_INVALID_CODE") {
+          setMfaFlowError("Código inválido. Digite os 6 dígitos do aplicativo autenticador.");
+          return;
+        }
+        if (err.code === "MFA_CHALLENGE_EXPIRED") {
+          setEnrollment(null);
+          setMfaFlowError("A sessão de configuração de MFA expirou. Inicie novamente.");
+          return;
+        }
+      }
+      const extracted = extractFieldErrors(err);
+      setMfaFlowError(extracted.formMessage || "Não foi possível confirmar o código MFA.");
+    },
+  });
+
+  const disableMfaMutation = useMutation({
+    mutationFn: (code: string) => getApiClient().disableMfa({ code }),
+    onSuccess: (updated) => {
+      qc.setQueryData(queryKeys.settings.profile(), updated);
+      setDisablingOpen(false);
+      setDisableCode("");
+      setMfaFlowError(null);
+      setRecoveryCodes(null);
+      toast.success("Autenticação em dois fatores desativada.");
+    },
+    onError: (err) => {
+      if (isServerOrNetworkError(err)) return;
+      if (isVerticeApiError(err) && err.code === "MFA_INVALID_CODE") {
+        setMfaFlowError("Código inválido. Informe o código de 6 dígitos ou de recuperação.");
+        return;
+      }
+      const extracted = extractFieldErrors(err);
+      setMfaFlowError(extracted.formMessage || "Não foi possível desativar o MFA.");
     },
   });
 
@@ -88,6 +189,48 @@ export function ProfileSettingsSection() {
       display_name: trimmed,
       job_title: jobTitle.trim() || "Gestão Operacional",
     });
+  };
+
+  const handleConfirmEnrollment = (ev: FormEvent<HTMLFormElement>) => {
+    ev.preventDefault();
+    const trimmed = confirmCode.trim();
+    if (!isTotpCode(trimmed)) {
+      setMfaFlowError("Informe o código de 6 dígitos do aplicativo autenticador.");
+      return;
+    }
+    setMfaFlowError(null);
+    confirmEnrollmentMutation.mutate(trimmed);
+  };
+
+  const handleDisableMfa = (ev: FormEvent<HTMLFormElement>) => {
+    ev.preventDefault();
+    const normalized = disableCode.trim().toUpperCase();
+    if (!isTotpCode(normalized) && !isRecoveryCode(normalized)) {
+      setMfaFlowError("Informe o código TOTP de 6 dígitos ou um código de recuperação XXXX-XXXX.");
+      return;
+    }
+    setMfaFlowError(null);
+    disableMfaMutation.mutate(normalized);
+  };
+
+  const handleCopyOtpauthUri = async () => {
+    if (!enrollment) return;
+    const ok = await copyTextToClipboard(enrollment.otpauth_uri);
+    if (ok) {
+      toast.success("URI de configuração copiada para a área de transferência.");
+    } else {
+      toast.info("Selecione e copie o endereço manualmente.");
+    }
+  };
+
+  const handleCopyRecoveryCodes = async () => {
+    if (!recoveryCodes || recoveryCodes.length === 0) return;
+    const ok = await copyTextToClipboard(recoveryCodes.join("\n"));
+    if (ok) {
+      toast.success("Códigos de recuperação copiados para a área de transferência.");
+    } else {
+      toast.info("Selecione e copie os códigos manualmente.");
+    }
   };
 
   const handleChangePassword = (ev: FormEvent<HTMLFormElement>) => {
@@ -115,6 +258,23 @@ export function ProfileSettingsSection() {
 
   return (
     <div data-testid="settings-section-profile" className="space-y-5">
+      {mfaEnrollmentRequired && !mfaEnrolled && (
+        <div
+          role="status"
+          data-testid="mfa-enrollment-required-banner"
+          className="flex items-start gap-3 rounded-card border border-vt-warning/40 bg-vt-warning-bg px-4 py-3 text-sm text-vt-warning"
+        >
+          <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <div>
+            <p className="font-semibold">Sua organização exige MFA</p>
+            <p className="mt-0.5 text-xs leading-relaxed">
+              Conclua a inscrição na autenticação em dois fatores abaixo para manter seu acesso em
+              conformidade com a política de segurança da organização.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Dados pessoais */}
       <OpaqueSurface className="space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -224,56 +384,6 @@ export function ProfileSettingsSection() {
               </div>
             </div>
 
-            {/* MFA Pessoal */}
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4">
-              <div className="flex min-w-0 flex-1 items-start gap-3">
-                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-vt-success-bg text-vt-success">
-                  <ShieldCheck aria-hidden className="size-4" />
-                </span>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label
-                      htmlFor="profile-mfa-switch"
-                      className="cursor-pointer text-sm font-semibold text-vt-graphite"
-                    >
-                      Autenticação em dois fatores (MFA pessoal)
-                    </label>
-                    {isMockMode && (
-                      <span
-                        data-testid="profile-mfa-simulation-label"
-                        className="rounded-pill border border-vt-warning/40 bg-vt-warning-bg px-2 py-0.5 text-[11px] font-semibold text-vt-warning"
-                      >
-                        Simulação local: não ativa MFA real
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-xs leading-relaxed text-vt-muted-text">
-                    Exige verificação adicional via aplicativo autenticador ao entrar em novos
-                    dispositivos ou aprovar lotes críticos.
-                  </p>
-                </div>
-              </div>
-              {isMockMode ? (
-                <Switch
-                  id="profile-mfa-switch"
-                  data-testid="profile-mfa-switch"
-                  checked={mfaEnrolled}
-                  disabled={simulatedMfaMutation.isPending}
-                  onCheckedChange={(checked) => {
-                    simulatedMfaMutation.mutate(checked);
-                  }}
-                  aria-label="Autenticação em dois fatores (MFA pessoal)"
-                />
-              ) : (
-                <span
-                  data-testid="profile-mfa-readonly-status"
-                  className="rounded-pill border border-vt-border-subtle bg-vt-surface px-2.5 py-1 text-xs font-semibold text-vt-graphite"
-                >
-                  {mfaEnrolled ? "Ativo na conta" : "Não configurado"}
-                </span>
-              )}
-            </div>
-
             <div className="flex justify-end">
               <VtButton
                 type="submit"
@@ -288,6 +398,341 @@ export function ProfileSettingsSection() {
           </form>
         )}
       </OpaqueSurface>
+
+      {/* Autenticação em dois fatores (MFA pessoal) */}
+      {Boolean(profileQuery.data) && !profileQuery.isError && (
+        <OpaqueSurface data-testid="profile-mfa-section" className="space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <span
+                className={
+                  mfaEnrolled
+                    ? "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-vt-success-bg text-vt-success"
+                    : "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-vt-surface-hover text-vt-graphite"
+                }
+              >
+                <ShieldCheck aria-hidden className="size-4" />
+              </span>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-brand text-base font-semibold tracking-h3 text-vt-graphite">
+                    Autenticação em dois fatores (MFA pessoal)
+                  </h3>
+                  <span
+                    data-testid="profile-mfa-status-badge"
+                    className={
+                      mfaEnrolled
+                        ? "rounded-pill bg-vt-success-bg px-2.5 py-0.5 text-xs font-semibold text-vt-success"
+                        : "rounded-pill bg-vt-surface-hover px-2.5 py-0.5 text-xs font-semibold text-vt-muted-text"
+                    }
+                  >
+                    {mfaEnrolled ? "Ativo na conta" : "Não configurado"}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs leading-relaxed text-vt-muted-text">
+                  Protege o acesso à sua conta com códigos TOTP de 6 dígitos gerados por aplicativo
+                  autenticador e códigos de recuperação de uso único.
+                </p>
+              </div>
+            </div>
+
+            {!mfaEnrolled && !enrollment && (
+              <VtButton
+                type="button"
+                variant="secondary"
+                data-testid="mfa-start-enrollment-btn"
+                disabled={startEnrollmentMutation.isPending}
+                onClick={() => startEnrollmentMutation.mutate()}
+              >
+                {startEnrollmentMutation.isPending ? "Iniciando…" : "Ativar MFA"}
+              </VtButton>
+            )}
+
+            {mfaEnrolled && !disablingOpen && (
+              <VtButton
+                type="button"
+                variant="secondary"
+                data-testid="mfa-open-disable-btn"
+                onClick={() => {
+                  setDisablingOpen(true);
+                  setDisableCode("");
+                  setMfaFlowError(null);
+                }}
+              >
+                Desativar MFA
+              </VtButton>
+            )}
+          </div>
+
+          {/* Fluxo de inscrição MFA */}
+          {!mfaEnrolled && enrollment && (
+            <form
+              onSubmit={handleConfirmEnrollment}
+              noValidate
+              data-testid="mfa-enrollment-form"
+              className="space-y-4 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4"
+            >
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-vt-graphite">
+                  1. Cadastre a chave no seu aplicativo autenticador
+                </p>
+                <div className="space-y-2">
+                  <div>
+                    <span className="block text-[11px] font-medium text-vt-muted-text">
+                      Chave manual (secret)
+                    </span>
+                    <code
+                      data-testid="mfa-secret-preview"
+                      className="mt-1 block rounded-control border border-vt-border-subtle bg-vt-surface px-3 py-2 font-mono text-xs font-semibold tracking-wider text-vt-graphite"
+                    >
+                      {enrollment.secret_preview}
+                    </code>
+                  </div>
+
+                  <div>
+                    <span className="block text-[11px] font-medium text-vt-muted-text">
+                      URI de configuração (`otpauth://`)
+                    </span>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        readOnly
+                        aria-label="URI de configuração otpauth"
+                        data-testid="mfa-otpauth-uri-input"
+                        value={enrollment.otpauth_uri}
+                        className="h-10 min-w-0 flex-1 rounded-control border border-vt-border-subtle bg-vt-surface px-3 font-mono text-xs text-vt-graphite"
+                      />
+                      <VtButton
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        data-testid="mfa-copy-uri-btn"
+                        onClick={() => void handleCopyOtpauthUri()}
+                      >
+                        <Copy aria-hidden className="size-3.5" />
+                        Copiar URI
+                      </VtButton>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="mfa-confirm-code"
+                  className="block text-xs font-semibold text-vt-graphite"
+                >
+                  2. Informe o código de 6 dígitos gerado pelo autenticador
+                </label>
+                <input
+                  id="mfa-confirm-code"
+                  name="code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  data-testid="mfa-confirm-code-input"
+                  value={confirmCode}
+                  onChange={(ev) => {
+                    setConfirmCode(ev.target.value);
+                    if (mfaFlowError) setMfaFlowError(null);
+                  }}
+                  placeholder="000000"
+                  className="h-10 w-full max-w-[220px] rounded-control border border-vt-border-control bg-vt-surface px-3 font-mono text-sm tracking-widest text-vt-graphite"
+                />
+                {isMockMode && demoHints?.demoMfaCode && (
+                  <p className="text-[11px] text-vt-muted-text">
+                    Modo Protótipo (simulação local): utilize o código{" "}
+                    <code className="rounded bg-vt-surface px-1 py-0.5 font-mono font-semibold text-vt-graphite">
+                      {demoHints.demoMfaCode}
+                    </code>
+                    .
+                  </p>
+                )}
+              </div>
+
+              {mfaFlowError && (
+                <p
+                  role="alert"
+                  data-testid="mfa-flow-error"
+                  className="text-xs font-semibold text-vt-danger"
+                >
+                  {mfaFlowError}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <VtButton
+                  type="button"
+                  variant="ghost"
+                  data-testid="mfa-cancel-enrollment-btn"
+                  onClick={() => {
+                    setEnrollment(null);
+                    setConfirmCode("");
+                    setMfaFlowError(null);
+                  }}
+                >
+                  Cancelar
+                </VtButton>
+                <VtButton
+                  type="submit"
+                  variant="primary"
+                  disabled={confirmEnrollmentMutation.isPending}
+                  data-testid="mfa-confirm-enrollment-btn"
+                >
+                  {confirmEnrollmentMutation.isPending ? "Confirmando…" : "Confirmar e ativar MFA"}
+                </VtButton>
+              </div>
+            </form>
+          )}
+
+          {/* Códigos de recuperação (exibidos uma única vez logo após a confirmação) */}
+          {recoveryCodes && recoveryCodes.length > 0 && (
+            <div
+              data-testid="mfa-recovery-codes-panel"
+              className="space-y-3 rounded-inner-card border border-vt-warning/40 bg-vt-warning-bg/50 p-4"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-vt-warning" />
+                <div>
+                  <p className="text-xs font-semibold text-vt-graphite">
+                    Guarde seus códigos de recuperação agora
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-vt-muted-text">
+                    Estes {recoveryCodes.length} códigos são exibidos <strong>uma única vez</strong>
+                    . Ao sair desta tela, não será possível visualizá-los novamente. Cada código é
+                    de uso único.
+                  </p>
+                </div>
+              </div>
+
+              <ul
+                data-testid="mfa-recovery-codes-list"
+                className="grid grid-cols-2 gap-2 sm:grid-cols-5"
+              >
+                {recoveryCodes.map((code) => (
+                  <li
+                    key={code}
+                    data-testid="mfa-recovery-code-item"
+                    className="rounded-control border border-vt-border-subtle bg-vt-surface px-2.5 py-1.5 text-center font-mono text-xs font-semibold text-vt-graphite"
+                  >
+                    {code}
+                  </li>
+                ))}
+              </ul>
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <VtButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  data-testid="mfa-copy-recovery-codes-btn"
+                  onClick={() => void handleCopyRecoveryCodes()}
+                >
+                  <Copy aria-hidden className="size-3.5" />
+                  Copiar códigos
+                </VtButton>
+                <VtButton
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  data-testid="mfa-dismiss-recovery-codes-btn"
+                  onClick={() => setRecoveryCodes(null)}
+                >
+                  Já guardei os códigos
+                </VtButton>
+              </div>
+            </div>
+          )}
+
+          {/* Fluxo de desativação MFA */}
+          {mfaEnrolled && disablingOpen && (
+            <form
+              onSubmit={handleDisableMfa}
+              noValidate
+              data-testid="mfa-disable-form"
+              className="space-y-3 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4"
+            >
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="mfa-disable-code"
+                  className="block text-xs font-semibold text-vt-graphite"
+                >
+                  Informe o código atual do autenticador (6 dígitos) ou um código de recuperação
+                  para desativar o MFA
+                </label>
+                <input
+                  id="mfa-disable-code"
+                  name="code"
+                  type="text"
+                  autoComplete="one-time-code"
+                  maxLength={9}
+                  data-testid="mfa-disable-code-input"
+                  value={disableCode}
+                  onChange={(ev) => {
+                    setDisableCode(ev.target.value.toUpperCase());
+                    if (mfaFlowError) setMfaFlowError(null);
+                  }}
+                  placeholder="000000 ou XXXX-XXXX"
+                  className="h-10 w-full max-w-[240px] rounded-control border border-vt-border-control bg-vt-surface px-3 font-mono text-sm tracking-wider text-vt-graphite"
+                />
+                {isMockMode && demoHints?.demoMfaCode && (
+                  <p className="text-[11px] text-vt-muted-text">
+                    Modo Protótipo (simulação local): utilize o código{" "}
+                    <code className="rounded bg-vt-surface px-1 py-0.5 font-mono font-semibold text-vt-graphite">
+                      {demoHints.demoMfaCode}
+                    </code>
+                    .
+                  </p>
+                )}
+              </div>
+
+              {mfaFlowError && (
+                <p
+                  role="alert"
+                  data-testid="mfa-flow-error"
+                  className="text-xs font-semibold text-vt-danger"
+                >
+                  {mfaFlowError}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <VtButton
+                  type="button"
+                  variant="ghost"
+                  data-testid="mfa-cancel-disable-btn"
+                  onClick={() => {
+                    setDisablingOpen(false);
+                    setDisableCode("");
+                    setMfaFlowError(null);
+                  }}
+                >
+                  Cancelar
+                </VtButton>
+                <VtButton
+                  type="submit"
+                  variant="destructive"
+                  disabled={disableMfaMutation.isPending}
+                  data-testid="mfa-confirm-disable-btn"
+                >
+                  {disableMfaMutation.isPending ? "Desativando…" : "Confirmar desativação"}
+                </VtButton>
+              </div>
+            </form>
+          )}
+
+          {mfaFlowError && !enrollment && !disablingOpen && (
+            <p
+              role="alert"
+              data-testid="mfa-flow-error"
+              className="text-xs font-semibold text-vt-danger"
+            >
+              {mfaFlowError}
+            </p>
+          )}
+        </OpaqueSurface>
+      )}
 
       {/* Alteração de senha */}
       <OpaqueSurface className="space-y-4">

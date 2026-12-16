@@ -4,11 +4,13 @@ import { getApiClient, getPrototypeTools } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import type {
   AuthenticatedSession,
+  LoginResult,
   OrganizationSummary,
   PlatformRole,
   SessionState,
   SessionUser,
   SupportSessionState,
+  VerifyMfaChallengeRequest,
 } from "@/types/verticeApi";
 
 export const SESSION_QUERY_KEY = queryKeys.session.all();
@@ -33,7 +35,8 @@ export interface SessionContextValue {
   exitCeoSupportMode: () => Promise<SessionState>;
   switchDemoRole: (role: PlatformRole) => Promise<SessionState>;
   unlockCeoTestMode: (passcode: string) => Promise<SessionState>;
-  login: (email: string, password: string) => Promise<AuthenticatedSession>;
+  login: (email: string, password: string) => Promise<LoginResult>;
+  verifyMfaChallenge: (req: VerifyMfaChallengeRequest) => Promise<AuthenticatedSession>;
   logout: () => Promise<SessionState>;
   renewSession: () => Promise<AuthenticatedSession>;
   refreshSession: () => Promise<void>;
@@ -107,8 +110,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const loginMutation = useMutation({
     mutationFn: ({ email, password }: { email: string; password: string }) =>
       getApiClient().login(email, password),
+    onSuccess: async (result) => {
+      if (result.status === "authenticated" || result.status === "mfa_enrollment_required") {
+        qc.setQueryData<SessionState>(SESSION_QUERY_KEY, result.session);
+        await invalidateOrgScopedQueries();
+      }
+    },
+  });
+
+  const verifyMfaMutation = useMutation({
+    mutationFn: (req: VerifyMfaChallengeRequest) => getApiClient().verifyMfaChallenge(req),
     onSuccess: async (nextSession) => {
-      qc.setQueryData(SESSION_QUERY_KEY, nextSession);
+      qc.setQueryData<SessionState>(SESSION_QUERY_KEY, nextSession);
       await invalidateOrgScopedQueries();
     },
   });
@@ -159,6 +172,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [loginMutation],
   );
 
+  const verifyMfaChallenge = useCallback(
+    (req: VerifyMfaChallengeRequest) => verifyMfaMutation.mutateAsync(req),
+    [verifyMfaMutation],
+  );
+
   const logout = useCallback(() => logoutMutation.mutateAsync(), [logoutMutation]);
 
   const renewSession = useCallback(
@@ -207,6 +225,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       switchDemoRole,
       unlockCeoTestMode,
       login,
+      verifyMfaChallenge,
       logout,
       renewSession,
       refreshSession,
@@ -229,6 +248,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     switchDemoRole,
     unlockCeoTestMode,
     login,
+    verifyMfaChallenge,
     logout,
     renewSession,
     refreshSession,

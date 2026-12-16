@@ -14,12 +14,15 @@ import type {
   AuthenticatedSession,
   CapacityRevisionRequest,
   CapacityRevisionRequestStatus,
+  ConfirmMfaEnrollmentRequest,
+  ConfirmMfaEnrollmentResult,
   CreateCapacityRevisionRequest,
   CreateOrganizationRequest,
   CustomRoleEntity,
   DepartmentColorHint,
   DepartmentEntity,
   DepartmentUsageBreakdown,
+  DisableMfaRequest,
   EnabledPlatformModule,
   FreezeWindowEntity,
   FreezeWindowScope,
@@ -28,10 +31,12 @@ import type {
   InviteTokenResolution,
   InviteTokenStatus,
   InvoiceRecord,
+  LoginResult,
   MemberActivityEvent,
   MemberActivityEventKind,
   MemberActivitySummary,
   MemberUsageBreakdown,
+  MfaEnrollment,
   MfaPolicy,
   NotificationItem,
   NotificationKind,
@@ -70,6 +75,7 @@ import type {
   UpsertRoleRequest,
   UpsertTeamRequest,
   UserProfile,
+  VerifyMfaChallengeRequest,
 } from "./domains/tenant";
 import type {
   ApproveMcpToolChangeRequest,
@@ -197,6 +203,8 @@ export type {
   CapacityRevisionRequest,
   CapacityRevisionRequestStatus,
   CompleteConnectionOAuthRequest,
+  ConfirmMfaEnrollmentRequest,
+  ConfirmMfaEnrollmentResult,
   ConnectionEnvironment,
   ConnectionStatus,
   ConnectionTestResult,
@@ -222,6 +230,7 @@ export type {
   DepartmentColorHint,
   DepartmentEntity,
   DepartmentUsageBreakdown,
+  DisableMfaRequest,
   DiscoverMcpServerRequest,
   EnabledPlatformModule,
   EnvironmentVariable,
@@ -233,6 +242,7 @@ export type {
   InviteTokenResolution,
   InviteTokenStatus,
   InvoiceRecord,
+  LoginResult,
   McpAuthMethod,
   McpDataClassification,
   McpDiscoveredTool,
@@ -250,6 +260,7 @@ export type {
   MemberActivityEventKind,
   MemberActivitySummary,
   MemberUsageBreakdown,
+  MfaEnrollment,
   MfaPolicy,
   NotificationItem,
   NotificationKind,
@@ -303,6 +314,7 @@ export type {
   UpsertVariableRequest,
   UserProfile,
   VariableEnvironment,
+  VerifyMfaChallengeRequest,
   VerticeSchema,
   VerticeSchemaFormat,
   VerticeSchemaProperty,
@@ -769,6 +781,8 @@ export type ApiErrorCode =
   | "UNAUTHORIZED"
   | "INVALID_CREDENTIALS"
   | "ACCOUNT_LOCKED"
+  | "MFA_INVALID_CODE"
+  | "MFA_CHALLENGE_EXPIRED"
   | "FORBIDDEN"
   | "CSRF_TOKEN_INVALID"
   | "NOT_FOUND"
@@ -1000,7 +1014,8 @@ export interface IVerticeApiClient {
   switchOrganization(orgId: string): Promise<SessionState>;
   enterCeoSupportMode(orgId: string, reason: string): Promise<SessionState>;
   exitCeoSupportMode(): Promise<SessionState>;
-  login(email: string, password: string): Promise<AuthenticatedSession>;
+  login(email: string, password: string): Promise<LoginResult>;
+  verifyMfaChallenge(req: VerifyMfaChallengeRequest): Promise<AuthenticatedSession>;
   logout(): Promise<SessionState>;
   requestPasswordReset(email: string): Promise<void>;
   confirmPasswordReset(token: string, newPassword: string): Promise<void>;
@@ -1008,6 +1023,9 @@ export interface IVerticeApiClient {
   acceptInvite(token: string, req: AcceptInviteRequest): Promise<SessionState>;
   getMyProfile(): Promise<UserProfile>;
   updateMyProfile(req: UpdateMyProfileRequest): Promise<UserProfile>;
+  startMfaEnrollment(): Promise<MfaEnrollment>;
+  confirmMfaEnrollment(req: ConfirmMfaEnrollmentRequest): Promise<ConfirmMfaEnrollmentResult>;
+  disableMfa(req: DisableMfaRequest): Promise<UserProfile>;
   getNotificationPreferences(): Promise<NotificationPreferences>;
   updateNotificationPreferences(req: NotificationPreferences): Promise<NotificationPreferences>;
   listOrganizations(): Promise<OrganizationSummary[]>;
@@ -1171,6 +1189,8 @@ export interface DemoAccessHints {
   ceoEmail: string;
   ceoPasscode: string;
   demoUserPassword: string;
+  demoMfaCode: string;
+  demoMfaRecoveryCode: string;
 }
 
 export interface MockFailureModeConfig {
@@ -1191,8 +1211,6 @@ export interface IPrototypeTools {
   getDemoAccessHints(): Promise<DemoAccessHints>;
   /** Recupera o último token temporário de redefinição registrado no mock (apenas protótipo). */
   getLatestPasswordResetToken(email: string): Promise<string | null>;
-  /** Simula localmente o status de MFA pessoal do usuário ativo (não ativa MFA real). */
-  setSimulatedMfaEnrolled(enrolled: boolean): Promise<UserProfile>;
   /** Simula localmente uma alteração de descrição ou schema_hash de ferramenta MCP. */
   simulateMcpDrift(connectionId: string, kind: McpToolChangeKind): Promise<ConnectorConnection>;
   /** Injeta falha simulada em chamadas de `IVerticeApiClient` no mock (ou limpa com `null`). */

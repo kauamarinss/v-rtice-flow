@@ -19,6 +19,8 @@ import {
   type BlockingDependency,
   type CapacityRevisionRequest,
   type CompleteConnectionOAuthRequest,
+  type ConfirmMfaEnrollmentRequest,
+  type ConfirmMfaEnrollmentResult,
   type ConnectionTestResult,
   type ConnectionUsageLog,
   type ConnectorAvailability,
@@ -35,6 +37,7 @@ import {
   type DecideApprovalRequest,
   type DeletionResult,
   type DepartmentEntity,
+  type DisableMfaRequest,
   type DiscoverMcpServerRequest,
   type EnvironmentVariable,
   type EscalateApprovalRequest,
@@ -45,9 +48,11 @@ import {
   type InstalledTemplateResult,
   type InviteMemberRequest,
   type InviteTokenResolution,
+  type LoginResult,
   type McpDomainAllowlistRule,
   type McpServerDiscoveryResult,
   type MemberActivitySummary,
+  type MfaEnrollment,
   type NavigationCounts,
   type NodeTestResult,
   type NotificationItem,
@@ -101,6 +106,7 @@ import {
   type UserProfile,
   type ValidationReport,
   type VariableEnvironment,
+  type VerifyMfaChallengeRequest,
   type WorkflowDetail,
   type WorkflowFilter,
   type WorkflowGraph,
@@ -108,15 +114,19 @@ import {
 } from "@/types/verticeApi";
 import {
   authenticatedSessionSchema,
+  confirmMfaEnrollmentResultSchema,
   customRoleEntitySchema,
   customRoleListSchema,
   deletionResultSchema,
   freezeWindowEntitySchema,
   freezeWindowListSchema,
+  loginResultSchema,
+  mfaEnrollmentSchema,
   orgSecuritySettingsSchema,
   paginatedRunsSchema,
   paginatedWorkflowsSchema,
   sessionStateSchema,
+  userProfileSchema,
 } from "./schemas";
 
 const DEFAULT_HTTP_TIMEOUT_MS = 30_000;
@@ -172,6 +182,8 @@ const KNOWN_ERROR_CODES: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([
   "UNAUTHORIZED",
   "INVALID_CREDENTIALS",
   "ACCOUNT_LOCKED",
+  "MFA_INVALID_CODE",
+  "MFA_CHALLENGE_EXPIRED",
   "FORBIDDEN",
   "CSRF_TOKEN_INVALID",
   "NOT_FOUND",
@@ -657,7 +669,7 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     }
   }
 
-  /* ── Sessão, Conta Pessoal & Multi-Tenant (16 endpoints) ───────────────── */
+  /* ── Sessão, Conta Pessoal, MFA & Multi-Tenant (20 endpoints) ──────────── */
 
   async getSession(): Promise<SessionState> {
     const session = await this.request<SessionState>({
@@ -706,12 +718,26 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     return this.syncOrgFromSession(session);
   }
 
-  async login(email: string, password: string): Promise<AuthenticatedSession> {
-    const session = await this.request<AuthenticatedSession>({
+  async login(email: string, password: string): Promise<LoginResult> {
+    const result = await this.request<LoginResult>({
       method: "POST",
       path: "/auth/login",
       includeOrgHeader: false,
       body: { email, password },
+      schema: loginResultSchema,
+    });
+    if (result.status === "authenticated" || result.status === "mfa_enrollment_required") {
+      this.syncOrgFromSession(result.session);
+    }
+    return result;
+  }
+
+  async verifyMfaChallenge(req: VerifyMfaChallengeRequest): Promise<AuthenticatedSession> {
+    const session = await this.request<AuthenticatedSession>({
+      method: "POST",
+      path: "/auth/mfa/verify",
+      includeOrgHeader: false,
+      body: { challenge_id: req.challenge_id, code: req.code },
       schema: authenticatedSessionSchema,
     });
     return this.syncOrgFromSession(session);
@@ -777,6 +803,32 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "PATCH",
       path: "/me/profile",
       body: req,
+    });
+  }
+
+  startMfaEnrollment(): Promise<MfaEnrollment> {
+    return this.request<MfaEnrollment>({
+      method: "POST",
+      path: "/me/mfa/enrollment",
+      schema: mfaEnrollmentSchema,
+    });
+  }
+
+  confirmMfaEnrollment(req: ConfirmMfaEnrollmentRequest): Promise<ConfirmMfaEnrollmentResult> {
+    return this.request<ConfirmMfaEnrollmentResult>({
+      method: "POST",
+      path: "/me/mfa/enrollment/confirm",
+      body: { code: req.code },
+      schema: confirmMfaEnrollmentResultSchema,
+    });
+  }
+
+  disableMfa(req: DisableMfaRequest): Promise<UserProfile> {
+    return this.request<UserProfile>({
+      method: "POST",
+      path: "/me/mfa/disable",
+      body: { code: req.code },
+      schema: userProfileSchema,
     });
   }
 

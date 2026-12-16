@@ -4,7 +4,15 @@ export {
   blockingDependencySchema,
   deletionResultSchema,
 } from "./common";
-export { authenticatedSessionSchema, sessionStateSchema } from "./session";
+export {
+  authenticatedSessionSchema,
+  confirmMfaEnrollmentResultSchema,
+  loginResultSchema,
+  mfaEnrollmentSchema,
+  sessionStateSchema,
+  userProfileSchema,
+  verifyMfaChallengeRequestSchema,
+} from "./session";
 export {
   customRoleEntitySchema,
   customRoleListSchema,

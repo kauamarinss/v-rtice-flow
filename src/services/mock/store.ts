@@ -24,6 +24,7 @@ import type {
   OrganizationSummary,
   QuarantineRecord,
   RunDetail,
+  SessionUser,
   SupportTicket,
   TeamEntity,
   UserProfile,
@@ -59,6 +60,21 @@ export interface MockPendingOAuthState {
 export interface MockLoginAttemptRecord {
   failed_count: number;
   locked_until?: string;
+}
+
+export interface MockPendingMfaChallenge {
+  challenge_id: string;
+  email: string;
+  expires_at: string;
+  pending_user: SessionUser;
+  ceo_session_unlocked: boolean;
+}
+
+export interface MockPendingMfaEnrollment {
+  email: string;
+  secret_preview: string;
+  otpauth_uri: string;
+  expires_at: string;
 }
 
 export interface MockIdempotencyRecord {
@@ -104,6 +120,14 @@ export interface MockStore {
   password_reset_tokens: MockPasswordResetToken[];
   /** Controle local de tentativas consecutivas de login e lockout por e-mail (LV-50 / A12). */
   login_attempts_by_email?: Record<string, MockLoginAttemptRecord>;
+  /** Estado de inscrição MFA por e-mail normalizado (LV-53 / B03). */
+  mfa_enrolled_by_email: Record<string, boolean>;
+  /** Códigos de recuperação MFA ativos (uso único) por e-mail normalizado (LV-53 / B03). */
+  mfa_recovery_codes_by_email: Record<string, string[]>;
+  /** Desafios de MFA pendentes durante login em 2 etapas (LV-53 / B03). */
+  pending_mfa_challenges: Record<string, MockPendingMfaChallenge>;
+  /** Inscrições MFA iniciadas aguardando confirmação TOTP por e-mail (LV-53 / B03). */
+  pending_mfa_enrollments_by_email: Record<string, MockPendingMfaEnrollment>;
   /** Registros de idempotência por chave composta `${orgId}:${userId}:${method}:${key}` (janela 24 h — LV-51 / A02). */
   idempotency_records: Record<string, MockIdempotencyRecord>;
   /** Sobrescritas globais de disponibilidade de conectores gerenciadas pelo Fundador & CEO · Vértice (LV-15). */
@@ -420,6 +444,27 @@ function normalizeStoreLegacyValues(store: MockStore): { store: MockStore; chang
     store.idempotency_records = {};
     changed = true;
   }
+  if (!store.mfa_enrolled_by_email || typeof store.mfa_enrolled_by_email !== "object") {
+    store.mfa_enrolled_by_email = {
+      "ricardo.almeida@atlasvarejo.com.br": true,
+    };
+    changed = true;
+  }
+  if (!store.mfa_recovery_codes_by_email || typeof store.mfa_recovery_codes_by_email !== "object") {
+    store.mfa_recovery_codes_by_email = {};
+    changed = true;
+  }
+  if (!store.pending_mfa_challenges || typeof store.pending_mfa_challenges !== "object") {
+    store.pending_mfa_challenges = {};
+    changed = true;
+  }
+  if (
+    !store.pending_mfa_enrollments_by_email ||
+    typeof store.pending_mfa_enrollments_by_email !== "object"
+  ) {
+    store.pending_mfa_enrollments_by_email = {};
+    changed = true;
+  }
   if (!Array.isArray(store.capacity_revision_requests)) {
     store.capacity_revision_requests = [];
     changed = true;
@@ -540,7 +585,11 @@ export class MockStoreRepository {
             !Array.isArray(parsed.support_tickets) ||
             !Array.isArray(parsed.admin_audit_logs) ||
             !parsed.idempotency_records ||
-            typeof parsed.idempotency_records !== "object";
+            typeof parsed.idempotency_records !== "object" ||
+            !parsed.mfa_enrolled_by_email ||
+            typeof parsed.mfa_enrolled_by_email !== "object" ||
+            !parsed.mfa_recovery_codes_by_email ||
+            typeof parsed.mfa_recovery_codes_by_email !== "object";
 
           let hydrated: MockStore;
           if (needsHydration) {
@@ -618,6 +667,24 @@ export class MockStoreRepository {
               idempotency_records:
                 parsed.idempotency_records && typeof parsed.idempotency_records === "object"
                   ? parsed.idempotency_records
+                  : {},
+              mfa_enrolled_by_email:
+                parsed.mfa_enrolled_by_email && typeof parsed.mfa_enrolled_by_email === "object"
+                  ? parsed.mfa_enrolled_by_email
+                  : fresh.mfa_enrolled_by_email,
+              mfa_recovery_codes_by_email:
+                parsed.mfa_recovery_codes_by_email &&
+                typeof parsed.mfa_recovery_codes_by_email === "object"
+                  ? parsed.mfa_recovery_codes_by_email
+                  : fresh.mfa_recovery_codes_by_email,
+              pending_mfa_challenges:
+                parsed.pending_mfa_challenges && typeof parsed.pending_mfa_challenges === "object"
+                  ? parsed.pending_mfa_challenges
+                  : {},
+              pending_mfa_enrollments_by_email:
+                parsed.pending_mfa_enrollments_by_email &&
+                typeof parsed.pending_mfa_enrollments_by_email === "object"
+                  ? parsed.pending_mfa_enrollments_by_email
                   : {},
             };
           } else {

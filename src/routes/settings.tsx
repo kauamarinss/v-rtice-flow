@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 import { Bell, Lock, ShieldEllipsis, Snowflake, User, type LucideIcon } from "lucide-react";
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
@@ -13,6 +13,11 @@ import { OpaqueSurface } from "@/components/vt/surfaces";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/settings")({
+  validateSearch: (search: Record<string, unknown>): { mfa_required?: string } => ({
+    ...(search["mfa_required"] === "1" || search["mfa_required"] === true
+      ? { mfa_required: "1" }
+      : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Configurações — Vértice" },
@@ -82,6 +87,12 @@ export function SettingsPage() {
   const perms = usePermissions();
   const canManageSettings = perms.can("settings.manage");
   const activeOrgId = useActiveOrgId();
+  const mfaRequired = useRouterState({
+    select: (s) => {
+      const searchObj = s.location.search as Record<string, unknown>;
+      return searchObj["mfa_required"] === "1" || searchObj["mfa_required"] === true;
+    },
+  });
   const [activeSection, setActiveSection] = useState<SettingsSectionId>("profile");
 
   return (
@@ -152,7 +163,9 @@ export function SettingsPage() {
 
         {/* Conteúdo da seção selecionada */}
         <div className="min-w-0">
-          {activeSection === "profile" && <ProfileSettingsSection />}
+          {activeSection === "profile" && (
+            <ProfileSettingsSection mfaEnrollmentRequired={mfaRequired} />
+          )}
 
           {activeSection === "preferences" && <NotificationsPreferencesSection />}
 

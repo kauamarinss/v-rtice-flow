@@ -261,7 +261,7 @@ export function buildSeedTeamData(): {
       approval_ceiling_cents: 25_000_000,
       delegate_member_id: "mem_atlas_001",
       status: "active",
-      mfa_enabled: true,
+      mfa_enabled: false,
       last_active_at: "2026-11-29T14:15:00Z",
     },
     {
@@ -293,7 +293,7 @@ export function buildSeedTeamData(): {
       approval_ceiling_cents: 0,
       delegate_member_id: null,
       status: "active",
-      mfa_enabled: true,
+      mfa_enabled: false,
       last_active_at: "2026-11-28T19:10:00Z",
     },
     {
@@ -327,7 +327,7 @@ export function buildSeedTeamData(): {
       approval_ceiling_cents: null,
       delegate_member_id: "mem_prisma_002",
       status: "active",
-      mfa_enabled: true,
+      mfa_enabled: false,
       last_active_at: "2026-11-29T13:20:00Z",
     },
     {
@@ -343,7 +343,7 @@ export function buildSeedTeamData(): {
       approval_ceiling_cents: 15_000_000,
       delegate_member_id: "mem_prisma_001",
       status: "active",
-      mfa_enabled: true,
+      mfa_enabled: false,
       last_active_at: "2026-11-29T11:45:00Z",
     },
     // Vanguarda Comercial B2B
@@ -360,7 +360,7 @@ export function buildSeedTeamData(): {
       approval_ceiling_cents: null,
       delegate_member_id: null,
       status: "active",
-      mfa_enabled: true,
+      mfa_enabled: false,
       last_active_at: "2026-11-29T12:15:00Z",
     },
     {

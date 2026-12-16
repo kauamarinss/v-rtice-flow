@@ -3,7 +3,10 @@ import type {
   AiBillingMode,
   AnonymousSession,
   AuthenticatedSession,
+  ConfirmMfaEnrollmentResult,
   EnabledPlatformModule,
+  LoginResult,
+  MfaEnrollment,
   OrganizationEntitlements,
   OrganizationPlan,
   OrganizationSegment,
@@ -12,7 +15,9 @@ import type {
   SessionState,
   SessionUser,
   SupportSessionState,
+  UserProfile,
 } from "@/types/verticeApi";
+import { isRecoveryCode, isTotpCode, MFA_RECOVERY_CODES_COUNT } from "@/domain/mfa";
 import { intCentsSchema, platformRoleSchema } from "./common";
 
 const enabledPlatformModuleSchema = z.enum([
@@ -118,3 +123,50 @@ export const sessionStateSchema = z.discriminatedUnion("authenticated", [
   authenticatedSessionSchema,
   anonymousSessionSchema,
 ]) satisfies z.ZodType<SessionState>;
+
+export const userProfileSchema = z.object({
+  display_name: z.string(),
+  job_title: z.string(),
+  mfa_enrolled: z.boolean(),
+}) satisfies z.ZodType<UserProfile>;
+
+export const loginResultSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("authenticated"),
+    session: authenticatedSessionSchema,
+  }),
+  z.object({
+    status: z.literal("mfa_required"),
+    challenge_id: z.string().min(1),
+    methods: z.array(z.literal("totp")).min(1),
+    expires_at: isoDateTimeSchema,
+  }),
+  z.object({
+    status: z.literal("mfa_enrollment_required"),
+    session: authenticatedSessionSchema,
+  }),
+]) satisfies z.ZodType<LoginResult>;
+
+export const verifyMfaChallengeRequestSchema = z.object({
+  challenge_id: z.string().min(1),
+  code: z.string().refine((value) => isTotpCode(value) || isRecoveryCode(value), {
+    message: "Código deve ser TOTP de 6 dígitos ou código de recuperação XXXX-XXXX.",
+  }),
+});
+
+export const mfaEnrollmentSchema = z.object({
+  otpauth_uri: z.string().min(1),
+  secret_preview: z.string().min(1),
+  expires_at: isoDateTimeSchema,
+}) satisfies z.ZodType<MfaEnrollment>;
+
+export const confirmMfaEnrollmentResultSchema = z.object({
+  profile: userProfileSchema,
+  recovery_codes: z
+    .array(
+      z.string().refine((value) => isRecoveryCode(value), {
+        message: "Código de recuperação deve seguir o formato XXXX-XXXX.",
+      }),
+    )
+    .length(MFA_RECOVERY_CODES_COUNT),
+}) satisfies z.ZodType<ConfirmMfaEnrollmentResult>;

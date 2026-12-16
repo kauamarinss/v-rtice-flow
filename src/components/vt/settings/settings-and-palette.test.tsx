@@ -390,13 +390,14 @@ describe("Etapa 7 — CommandPalette (⌘K / Ctrl+K) e Configurações (/setting
     }
   }, 15_000);
 
-  it("persists personal profile, simulated MFA toggle (via IPrototypeTools) and notification preferences via IVerticeApiClient across reload (LV-30)", async () => {
+  it("persists personal profile, real MFA disable/enroll flow and notification preferences via IVerticeApiClient across reload (LV-30 / LV-53)", async () => {
     const first = renderAppWithShell("/settings");
 
     const nameInput = await screen.findByTestId("profile-name-input");
     const jobInput = await screen.findByTestId("profile-job-title-input");
-    const mfaLabel = await screen.findByTestId("profile-mfa-simulation-label");
-    expect(mfaLabel).toHaveTextContent("Simulação local: não ativa MFA real");
+    expect(await screen.findByTestId("profile-mfa-status-badge")).toHaveTextContent(
+      "Ativo na conta",
+    );
 
     fireEvent.change(nameInput, { target: { value: "Ricardo Almeida Jr." } });
     fireEvent.change(jobInput, { target: { value: "Diretoria de Operações" } });
@@ -406,12 +407,14 @@ describe("Etapa 7 — CommandPalette (⌘K / Ctrl+K) e Configurações (/setting
       expect(screen.getByTestId("profile-name-input")).toHaveValue("Ricardo Almeida Jr.");
     });
 
-    // Toggle simulated MFA off via IPrototypeTools
-    const mfaSwitch = screen.getByTestId("profile-mfa-switch");
-    expect(mfaSwitch).toHaveAttribute("data-state", "checked");
-    fireEvent.click(mfaSwitch);
+    // Disable MFA via contract method (requires TOTP or recovery code)
+    fireEvent.click(screen.getByTestId("mfa-open-disable-btn"));
+    fireEvent.change(await screen.findByTestId("mfa-disable-code-input"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByTestId("mfa-confirm-disable-btn"));
     await waitFor(() => {
-      expect(mfaSwitch).toHaveAttribute("data-state", "unchecked");
+      expect(screen.getByTestId("profile-mfa-status-badge")).toHaveTextContent("Não configurado");
     });
 
     // Switch to Preferências & Notificações and toggle SLA email + daily digest
@@ -442,7 +445,7 @@ describe("Etapa 7 — CommandPalette (⌘K / Ctrl+K) e Configurações (/setting
     await waitFor(() => {
       expect(screen.getByTestId("profile-name-input")).toHaveValue("Ricardo Almeida Jr.");
       expect(screen.getByTestId("profile-job-title-input")).toHaveValue("Diretoria de Operações");
-      expect(screen.getByTestId("profile-mfa-switch")).toHaveAttribute("data-state", "unchecked");
+      expect(screen.getByTestId("profile-mfa-status-badge")).toHaveTextContent("Não configurado");
     });
 
     fireEvent.click(screen.getByTestId("settings-nav-preferences"));

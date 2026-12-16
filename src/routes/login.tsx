@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
   FlaskConical,
   KeyRound,
@@ -15,6 +16,7 @@ import { AuthCardLayout } from "@/components/vt/auth/AuthCardLayout";
 import { CeoAccessModal } from "@/components/vt/CeoAccessModal";
 import { VtButton } from "@/components/vt/surfaces";
 import { useOptionalSession } from "@/components/vt/session";
+import { isRecoveryCode, isTotpCode } from "@/domain/mfa";
 import { extractFieldErrors, isVerticeApiError } from "@/lib/apiErrorHandler";
 import { ROLE_DEMO_META, formatApprovalCeiling } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
@@ -100,6 +102,15 @@ export function LoginPage() {
   }>({});
   const [submitting, setSubmitting] = useState(false);
   const [ceoModalOpen, setCeoModalOpen] = useState(false);
+  const [mfaChallenge, setMfaChallenge] = useState<{
+    challenge_id: string;
+    expires_at: string;
+    email: string;
+  } | null>(null);
+  const [mfaMode, setMfaMode] = useState<"totp" | "recovery">("totp");
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaError, setMfaError] = useState<string | null>(null);
+  const [mfaSubmitting, setMfaSubmitting] = useState(false);
 
   const demoHintsQuery = useQuery({
     queryKey: queryKeys.prototype.demoHints(),
@@ -139,11 +150,28 @@ export function LoginPage() {
         return;
       }
 
-      if (session) {
-        await session.login(normalized, targetPassword);
-      } else {
-        await getApiClient().login(normalized, targetPassword);
+      const loginResult = session
+        ? await session.login(normalized, targetPassword)
+        : await getApiClient().login(normalized, targetPassword);
+
+      if (loginResult.status === "mfa_required") {
+        setMfaChallenge({
+          challenge_id: loginResult.challenge_id,
+          expires_at: loginResult.expires_at,
+          email: normalized,
+        });
+        setMfaMode("totp");
+        setMfaCode("");
+        setMfaError(null);
+        return;
       }
+
+      if (loginResult.status === "mfa_enrollment_required") {
+        toast.warning("Sua organização exige MFA. Conclua a configuração em seu perfil.");
+        void navigate({ to: "/settings", search: { mfa_required: "1" } });
+        return;
+      }
+
       toast.success(
         isMockMode
           ? "Sessão visual restaurada (Mocks Locais)."
@@ -208,13 +236,91 @@ export function LoginPage() {
     void performLogin(trimmedEmail, password);
   };
 
+  const handleMfaSubmit = async (ev: FormEvent<HTMLFormElement>) => {
+    ev.preventDefault();
+    if (!mfaChallenge) return;
+
+    const trimmed = mfaCode.trim();
+    const normalizedCode = mfaMode === "recovery" ? trimmed.toUpperCase() : trimmed;
+
+    if (mfaMode === "totp" && !isTotpCode(normalizedCode)) {
+      setMfaError("Informe o código de 6 dígitos gerado pelo aplicativo autenticador.");
+      return;
+    }
+
+    if (mfaMode === "recovery" && !isRecoveryCode(normalizedCode)) {
+      setMfaError("Informe um código de recuperação válido no formato XXXX-XXXX.");
+      return;
+    }
+
+    setMfaError(null);
+    setMfaSubmitting(true);
+    try {
+      const payload = {
+        challenge_id: mfaChallenge.challenge_id,
+        code: normalizedCode,
+      };
+      if (session) {
+        await session.verifyMfaChallenge(payload);
+      } else {
+        await getApiClient().verifyMfaChallenge(payload);
+      }
+      toast.success(
+        isMockMode
+          ? "Verificação em dois fatores concluída (Mocks Locais)."
+          : "Autenticação em dois fatores concluída com sucesso.",
+      );
+      void navigate({ to: destination });
+    } catch (err) {
+      if (isVerticeApiError(err)) {
+        if (err.code === "MFA_INVALID_CODE") {
+          setMfaError(
+            mfaMode === "recovery"
+              ? "Código de recuperação inválido ou já utilizado. Informe outro código."
+              : "Código de verificação inválido. Confira o aplicativo autenticador e tente novamente.",
+          );
+          return;
+        }
+        if (err.code === "MFA_CHALLENGE_EXPIRED") {
+          setMfaError(
+            "O desafio de verificação expirou. Volte e entre novamente com seu e-mail e senha.",
+          );
+          return;
+        }
+      }
+      const extracted = extractFieldErrors(err);
+      setMfaError(extracted.formMessage || "Não foi possível validar o código de verificação.");
+    } finally {
+      setMfaSubmitting(false);
+    }
+  };
+
+  const handleBackFromMfa = () => {
+    setMfaChallenge(null);
+    setMfaMode("totp");
+    setMfaCode("");
+    setMfaError(null);
+  };
+
+  const handleToggleMfaMode = () => {
+    setMfaMode((prev) => (prev === "totp" ? "recovery" : "totp"));
+    setMfaCode("");
+    setMfaError(null);
+  };
+
   return (
     <>
       <AuthCardLayout
         testId="login-page"
-        title="Acessar a Vértice"
-        subtitle="Entre com seu e-mail corporativo e senha para acessar o ambiente da sua organização."
-        honestyNotice="Autenticação simulada localmente — login e controle de acesso reais serão homologados no backend FastAPI."
+        title={mfaChallenge ? "Verificação em dois fatores" : "Acessar a Vértice"}
+        subtitle={
+          mfaChallenge
+            ? mfaMode === "recovery"
+              ? `Informe um código de recuperação de uso único para a conta ${mfaChallenge.email}.`
+              : `Digite o código de 6 dígitos do aplicativo autenticador para ${mfaChallenge.email}.`
+            : "Entre com seu e-mail corporativo e senha para acessar o ambiente da sua organização."
+        }
+        honestyNotice="Autenticação simulada localmente — login, verificação TOTP real e controle de acesso serão homologados no backend FastAPI."
         footer={
           <span>
             Recebeu um convite organizacional?{" "}
@@ -228,205 +334,339 @@ export function LoginPage() {
           </span>
         }
       >
-        {searchReason === "session_expired" && (
-          <div
-            role="status"
-            data-testid="login-session-expired-banner"
-            className="mb-4 flex items-start gap-2 rounded-control border border-vt-warning/40 bg-vt-warning-bg px-3.5 py-2.5 text-xs font-medium text-vt-warning"
+        {mfaChallenge ? (
+          <form
+            onSubmit={(ev) => void handleMfaSubmit(ev)}
+            noValidate
+            data-testid="login-mfa-form"
+            className="space-y-4"
           >
-            <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-            <span>Sua sessão expirou. Entre novamente para retomar o trabalho de onde parou.</span>
-          </div>
-        )}
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          <div>
-            <label
-              htmlFor="login-email"
-              className="mb-1.5 block text-[13px] font-semibold text-vt-graphite"
-            >
-              E-mail corporativo
-            </label>
-            <div className="relative">
-              <Mail
-                aria-hidden
-                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
-              />
-              <input
-                id="login-email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(ev) => {
-                  setEmail(ev.target.value);
-                  if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
-                }}
-                aria-invalid={Boolean(errors.email)}
-                aria-describedby={errors.email ? "login-email-error" : undefined}
-                placeholder="nome@empresa.com.br"
-                className={cn(
-                  "h-10 w-full rounded-control border bg-vt-surface pl-10 pr-3.5 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
-                  errors.email ? "border-vt-danger" : "border-vt-border-control",
-                )}
-              />
-            </div>
-            {errors.email && (
-              <p
-                id="login-email-error"
-                role="alert"
-                className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-vt-danger"
-              >
-                <AlertCircle aria-hidden className="size-3.5 shrink-0" />
-                {errors.email}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <label
-                htmlFor="login-password"
-                className="text-[13px] font-semibold text-vt-graphite"
-              >
-                Senha
-              </label>
-              <Link
-                to="/reset-password"
-                className="text-xs font-semibold text-vt-orange-deep hover:underline"
-              >
-                Esqueci minha senha
-              </Link>
-            </div>
-            <div className="relative">
-              <Lock
-                aria-hidden
-                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
-              />
-              <input
-                id="login-password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(ev) => {
-                  setPassword(ev.target.value);
-                  if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
-                }}
-                aria-invalid={Boolean(errors.password)}
-                aria-describedby={errors.password ? "login-password-error" : undefined}
-                placeholder="Digite sua senha"
-                className={cn(
-                  "h-10 w-full rounded-control border bg-vt-surface pl-10 pr-3.5 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
-                  errors.password ? "border-vt-danger" : "border-vt-border-control",
-                )}
-              />
-            </div>
-            {errors.password && (
-              <p
-                id="login-password-error"
-                role="alert"
-                className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-vt-danger"
-              >
-                <AlertCircle aria-hidden className="size-3.5 shrink-0" />
-                {errors.password}
-              </p>
-            )}
-          </div>
-
-          <VtButton
-            type="submit"
-            variant="primary"
-            disabled={submitting}
-            data-testid="login-submit-btn"
-            className="w-full"
-          >
-            <span>{submitting ? "Entrando…" : "Entrar na plataforma"}</span>
-            <ArrowRight aria-hidden className="size-4" />
-          </VtButton>
-        </form>
-
-        {/* Seção de ambiente de teste — Acesso executivo CEO protegido por senha */}
-        {isMockMode && (
-          <div className="mt-6 space-y-3 border-t border-vt-border-subtle pt-5">
-            <div className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3.5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-vt-graphite">
-                    <ShieldCheck aria-hidden className="size-3.5 text-vt-orange-deep" />
-                    {ceoHints?.ceoName ?? "Fundador & CEO"} · Fundador &amp; CEO · Vértice
-                  </p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-vt-muted-text">
-                    Para acessar o Painel Executivo Vértice e o modo de avaliação multi-perfil,
-                    autentique-se com a senha demonstrativa de CEO
-                    {ceoHints ? (
-                      <>
-                        {" "}
-                        (
-                        <code className="rounded bg-vt-surface px-1 py-0.5 font-mono font-semibold text-vt-graphite">
-                          {ceoHints.ceoPasscode}
-                        </code>
-                        )
-                      </>
-                    ) : null}
-                    .
-                  </p>
-                </div>
-              </div>
-              <VtButton
-                type="button"
-                variant="secondary"
-                size="sm"
-                data-testid="login-ceo-access-btn"
-                onClick={() => setCeoModalOpen(true)}
-                className="mt-3 w-full"
-              >
-                <KeyRound aria-hidden className="size-3.5" />
-                Acesso de teste (CEO · Kauã Marins)
-              </VtButton>
-            </div>
-
-            {/* Referência informativa de contas corporativas de demonstração */}
-            <div
-              data-testid="login-demo-accounts-reference"
-              className="rounded-inner-card border border-dashed border-vt-border bg-vt-surface-subtle/60 px-3.5 py-2.5 text-[11px] text-vt-muted-text"
-            >
-              <p className="mb-1.5 inline-flex items-center gap-1 font-semibold text-vt-graphite">
-                <FlaskConical aria-hidden className="size-3 text-vt-warning" />
-                Contas corporativas de referência (use no formulário acima)
-              </p>
-              {ceoHints?.demoUserPassword && (
-                <p
-                  data-testid="login-demo-password-hint"
-                  className="mb-2 text-[11px] text-vt-muted-text"
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label
+                  htmlFor="login-mfa-code"
+                  className="text-[13px] font-semibold text-vt-graphite"
                 >
-                  Senha demonstrativa única:{" "}
-                  <code className="rounded bg-vt-surface px-1 py-0.5 font-mono font-semibold text-vt-graphite">
-                    {ceoHints.demoUserPassword}
-                  </code>
+                  {mfaMode === "recovery" ? "Código de recuperação" : "Código de verificação"}
+                </label>
+                <button
+                  type="button"
+                  data-testid="login-mfa-toggle-recovery"
+                  onClick={handleToggleMfaMode}
+                  className="text-xs font-semibold text-vt-orange-deep hover:underline"
+                >
+                  {mfaMode === "recovery"
+                    ? "Usar código do autenticador"
+                    : "Usar código de recuperação"}
+                </button>
+              </div>
+              <div className="relative">
+                <ShieldCheck
+                  aria-hidden
+                  className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
+                />
+                <input
+                  id="login-mfa-code"
+                  name="code"
+                  type="text"
+                  data-testid="login-mfa-code-input"
+                  inputMode={mfaMode === "totp" ? "numeric" : "text"}
+                  autoComplete={mfaMode === "totp" ? "one-time-code" : "off"}
+                  maxLength={mfaMode === "totp" ? 6 : 9}
+                  value={mfaCode}
+                  onChange={(ev) => {
+                    const raw = ev.target.value;
+                    setMfaCode(mfaMode === "recovery" ? raw.toUpperCase() : raw);
+                    if (mfaError) setMfaError(null);
+                  }}
+                  aria-invalid={Boolean(mfaError)}
+                  aria-describedby={mfaError ? "login-mfa-code-error" : undefined}
+                  placeholder={mfaMode === "totp" ? "000000" : "XXXX-XXXX"}
+                  className={cn(
+                    "h-10 w-full rounded-control border bg-vt-surface pl-10 pr-3.5 font-mono text-sm tracking-widest text-vt-graphite placeholder:text-vt-muted-text transition-colors",
+                    mfaError ? "border-vt-danger" : "border-vt-border-control",
+                  )}
+                />
+              </div>
+              {mfaError && (
+                <p
+                  id="login-mfa-code-error"
+                  role="alert"
+                  data-testid="login-mfa-error"
+                  className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-vt-danger"
+                >
+                  <AlertCircle aria-hidden className="size-3.5 shrink-0" />
+                  {mfaError}
                 </p>
               )}
-              <ul className="space-y-1">
-                {CLIENT_DEMO_ROLES.map((role) => {
-                  const meta = ROLE_DEMO_META[role];
-                  return (
-                    <li
-                      key={role}
-                      data-testid={`demo-account-hint-${role}`}
-                      className="flex flex-wrap items-center justify-between gap-1"
-                    >
-                      <span>
-                        <strong className="font-semibold text-vt-graphite">{meta.label}</strong> ·{" "}
-                        <code className="font-mono text-[10.5px]">{meta.demoEmail}</code>
-                      </span>
-                      <span className="vt-num text-[10.5px]">
-                        Alçada: {formatApprovalCeiling(meta.approvalCeilingCents)}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
             </div>
-          </div>
+
+            {isMockMode && ceoHints && (
+              <div
+                data-testid="login-mfa-demo-hint"
+                className="rounded-inner-card border border-dashed border-vt-border bg-vt-surface-subtle/60 px-3.5 py-2.5 text-[11px] text-vt-muted-text"
+              >
+                <p className="inline-flex items-center gap-1 font-semibold text-vt-graphite">
+                  <FlaskConical aria-hidden className="size-3 text-vt-warning" />
+                  Modo Protótipo — códigos demonstrativos
+                </p>
+                <p className="mt-1">
+                  Código TOTP:{" "}
+                  <code className="rounded bg-vt-surface px-1 py-0.5 font-mono font-semibold text-vt-graphite">
+                    {ceoHints.demoMfaCode}
+                  </code>{" "}
+                  · Recuperação (uso único):{" "}
+                  <code className="rounded bg-vt-surface px-1 py-0.5 font-mono font-semibold text-vt-graphite">
+                    {ceoHints.demoMfaRecoveryCode}
+                  </code>
+                </p>
+              </div>
+            )}
+
+            <div className="space-y-2.5">
+              <VtButton
+                type="submit"
+                variant="primary"
+                disabled={mfaSubmitting}
+                data-testid="login-mfa-submit-btn"
+                className="w-full"
+              >
+                <span>{mfaSubmitting ? "Verificando…" : "Confirmar e entrar"}</span>
+                <ArrowRight aria-hidden className="size-4" />
+              </VtButton>
+
+              <VtButton
+                type="button"
+                variant="ghost"
+                disabled={mfaSubmitting}
+                data-testid="login-mfa-back-btn"
+                onClick={handleBackFromMfa}
+                className="w-full"
+              >
+                <ArrowLeft aria-hidden className="size-4" />
+                Voltar para e-mail e senha
+              </VtButton>
+            </div>
+          </form>
+        ) : (
+          <>
+            {searchReason === "session_expired" && (
+              <div
+                role="status"
+                data-testid="login-session-expired-banner"
+                className="mb-4 flex items-start gap-2 rounded-control border border-vt-warning/40 bg-vt-warning-bg px-3.5 py-2.5 text-xs font-medium text-vt-warning"
+              >
+                <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                <span>
+                  Sua sessão expirou. Entre novamente para retomar o trabalho de onde parou.
+                </span>
+              </div>
+            )}
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
+              <div>
+                <label
+                  htmlFor="login-email"
+                  className="mb-1.5 block text-[13px] font-semibold text-vt-graphite"
+                >
+                  E-mail corporativo
+                </label>
+                <div className="relative">
+                  <Mail
+                    aria-hidden
+                    className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
+                  />
+                  <input
+                    id="login-email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(ev) => {
+                      setEmail(ev.target.value);
+                      if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+                    }}
+                    aria-invalid={Boolean(errors.email)}
+                    aria-describedby={errors.email ? "login-email-error" : undefined}
+                    placeholder="nome@empresa.com.br"
+                    className={cn(
+                      "h-10 w-full rounded-control border bg-vt-surface pl-10 pr-3.5 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
+                      errors.email ? "border-vt-danger" : "border-vt-border-control",
+                    )}
+                  />
+                </div>
+                {errors.email && (
+                  <p
+                    id="login-email-error"
+                    role="alert"
+                    className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-vt-danger"
+                  >
+                    <AlertCircle aria-hidden className="size-3.5 shrink-0" />
+                    {errors.email}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="login-password"
+                    className="text-[13px] font-semibold text-vt-graphite"
+                  >
+                    Senha
+                  </label>
+                  <Link
+                    to="/reset-password"
+                    className="text-xs font-semibold text-vt-orange-deep hover:underline"
+                  >
+                    Esqueci minha senha
+                  </Link>
+                </div>
+                <div className="relative">
+                  <Lock
+                    aria-hidden
+                    className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-vt-muted-text"
+                  />
+                  <input
+                    id="login-password"
+                    name="password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(ev) => {
+                      setPassword(ev.target.value);
+                      if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+                    }}
+                    aria-invalid={Boolean(errors.password)}
+                    aria-describedby={errors.password ? "login-password-error" : undefined}
+                    placeholder="Digite sua senha"
+                    className={cn(
+                      "h-10 w-full rounded-control border bg-vt-surface pl-10 pr-3.5 text-sm text-vt-graphite placeholder:text-vt-muted-text transition-colors",
+                      errors.password ? "border-vt-danger" : "border-vt-border-control",
+                    )}
+                  />
+                </div>
+                {errors.password && (
+                  <p
+                    id="login-password-error"
+                    role="alert"
+                    className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-vt-danger"
+                  >
+                    <AlertCircle aria-hidden className="size-3.5 shrink-0" />
+                    {errors.password}
+                  </p>
+                )}
+              </div>
+
+              <VtButton
+                type="submit"
+                variant="primary"
+                disabled={submitting}
+                data-testid="login-submit-btn"
+                className="w-full"
+              >
+                <span>{submitting ? "Entrando…" : "Entrar na plataforma"}</span>
+                <ArrowRight aria-hidden className="size-4" />
+              </VtButton>
+            </form>
+
+            {/* Seção de ambiente de teste — Acesso executivo CEO protegido por senha */}
+            {isMockMode && (
+              <div className="mt-6 space-y-3 border-t border-vt-border-subtle pt-5">
+                <div className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-vt-graphite">
+                        <ShieldCheck aria-hidden className="size-3.5 text-vt-orange-deep" />
+                        {ceoHints?.ceoName ?? "Fundador & CEO"} · Fundador &amp; CEO · Vértice
+                      </p>
+                      <p className="mt-1 text-[11px] leading-relaxed text-vt-muted-text">
+                        Para acessar o Painel Executivo Vértice e o modo de avaliação multi-perfil,
+                        autentique-se com a senha demonstrativa de CEO
+                        {ceoHints ? (
+                          <>
+                            {" "}
+                            (
+                            <code className="rounded bg-vt-surface px-1 py-0.5 font-mono font-semibold text-vt-graphite">
+                              {ceoHints.ceoPasscode}
+                            </code>
+                            )
+                          </>
+                        ) : null}
+                        .
+                      </p>
+                    </div>
+                  </div>
+                  <VtButton
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    data-testid="login-ceo-access-btn"
+                    onClick={() => setCeoModalOpen(true)}
+                    className="mt-3 w-full"
+                  >
+                    <KeyRound aria-hidden className="size-3.5" />
+                    Acesso de teste (CEO · Kauã Marins)
+                  </VtButton>
+                </div>
+
+                {/* Referência informativa de contas corporativas de demonstração */}
+                <div
+                  data-testid="login-demo-accounts-reference"
+                  className="rounded-inner-card border border-dashed border-vt-border bg-vt-surface-subtle/60 px-3.5 py-2.5 text-[11px] text-vt-muted-text"
+                >
+                  <p className="mb-1.5 inline-flex items-center gap-1 font-semibold text-vt-graphite">
+                    <FlaskConical aria-hidden className="size-3 text-vt-warning" />
+                    Contas corporativas de referência (use no formulário acima)
+                  </p>
+                  {ceoHints?.demoUserPassword && (
+                    <p
+                      data-testid="login-demo-password-hint"
+                      className="mb-2 text-[11px] text-vt-muted-text"
+                    >
+                      Senha demonstrativa única:{" "}
+                      <code className="rounded bg-vt-surface px-1 py-0.5 font-mono font-semibold text-vt-graphite">
+                        {ceoHints.demoUserPassword}
+                      </code>
+                      {ceoHints.demoMfaCode && (
+                        <>
+                          {" "}
+                          · MFA TOTP:{" "}
+                          <code className="rounded bg-vt-surface px-1 py-0.5 font-mono font-semibold text-vt-graphite">
+                            {ceoHints.demoMfaCode}
+                          </code>
+                        </>
+                      )}
+                    </p>
+                  )}
+                  <ul className="space-y-1">
+                    {CLIENT_DEMO_ROLES.map((role) => {
+                      const meta = ROLE_DEMO_META[role];
+                      return (
+                        <li
+                          key={role}
+                          data-testid={`demo-account-hint-${role}`}
+                          className="flex flex-wrap items-center justify-between gap-1"
+                        >
+                          <span>
+                            <strong className="font-semibold text-vt-graphite">{meta.label}</strong>{" "}
+                            · <code className="font-mono text-[10.5px]">{meta.demoEmail}</code>
+                            {role === "org_admin" && (
+                              <span className="ml-1 rounded bg-vt-success-bg px-1 py-0.5 text-[10px] font-semibold text-vt-success">
+                                MFA ativo
+                              </span>
+                            )}
+                          </span>
+                          <span className="vt-num text-[10.5px]">
+                            Alçada: {formatApprovalCeiling(meta.approvalCeilingCents)}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </AuthCardLayout>
 

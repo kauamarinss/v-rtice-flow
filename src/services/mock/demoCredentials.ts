@@ -11,6 +11,10 @@ export const CEO_DEMO_EMAIL = "kaua.marins@vertice.ai";
 export const CEO_DEMO_PASSCODE = "vertice-ceo";
 /** Senha demonstrativa única para login de contas corporativas no Modo Protótipo local (UI-HONESTY-01). */
 export const DEMO_USER_PASSWORD = "Vertice2026";
+/** Código TOTP de 6 dígitos aceito na simulação local de MFA (UI-HONESTY-01). */
+export const DEMO_MFA_CODE = "123456";
+/** Código de recuperação de uso único presente no seed do usuário com MFA ativo (UI-HONESTY-01). */
+export const DEMO_MFA_RECOVERY_CODE = "VRT1-9A2B";
 
 export function getDemoAccessHintsOp(): DemoAccessHints {
   return {
@@ -18,5 +22,7 @@ export function getDemoAccessHintsOp(): DemoAccessHints {
     ceoEmail: CEO_DEMO_EMAIL,
     ceoPasscode: CEO_DEMO_PASSCODE,
     demoUserPassword: DEMO_USER_PASSWORD,
+    demoMfaCode: DEMO_MFA_CODE,
+    demoMfaRecoveryCode: DEMO_MFA_RECOVERY_CODE,
   };
 }

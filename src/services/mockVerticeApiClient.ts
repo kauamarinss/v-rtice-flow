@@ -13,6 +13,8 @@ import {
   type AuthenticatedSession,
   type CapacityRevisionRequest,
   type CompleteConnectionOAuthRequest,
+  type ConfirmMfaEnrollmentRequest,
+  type ConfirmMfaEnrollmentResult,
   type ConnectionTestResult,
   type ConnectionUsageLog,
   type ConnectorAvailability,
@@ -30,6 +32,7 @@ import {
   type DeletionResult,
   type DemoAccessHints,
   type DepartmentEntity,
+  type DisableMfaRequest,
   type DiscoverMcpServerRequest,
   type EnvironmentVariable,
   type EscalateApprovalRequest,
@@ -40,10 +43,12 @@ import {
   type InstalledTemplateResult,
   type InviteMemberRequest,
   type InviteTokenResolution,
+  type LoginResult,
   type McpDomainAllowlistRule,
   type McpServerDiscoveryResult,
   type McpToolChangeKind,
   type MemberActivitySummary,
+  type MfaEnrollment,
   type MockFailureModeConfig,
   type NavigationCounts,
   type NodeTestResult,
@@ -102,6 +107,7 @@ import {
   type UserProfile,
   type ValidationReport,
   type VariableEnvironment,
+  type VerifyMfaChallengeRequest,
   type WorkflowDetail,
   type WorkflowFilter,
   type WorkflowGraph,
@@ -128,9 +134,11 @@ import {
 import {
   acceptInviteDemoOp,
   clearExpiredSession,
+  confirmMfaEnrollmentOp,
   confirmPasswordResetOp,
   createOrganizationOp,
   deleteOrganizationOp,
+  disableMfaOp,
   enterCeoSupportModeOp,
   exitCeoSupportModeOp,
   getLatestPasswordResetTokenOp,
@@ -150,7 +158,7 @@ import {
   resolveInviteTokenOp,
   resolveSessionState,
   resolveSupportTicketDemoOp,
-  setSimulatedMfaEnrolledOp,
+  startMfaEnrollmentOp,
   switchDemoRoleOp,
   switchOrganizationOp,
   touchSessionExpiry,
@@ -159,6 +167,7 @@ import {
   updateNotificationPreferencesOp,
   updateOrganizationAdminOp,
   updateOrganizationEntitlementsOp,
+  verifyMfaChallengeOp,
 } from "./mock/tenants";
 import {
   createWorkflowOp,
@@ -530,8 +539,15 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     });
   }
 
-  login(email: string, password: string): Promise<AuthenticatedSession> {
+  login(email: string, password: string): Promise<LoginResult> {
     return this.executeApi("login", (store) => loginDemoOp(store, email, password), {
+      save: true,
+      saveOnError: true,
+    });
+  }
+
+  verifyMfaChallenge(req: VerifyMfaChallengeRequest): Promise<AuthenticatedSession> {
+    return this.executeApi("verifyMfaChallenge", (store) => verifyMfaChallengeOp(store, req), {
       save: true,
       saveOnError: true,
     });
@@ -579,6 +595,25 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
 
   updateMyProfile(req: UpdateMyProfileRequest): Promise<UserProfile> {
     return this.executeApi("updateMyProfile", (store) => updateMyProfileOp(store, req), {
+      save: true,
+    });
+  }
+
+  startMfaEnrollment(): Promise<MfaEnrollment> {
+    return this.executeApi("startMfaEnrollment", (store) => startMfaEnrollmentOp(store), {
+      save: true,
+    });
+  }
+
+  confirmMfaEnrollment(req: ConfirmMfaEnrollmentRequest): Promise<ConfirmMfaEnrollmentResult> {
+    return this.executeApi("confirmMfaEnrollment", (store) => confirmMfaEnrollmentOp(store, req), {
+      save: true,
+      saveOnError: true,
+    });
+  }
+
+  disableMfa(req: DisableMfaRequest): Promise<UserProfile> {
+    return this.executeApi("disableMfa", (store) => disableMfaOp(store, req), {
       save: true,
     });
   }
@@ -1334,14 +1369,6 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
   async getLatestPasswordResetToken(email: string): Promise<string | null> {
     await this.tick();
     return isolateSerialized(getLatestPasswordResetTokenOp(this.repo.load(), email));
-  }
-
-  async setSimulatedMfaEnrolled(enrolled: boolean): Promise<UserProfile> {
-    await this.tick();
-    const store = this.repo.load();
-    const updated = setSimulatedMfaEnrolledOp(store, enrolled);
-    this.repo.save(store);
-    return isolateSerialized(updated);
   }
 
   async simulateMcpDrift(

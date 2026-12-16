@@ -5,15 +5,20 @@ import {
   type AiBillingMode,
   type AuthenticatedSession,
   type CapacityRevisionRequest,
+  type ConfirmMfaEnrollmentRequest,
+  type ConfirmMfaEnrollmentResult,
   type CreateCapacityRevisionRequest,
   type CreateOrganizationRequest,
   type CustomRoleEntity,
   type DeletionResult,
   type DepartmentEntity,
+  type DisableMfaRequest,
   type EnabledPlatformModule,
   type FieldValidationError,
   type GlobalReconciliationSummary,
   type InviteTokenResolution,
+  type LoginResult,
+  type MfaEnrollment,
   type NotificationPreferences,
   type OrganizationAdminUsageRow,
   type OrganizationEntitlements,
@@ -34,7 +39,15 @@ import {
   type UpdateOrganizationAdminRequest,
   type UpdateOrganizationEntitlementsRequest,
   type UserProfile,
+  type VerifyMfaChallengeRequest,
 } from "@/types/verticeApi";
+import {
+  MFA_CHALLENGE_TTL_MS,
+  MFA_RECOVERY_CODES_COUNT,
+  isMfaRequiredByPolicy,
+  isRecoveryCode,
+  isTotpCode,
+} from "@/domain/mfa";
 import { isPasswordStrong } from "@/domain/password";
 import {
   DEFAULT_SESSION_TIMEOUT_MINUTES,
@@ -54,6 +67,7 @@ import {
   CEO_DEMO_EMAIL,
   CEO_DEMO_NAME,
   CEO_DEMO_PASSCODE,
+  DEMO_MFA_CODE,
   DEMO_USER_PASSWORD,
 } from "./demoCredentials";
 import { computeQuotaTotalsForOrg } from "./notificationsAndBilling";
@@ -455,12 +469,48 @@ export function unlockCeoTestModeOp(
 
 const MAX_CONSECUTIVE_LOGIN_FAILURES = 5;
 const LOGIN_LOCKOUT_SECONDS = 15 * 60;
+const RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-export function loginDemoOp(
-  store: MockStore,
-  email: string,
-  password: string,
-): AuthenticatedSession {
+function isUserMfaEnrolled(store: MockStore, email: string): boolean {
+  const normalized = email.trim().toLowerCase();
+  if (store.mfa_enrolled_by_email && normalized in store.mfa_enrolled_by_email) {
+    return Boolean(store.mfa_enrolled_by_email[normalized]);
+  }
+  const matchedMember = store.members.find((m) => m.email.toLowerCase() === normalized);
+  return Boolean(matchedMember?.mfa_enabled);
+}
+
+function setUserMfaEnrolled(store: MockStore, email: string, enrolled: boolean): void {
+  const normalized = email.trim().toLowerCase();
+  store.mfa_enrolled_by_email ??= {};
+  store.mfa_enrolled_by_email[normalized] = enrolled;
+  for (const member of store.members) {
+    if (member.email.toLowerCase() === normalized) {
+      member.mfa_enabled = enrolled;
+    }
+  }
+  if (store.user_profiles_by_id?.[normalized]) {
+    store.user_profiles_by_id[normalized].mfa_enrolled = enrolled;
+  }
+}
+
+function generateRecoveryCodes(count = MFA_RECOVERY_CODES_COUNT): string[] {
+  const codes = new Set<string>();
+  const pickBlock = () => {
+    let out = "";
+    for (let i = 0; i < 4; i += 1) {
+      const idx = Math.floor(Math.random() * RECOVERY_ALPHABET.length);
+      out += RECOVERY_ALPHABET[idx] ?? "A";
+    }
+    return out;
+  };
+  while (codes.size < count) {
+    codes.add(`${pickBlock()}-${pickBlock()}`);
+  }
+  return [...codes];
+}
+
+export function loginDemoOp(store: MockStore, email: string, password: string): LoginResult {
   const { organizations, session, roles, members } = store;
   const trimmed = email.trim().toLowerCase();
   if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
@@ -524,50 +574,76 @@ export function loginDemoOp(
   delete attemptsMap[trimmed];
 
   const matchedRole = findRoleByDemoEmail(trimmed);
-  session.authenticated = true;
-  session.support_session = null;
-  session.user.email = trimmed;
+  const nextUser: SessionUser = cloneValue(session.user);
+  nextUser.email = trimmed;
+  let nextCeoUnlocked = false;
+
   if (matchedRole === "super_admin") {
     const preset = ROLE_DEMO_META.super_admin;
-    session.ceo_session_unlocked = true;
-    session.user.platform_role = "super_admin";
-    session.user.name = preset.demoName;
-    session.user.approval_ceiling_cents = preset.approvalCeilingCents;
-    session.user.organization_ids = organizations
-      .filter((o) => o.deleted_at == null)
-      .map((o) => o.id);
+    nextCeoUnlocked = true;
+    nextUser.platform_role = "super_admin";
+    nextUser.name = preset.demoName;
+    nextUser.approval_ceiling_cents = preset.approvalCeilingCents;
+    nextUser.organization_ids = organizations.filter((o) => o.deleted_at == null).map((o) => o.id);
   } else if (matchedRole) {
     const preset = ROLE_DEMO_META[matchedRole];
-    session.ceo_session_unlocked = false;
-    session.user.platform_role = matchedRole;
-    session.user.name = preset.demoName;
-    session.user.approval_ceiling_cents = preset.approvalCeilingCents;
+    nextCeoUnlocked = false;
+    nextUser.platform_role = matchedRole;
+    nextUser.name = preset.demoName;
+    nextUser.approval_ceiling_cents = preset.approvalCeilingCents;
   } else {
-    session.ceo_session_unlocked = false;
+    nextCeoUnlocked = false;
     const matchedMember = members?.find((m) => m.email.toLowerCase() === trimmed);
     if (matchedMember) {
-      session.user.name = matchedMember.name;
-      session.user.platform_role = matchedMember.platform_role;
-      session.user.role_id = matchedMember.role_id;
-      session.user.approval_ceiling_cents = matchedMember.approval_ceiling_cents;
-      session.user.active_organization_id = matchedMember.organization_id;
-      if (!session.user.organization_ids.includes(matchedMember.organization_id)) {
-        session.user.organization_ids = [matchedMember.organization_id];
+      nextUser.name = matchedMember.name;
+      nextUser.platform_role = matchedMember.platform_role;
+      nextUser.role_id = matchedMember.role_id;
+      nextUser.approval_ceiling_cents = matchedMember.approval_ceiling_cents;
+      nextUser.active_organization_id = matchedMember.organization_id;
+      if (!nextUser.organization_ids.includes(matchedMember.organization_id)) {
+        nextUser.organization_ids = [matchedMember.organization_id];
       }
     } else {
-      session.user.name = deriveNameFromEmail(trimmed);
+      nextUser.name = deriveNameFromEmail(trimmed);
     }
   }
   if (!members?.some((m) => m.email.toLowerCase() === trimmed) || matchedRole !== null) {
-    session.user.role_id = resolveRoleIdForOrg(
+    nextUser.role_id = resolveRoleIdForOrg(
       roles,
       members,
-      session.user.active_organization_id || DEFAULT_ORG_ID,
-      session.user.platform_role,
+      nextUser.active_organization_id || DEFAULT_ORG_ID,
+      nextUser.platform_role,
       trimmed,
     );
   }
+
+  const enrolled = isUserMfaEnrolled(store, trimmed);
+  if (enrolled) {
+    clearExpiredSession(session);
+    const challengeId = `mfa_${now.toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    const expiresAt = new Date(now + MFA_CHALLENGE_TTL_MS).toISOString();
+    store.pending_mfa_challenges ??= {};
+    store.pending_mfa_challenges[challengeId] = {
+      challenge_id: challengeId,
+      email: trimmed,
+      expires_at: expiresAt,
+      pending_user: nextUser,
+      ceo_session_unlocked: nextCeoUnlocked,
+    };
+    return {
+      status: "mfa_required",
+      challenge_id: challengeId,
+      methods: ["totp"],
+      expires_at: expiresAt,
+    };
+  }
+
+  session.authenticated = true;
+  session.ceo_session_unlocked = nextCeoUnlocked;
+  session.support_session = null;
+  session.user = nextUser;
   touchSessionExpiry(store, now);
+
   const resolved = resolveSessionState(
     organizations,
     session,
@@ -578,7 +654,186 @@ export function loginDemoOp(
   if (!resolved.authenticated) {
     throw new VerticeApiError("INTERNAL_ERROR", 500, "Falha ao estabelecer sessão autenticada.");
   }
+
+  const activeOrgId = resolved.active_organization.id;
+  const mfaPolicy = store.org_security_settings[activeOrgId]?.mfa_policy ?? "optional";
+  if (isMfaRequiredByPolicy(mfaPolicy, resolved.user.platform_role)) {
+    return { status: "mfa_enrollment_required", session: resolved };
+  }
+
+  return { status: "authenticated", session: resolved };
+}
+
+export function verifyMfaChallengeOp(
+  store: MockStore,
+  req: VerifyMfaChallengeRequest,
+): AuthenticatedSession {
+  const challengeId = typeof req.challenge_id === "string" ? req.challenge_id.trim() : "";
+  const rawCode = typeof req.code === "string" ? req.code.trim().toUpperCase() : "";
+
+  const challenges = store.pending_mfa_challenges ?? {};
+  const challenge = challengeId ? challenges[challengeId] : undefined;
+  const now = Date.now();
+
+  if (!challenge) {
+    throw new VerticeApiError(
+      "MFA_CHALLENGE_EXPIRED",
+      401,
+      "Desafio de verificação inválido ou expirado. Entre novamente.",
+    );
+  }
+
+  if (Date.parse(challenge.expires_at) <= now) {
+    delete challenges[challengeId];
+    throw new VerticeApiError(
+      "MFA_CHALLENGE_EXPIRED",
+      401,
+      "O tempo do desafio de verificação expirou. Entre novamente.",
+    );
+  }
+
+  if (isTotpCode(rawCode)) {
+    if (rawCode !== DEMO_MFA_CODE) {
+      throw new VerticeApiError("MFA_INVALID_CODE", 401, "Código de verificação inválido.");
+    }
+  } else if (isRecoveryCode(rawCode)) {
+    store.mfa_recovery_codes_by_email ??= {};
+    const userCodes = store.mfa_recovery_codes_by_email[challenge.email] ?? [];
+    const codeIndex = userCodes.indexOf(rawCode);
+    if (codeIndex === -1) {
+      throw new VerticeApiError(
+        "MFA_INVALID_CODE",
+        401,
+        "Código de recuperação inválido ou já utilizado.",
+      );
+    }
+    userCodes.splice(codeIndex, 1);
+    store.mfa_recovery_codes_by_email[challenge.email] = userCodes;
+  } else {
+    throw new VerticeApiError("MFA_INVALID_CODE", 401, "Código de verificação inválido.");
+  }
+
+  delete challenges[challengeId];
+  store.session.authenticated = true;
+  store.session.ceo_session_unlocked = challenge.ceo_session_unlocked;
+  store.session.support_session = null;
+  store.session.user = cloneValue(challenge.pending_user);
+  touchSessionExpiry(store, now);
+
+  const resolved = resolveSessionState(
+    store.organizations,
+    store.session,
+    store.roles,
+    store.members,
+    store.org_security_settings,
+  );
+  if (!resolved.authenticated) {
+    throw new VerticeApiError("INTERNAL_ERROR", 500, "Falha ao estabelecer sessão autenticada.");
+  }
   return resolved;
+}
+
+export function startMfaEnrollmentOp(store: MockStore): MfaEnrollment {
+  const user = requireAuthenticatedUser(store);
+  const email = user.email.trim().toLowerCase();
+  if (isUserMfaEnrolled(store, email)) {
+    throw new VerticeApiError(
+      "INVALID_STATE",
+      409,
+      "A autenticação em dois fatores já está ativa.",
+    );
+  }
+
+  const secretCompact = "VRTF7K2M9Q4PX8N3";
+  const secretPreview = "VRTF 7K2M 9Q4P X8N3";
+  const otpauthUri = `otpauth://totp/Vertice:${encodeURIComponent(email)}?secret=${secretCompact}&issuer=Vertice`;
+  const expiresAt = new Date(Date.now() + MFA_CHALLENGE_TTL_MS).toISOString();
+
+  store.pending_mfa_enrollments_by_email ??= {};
+  store.pending_mfa_enrollments_by_email[email] = {
+    email,
+    secret_preview: secretPreview,
+    otpauth_uri: otpauthUri,
+    expires_at: expiresAt,
+  };
+
+  return {
+    otpauth_uri: otpauthUri,
+    secret_preview: secretPreview,
+    expires_at: expiresAt,
+  };
+}
+
+export function confirmMfaEnrollmentOp(
+  store: MockStore,
+  req: ConfirmMfaEnrollmentRequest,
+): ConfirmMfaEnrollmentResult {
+  const user = requireAuthenticatedUser(store);
+  const email = user.email.trim().toLowerCase();
+  const pendingMap = store.pending_mfa_enrollments_by_email ?? {};
+  const pending = pendingMap[email];
+
+  if (!pending || Date.parse(pending.expires_at) <= Date.now()) {
+    delete pendingMap[email];
+    throw new VerticeApiError(
+      "MFA_CHALLENGE_EXPIRED",
+      401,
+      "A configuração de MFA expirou. Inicie novamente.",
+    );
+  }
+
+  const code = typeof req.code === "string" ? req.code.trim() : "";
+  if (!isTotpCode(code) || code !== DEMO_MFA_CODE) {
+    throw new VerticeApiError("MFA_INVALID_CODE", 401, "Código de verificação inválido.");
+  }
+
+  delete pendingMap[email];
+  setUserMfaEnrolled(store, email, true);
+  const recoveryCodes = generateRecoveryCodes(MFA_RECOVERY_CODES_COUNT);
+  store.mfa_recovery_codes_by_email ??= {};
+  store.mfa_recovery_codes_by_email[email] = [...recoveryCodes];
+
+  return {
+    profile: cloneValue(resolveUserProfileRecord(store, user)),
+    recovery_codes: recoveryCodes,
+  };
+}
+
+export function disableMfaOp(store: MockStore, req: DisableMfaRequest): UserProfile {
+  const user = requireAuthenticatedUser(store);
+  const email = user.email.trim().toLowerCase();
+
+  if (!isUserMfaEnrolled(store, email)) {
+    throw new VerticeApiError(
+      "INVALID_STATE",
+      409,
+      "A autenticação em dois fatores não está ativa.",
+    );
+  }
+
+  const code = typeof req.code === "string" ? req.code.trim().toUpperCase() : "";
+  let codeValid = false;
+
+  if (isTotpCode(code)) {
+    codeValid = code === DEMO_MFA_CODE;
+  } else if (isRecoveryCode(code)) {
+    const userCodes = store.mfa_recovery_codes_by_email?.[email] ?? [];
+    codeValid = userCodes.includes(code);
+  }
+
+  if (!codeValid) {
+    throw new VerticeApiError("MFA_INVALID_CODE", 401, "Código de verificação inválido.");
+  }
+
+  setUserMfaEnrolled(store, email, false);
+  if (store.mfa_recovery_codes_by_email) {
+    delete store.mfa_recovery_codes_by_email[email];
+  }
+  if (store.pending_mfa_enrollments_by_email) {
+    delete store.pending_mfa_enrollments_by_email[email];
+  }
+
+  return cloneValue(resolveUserProfileRecord(store, user));
 }
 
 const PASSWORD_RESET_TTL_MS = 30 * 60_000;
@@ -675,19 +930,12 @@ function requireAuthenticatedUser(store: MockStore): SessionUser {
 }
 
 function resolveUserProfileRecord(store: MockStore, user: SessionUser): UserProfile {
-  const existing = store.user_profiles_by_id?.[user.id];
-  if (existing) {
-    return existing;
-  }
-  const matchedMember = store.members.find(
-    (m) =>
-      m.organization_id === user.active_organization_id &&
-      m.email.toLowerCase() === user.email.toLowerCase(),
-  );
+  const emailKey = user.email.trim().toLowerCase();
+  const existing = store.user_profiles_by_id?.[emailKey] ?? store.user_profiles_by_id?.[user.id];
   return {
-    display_name: user.name,
-    job_title: "Gestão Operacional",
-    mfa_enrolled: matchedMember?.mfa_enabled ?? true,
+    display_name: existing?.display_name ?? user.name,
+    job_title: existing?.job_title ?? "Gestão Operacional",
+    mfa_enrolled: isUserMfaEnrolled(store, emailKey),
   };
 }
 
@@ -728,22 +976,8 @@ export function updateMyProfileOp(store: MockStore, req: UpdateMyProfileRequest)
   if (!store.user_profiles_by_id) {
     store.user_profiles_by_id = {};
   }
-  store.user_profiles_by_id[user.id] = updated;
+  store.user_profiles_by_id[user.email.trim().toLowerCase()] = updated;
   store.session.user.name = updated.display_name;
-  return cloneValue(updated);
-}
-
-export function setSimulatedMfaEnrolledOp(store: MockStore, enrolled: boolean): UserProfile {
-  const user = requireAuthenticatedUser(store);
-  const current = resolveUserProfileRecord(store, user);
-  const updated: UserProfile = {
-    ...current,
-    mfa_enrolled: Boolean(enrolled),
-  };
-  if (!store.user_profiles_by_id) {
-    store.user_profiles_by_id = {};
-  }
-  store.user_profiles_by_id[user.id] = updated;
   return cloneValue(updated);
 }
 

@@ -826,12 +826,13 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
     expect(await reloadedAfterLogout.getSession()).toEqual({ authenticated: false });
 
     const loggedIn = await reloadedAfterLogout.login("kaua.marins@vertice.ai", "vertice-ceo");
-    expect(loggedIn.authenticated).toBe(true);
-    if (!loggedIn.authenticated) throw new Error("Expected authenticated session");
-    expect(loggedIn.user.platform_role).toBe("super_admin");
-    expect(loggedIn.user.name).toBe("Kauã Marins");
-    expect(loggedIn.user.approval_ceiling_cents).toBeNull();
-    expect(loggedIn.ceo_session_unlocked).toBe(true);
+    expect(loggedIn.status).toBe("mfa_enrollment_required");
+    if (loggedIn.status === "mfa_required") throw new Error("Expected authenticated session");
+    expect(loggedIn.session.authenticated).toBe(true);
+    expect(loggedIn.session.user.platform_role).toBe("super_admin");
+    expect(loggedIn.session.user.name).toBe("Kauã Marins");
+    expect(loggedIn.session.user.approval_ceiling_cents).toBeNull();
+    expect(loggedIn.session.ceo_session_unlocked).toBe(true);
   });
 });
 
@@ -1916,7 +1917,6 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
           "requestPlanChangeDemo",
           "resetPrototypeStore",
           "setMockFailureMode",
-          "setSimulatedMfaEnrolled",
           "simulateMcpDrift",
           "switchDemoRole",
           "unlockCeoTestMode",

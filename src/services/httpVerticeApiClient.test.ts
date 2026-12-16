@@ -718,7 +718,7 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
   it("maps LV-30 account endpoints (password reset, invite with password, profile and notification preferences) to exact HTTP paths", async () => {
     const fetchMock = vi.fn<typeof fetch>();
     fetchMock
-      .mockResolvedValueOnce(jsonResponse(SAMPLE_SESSION)) // login
+      .mockResolvedValueOnce(jsonResponse({ status: "authenticated", session: SAMPLE_SESSION })) // login
       .mockResolvedValueOnce(new Response(null, { status: 204 })) // requestPasswordReset
       .mockResolvedValueOnce(new Response(null, { status: 204 })) // confirmPasswordReset
       .mockResolvedValueOnce(jsonResponse(SAMPLE_SESSION)) // acceptInvite
@@ -757,7 +757,9 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
     });
 
     const logged = await client.login("ricardo.almeida@atlasvarejo.com.br", "Vertice2026");
-    expect(logged.authenticated).toBe(true);
+    expect(logged.status).toBe("authenticated");
+    if (logged.status !== "authenticated") throw new Error("Expected authenticated login");
+    expect(logged.session.authenticated).toBe(true);
 
     await client.requestPasswordReset("ricardo.almeida@atlasvarejo.com.br");
     await client.confirmPasswordReset("rst_tok_1", "NovaSenha2026");
@@ -925,7 +927,7 @@ describe("LV-50 (A12, A29, A30, A32, B01) — Contrato de Erros, /admin, Retry-A
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(jsonResponse(SAMPLE_SESSION)) // GET /session
-      .mockResolvedValueOnce(jsonResponse(SAMPLE_SESSION)) // POST /auth/login
+      .mockResolvedValueOnce(jsonResponse({ status: "authenticated", session: SAMPLE_SESSION })) // POST /auth/login
       .mockResolvedValueOnce(jsonResponse({})) // PUT /ai/fallback-policy
       .mockResolvedValueOnce(jsonResponse({})) // PATCH /me/profile
       .mockResolvedValueOnce(new Response(null, { status: 204 })); // DELETE /variables/v1
@@ -1103,22 +1105,28 @@ describe("LV-50 (A12, A29, A30, A32, B01) — Contrato de Erros, /admin, Retry-A
     queryClient.setQueryData(["session"], SAMPLE_SESSION);
     const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
 
-    // 1. INVALID_CREDENTIALS (401) NÃO é unauthorized de sessão expirada
+    // 1. INVALID_CREDENTIALS, MFA_INVALID_CODE e MFA_CHALLENGE_EXPIRED (401) NÃO são unauthorized de sessão expirada
     const invalidCreds = new VerticeApiError(
       "INVALID_CREDENTIALS",
       401,
       "E-mail ou senha incorretos.",
     );
+    const invalidMfaCode = new VerticeApiError("MFA_INVALID_CODE", 401, "Código inválido.");
+    const expiredMfa = new VerticeApiError("MFA_CHALLENGE_EXPIRED", 401, "Desafio expirado.");
     expect(isUnauthorizedError(invalidCreds)).toBe(false);
+    expect(isUnauthorizedError(invalidMfaCode)).toBe(false);
+    expect(isUnauthorizedError(expiredMfa)).toBe(false);
     expect(isUnauthorizedError(new VerticeApiError("UNAUTHORIZED", 401, "Expirada"))).toBe(true);
 
-    const credsOutcome = handleGlobalApiError(invalidCreds, {
-      queryClient,
-      source: "mutation",
-      onUnauthorized,
-      notify: { error: notifyError },
-    });
-    expect(credsOutcome).toBe("ignored");
+    for (const nonSession401 of [invalidCreds, invalidMfaCode, expiredMfa]) {
+      const outcome = handleGlobalApiError(nonSession401, {
+        queryClient,
+        source: "mutation",
+        onUnauthorized,
+        notify: { error: notifyError },
+      });
+      expect(outcome).toBe("ignored");
+    }
     expect(onUnauthorized).not.toHaveBeenCalled();
     expect(notifyError).not.toHaveBeenCalled();
 

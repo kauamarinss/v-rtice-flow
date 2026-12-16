@@ -196,7 +196,7 @@ const VALID_SOFT_DELETE = (id: string): DeletionResult => ({
 });
 
 /**
- * Tabela de paridade 100% dos 119 métodos de `IVerticeApiClient` contra
+ * Tabela de paridade 100% dos 123 métodos de `IVerticeApiClient` contra
  * `docs/20-CONTRATO-ENDPOINTS-FASTAPI.md` (incluindo variantes POST/PUT, 204 e 200 DeletionResult).
  */
 const PARITY_CASES: readonly ParityCase[] = [
@@ -252,11 +252,21 @@ const PARITY_CASES: readonly ParityCase[] = [
     label: "login",
     methodName: "login",
     invoke: (c) => c.login("ricardo@atlas.com", "Vertice2026"),
-    mockResponse: () => jsonResponse(VALID_AUTH_SESSION),
+    mockResponse: () => jsonResponse({ status: "authenticated", session: VALID_AUTH_SESSION }),
     expectedMethod: "POST",
     expectedPath: "/api/v1/auth/login",
     expectedOrgHeader: null,
     expectedBody: { email: "ricardo@atlas.com", password: "Vertice2026" },
+  },
+  {
+    label: "verifyMfaChallenge",
+    methodName: "verifyMfaChallenge",
+    invoke: (c) => c.verifyMfaChallenge({ challenge_id: "mfa_chal_1", code: "123456" }),
+    mockResponse: () => jsonResponse(VALID_AUTH_SESSION),
+    expectedMethod: "POST",
+    expectedPath: "/api/v1/auth/mfa/verify",
+    expectedOrgHeader: null,
+    expectedBody: { challenge_id: "mfa_chal_1", code: "123456" },
   },
   {
     label: "logout",
@@ -326,6 +336,64 @@ const PARITY_CASES: readonly ParityCase[] = [
     expectedPath: "/api/v1/me/profile",
     expectedOrgHeader: ORG_ID,
     expectedBody: { display_name: "Ricardo A.", job_title: "CFO" },
+  },
+  {
+    label: "startMfaEnrollment",
+    methodName: "startMfaEnrollment",
+    invoke: (c) => c.startMfaEnrollment(),
+    mockResponse: () =>
+      jsonResponse({
+        otpauth_uri: "otpauth://totp/Vertice:ricardo@atlas.com?secret=VRTF7K2M&issuer=Vertice",
+        secret_preview: "VRTF 7K2M 9Q4P X8N3",
+        expires_at: "2026-12-16T12:05:00.000Z",
+      }),
+    expectedMethod: "POST",
+    expectedPath: "/api/v1/me/mfa/enrollment",
+    expectedOrgHeader: ORG_ID,
+  },
+  {
+    label: "confirmMfaEnrollment",
+    methodName: "confirmMfaEnrollment",
+    invoke: (c) => c.confirmMfaEnrollment({ code: "123456" }),
+    mockResponse: () =>
+      jsonResponse({
+        profile: {
+          display_name: "Ricardo Almeida",
+          job_title: "Controller",
+          mfa_enrolled: true,
+        },
+        recovery_codes: [
+          "VRT1-9A2B",
+          "VRT2-7C4D",
+          "VRT3-8E5F",
+          "VRT4-2G6H",
+          "VRT5-9J7K",
+          "VRT6-3M8N",
+          "VRT7-4P9Q",
+          "VRT8-5R2S",
+          "VRT9-6T3U",
+          "VRT0-1W4X",
+        ],
+      }),
+    expectedMethod: "POST",
+    expectedPath: "/api/v1/me/mfa/enrollment/confirm",
+    expectedOrgHeader: ORG_ID,
+    expectedBody: { code: "123456" },
+  },
+  {
+    label: "disableMfa",
+    methodName: "disableMfa",
+    invoke: (c) => c.disableMfa({ code: "123456" }),
+    mockResponse: () =>
+      jsonResponse({
+        display_name: "Ricardo Almeida",
+        job_title: "Controller",
+        mfa_enrolled: false,
+      }),
+    expectedMethod: "POST",
+    expectedPath: "/api/v1/me/mfa/disable",
+    expectedOrgHeader: ORG_ID,
+    expectedBody: { code: "123456" },
   },
   {
     label: "getNotificationPreferences",
@@ -1669,7 +1737,7 @@ describe("LV-34 (A21) — Paridade 100% do HttpVerticeApiClient contra o contrat
     const coveredMethods = [...new Set(PARITY_CASES.map((c) => c.methodName))].sort();
 
     expect(coveredMethods).toEqual(adapterMethods);
-    expect(coveredMethods).toHaveLength(119);
+    expect(coveredMethods).toHaveLength(123);
   });
 
   it.each(PARITY_CASES)(

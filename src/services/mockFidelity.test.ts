@@ -47,7 +47,7 @@ describe("LV-34 (A21 & A10) — Fidelidade do Mock (401/403, isolamento, failure
     expect(session2.user.name).not.toBe("Hacker");
   });
 
-  it("retorna 401 UNAUTHORIZED para métodos privados quando sessão está anônima e mantém os 7 métodos públicos + IPrototypeTools acessíveis", async () => {
+  it("retorna 401 UNAUTHORIZED para métodos privados quando sessão está anônima e mantém os 8 métodos públicos + IPrototypeTools acessíveis", async () => {
     const loggedOut = await api.logout();
     expect(loggedOut).toEqual({ authenticated: false });
 
@@ -88,7 +88,7 @@ describe("LV-34 (A21 & A10) — Fidelidade do Mock (401/403, isolamento, failure
       });
     }
 
-    // Lista exata dos 7 métodos públicos isentos de 401
+    // Lista exata dos 8 métodos públicos isentos de 401
     expect(await api.getSession()).toEqual({ authenticated: false });
     expect(await api.logout()).toEqual({ authenticated: false });
     await expect(
@@ -103,6 +103,8 @@ describe("LV-34 (A21 & A10) — Fidelidade do Mock (401/403, isolamento, failure
     // IPrototypeTools não passa pela regra de 401 de produção
     const hints = await api.getDemoAccessHints();
     expect(hints.ceoEmail).toBeTruthy();
+    expect(hints.demoMfaCode).toBeTruthy();
+    expect(hints.demoMfaRecoveryCode).toBeTruthy();
     await expect(api.setMockFailureMode(null)).resolves.toBeUndefined();
 
     // login e acceptInvite autenticam a partir de sessão anônima
@@ -113,8 +115,15 @@ describe("LV-34 (A21 & A10) — Fidelidade do Mock (401/403, isolamento, failure
     });
     expect(accepted.authenticated).toBe(true);
 
+    // verifyMfaChallenge também é público (isento de 401 UNAUTHORIZED)
     await api.logout();
-    const relogged = await api.login("ricardo.almeida@atlasvarejo.com.br", "Vertice2026");
+    const mfaPrompt = await api.login("ricardo.almeida@atlasvarejo.com.br", "Vertice2026");
+    expect(mfaPrompt.status).toBe("mfa_required");
+    if (mfaPrompt.status !== "mfa_required") throw new Error("Expected mfa_required");
+    const relogged = await api.verifyMfaChallenge({
+      challenge_id: mfaPrompt.challenge_id,
+      code: hints.demoMfaCode,
+    });
     expect(relogged.authenticated).toBe(true);
   });
 
@@ -398,11 +407,10 @@ describe("LV-34 (A21 & A10) — Fidelidade do Mock (401/403, isolamento, failure
     });
 
     // Outro e-mail não é afetado e autentica com a senha única de demonstração
-    const otherSession = await api.login(
-      "mariana.costa@atlasvarejo.com.br",
-      hints.demoUserPassword,
-    );
-    expect(otherSession.authenticated).toBe(true);
+    const otherLogin = await api.login("mariana.costa@atlasvarejo.com.br", hints.demoUserPassword);
+    expect(otherLogin.status).toBe("authenticated");
+    if (otherLogin.status !== "authenticated") throw new Error("Expected authenticated login");
+    expect(otherLogin.session.authenticated).toBe(true);
   });
 
   it("LV-50 (A29 & A32): retorna 409 DUPLICATE_RESOURCE com field_errors, 409 DEPENDENCY_CONFLICT com details e retryAfterSeconds no failureMode", async () => {

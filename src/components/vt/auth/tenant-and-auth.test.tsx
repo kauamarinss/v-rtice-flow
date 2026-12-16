@@ -285,11 +285,15 @@ describe("Etapa 8 — Multi-Tenant (Seletor de Organização), Sessão Visual e 
     expect(screen.queryByTestId("login-session-expired-banner")).not.toBeInTheDocument();
     expect(screen.queryByText(/Sua sessão expirou/i)).not.toBeInTheDocument();
 
-    // Valid corporate login restores session and returns to /inbox inside AppShell
+    // Valid corporate login (user with MFA enrolled) enters 2nd step and completes with demo TOTP code
     fireEvent.change(screen.getByLabelText("Senha"), {
       target: { value: demoHints.demoUserPassword },
     });
     fireEvent.click(screen.getByTestId("login-submit-btn"));
+
+    const mfaInput = await screen.findByTestId("login-mfa-code-input");
+    fireEvent.change(mfaInput, { target: { value: demoHints.demoMfaCode } });
+    fireEvent.click(screen.getByTestId("login-mfa-submit-btn"));
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/inbox");
