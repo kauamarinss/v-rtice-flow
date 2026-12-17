@@ -1,8 +1,20 @@
-import type { IVerticeApiClient, PermissionKey } from "@/types/verticeApi";
+import type { IVerticeApiClient, PermissionKey, RunMode, WorkflowStatus } from "@/types/verticeApi";
 
 export type EndpointAccess = "public" | "authenticated" | "super_admin" | PermissionKey;
 
 export type ApiEndpointMethod = Exclude<keyof IVerticeApiClient, "isMockMode">;
+
+export type AccessRefinementField = "target_status" | "mode";
+
+export interface AccessRefinement {
+  by: AccessRefinementField;
+  rules: Record<string, PermissionKey[]>;
+}
+
+export interface AccessRefinementArgs {
+  target_status?: WorkflowStatus | string;
+  mode?: RunMode | string;
+}
 
 /**
  * Matriz única de controle de acesso por método do contrato `IVerticeApiClient`.
@@ -47,7 +59,7 @@ export const ENDPOINT_ACCESS = {
   createWorkflow: "workflows.edit",
   duplicateWorkflow: "workflows.edit",
   patchWorkflowDraft: "workflows.edit",
-  transitionWorkflowStatus: "workflows.edit",
+  transitionWorkflowStatus: "workflows.view",
   validateWorkflow: "workflows.view",
   restoreWorkflowVersion: "workflows.edit",
   testWorkflowNode: "workflows.view",
@@ -56,7 +68,7 @@ export const ENDPOINT_ACCESS = {
   /* ── 5.3 Execuções, Aprovações, Quarentena & Reconciliação (15) ────────── */
   listRuns: "runs.view",
   getRun: "runs.view",
-  startRun: "workflows.edit",
+  startRun: "workflows.view",
   reconcileRun: "reconciliation.execute",
   getExternalOp: "runs.view",
   reconcileExternalOp: "reconciliation.execute",
@@ -158,3 +170,79 @@ export const ENDPOINT_ACCESS = {
   upsertMcpDomainRule: "super_admin",
   deleteMcpDomainRule: "super_admin",
 } as const satisfies Record<ApiEndpointMethod, EndpointAccess>;
+
+/**
+ * Refinamentos obrigatórios de permissão por campo do payload para métodos cujo acesso mínimo
+ * em `ENDPOINT_ACCESS` é `"workflows.view"`, mas cuja operação efetiva exige permissão distinta
+ * conforme o destino ou modo de execução (LV-58).
+ *
+ * - `transitionWorkflowStatus`: promover para `shadow` ou `published` exige `workflows.publish`
+ *   (não exige `workflows.edit`, habilitando SoD entre quem edita e quem publica); voltar para
+ *   `draft_only` ou arquivar (`archived`) exige `workflows.edit`.
+ * - `startRun`: `simulation` exige `workflows.edit`; `shadow` ou `production` exige `runs.execute`.
+ *
+ * @migrate-to-backend O backend FastAPI aplica os mesmos refinamentos após a checagem base de
+ * `ENDPOINT_ACCESS` (exportados em `x-vertice-access-refinement` no OpenAPI 3.1).
+ */
+export const ACCESS_REFINEMENTS: {
+  readonly transitionWorkflowStatus: AccessRefinement;
+  readonly startRun: AccessRefinement;
+} & Partial<Record<ApiEndpointMethod, AccessRefinement>> = {
+  transitionWorkflowStatus: {
+    by: "target_status",
+    rules: {
+      shadow: ["workflows.publish"],
+      published: ["workflows.publish"],
+      draft_only: ["workflows.edit"],
+      archived: ["workflows.edit"],
+    },
+  },
+  startRun: {
+    by: "mode",
+    rules: {
+      simulation: ["workflows.edit"],
+      shadow: ["runs.execute"],
+      production: ["runs.execute"],
+    },
+  },
+};
+
+/**
+ * Resolve as permissões RBAC efetivamente exigidas por um método do contrato considerando
+ * `ACCESS_REFINEMENTS` (quando aplicável) ou a permissão base em `ENDPOINT_ACCESS`.
+ *
+ * Opera em modo **fail-closed**: para métodos com refinamento, se o discriminador estiver
+ * ausente ou desconhecido, exige todas as permissões declaradas nas regras do método.
+ *
+ * @migrate-to-backend Função pura de autorização compartilhada entre UI, mock e especificação
+ * OpenAPI para garantir paridade exata com o backend FastAPI.
+ */
+export function requiredPermissionsFor(
+  method: ApiEndpointMethod,
+  args?: AccessRefinementArgs,
+): readonly PermissionKey[] {
+  const refinement = ACCESS_REFINEMENTS[method];
+  if (refinement) {
+    const rawKey = args?.[refinement.by];
+    if (
+      typeof rawKey === "string" &&
+      Object.prototype.hasOwnProperty.call(refinement.rules, rawKey)
+    ) {
+      const matched = refinement.rules[rawKey];
+      if (matched) return [...matched];
+    }
+    const fallback = new Set<PermissionKey>();
+    for (const perms of Object.values(refinement.rules)) {
+      for (const perm of perms) {
+        fallback.add(perm);
+      }
+    }
+    return [...fallback];
+  }
+
+  const baseAccess = ENDPOINT_ACCESS[method];
+  if (baseAccess === "public" || baseAccess === "authenticated" || baseAccess === "super_admin") {
+    return [];
+  }
+  return [baseAccess];
+}

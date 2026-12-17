@@ -40,6 +40,8 @@ export interface EffectivePermissions {
  * - Sem sessão ou sessão anônima (`authenticated === false`): retorna conjunto vazio de
  *   permissões, `platformRole: null`, `roleName: null`, `approvalCeilingCents: 0`,
  *   `isSodEnforced: true` e `activeFreezeWindows: []`.
+ * - Com sessão autenticada e `securitySettings` ausente (`null` ou `undefined`, por exemplo
+ *   enquanto carrega ou em caso de erro): assume `isSodEnforced: true` (fail-closed).
  * - Autenticado como `super_admin`: todas as permissões e alçada ilimitada (`null`).
  * - Autenticado em organização cliente: resolve exatamente por `role.id === session.user.role_id`;
  *   se `role_id` não for encontrado na lista, aplica apenas `DEFAULT_ROLE_PERMISSIONS[platform_role]`
@@ -72,7 +74,7 @@ export function resolveEffectivePermissions({
   const activeFreezeWindows = (freezeWindows ?? []).filter((fw) =>
     isFreezeWindowCurrentlyActive(fw.starts_at, fw.ends_at, fw.active, referenceMs),
   );
-  const isSodEnforced = securitySettings?.sod_enforced ?? false;
+  const isSodEnforced = securitySettings?.sod_enforced ?? true;
 
   if (platformRole === "super_admin") {
     return {

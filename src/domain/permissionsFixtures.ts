@@ -117,8 +117,17 @@ const FIXTURE_ROLES: CustomRoleEntity[] = [
     name: "Operador",
     base_role: "operator",
     is_system: true,
-    permissions: ["inbox.view", "approvals.decide", "workflows.view", "runs.view"],
+    permissions: [...DEFAULT_ROLE_PERMISSIONS.operator],
     default_approval_ceiling_cents: 1_000_000,
+  },
+  {
+    id: "role_atlas_readonly",
+    organization_id: FIXTURE_ORG_ID,
+    name: "Observador Somente Leitura",
+    base_role: "operator",
+    is_system: false,
+    permissions: ["inbox.view", "workflows.view", "runs.view"],
+    default_approval_ceiling_cents: 0,
   },
   {
     id: "role_atlas_auditor",
@@ -272,7 +281,7 @@ export function buildPermissionsFixture(): PermissionsFixture {
     ),
     createResolveCase(
       "super_admin_full_permissions_sod_on",
-      "Fundador & CEO (super_admin) recebe todas as 14 permissões, alçada ilimitada (null) e respeita SoD e freeze windows da org.",
+      "Fundador & CEO (super_admin) recebe todas as 15 permissões (incluindo runs.execute), alçada ilimitada (null) e respeita SoD e freeze windows da org.",
       {
         session: makeAuthenticatedSession(
           "super_admin",
@@ -288,7 +297,7 @@ export function buildPermissionsFixture(): PermissionsFixture {
     ),
     createResolveCase(
       "super_admin_without_security_settings",
-      "Fundador & CEO (super_admin) sem securitySettings assume isSodEnforced=false e mantém acesso pleno.",
+      "Fundador & CEO (super_admin) sem securitySettings assume isSodEnforced=true (fail-closed) e mantém acesso pleno.",
       {
         session: makeAuthenticatedSession(
           "super_admin",
@@ -352,7 +361,7 @@ export function buildPermissionsFixture(): PermissionsFixture {
     ),
     createResolveCase(
       "operator_system_role_matched",
-      "Operador com papel de sistema correspondente aplica permissões e teto de R$ 10.000,00 definidos no papel.",
+      "Operador com papel de sistema correspondente recebe runs.execute por padrão e teto de R$ 10.000,00.",
       {
         session: makeAuthenticatedSession(
           "operator",
@@ -362,6 +371,22 @@ export function buildPermissionsFixture(): PermissionsFixture {
         ),
         roles: FIXTURE_ROLES,
         securitySettings: SECURITY_SOD_ON,
+        freezeWindows: [],
+        nowMs: FIXTURE_NOW_ACTIVE_MS,
+      },
+    ),
+    createResolveCase(
+      "readonly_custom_role_without_runs_execute",
+      "Papel customizado somente leitura (Observador Somente Leitura) nunca recebe runs.execute nem permissões de escrita/publicação.",
+      {
+        session: makeAuthenticatedSession(
+          "operator",
+          "role_atlas_readonly",
+          "usr_readonly",
+          "observador@atlasvarejo.com.br",
+        ),
+        roles: FIXTURE_ROLES,
+        securitySettings: SECURITY_SOD_OFF,
         freezeWindows: [],
         nowMs: FIXTURE_NOW_ACTIVE_MS,
       },
@@ -400,7 +425,7 @@ export function buildPermissionsFixture(): PermissionsFixture {
     ),
     createResolveCase(
       "operator_unknown_role_id_empty_roles_fallback",
-      "Operador com lista de papéis vazia aplica fallback estrito para DEFAULT_ROLE_PERMISSIONS[operator] e teto R$ 10.000,00.",
+      "Operador com lista de papéis vazia e securitySettings ausente aplica fallback estrito para DEFAULT_ROLE_PERMISSIONS[operator] (com runs.execute), teto R$ 10.000,00 e isSodEnforced=true (fail-closed).",
       {
         session: makeAuthenticatedSession(
           "operator",

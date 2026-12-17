@@ -122,7 +122,13 @@ import {
   computeIdempotencyPayloadHash,
   isValidIdempotencyKey,
 } from "@/domain/idempotency";
-import { ENDPOINT_ACCESS, type ApiEndpointMethod } from "@/domain/endpointAccess";
+import {
+  ACCESS_REFINEMENTS,
+  ENDPOINT_ACCESS,
+  requiredPermissionsFor,
+  type AccessRefinementArgs,
+  type ApiEndpointMethod,
+} from "@/domain/endpointAccess";
 import { resolveEffectivePermissions } from "@/domain/permissions";
 import { computeNavigationCounts, computeOverview } from "./mockOverview";
 import { getDemoAccessHintsOp } from "./mock/demoCredentials";
@@ -301,6 +307,8 @@ interface ExecuteApiOptions {
   saveOnError?: boolean;
   /** Controle de idempotência na janela de 24 h (LV-51 / A02). */
   idempotency?: ExecuteApiIdempotency;
+  /** Discriminador de payload para refinamentos de permissão em `ACCESS_REFINEMENTS` (LV-58). */
+  accessArgs?: AccessRefinementArgs;
 }
 
 /**
@@ -403,6 +411,13 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
         this.assertSuperAdmin(store);
       } else if (access !== "authenticated") {
         this.assertPermission(store, access);
+      }
+
+      if (method in ACCESS_REFINEMENTS) {
+        const refinedPermissions = requiredPermissionsFor(method, options?.accessArgs);
+        for (const perm of refinedPermissions) {
+          this.assertPermission(store, perm);
+        }
       }
 
       touchSessionExpiry(store);
@@ -683,7 +698,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi(
       "transitionWorkflowStatus",
       (store) => transitionWorkflowStatusOp(store, id, req),
-      { save: true },
+      { save: true, accessArgs: { target_status: req.target_status } },
     );
   }
 
@@ -736,6 +751,7 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     return this.executeApi("startRun", (store) => startRunOp(store, req), {
       save: true,
       idempotency: { key: req.idempotency_key, payload: req },
+      accessArgs: { mode: req.mode },
     });
   }
 

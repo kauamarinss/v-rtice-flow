@@ -10,6 +10,7 @@ import { usePermissions } from "@/components/vt/permissions";
 import { FLOW_DEV_MODE_KEY, useOptionalPreferences } from "@/components/vt/preferences";
 import { useActiveOrgId } from "@/components/vt/session";
 import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
+import { requiredPermissionsFor } from "@/domain/endpointAccess";
 import {
   applyAssistantProposalToGraph,
   buildWorkflowDraftPatchOps,
@@ -57,7 +58,12 @@ export function useWorkflowEditor(workflowId: string) {
   const perms = usePermissions();
   const canViewWorkflows = perms.can("workflows.view");
   const canEditWorkflows = perms.can("workflows.edit");
-  const canChangeStage = canEditWorkflows || perms.can("workflows.publish");
+  const canSimulateWorkflow = requiredPermissionsFor("startRun", { mode: "simulation" }).every(
+    (perm) => perms.can(perm),
+  );
+  const canPublishWorkflow = requiredPermissionsFor("transitionWorkflowStatus", {
+    target_status: "published",
+  }).every((perm) => perms.can(perm));
   const { isBelowEditorSplit, isBelowCanvasMin } = useViewportLayout();
 
   // Fallback local quando renderizado isoladamente fora de PreferencesProvider (testes unitários)
@@ -141,6 +147,27 @@ export function useWorkflowEditor(workflowId: string) {
   });
 
   const [savedSnapshot, setSavedSnapshot] = useState<WorkflowDetail | null>(null);
+  const allowedStageTargets = useMemo<readonly WorkflowStatus[]>(() => {
+    if (!savedSnapshot) {
+      return ["draft_only", "shadow", "published", "archived"];
+    }
+    if (savedSnapshot.status === "archived") {
+      return ["draft_only"];
+    }
+    return (["draft_only", "shadow", "published", "archived"] as const).filter(
+      (status) => status !== savedSnapshot.status,
+    );
+  }, [savedSnapshot]);
+
+  const canChangeStage = useMemo(
+    () =>
+      allowedStageTargets.some((targetStatus) =>
+        requiredPermissionsFor("transitionWorkflowStatus", {
+          target_status: targetStatus,
+        }).every((perm) => perms.can(perm)),
+      ),
+    [allowedStageTargets, perms],
+  );
   const [draftName, setDraftName] = useState("");
   const [draftDescription, setDraftDescription] = useState("");
   const [graphHistory, setGraphHistory] = useState<GraphHistoryState>(() => createGraphHistory());
@@ -663,6 +690,8 @@ export function useWorkflowEditor(workflowId: string) {
     // Permissões & layout
     canViewWorkflows,
     canEditWorkflows,
+    canSimulateWorkflow,
+    canPublishWorkflow,
     canChangeStage,
     roleName: perms.roleName,
     isBelowEditorSplit,

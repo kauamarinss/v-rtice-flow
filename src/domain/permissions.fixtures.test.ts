@@ -75,5 +75,24 @@ describe("LV-57 — Contract fixtures de permissões (docs/contract-fixtures/per
 
       expect(actual, `Caso de fixture falhou: ${testCase.id}`).toEqual(testCase.expected);
     }
+
+    // LV-58: casos de runs.execute e SoD fail-closed presentes na fixture
+    const opCase = committedFixture.resolve_cases.find(
+      (item) => item.id === "operator_system_role_matched",
+    );
+    expect(opCase?.expected.permissions).toContain("runs.execute");
+
+    const readonlyCase = committedFixture.resolve_cases.find(
+      (item) => item.id === "readonly_custom_role_without_runs_execute",
+    );
+    expect(readonlyCase?.expected.permissions).not.toContain("runs.execute");
+
+    const nullSettingsCases = committedFixture.resolve_cases.filter(
+      (item) => item.input.session?.authenticated && item.input.securitySettings === null,
+    );
+    expect(nullSettingsCases.length).toBeGreaterThanOrEqual(2);
+    for (const testCase of nullSettingsCases) {
+      expect(testCase.expected.isSodEnforced, testCase.id).toBe(true);
+    }
   });
 });

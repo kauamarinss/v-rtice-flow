@@ -1,6 +1,8 @@
 import type * as z from "zod";
 import {
+  ACCESS_REFINEMENTS,
   ENDPOINT_ACCESS,
+  type AccessRefinement,
   type ApiEndpointMethod,
   type EndpointAccess,
 } from "@/domain/endpointAccess";
@@ -165,6 +167,8 @@ export interface ContractRoute {
   path: string;
   /** Política de acesso canônica espelhada de `ENDPOINT_ACCESS`. */
   access: EndpointAccess;
+  /** Refinamento obrigatório de permissão por campo do payload (espelhado de `ACCESS_REFINEMENTS`). */
+  accessRefinement?: AccessRefinement;
   /** Verdadeiro quando o cliente envia `X-Organization-Id` (omitido em rotas públicas de auth e `/admin/*`). */
   orgHeader: boolean;
   /** Verdadeiro quando exige `idempotency_key` no DTO espelhado no header `Idempotency-Key`. */
@@ -551,6 +555,7 @@ export const CONTRACT_ROUTES = {
     method: "POST",
     path: "/workflows/{id}/status",
     access: ENDPOINT_ACCESS.transitionWorkflowStatus,
+    accessRefinement: ACCESS_REFINEMENTS.transitionWorkflowStatus,
     orgHeader: true,
     idempotency: false,
     ifMatch: true,
@@ -644,6 +649,7 @@ export const CONTRACT_ROUTES = {
     method: "POST",
     path: "/runs",
     access: ENDPOINT_ACCESS.startRun,
+    accessRefinement: ACCESS_REFINEMENTS.startRun,
     orgHeader: true,
     idempotency: true,
     ifMatch: false,

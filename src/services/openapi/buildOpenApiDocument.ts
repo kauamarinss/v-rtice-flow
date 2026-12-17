@@ -1,6 +1,7 @@
 import * as z from "zod";
 import {
   ENDPOINT_ACCESS,
+  type AccessRefinement,
   type ApiEndpointMethod,
   type EndpointAccess,
 } from "@/domain/endpointAccess";
@@ -58,6 +59,7 @@ export interface OpenApiOperation {
   requestBody?: OpenApiRequestBody;
   responses: Record<string, OpenApiResponse>;
   "x-vertice-access": EndpointAccess;
+  "x-vertice-access-refinement"?: AccessRefinement;
   "x-vertice-org-header": boolean;
   "x-vertice-idempotent": boolean;
   "x-vertice-if-match": boolean;
@@ -514,6 +516,18 @@ export function buildOpenApiDocument(): OpenApiDocument {
         : {}),
       responses: buildResponses(route, componentSchemas),
       "x-vertice-access": access,
+      ...(route.accessRefinement
+        ? {
+            "x-vertice-access-refinement": {
+              by: route.accessRefinement.by,
+              rules: Object.fromEntries(
+                Object.keys(route.accessRefinement.rules)
+                  .sort(compareCodePoint)
+                  .map((key) => [key, [...route.accessRefinement!.rules[key]!]]),
+              ),
+            },
+          }
+        : {}),
       "x-vertice-org-header": route.orgHeader,
       "x-vertice-idempotent": route.idempotency,
       "x-vertice-if-match": route.ifMatch,

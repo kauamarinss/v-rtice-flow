@@ -24,6 +24,7 @@ export const ALL_PERMISSION_KEYS: readonly PermissionKey[] = [
   "workflows.edit",
   "workflows.publish",
   "runs.view",
+  "runs.execute",
   "integrations.manage",
   "ai_providers.manage",
   "agents.manage",
@@ -62,6 +63,12 @@ export const PERMISSION_CATALOG: readonly PermissionMeta[] = [
     key: "runs.view",
     label: "Visualizar execuções e auditoria",
     description: "Consultar histórico, linha do tempo por etapa e payloads demonstrativos.",
+    group: "Operação & Governança",
+  },
+  {
+    key: "runs.execute",
+    label: "Executar automações em sombra e produção",
+    description: "Disparar execuções manuais de automações em modo sombra ou produção.",
     group: "Operação & Governança",
   },
   {
@@ -138,11 +145,19 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<PlatformRole, readonly PermissionK
     "workflows.edit",
     "workflows.publish",
     "runs.view",
+    "runs.execute",
     "integrations.manage",
     "agents.manage",
     "billing.view",
   ],
-  operator: ["inbox.view", "approvals.decide", "quarantine.resolve", "workflows.view", "runs.view"],
+  operator: [
+    "inbox.view",
+    "approvals.decide",
+    "quarantine.resolve",
+    "workflows.view",
+    "runs.view",
+    "runs.execute",
+  ],
 };
 
 /**

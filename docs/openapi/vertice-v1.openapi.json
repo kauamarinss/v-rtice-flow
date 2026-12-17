@@ -19,6 +19,7 @@
     "workflows.edit",
     "workflows.publish",
     "runs.view",
+    "runs.execute",
     "integrations.manage",
     "ai_providers.manage",
     "agents.manage",
@@ -10886,7 +10887,21 @@
             }
           }
         },
-        "x-vertice-access": "workflows.edit",
+        "x-vertice-access": "workflows.view",
+        "x-vertice-access-refinement": {
+          "by": "mode",
+          "rules": {
+            "production": [
+              "runs.execute"
+            ],
+            "shadow": [
+              "runs.execute"
+            ],
+            "simulation": [
+              "workflows.edit"
+            ]
+          }
+        },
         "x-vertice-org-header": true,
         "x-vertice-idempotent": true,
         "x-vertice-if-match": false,
@@ -13011,7 +13026,24 @@
             }
           }
         },
-        "x-vertice-access": "workflows.edit",
+        "x-vertice-access": "workflows.view",
+        "x-vertice-access-refinement": {
+          "by": "target_status",
+          "rules": {
+            "archived": [
+              "workflows.edit"
+            ],
+            "draft_only": [
+              "workflows.edit"
+            ],
+            "published": [
+              "workflows.publish"
+            ],
+            "shadow": [
+              "workflows.publish"
+            ]
+          }
+        },
         "x-vertice-org-header": true,
         "x-vertice-idempotent": false,
         "x-vertice-if-match": true,
@@ -17921,6 +17953,7 @@
           "workflows.edit",
           "workflows.publish",
           "runs.view",
+          "runs.execute",
           "integrations.manage",
           "ai_providers.manage",
           "agents.manage",

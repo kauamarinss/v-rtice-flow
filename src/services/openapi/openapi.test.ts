@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ENDPOINT_ACCESS, type ApiEndpointMethod } from "@/domain/endpointAccess";
+import {
+  ACCESS_REFINEMENTS,
+  ENDPOINT_ACCESS,
+  type ApiEndpointMethod,
+} from "@/domain/endpointAccess";
 import { ALL_PERMISSION_KEYS } from "@/lib/team";
 import { CONTRACT_ROUTES, type ContractRoute } from "@/services/contractRoutes";
 import {
@@ -144,6 +148,10 @@ describe("LV-57 — OpenAPI 3.1 gerado do contrato e extensões x-vertice", () =
       expect(operation["x-vertice-access"], `${methodName}.x-vertice-access`).toBe(
         ENDPOINT_ACCESS[methodName],
       );
+      expect(
+        operation["x-vertice-access-refinement"],
+        `${methodName}.x-vertice-access-refinement`,
+      ).toEqual(ACCESS_REFINEMENTS[methodName]);
       expect(operation["x-vertice-org-header"], `${methodName}.x-vertice-org-header`).toBe(
         route.orgHeader,
       );
@@ -180,10 +188,32 @@ describe("LV-57 — OpenAPI 3.1 gerado do contrato e extensões x-vertice", () =
 
     const startRunOp = generatedDoc.paths["/runs"]?.post;
     expect(startRunOp?.operationId).toBe("startRun");
+    expect(startRunOp?.["x-vertice-access"]).toBe("workflows.view");
+    expect(startRunOp?.["x-vertice-access-refinement"]).toEqual({
+      by: "mode",
+      rules: {
+        production: ["runs.execute"],
+        shadow: ["runs.execute"],
+        simulation: ["workflows.edit"],
+      },
+    });
     expect(startRunOp?.["x-vertice-org-header"]).toBe(true);
     expect(startRunOp?.["x-vertice-idempotent"]).toBe(true);
     expect(startRunOp?.parameters?.some((p) => p.name === "X-Organization-Id")).toBe(true);
     expect(startRunOp?.parameters?.some((p) => p.name === "Idempotency-Key")).toBe(true);
+
+    const transitionOp = generatedDoc.paths["/workflows/{id}/status"]?.post;
+    expect(transitionOp?.operationId).toBe("transitionWorkflowStatus");
+    expect(transitionOp?.["x-vertice-access"]).toBe("workflows.view");
+    expect(transitionOp?.["x-vertice-access-refinement"]).toEqual({
+      by: "target_status",
+      rules: {
+        archived: ["workflows.edit"],
+        draft_only: ["workflows.edit"],
+        published: ["workflows.publish"],
+        shadow: ["workflows.publish"],
+      },
+    });
 
     const adminOverviewOp = generatedDoc.paths["/admin/overview"]?.get;
     expect(adminOverviewOp?.operationId).toBe("getPlatformOverview");

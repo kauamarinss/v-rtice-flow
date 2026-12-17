@@ -508,4 +508,197 @@ describe("LV-34 (A21 & A10) — Fidelidade do Mock (401/403, isolamento, failure
     });
     await api.setMockFailureMode(null);
   });
+
+  it("LV-58 — aplica refinamentos de workflows.publish, workflows.edit e runs.execute no mock", async () => {
+    const hints = await api.getDemoAccessHints();
+    // Garante que estamos como admin da organização para criar papéis e membros de teste
+    await api.switchDemoRole("org_admin");
+
+    // Cria 3 papéis personalizados distintos:
+    // 1) Editor puro (workflows.view + workflows.edit, sem workflows.publish e sem runs.execute)
+    const editorOnlyRole = await api.upsertRole({
+      name: "Editor Sem Publicacao",
+      base_role: "operator",
+      permissions: ["workflows.view", "workflows.edit", "runs.view"],
+      default_approval_ceiling_cents: 0,
+    });
+    // 2) Publicador puro (workflows.view + workflows.publish, sem workflows.edit)
+    const publisherOnlyRole = await api.upsertRole({
+      name: "Publicador Sem Edicao",
+      base_role: "operator",
+      permissions: ["workflows.view", "workflows.publish", "runs.view"],
+      default_approval_ceiling_cents: 0,
+    });
+    // 3) Operador sem runs.execute
+    const operatorWithoutExecRole = await api.upsertRole({
+      name: "Operador Sem Execucao",
+      base_role: "operator",
+      permissions: ["inbox.view", "workflows.view", "runs.view"],
+      default_approval_ceiling_cents: 1_000_000,
+    });
+
+    const editorMember = await api.inviteMember({
+      name: "Eduardo Editor",
+      email: "eduardo.editor@atlasvarejo.com.br",
+      role_id: editorOnlyRole.id,
+      department_ids: ["dept_atlas_fin"],
+      approval_ceiling_cents: 0,
+    });
+    const publisherMember = await api.inviteMember({
+      name: "Paula Publicadora",
+      email: "paula.publicadora@atlasvarejo.com.br",
+      role_id: publisherOnlyRole.id,
+      department_ids: ["dept_atlas_fin"],
+      approval_ceiling_cents: 0,
+    });
+    const noExecMember = await api.inviteMember({
+      name: "Otavio Sem Execucao",
+      email: "otavio.noexec@atlasvarejo.com.br",
+      role_id: operatorWithoutExecRole.id,
+      department_ids: ["dept_atlas_fin"],
+      approval_ceiling_cents: 1_000_000,
+    });
+
+    // Ativa os 3 colaboradores via acceptInvite
+    await api.logout();
+    await api.acceptInvite(editorMember.invite_token!, {
+      name: editorMember.name,
+      email: editorMember.email,
+      password: hints.demoUserPassword,
+    });
+
+    // 1. Usuário só com edit:
+    // - recebe 403 ao publicar (published) e ao promover para shadow
+    const wfBefore = await api.getWorkflow("wf_auto_01");
+    await expect(
+      api.transitionWorkflowStatus("wf_auto_01", {
+        target_status: "published",
+        expected_revision: wfBefore.revision,
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+
+    // Move para draft_only (permitido só com edit!)
+    const asDraft = await api.transitionWorkflowStatus("wf_auto_01", {
+      target_status: "draft_only",
+      expected_revision: wfBefore.revision,
+    });
+    expect(asDraft.status).toBe("draft_only");
+
+    // Tenta promover draft_only -> shadow só com edit -> 403
+    await expect(
+      api.transitionWorkflowStatus("wf_auto_01", {
+        target_status: "shadow",
+        expected_revision: asDraft.revision,
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+
+    // Simulação passa só com edit
+    const simRun = await api.startRun({
+      idempotency_key: "idem-lv58-editor-sim-001",
+      workflow_id: "wf_auto_01",
+      mode: "simulation",
+    });
+    expect(simRun.mode).toBe("simulation");
+
+    // Sem runs.execute, shadow falha com 403
+    await expect(
+      api.startRun({
+        idempotency_key: "idem-lv58-editor-shadow-001",
+        workflow_id: "wf_auto_01",
+        mode: "shadow",
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+
+    // 2. Usuário só com publish (sem edit):
+    await api.logout();
+    await api.acceptInvite(publisherMember.invite_token!, {
+      name: publisherMember.name,
+      email: publisherMember.email,
+      password: hints.demoUserPassword,
+    });
+
+    // Promove para shadow e depois published sem possuir workflows.edit!
+    const asShadow = await api.transitionWorkflowStatus("wf_auto_01", {
+      target_status: "shadow",
+      expected_revision: asDraft.revision,
+    });
+    expect(asShadow.status).toBe("shadow");
+
+    const asPublished = await api.transitionWorkflowStatus("wf_auto_01", {
+      target_status: "published",
+      expected_revision: asShadow.revision,
+    });
+    expect(asPublished.status).toBe("published");
+
+    // Não consegue voltar para draft_only nem arquivar nem simular sem workflows.edit
+    await expect(
+      api.transitionWorkflowStatus("wf_auto_01", {
+        target_status: "draft_only",
+        expected_revision: asPublished.revision,
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+    await expect(
+      api.transitionWorkflowStatus("wf_auto_01", {
+        target_status: "archived",
+        expected_revision: asPublished.revision,
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+    await expect(
+      api.startRun({
+        idempotency_key: "idem-lv58-pub-sim-001",
+        workflow_id: "wf_auto_01",
+        mode: "simulation",
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+
+    // 3. Operador sem runs.execute recebe 403 em produção e sombra
+    await api.logout();
+    await api.acceptInvite(noExecMember.invite_token!, {
+      name: noExecMember.name,
+      email: noExecMember.email,
+      password: hints.demoUserPassword,
+    });
+
+    await expect(
+      api.startRun({
+        idempotency_key: "idem-lv58-noexec-prod-001",
+        workflow_id: "wf_auto_01",
+        mode: "production",
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+    await expect(
+      api.startRun({
+        idempotency_key: "idem-lv58-noexec-shadow-001",
+        workflow_id: "wf_auto_01",
+        mode: "shadow",
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+
+    // 4. Operador padrão (Lucas Ferreira) possui runs.execute por padrão: consegue rodar produção e sombra, mas não simulação
+    await api.logout();
+    const opLogin = await api.login("lucas.ferreira@atlasvarejo.com.br", hints.demoUserPassword);
+    expect(opLogin.status).toBe("authenticated");
+
+    const prodRun = await api.startRun({
+      idempotency_key: "idem-lv58-op-prod-001",
+      workflow_id: "wf_auto_01",
+      mode: "production",
+    });
+    expect(prodRun.mode).toBe("production");
+
+    const shadowRun = await api.startRun({
+      idempotency_key: "idem-lv58-op-shadow-001",
+      workflow_id: "wf_auto_01",
+      mode: "shadow",
+    });
+    expect(shadowRun.mode).toBe("shadow");
+
+    await expect(
+      api.startRun({
+        idempotency_key: "idem-lv58-op-sim-001",
+        workflow_id: "wf_auto_01",
+        mode: "simulation",
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+  });
 });

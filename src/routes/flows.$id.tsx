@@ -262,6 +262,7 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
         devPaletteOpen={editor.devPaletteOpen}
         isBelowEditorSplit={editor.isBelowEditorSplit}
         canEditWorkflows={editor.canEditWorkflows}
+        canSimulateWorkflow={editor.canSimulateWorkflow}
         canChangeStage={editor.canChangeStage}
         roleName={editor.roleName}
         isValidating={editor.validateMutation.isPending}
@@ -292,9 +293,21 @@ export function FlowEditorPage({ workflowId }: { workflowId: string }) {
             <strong className="font-semibold text-vt-graphite">
               Modo leitura ({editor.roleName ?? "Sessão não autenticada"}):
             </strong>{" "}
-            você pode inspecionar etapas e simular execuções, mas salvar rascunhos e publicar exigem{" "}
-            <code className="font-mono text-[11px]">workflows.edit</code> /{" "}
-            <code className="font-mono text-[11px]">workflows.publish</code>.
+            {editor.canPublishWorkflow ? (
+              <>
+                você pode inspecionar etapas e promover para Modo sombra/Produção (
+                <code className="font-mono text-[11px]">workflows.publish</code>), mas editar
+                rascunhos e simular execuções exigem{" "}
+                <code className="font-mono text-[11px]">workflows.edit</code>.
+              </>
+            ) : (
+              <>
+                você pode inspecionar etapas e validar estrutura, mas editar/simular exige{" "}
+                <code className="font-mono text-[11px]">workflows.edit</code> e promover para Modo
+                sombra/Produção exige{" "}
+                <code className="font-mono text-[11px]">workflows.publish</code>.
+              </>
+            )}
           </span>
         </div>
       )}

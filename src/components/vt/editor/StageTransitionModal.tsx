@@ -17,6 +17,7 @@ import { StatusBadge } from "@/components/vt/StatusBadge";
 import { VtButton } from "@/components/vt/surfaces";
 import { usePermissions } from "@/components/vt/permissions";
 import { VtModal } from "@/components/vt/VtModal";
+import { requiredPermissionsFor } from "@/domain/endpointAccess";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { isMockMode } from "@/services/apiClient";
@@ -162,7 +163,12 @@ export function StageTransitionModal({
   }, [open, workflow.status, draftConnectionViolations]);
 
   const isPublishTarget = target === "published";
-  const publishPermissionBlocked = isPublishTarget && !perms.can("workflows.publish");
+  const isPromotionTarget = target === "published" || target === "shadow";
+  const requiredTargetPermissions = requiredPermissionsFor("transitionWorkflowStatus", {
+    target_status: target,
+  });
+  const missingTargetPermissions = requiredTargetPermissions.filter((perm) => !perms.can(perm));
+  const targetPermissionBlocked = missingTargetPermissions.length > 0;
   const sodBlocked =
     isPublishTarget &&
     perms.isSodEnforced &&
@@ -180,7 +186,7 @@ export function StageTransitionModal({
     !hasUnsavedChanges &&
     !isSubmitting &&
     isTransitionAllowed(workflow.status, target) &&
-    !publishPermissionBlocked &&
+    !targetPermissionBlocked &&
     !sodBlocked &&
     !activeFreezeBlock &&
     !draftConnBlocked;
@@ -252,7 +258,7 @@ export function StageTransitionModal({
         </div>
       )}
 
-      {publishPermissionBlocked && (
+      {targetPermissionBlocked && (
         <div
           role="alert"
           data-testid="stage-publish-rbac-banner"
@@ -260,11 +266,20 @@ export function StageTransitionModal({
         >
           <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
           <div className="space-y-0.5">
-            <p className="font-semibold">Publicação em produção bloqueada por permissão RBAC</p>
+            <p className="font-semibold">
+              {isPromotionTarget
+                ? target === "published"
+                  ? "Publicação em produção bloqueada por permissão RBAC"
+                  : "Promoção para Modo sombra bloqueada por permissão RBAC"
+                : "Alteração de estágio bloqueada por permissão RBAC"}
+            </p>
             <p className="leading-relaxed text-vt-graphite">
               O papel ativo (<strong>{perms.roleName ?? "Sessão não autenticada"}</strong>) não
-              possui a permissão <code className="font-mono text-[11px]">workflows.publish</code>.
-              Solicite a publicação a um Gestor ou Admin da Empresa.
+              possui a permissão{" "}
+              <code className="font-mono text-[11px]">{missingTargetPermissions.join(", ")}</code>.{" "}
+              {isPromotionTarget
+                ? "Solicite a promoção a um Gestor ou Admin da Empresa."
+                : "Solicite a alteração a um editor autorizado."}
             </p>
           </div>
         </div>

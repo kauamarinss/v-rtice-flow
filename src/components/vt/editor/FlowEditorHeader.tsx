@@ -30,6 +30,7 @@ export interface FlowEditorHeaderProps {
   devPaletteOpen: boolean;
   isBelowEditorSplit: boolean;
   canEditWorkflows: boolean;
+  canSimulateWorkflow?: boolean;
   canChangeStage: boolean;
   roleName: string | null;
   isValidating: boolean;
@@ -67,6 +68,7 @@ export function FlowEditorHeader({
   devPaletteOpen,
   isBelowEditorSplit,
   canEditWorkflows,
+  canSimulateWorkflow = canEditWorkflows,
   canChangeStage,
   roleName,
   isValidating,
@@ -145,7 +147,12 @@ export function FlowEditorHeader({
         variant="secondary"
         size="sm"
         onClick={onSimulate}
-        disabled={isSimulating || !hasNodes}
+        disabled={isSimulating || !hasNodes || !canSimulateWorkflow}
+        title={
+          canSimulateWorkflow
+            ? undefined
+            : `O papel ativo (${roleLabel}) não possui permissão workflows.edit para simular execuções.`
+        }
       >
         <Play aria-hidden className="size-3.5" />
         Simular execução

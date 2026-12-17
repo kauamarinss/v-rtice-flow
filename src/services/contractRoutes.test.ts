@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ENDPOINT_ACCESS, type ApiEndpointMethod } from "@/domain/endpointAccess";
+import {
+  ACCESS_REFINEMENTS,
+  ENDPOINT_ACCESS,
+  type ApiEndpointMethod,
+} from "@/domain/endpointAccess";
 import { getApiClient, resetApiClientForTests } from "@/services/apiClient";
 import {
   CONTRACT_ROUTES,
@@ -77,6 +81,9 @@ describe("LV-55 (B10 / B09 parte A) — Tabela Única CONTRACT_ROUTES e Validaç
       expect(route.path.endsWith("/"), `${methodName}.path`).toBe(false);
       expect(route.docSection, `${methodName}.docSection`).toMatch(/^5\.[1-8]$/);
       expect(route.access, `${methodName}.access`).toBe(ENDPOINT_ACCESS[methodName]);
+      expect(route.accessRefinement, `${methodName}.accessRefinement`).toEqual(
+        ACCESS_REFINEMENTS[methodName],
+      );
 
       if (route.variants) {
         expect(route.variants.length, `${methodName}.variants`).toBeGreaterThan(0);

@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { ALL_PERMISSION_KEYS } from "@/lib/team";
 import { createApiClient } from "@/services/apiClient";
 import { HttpVerticeApiClient } from "@/services/httpVerticeApiClient";
-import { ENDPOINT_ACCESS, type ApiEndpointMethod, type EndpointAccess } from "./endpointAccess";
+import {
+  ACCESS_REFINEMENTS,
+  ENDPOINT_ACCESS,
+  requiredPermissionsFor,
+  type ApiEndpointMethod,
+  type EndpointAccess,
+} from "./endpointAccess";
 
 const VALID_ACCESS_VALUES = new Set<string>([
   "public",
@@ -94,5 +100,57 @@ describe("LV-50 (A04) — Matriz única de acesso por método (ENDPOINT_ACCESS)"
     for (const method of superAdminExpected) {
       expect(ENDPOINT_ACCESS[method]).toBe("super_admin");
     }
+  });
+
+  it("LV-58 — aplica acesso base workflows.view e tabela completa de requiredPermissionsFor e ACCESS_REFINEMENTS", () => {
+    expect(ENDPOINT_ACCESS.transitionWorkflowStatus).toBe("workflows.view");
+    expect(ENDPOINT_ACCESS.startRun).toBe("workflows.view");
+    expect(Object.keys(ACCESS_REFINEMENTS).sort()).toEqual([
+      "startRun",
+      "transitionWorkflowStatus",
+    ]);
+
+    // Tabela completa de transitionWorkflowStatus (por target_status)
+    expect(requiredPermissionsFor("transitionWorkflowStatus", { target_status: "shadow" })).toEqual(
+      ["workflows.publish"],
+    );
+    expect(
+      requiredPermissionsFor("transitionWorkflowStatus", { target_status: "published" }),
+    ).toEqual(["workflows.publish"]);
+    expect(
+      requiredPermissionsFor("transitionWorkflowStatus", { target_status: "draft_only" }),
+    ).toEqual(["workflows.edit"]);
+    expect(
+      requiredPermissionsFor("transitionWorkflowStatus", { target_status: "archived" }),
+    ).toEqual(["workflows.edit"]);
+
+    // Tabela completa de startRun (por mode)
+    expect(requiredPermissionsFor("startRun", { mode: "simulation" })).toEqual(["workflows.edit"]);
+    expect(requiredPermissionsFor("startRun", { mode: "shadow" })).toEqual(["runs.execute"]);
+    expect(requiredPermissionsFor("startRun", { mode: "production" })).toEqual(["runs.execute"]);
+
+    // Fail-closed quando discriminador está ausente ou desconhecido
+    expect([...requiredPermissionsFor("transitionWorkflowStatus")].sort()).toEqual([
+      "workflows.edit",
+      "workflows.publish",
+    ]);
+    expect(
+      [...requiredPermissionsFor("transitionWorkflowStatus", { target_status: "invalido" })].sort(),
+    ).toEqual(["workflows.edit", "workflows.publish"]);
+    expect([...requiredPermissionsFor("startRun")].sort()).toEqual([
+      "runs.execute",
+      "workflows.edit",
+    ]);
+    expect([...requiredPermissionsFor("startRun", { mode: "toString" })].sort()).toEqual([
+      "runs.execute",
+      "workflows.edit",
+    ]);
+
+    // Métodos sem refinamento espelham ENDPOINT_ACCESS
+    expect(requiredPermissionsFor("createWorkflow")).toEqual(["workflows.edit"]);
+    expect(requiredPermissionsFor("listRuns")).toEqual(["runs.view"]);
+    expect(requiredPermissionsFor("login")).toEqual([]);
+    expect(requiredPermissionsFor("getMyProfile")).toEqual([]);
+    expect(requiredPermissionsFor("getPlatformOverview")).toEqual([]);
   });
 });

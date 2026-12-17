@@ -234,6 +234,7 @@ export type PermissionKey =
   | "workflows.edit"
   | "workflows.publish"
   | "runs.view"
+  | "runs.execute"
   | "integrations.manage"
   | "ai_providers.manage"
   | "agents.manage"

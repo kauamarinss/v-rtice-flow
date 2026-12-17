@@ -9,6 +9,7 @@
     "workflows.edit",
     "workflows.publish",
     "runs.view",
+    "runs.execute",
     "integrations.manage",
     "ai_providers.manage",
     "agents.manage",
@@ -32,6 +33,7 @@
       "workflows.edit",
       "workflows.publish",
       "runs.view",
+      "runs.execute",
       "integrations.manage",
       "ai_providers.manage",
       "agents.manage",
@@ -48,6 +50,7 @@
       "workflows.edit",
       "workflows.publish",
       "runs.view",
+      "runs.execute",
       "integrations.manage",
       "ai_providers.manage",
       "agents.manage",
@@ -64,6 +67,7 @@
       "workflows.edit",
       "workflows.publish",
       "runs.view",
+      "runs.execute",
       "integrations.manage",
       "agents.manage",
       "billing.view"
@@ -73,7 +77,8 @@
       "approvals.decide",
       "quarantine.resolve",
       "workflows.view",
-      "runs.view"
+      "runs.view",
+      "runs.execute"
     ]
   },
   "default_ceiling_cents": {
@@ -104,6 +109,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "ai_providers.manage",
               "agents.manage",
@@ -128,6 +134,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "agents.manage",
               "billing.view"
@@ -143,10 +150,25 @@
             "permissions": [
               "inbox.view",
               "approvals.decide",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view",
+              "runs.execute"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_readonly",
+            "organization_id": "org_atlas_varejo",
+            "name": "Observador Somente Leitura",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
               "workflows.view",
               "runs.view"
             ],
-            "default_approval_ceiling_cents": 1000000
+            "default_approval_ceiling_cents": 0
           },
           {
             "id": "role_atlas_auditor",
@@ -276,6 +298,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "ai_providers.manage",
               "agents.manage",
@@ -300,6 +323,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "agents.manage",
               "billing.view"
@@ -315,10 +339,25 @@
             "permissions": [
               "inbox.view",
               "approvals.decide",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view",
+              "runs.execute"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_readonly",
+            "organization_id": "org_atlas_varejo",
+            "name": "Observador Somente Leitura",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
               "workflows.view",
               "runs.view"
             ],
-            "default_approval_ceiling_cents": 1000000
+            "default_approval_ceiling_cents": 0
           },
           {
             "id": "role_atlas_auditor",
@@ -427,7 +466,7 @@
     },
     {
       "id": "super_admin_full_permissions_sod_on",
-      "description": "Fundador & CEO (super_admin) recebe todas as 14 permissões, alçada ilimitada (null) e respeita SoD e freeze windows da org.",
+      "description": "Fundador & CEO (super_admin) recebe todas as 15 permissões (incluindo runs.execute), alçada ilimitada (null) e respeita SoD e freeze windows da org.",
       "input": {
         "session": {
           "authenticated": true,
@@ -492,6 +531,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "ai_providers.manage",
               "agents.manage",
@@ -516,6 +556,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "agents.manage",
               "billing.view"
@@ -531,10 +572,25 @@
             "permissions": [
               "inbox.view",
               "approvals.decide",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view",
+              "runs.execute"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_readonly",
+            "organization_id": "org_atlas_varejo",
+            "name": "Observador Somente Leitura",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
               "workflows.view",
               "runs.view"
             ],
-            "default_approval_ceiling_cents": 1000000
+            "default_approval_ceiling_cents": 0
           },
           {
             "id": "role_atlas_auditor",
@@ -644,6 +700,7 @@
           "integrations.manage",
           "quarantine.resolve",
           "reconciliation.execute",
+          "runs.execute",
           "runs.view",
           "settings.manage",
           "team.manage",
@@ -669,7 +726,7 @@
     },
     {
       "id": "super_admin_without_security_settings",
-      "description": "Fundador & CEO (super_admin) sem securitySettings assume isSodEnforced=false e mantém acesso pleno.",
+      "description": "Fundador & CEO (super_admin) sem securitySettings assume isSodEnforced=true (fail-closed) e mantém acesso pleno.",
       "input": {
         "session": {
           "authenticated": true,
@@ -734,6 +791,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "ai_providers.manage",
               "agents.manage",
@@ -758,6 +816,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "agents.manage",
               "billing.view"
@@ -773,10 +832,25 @@
             "permissions": [
               "inbox.view",
               "approvals.decide",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view",
+              "runs.execute"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_readonly",
+            "organization_id": "org_atlas_varejo",
+            "name": "Observador Somente Leitura",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
               "workflows.view",
               "runs.view"
             ],
-            "default_approval_ceiling_cents": 1000000
+            "default_approval_ceiling_cents": 0
           },
           {
             "id": "role_atlas_auditor",
@@ -823,6 +897,7 @@
           "integrations.manage",
           "quarantine.resolve",
           "reconciliation.execute",
+          "runs.execute",
           "runs.view",
           "settings.manage",
           "team.manage",
@@ -831,7 +906,7 @@
           "workflows.view"
         ],
         "approvalCeilingCents": null,
-        "isSodEnforced": false,
+        "isSodEnforced": true,
         "activeFreezeWindows": []
       }
     },
@@ -902,6 +977,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "ai_providers.manage",
               "agents.manage",
@@ -926,6 +1002,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "agents.manage",
               "billing.view"
@@ -941,10 +1018,25 @@
             "permissions": [
               "inbox.view",
               "approvals.decide",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view",
+              "runs.execute"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_readonly",
+            "organization_id": "org_atlas_varejo",
+            "name": "Observador Somente Leitura",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
               "workflows.view",
               "runs.view"
             ],
-            "default_approval_ceiling_cents": 1000000
+            "default_approval_ceiling_cents": 0
           },
           {
             "id": "role_atlas_auditor",
@@ -999,6 +1091,7 @@
           "integrations.manage",
           "quarantine.resolve",
           "reconciliation.execute",
+          "runs.execute",
           "runs.view",
           "settings.manage",
           "team.manage",
@@ -1078,6 +1171,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "ai_providers.manage",
               "agents.manage",
@@ -1102,6 +1196,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "agents.manage",
               "billing.view"
@@ -1117,10 +1212,25 @@
             "permissions": [
               "inbox.view",
               "approvals.decide",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view",
+              "runs.execute"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_readonly",
+            "organization_id": "org_atlas_varejo",
+            "name": "Observador Somente Leitura",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
               "workflows.view",
               "runs.view"
             ],
-            "default_approval_ceiling_cents": 1000000
+            "default_approval_ceiling_cents": 0
           },
           {
             "id": "role_atlas_auditor",
@@ -1174,6 +1284,7 @@
           "integrations.manage",
           "quarantine.resolve",
           "reconciliation.execute",
+          "runs.execute",
           "runs.view",
           "workflows.edit",
           "workflows.publish",
@@ -1251,6 +1362,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "ai_providers.manage",
               "agents.manage",
@@ -1275,6 +1387,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "agents.manage",
               "billing.view"
@@ -1290,10 +1403,25 @@
             "permissions": [
               "inbox.view",
               "approvals.decide",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view",
+              "runs.execute"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_readonly",
+            "organization_id": "org_atlas_varejo",
+            "name": "Observador Somente Leitura",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
               "workflows.view",
               "runs.view"
             ],
-            "default_approval_ceiling_cents": 1000000
+            "default_approval_ceiling_cents": 0
           },
           {
             "id": "role_atlas_auditor",
@@ -1352,7 +1480,7 @@
     },
     {
       "id": "operator_system_role_matched",
-      "description": "Operador com papel de sistema correspondente aplica permissões e teto de R$ 10.000,00 definidos no papel.",
+      "description": "Operador com papel de sistema correspondente recebe runs.execute por padrão e teto de R$ 10.000,00.",
       "input": {
         "session": {
           "authenticated": true,
@@ -1417,6 +1545,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "ai_providers.manage",
               "agents.manage",
@@ -1441,6 +1570,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "agents.manage",
               "billing.view"
@@ -1456,10 +1586,25 @@
             "permissions": [
               "inbox.view",
               "approvals.decide",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view",
+              "runs.execute"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_readonly",
+            "organization_id": "org_atlas_varejo",
+            "name": "Observador Somente Leitura",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
               "workflows.view",
               "runs.view"
             ],
-            "default_approval_ceiling_cents": 1000000
+            "default_approval_ceiling_cents": 0
           },
           {
             "id": "role_atlas_auditor",
@@ -1508,11 +1653,195 @@
         "permissions": [
           "approvals.decide",
           "inbox.view",
+          "quarantine.resolve",
+          "runs.execute",
           "runs.view",
           "workflows.view"
         ],
         "approvalCeilingCents": 1000000,
         "isSodEnforced": true,
+        "activeFreezeWindows": []
+      }
+    },
+    {
+      "id": "readonly_custom_role_without_runs_execute",
+      "description": "Papel customizado somente leitura (Observador Somente Leitura) nunca recebe runs.execute nem permissões de escrita/publicação.",
+      "input": {
+        "session": {
+          "authenticated": true,
+          "expires_at": "2026-12-31T23:59:59.000Z",
+          "ceo_session_unlocked": false,
+          "support_session": null,
+          "user": {
+            "id": "usr_readonly",
+            "name": "Usuário Fixture",
+            "email": "observador@atlasvarejo.com.br",
+            "role_id": "role_atlas_readonly",
+            "platform_role": "operator",
+            "approval_ceiling_cents": 1000000,
+            "organization_ids": [
+              "org_atlas_varejo"
+            ],
+            "active_organization_id": "org_atlas_varejo",
+            "department_ids": [
+              "financeiro_fiscal"
+            ]
+          },
+          "active_organization": {
+            "id": "org_atlas_varejo",
+            "slug": "atlas-varejo",
+            "name": "Grupo Atlas Varejo",
+            "segment": "varejo",
+            "cnpj": "08.441.200/0001-76",
+            "status": "active",
+            "plan": "enterprise",
+            "monthly_run_limit": 25000,
+            "monthly_ai_budget_cents": 1500000,
+            "created_at": "2025-03-14T12:00:00Z"
+          },
+          "available_organizations": [
+            {
+              "id": "org_atlas_varejo",
+              "slug": "atlas-varejo",
+              "name": "Grupo Atlas Varejo",
+              "segment": "varejo",
+              "cnpj": "08.441.200/0001-76",
+              "status": "active",
+              "plan": "enterprise",
+              "monthly_run_limit": 25000,
+              "monthly_ai_budget_cents": 1500000,
+              "created_at": "2025-03-14T12:00:00Z"
+            }
+          ]
+        },
+        "roles": [
+          {
+            "id": "role_atlas_org_admin",
+            "organization_id": "org_atlas_varejo",
+            "name": "Admin da Empresa",
+            "base_role": "org_admin",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "runs.execute",
+              "integrations.manage",
+              "ai_providers.manage",
+              "agents.manage",
+              "team.manage",
+              "billing.view",
+              "settings.manage"
+            ],
+            "default_approval_ceiling_cents": null
+          },
+          {
+            "id": "role_atlas_manager",
+            "organization_id": "org_atlas_varejo",
+            "name": "Gestor",
+            "base_role": "manager",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "runs.execute",
+              "integrations.manage",
+              "agents.manage",
+              "billing.view"
+            ],
+            "default_approval_ceiling_cents": 25000000
+          },
+          {
+            "id": "role_atlas_operator",
+            "organization_id": "org_atlas_varejo",
+            "name": "Operador",
+            "base_role": "operator",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view",
+              "runs.execute"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_readonly",
+            "organization_id": "org_atlas_varejo",
+            "name": "Observador Somente Leitura",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 0
+          },
+          {
+            "id": "role_atlas_auditor",
+            "organization_id": "org_atlas_varejo",
+            "name": "Auditor Fiscal",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 0
+          },
+          {
+            "id": "role_atlas_senior_buyer",
+            "organization_id": "org_atlas_varejo",
+            "name": "Comprador Sênior",
+            "base_role": "manager",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 50000000
+          }
+        ],
+        "securitySettings": {
+          "organization_id": "org_atlas_varejo",
+          "sod_enforced": false,
+          "mfa_policy": "admins_only",
+          "sso_enabled": false,
+          "sso_provider": "none",
+          "sso_domain": "atlasvarejo.com.br",
+          "session_timeout_minutes": 480
+        },
+        "freezeWindows": [],
+        "nowMs": 1796040000000
+      },
+      "expected": {
+        "platformRole": "operator",
+        "roleName": "Observador Somente Leitura",
+        "permissions": [
+          "inbox.view",
+          "runs.view",
+          "workflows.view"
+        ],
+        "approvalCeilingCents": 0,
+        "isSodEnforced": false,
         "activeFreezeWindows": []
       }
     },
@@ -1583,6 +1912,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "ai_providers.manage",
               "agents.manage",
@@ -1607,6 +1937,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "agents.manage",
               "billing.view"
@@ -1622,10 +1953,25 @@
             "permissions": [
               "inbox.view",
               "approvals.decide",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view",
+              "runs.execute"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_readonly",
+            "organization_id": "org_atlas_varejo",
+            "name": "Observador Somente Leitura",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
               "workflows.view",
               "runs.view"
             ],
-            "default_approval_ceiling_cents": 1000000
+            "default_approval_ceiling_cents": 0
           },
           {
             "id": "role_atlas_auditor",
@@ -1749,6 +2095,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "ai_providers.manage",
               "agents.manage",
@@ -1773,6 +2120,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "agents.manage",
               "billing.view"
@@ -1788,10 +2136,25 @@
             "permissions": [
               "inbox.view",
               "approvals.decide",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view",
+              "runs.execute"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_readonly",
+            "organization_id": "org_atlas_varejo",
+            "name": "Observador Somente Leitura",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
               "workflows.view",
               "runs.view"
             ],
-            "default_approval_ceiling_cents": 1000000
+            "default_approval_ceiling_cents": 0
           },
           {
             "id": "role_atlas_auditor",
@@ -1845,6 +2208,7 @@
           "integrations.manage",
           "quarantine.resolve",
           "reconciliation.execute",
+          "runs.execute",
           "runs.view",
           "workflows.edit",
           "workflows.publish",
@@ -1857,7 +2221,7 @@
     },
     {
       "id": "operator_unknown_role_id_empty_roles_fallback",
-      "description": "Operador com lista de papéis vazia aplica fallback estrito para DEFAULT_ROLE_PERMISSIONS[operator] e teto R$ 10.000,00.",
+      "description": "Operador com lista de papéis vazia e securitySettings ausente aplica fallback estrito para DEFAULT_ROLE_PERMISSIONS[operator] (com runs.execute), teto R$ 10.000,00 e isSodEnforced=true (fail-closed).",
       "input": {
         "session": {
           "authenticated": true,
@@ -1918,11 +2282,12 @@
           "approvals.decide",
           "inbox.view",
           "quarantine.resolve",
+          "runs.execute",
           "runs.view",
           "workflows.view"
         ],
         "approvalCeilingCents": 1000000,
-        "isSodEnforced": false,
+        "isSodEnforced": true,
         "activeFreezeWindows": []
       }
     },
@@ -2002,6 +2367,7 @@
           "integrations.manage",
           "quarantine.resolve",
           "reconciliation.execute",
+          "runs.execute",
           "runs.view",
           "settings.manage",
           "team.manage",
@@ -2081,6 +2447,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "ai_providers.manage",
               "agents.manage",
@@ -2105,6 +2472,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "agents.manage",
               "billing.view"
@@ -2120,10 +2488,25 @@
             "permissions": [
               "inbox.view",
               "approvals.decide",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view",
+              "runs.execute"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_readonly",
+            "organization_id": "org_atlas_varejo",
+            "name": "Observador Somente Leitura",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
               "workflows.view",
               "runs.view"
             ],
-            "default_approval_ceiling_cents": 1000000
+            "default_approval_ceiling_cents": 0
           },
           {
             "id": "role_atlas_auditor",
@@ -2233,6 +2616,7 @@
           "integrations.manage",
           "quarantine.resolve",
           "reconciliation.execute",
+          "runs.execute",
           "runs.view",
           "settings.manage",
           "team.manage",
@@ -2323,6 +2707,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "ai_providers.manage",
               "agents.manage",
@@ -2347,6 +2732,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "agents.manage",
               "billing.view"
@@ -2362,10 +2748,25 @@
             "permissions": [
               "inbox.view",
               "approvals.decide",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view",
+              "runs.execute"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_readonly",
+            "organization_id": "org_atlas_varejo",
+            "name": "Observador Somente Leitura",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
               "workflows.view",
               "runs.view"
             ],
-            "default_approval_ceiling_cents": 1000000
+            "default_approval_ceiling_cents": 0
           },
           {
             "id": "role_atlas_auditor",
@@ -2475,6 +2876,7 @@
           "integrations.manage",
           "quarantine.resolve",
           "reconciliation.execute",
+          "runs.execute",
           "runs.view",
           "settings.manage",
           "team.manage",
@@ -2579,6 +2981,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "ai_providers.manage",
               "agents.manage",
@@ -2603,6 +3006,7 @@
               "workflows.edit",
               "workflows.publish",
               "runs.view",
+              "runs.execute",
               "integrations.manage",
               "agents.manage",
               "billing.view"
@@ -2618,10 +3022,25 @@
             "permissions": [
               "inbox.view",
               "approvals.decide",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view",
+              "runs.execute"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_readonly",
+            "organization_id": "org_atlas_varejo",
+            "name": "Observador Somente Leitura",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
               "workflows.view",
               "runs.view"
             ],
-            "default_approval_ceiling_cents": 1000000
+            "default_approval_ceiling_cents": 0
           },
           {
             "id": "role_atlas_auditor",
@@ -2731,6 +3150,7 @@
           "integrations.manage",
           "quarantine.resolve",
           "reconciliation.execute",
+          "runs.execute",
           "runs.view",
           "settings.manage",
           "team.manage",

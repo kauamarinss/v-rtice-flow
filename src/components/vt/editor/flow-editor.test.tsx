@@ -13,8 +13,9 @@ import { FlowEditorPage } from "@/routes/flows.$id";
 import { AppShell } from "@/components/vt/AppShell";
 import { MOCK_STORE_KEY, MockVerticeApiClient } from "@/services/mockVerticeApiClient";
 import { renderWithSession } from "@/test/renderWithSession";
+import type { SessionState } from "@/types/verticeApi";
 
-function renderEditorRoute(workflowId: string, withShell = false) {
+function renderEditorRoute(workflowId: string, withShell = false, session?: SessionState | null) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -78,7 +79,10 @@ function renderEditorRoute(workflowId: string, withShell = false) {
 
   return {
     router,
-    ...renderWithSession(<RouterProvider router={router} />, { queryClient }),
+    ...renderWithSession(<RouterProvider router={router} />, {
+      queryClient,
+      ...(session !== undefined ? { session } : {}),
+    }),
   };
 }
 
@@ -276,4 +280,115 @@ describe("Editor Visual de Fluxos Híbridos (/flows/:id) e Sidebar expandida", (
     expect(persisted.graph.nodes.length).toBeGreaterThanOrEqual(5);
     expect(persisted.revision).toBe(2);
   });
+
+  it("LV-58 — desabilita confirmar publicação sem workflows.publish e habilita com workflows.publish mesmo sem workflows.edit", async () => {
+    const adminApi = new MockVerticeApiClient(0);
+    const hints = await adminApi.getDemoAccessHints();
+    await adminApi.switchDemoRole("org_admin");
+
+    const editOnlyRole = await adminApi.upsertRole({
+      name: "Somente Editor UI",
+      base_role: "operator",
+      permissions: ["workflows.view", "workflows.edit", "runs.view"],
+      default_approval_ceiling_cents: 0,
+    });
+    const publishOnlyRole = await adminApi.upsertRole({
+      name: "Somente Publicador UI",
+      base_role: "operator",
+      permissions: ["workflows.view", "workflows.publish", "runs.view"],
+      default_approval_ceiling_cents: 0,
+    });
+
+    const editorMember = await adminApi.inviteMember({
+      name: "Erick Editor UI",
+      email: "erick.editor.ui@atlasvarejo.com.br",
+      role_id: editOnlyRole.id,
+      department_ids: ["dept_atlas_fin"],
+      approval_ceiling_cents: 0,
+    });
+    const publisherMember = await adminApi.inviteMember({
+      name: "Patricia Publicadora UI",
+      email: "patricia.pub.ui@atlasvarejo.com.br",
+      role_id: publishOnlyRole.id,
+      department_ids: ["dept_atlas_fin"],
+      approval_ceiling_cents: 0,
+    });
+
+    // 1. Sessão só com workflows.edit (sem workflows.publish)
+    await adminApi.logout();
+    const editorSession = await adminApi.acceptInvite(editorMember.invite_token!, {
+      name: editorMember.name,
+      email: editorMember.email,
+      password: hints.demoUserPassword,
+    });
+
+    const editRender = renderEditorRoute("wf_auto_01", false, editorSession);
+    await screen.findByTestId("graph-node-src_nfe_xml");
+
+    // Simular continua habilitado com workflows.edit
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Simular execução/i })).not.toBeDisabled();
+    });
+
+    // Abrir modal -> destino padrão de shadow é published -> confirmar deve ficar desabilitado sem workflows.publish
+    fireEvent.click(screen.getByRole("button", { name: /Alterar estágio \/ Publicar/i }));
+    const editModal = await screen.findByTestId("stage-transition-modal");
+    expect(await within(editModal).findByTestId("stage-publish-rbac-banner")).toHaveTextContent(
+      /workflows\.publish/,
+    );
+    expect(within(editModal).getByTestId("confirm-stage-transition")).toBeDisabled();
+
+    // Selecionar draft_only (requer workflows.edit) -> habilita confirmar
+    fireEvent.click(within(editModal).getByTestId("stage-option-draft_only"));
+    expect(within(editModal).getByTestId("confirm-stage-transition")).not.toBeDisabled();
+    editRender.unmount();
+
+    // 2. Sessão só com workflows.publish (sem workflows.edit)
+    await adminApi.logout();
+    const publisherSession = await adminApi.acceptInvite(publisherMember.invite_token!, {
+      name: publisherMember.name,
+      email: publisherMember.email,
+      password: hints.demoUserPassword,
+    });
+
+    const pubRender = renderEditorRoute("wf_auto_01", false, publisherSession);
+    await screen.findByTestId("graph-node-src_nfe_xml");
+
+    await waitFor(() => {
+      // Sem workflows.edit: simular e salvar rascunho desabilitados, mas Alterar estágio / Publicar habilitado
+      expect(screen.getByRole("button", { name: /Simular execução/i })).toBeDisabled();
+      expect(screen.getByRole("button", { name: /Salvar rascunho/i })).toBeDisabled();
+      expect(
+        screen.getByRole("button", { name: /Alterar estágio \/ Publicar/i }),
+      ).not.toBeDisabled();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Alterar estágio \/ Publicar/i }));
+    const pubModal = await screen.findByTestId("stage-transition-modal");
+
+    // Destino published -> botão de confirmar habilitado mesmo sem workflows.edit
+    await waitFor(() => {
+      expect(within(pubModal).getByTestId("confirm-stage-transition")).not.toBeDisabled();
+    });
+    expect(within(pubModal).queryByTestId("stage-publish-rbac-banner")).not.toBeInTheDocument();
+
+    // Destino draft_only -> desabilitado por falta de workflows.edit
+    fireEvent.click(within(pubModal).getByTestId("stage-option-draft_only"));
+    expect(within(pubModal).getByTestId("stage-publish-rbac-banner")).toHaveTextContent(
+      /workflows\.edit/,
+    );
+    expect(within(pubModal).getByTestId("confirm-stage-transition")).toBeDisabled();
+
+    // Volta para published e publica com sucesso
+    fireEvent.click(within(pubModal).getByTestId("stage-option-published"));
+    expect(within(pubModal).getByTestId("confirm-stage-transition")).not.toBeDisabled();
+    fireEvent.click(within(pubModal).getByTestId("confirm-stage-transition"));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("stage-transition-modal")).not.toBeInTheDocument();
+    });
+    const afterPublish = await adminApi.getWorkflow("wf_auto_01");
+    expect(afterPublish.status).toBe("published");
+    pubRender.unmount();
+  }, 30_000);
 });

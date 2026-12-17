@@ -254,4 +254,43 @@ describe("resolveEffectivePermissions (domínio fail-closed)", () => {
     });
     expect(outsideWindow.activeFreezeWindows).toEqual([]);
   });
+
+  it("enforces SoD fail-closed (isSodEnforced=true) when authenticated and securitySettings is missing, and respects explicit false", () => {
+    const adminSession = makeSession("org_admin", "role_atlas_org_admin");
+
+    const withoutSettings = resolveEffectivePermissions({
+      session: adminSession,
+      roles: SAMPLE_ROLES,
+    });
+    expect(withoutSettings.isSodEnforced).toBe(true);
+
+    const withNullSettings = resolveEffectivePermissions({
+      session: adminSession,
+      roles: SAMPLE_ROLES,
+      securitySettings: null,
+    });
+    expect(withNullSettings.isSodEnforced).toBe(true);
+
+    const withExplicitFalse = resolveEffectivePermissions({
+      session: adminSession,
+      roles: SAMPLE_ROLES,
+      securitySettings: { ...SECURITY_SOD_ON, sod_enforced: false },
+    });
+    expect(withExplicitFalse.isSodEnforced).toBe(false);
+  });
+
+  it("grants runs.execute by default to super_admin, org_admin, manager and operator, but not read-only custom roles", () => {
+    expect(ALL_PERMISSION_KEYS).toContain("runs.execute");
+    expect(DEFAULT_ROLE_PERMISSIONS.super_admin).toContain("runs.execute");
+    expect(DEFAULT_ROLE_PERMISSIONS.org_admin).toContain("runs.execute");
+    expect(DEFAULT_ROLE_PERMISSIONS.manager).toContain("runs.execute");
+    expect(DEFAULT_ROLE_PERMISSIONS.operator).toContain("runs.execute");
+
+    const auditorResult = resolveEffectivePermissions({
+      session: makeSession("operator", "role_atlas_auditor"),
+      roles: SAMPLE_ROLES,
+      securitySettings: { ...SECURITY_SOD_ON, sod_enforced: false },
+    });
+    expect(auditorResult.permissions.has("runs.execute")).toBe(false);
+  });
 });
