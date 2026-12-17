@@ -1,0 +1,2747 @@
+{
+  "schema_version": "1.0.0",
+  "permission_keys": [
+    "inbox.view",
+    "approvals.decide",
+    "quarantine.resolve",
+    "reconciliation.execute",
+    "workflows.view",
+    "workflows.edit",
+    "workflows.publish",
+    "runs.view",
+    "integrations.manage",
+    "ai_providers.manage",
+    "agents.manage",
+    "team.manage",
+    "billing.view",
+    "settings.manage"
+  ],
+  "platform_roles": [
+    "super_admin",
+    "org_admin",
+    "manager",
+    "operator"
+  ],
+  "default_role_permissions": {
+    "super_admin": [
+      "inbox.view",
+      "approvals.decide",
+      "quarantine.resolve",
+      "reconciliation.execute",
+      "workflows.view",
+      "workflows.edit",
+      "workflows.publish",
+      "runs.view",
+      "integrations.manage",
+      "ai_providers.manage",
+      "agents.manage",
+      "team.manage",
+      "billing.view",
+      "settings.manage"
+    ],
+    "org_admin": [
+      "inbox.view",
+      "approvals.decide",
+      "quarantine.resolve",
+      "reconciliation.execute",
+      "workflows.view",
+      "workflows.edit",
+      "workflows.publish",
+      "runs.view",
+      "integrations.manage",
+      "ai_providers.manage",
+      "agents.manage",
+      "team.manage",
+      "billing.view",
+      "settings.manage"
+    ],
+    "manager": [
+      "inbox.view",
+      "approvals.decide",
+      "quarantine.resolve",
+      "reconciliation.execute",
+      "workflows.view",
+      "workflows.edit",
+      "workflows.publish",
+      "runs.view",
+      "integrations.manage",
+      "agents.manage",
+      "billing.view"
+    ],
+    "operator": [
+      "inbox.view",
+      "approvals.decide",
+      "quarantine.resolve",
+      "workflows.view",
+      "runs.view"
+    ]
+  },
+  "default_ceiling_cents": {
+    "super_admin": null,
+    "org_admin": null,
+    "manager": 25000000,
+    "operator": 1000000
+  },
+  "resolve_cases": [
+    {
+      "id": "null_session_fail_closed",
+      "description": "Sessão nula opera em modo fail-closed (sem permissões, teto 0, SoD ativo e sem janelas de congelamento).",
+      "input": {
+        "session": null,
+        "roles": [
+          {
+            "id": "role_atlas_org_admin",
+            "organization_id": "org_atlas_varejo",
+            "name": "Admin da Empresa",
+            "base_role": "org_admin",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "ai_providers.manage",
+              "agents.manage",
+              "team.manage",
+              "billing.view",
+              "settings.manage"
+            ],
+            "default_approval_ceiling_cents": null
+          },
+          {
+            "id": "role_atlas_manager",
+            "organization_id": "org_atlas_varejo",
+            "name": "Gestor",
+            "base_role": "manager",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "agents.manage",
+              "billing.view"
+            ],
+            "default_approval_ceiling_cents": 25000000
+          },
+          {
+            "id": "role_atlas_operator",
+            "organization_id": "org_atlas_varejo",
+            "name": "Operador",
+            "base_role": "operator",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_auditor",
+            "organization_id": "org_atlas_varejo",
+            "name": "Auditor Fiscal",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 0
+          },
+          {
+            "id": "role_atlas_senior_buyer",
+            "organization_id": "org_atlas_varejo",
+            "name": "Comprador Sênior",
+            "base_role": "manager",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 50000000
+          }
+        ],
+        "securitySettings": {
+          "organization_id": "org_atlas_varejo",
+          "sod_enforced": false,
+          "mfa_policy": "admins_only",
+          "sso_enabled": false,
+          "sso_provider": "none",
+          "sso_domain": "atlasvarejo.com.br",
+          "session_timeout_minutes": 480
+        },
+        "freezeWindows": [
+          {
+            "id": "fw_active_financial",
+            "organization_id": "org_atlas_varejo",
+            "title": "Fechamento contábil mensal",
+            "reason": "Bloqueio de publicações durante apuração fiscal",
+            "scope": "financial_only",
+            "starts_at": "2026-11-29T00:00:00.000Z",
+            "ends_at": "2026-12-01T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_active_overlap_depts",
+            "organization_id": "org_atlas_varejo",
+            "title": "Congelamento inventário geral",
+            "reason": "Balanço anual de estoque",
+            "scope": "selected_departments",
+            "department_ids": [
+              "operacoes",
+              "compras"
+            ],
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-02T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_inactive_flag",
+            "organization_id": "org_atlas_varejo",
+            "title": "Janela pausada manualmente",
+            "reason": "Desativada pelo administrador",
+            "scope": "all_production",
+            "starts_at": "2026-11-29T00:00:00.000Z",
+            "ends_at": "2026-12-01T23:59:59.000Z",
+            "active": false
+          },
+          {
+            "id": "fw_expired",
+            "organization_id": "org_atlas_varejo",
+            "title": "Black Friday encerrada",
+            "reason": "Janela passada",
+            "scope": "all_production",
+            "starts_at": "2026-11-20T00:00:00.000Z",
+            "ends_at": "2026-11-25T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_invalid_date",
+            "organization_id": "org_atlas_varejo",
+            "title": "Janela com data malformada",
+            "reason": "Teste defensivo contra datas inválidas",
+            "scope": "all_production",
+            "starts_at": "not-a-date",
+            "ends_at": "2026-12-31T23:59:59.000Z",
+            "active": true
+          }
+        ],
+        "nowMs": 1796040000000
+      },
+      "expected": {
+        "platformRole": null,
+        "roleName": null,
+        "permissions": [],
+        "approvalCeilingCents": 0,
+        "isSodEnforced": true,
+        "activeFreezeWindows": []
+      }
+    },
+    {
+      "id": "anonymous_session_fail_closed",
+      "description": "Sessão anônima ({ authenticated: false }) opera em modo fail-closed mesmo com SoD desligado na org.",
+      "input": {
+        "session": {
+          "authenticated": false
+        },
+        "roles": [
+          {
+            "id": "role_atlas_org_admin",
+            "organization_id": "org_atlas_varejo",
+            "name": "Admin da Empresa",
+            "base_role": "org_admin",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "ai_providers.manage",
+              "agents.manage",
+              "team.manage",
+              "billing.view",
+              "settings.manage"
+            ],
+            "default_approval_ceiling_cents": null
+          },
+          {
+            "id": "role_atlas_manager",
+            "organization_id": "org_atlas_varejo",
+            "name": "Gestor",
+            "base_role": "manager",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "agents.manage",
+              "billing.view"
+            ],
+            "default_approval_ceiling_cents": 25000000
+          },
+          {
+            "id": "role_atlas_operator",
+            "organization_id": "org_atlas_varejo",
+            "name": "Operador",
+            "base_role": "operator",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_auditor",
+            "organization_id": "org_atlas_varejo",
+            "name": "Auditor Fiscal",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 0
+          },
+          {
+            "id": "role_atlas_senior_buyer",
+            "organization_id": "org_atlas_varejo",
+            "name": "Comprador Sênior",
+            "base_role": "manager",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 50000000
+          }
+        ],
+        "securitySettings": {
+          "organization_id": "org_atlas_varejo",
+          "sod_enforced": false,
+          "mfa_policy": "admins_only",
+          "sso_enabled": false,
+          "sso_provider": "none",
+          "sso_domain": "atlasvarejo.com.br",
+          "session_timeout_minutes": 480
+        },
+        "freezeWindows": [
+          {
+            "id": "fw_active_financial",
+            "organization_id": "org_atlas_varejo",
+            "title": "Fechamento contábil mensal",
+            "reason": "Bloqueio de publicações durante apuração fiscal",
+            "scope": "financial_only",
+            "starts_at": "2026-11-29T00:00:00.000Z",
+            "ends_at": "2026-12-01T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_active_overlap_depts",
+            "organization_id": "org_atlas_varejo",
+            "title": "Congelamento inventário geral",
+            "reason": "Balanço anual de estoque",
+            "scope": "selected_departments",
+            "department_ids": [
+              "operacoes",
+              "compras"
+            ],
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-02T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_inactive_flag",
+            "organization_id": "org_atlas_varejo",
+            "title": "Janela pausada manualmente",
+            "reason": "Desativada pelo administrador",
+            "scope": "all_production",
+            "starts_at": "2026-11-29T00:00:00.000Z",
+            "ends_at": "2026-12-01T23:59:59.000Z",
+            "active": false
+          },
+          {
+            "id": "fw_expired",
+            "organization_id": "org_atlas_varejo",
+            "title": "Black Friday encerrada",
+            "reason": "Janela passada",
+            "scope": "all_production",
+            "starts_at": "2026-11-20T00:00:00.000Z",
+            "ends_at": "2026-11-25T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_invalid_date",
+            "organization_id": "org_atlas_varejo",
+            "title": "Janela com data malformada",
+            "reason": "Teste defensivo contra datas inválidas",
+            "scope": "all_production",
+            "starts_at": "not-a-date",
+            "ends_at": "2026-12-31T23:59:59.000Z",
+            "active": true
+          }
+        ],
+        "nowMs": 1796040000000
+      },
+      "expected": {
+        "platformRole": null,
+        "roleName": null,
+        "permissions": [],
+        "approvalCeilingCents": 0,
+        "isSodEnforced": true,
+        "activeFreezeWindows": []
+      }
+    },
+    {
+      "id": "super_admin_full_permissions_sod_on",
+      "description": "Fundador & CEO (super_admin) recebe todas as 14 permissões, alçada ilimitada (null) e respeita SoD e freeze windows da org.",
+      "input": {
+        "session": {
+          "authenticated": true,
+          "expires_at": "2026-12-31T23:59:59.000Z",
+          "ceo_session_unlocked": true,
+          "support_session": null,
+          "user": {
+            "id": "usr_ceo",
+            "name": "Usuário Fixture",
+            "email": "kaua.marins@vertice.ai",
+            "role_id": "role_platform_super_admin",
+            "platform_role": "super_admin",
+            "approval_ceiling_cents": null,
+            "organization_ids": [
+              "org_atlas_varejo"
+            ],
+            "active_organization_id": "org_atlas_varejo",
+            "department_ids": [
+              "financeiro_fiscal"
+            ]
+          },
+          "active_organization": {
+            "id": "org_atlas_varejo",
+            "slug": "atlas-varejo",
+            "name": "Grupo Atlas Varejo",
+            "segment": "varejo",
+            "cnpj": "08.441.200/0001-76",
+            "status": "active",
+            "plan": "enterprise",
+            "monthly_run_limit": 25000,
+            "monthly_ai_budget_cents": 1500000,
+            "created_at": "2025-03-14T12:00:00Z"
+          },
+          "available_organizations": [
+            {
+              "id": "org_atlas_varejo",
+              "slug": "atlas-varejo",
+              "name": "Grupo Atlas Varejo",
+              "segment": "varejo",
+              "cnpj": "08.441.200/0001-76",
+              "status": "active",
+              "plan": "enterprise",
+              "monthly_run_limit": 25000,
+              "monthly_ai_budget_cents": 1500000,
+              "created_at": "2025-03-14T12:00:00Z"
+            }
+          ]
+        },
+        "roles": [
+          {
+            "id": "role_atlas_org_admin",
+            "organization_id": "org_atlas_varejo",
+            "name": "Admin da Empresa",
+            "base_role": "org_admin",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "ai_providers.manage",
+              "agents.manage",
+              "team.manage",
+              "billing.view",
+              "settings.manage"
+            ],
+            "default_approval_ceiling_cents": null
+          },
+          {
+            "id": "role_atlas_manager",
+            "organization_id": "org_atlas_varejo",
+            "name": "Gestor",
+            "base_role": "manager",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "agents.manage",
+              "billing.view"
+            ],
+            "default_approval_ceiling_cents": 25000000
+          },
+          {
+            "id": "role_atlas_operator",
+            "organization_id": "org_atlas_varejo",
+            "name": "Operador",
+            "base_role": "operator",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_auditor",
+            "organization_id": "org_atlas_varejo",
+            "name": "Auditor Fiscal",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 0
+          },
+          {
+            "id": "role_atlas_senior_buyer",
+            "organization_id": "org_atlas_varejo",
+            "name": "Comprador Sênior",
+            "base_role": "manager",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 50000000
+          }
+        ],
+        "securitySettings": {
+          "organization_id": "org_atlas_varejo",
+          "sod_enforced": true,
+          "mfa_policy": "admins_only",
+          "sso_enabled": false,
+          "sso_provider": "none",
+          "sso_domain": "atlasvarejo.com.br",
+          "session_timeout_minutes": 480
+        },
+        "freezeWindows": [
+          {
+            "id": "fw_active_financial",
+            "organization_id": "org_atlas_varejo",
+            "title": "Fechamento contábil mensal",
+            "reason": "Bloqueio de publicações durante apuração fiscal",
+            "scope": "financial_only",
+            "starts_at": "2026-11-29T00:00:00.000Z",
+            "ends_at": "2026-12-01T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_active_overlap_depts",
+            "organization_id": "org_atlas_varejo",
+            "title": "Congelamento inventário geral",
+            "reason": "Balanço anual de estoque",
+            "scope": "selected_departments",
+            "department_ids": [
+              "operacoes",
+              "compras"
+            ],
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-02T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_inactive_flag",
+            "organization_id": "org_atlas_varejo",
+            "title": "Janela pausada manualmente",
+            "reason": "Desativada pelo administrador",
+            "scope": "all_production",
+            "starts_at": "2026-11-29T00:00:00.000Z",
+            "ends_at": "2026-12-01T23:59:59.000Z",
+            "active": false
+          },
+          {
+            "id": "fw_expired",
+            "organization_id": "org_atlas_varejo",
+            "title": "Black Friday encerrada",
+            "reason": "Janela passada",
+            "scope": "all_production",
+            "starts_at": "2026-11-20T00:00:00.000Z",
+            "ends_at": "2026-11-25T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_invalid_date",
+            "organization_id": "org_atlas_varejo",
+            "title": "Janela com data malformada",
+            "reason": "Teste defensivo contra datas inválidas",
+            "scope": "all_production",
+            "starts_at": "not-a-date",
+            "ends_at": "2026-12-31T23:59:59.000Z",
+            "active": true
+          }
+        ],
+        "nowMs": 1796040000000
+      },
+      "expected": {
+        "platformRole": "super_admin",
+        "roleName": "Fundador & CEO · Vértice",
+        "permissions": [
+          "agents.manage",
+          "ai_providers.manage",
+          "approvals.decide",
+          "billing.view",
+          "inbox.view",
+          "integrations.manage",
+          "quarantine.resolve",
+          "reconciliation.execute",
+          "runs.view",
+          "settings.manage",
+          "team.manage",
+          "workflows.edit",
+          "workflows.publish",
+          "workflows.view"
+        ],
+        "approvalCeilingCents": null,
+        "isSodEnforced": true,
+        "activeFreezeWindows": [
+          {
+            "id": "fw_active_financial",
+            "organization_id": "org_atlas_varejo",
+            "title": "Fechamento contábil mensal",
+            "reason": "Bloqueio de publicações durante apuração fiscal",
+            "scope": "financial_only",
+            "starts_at": "2026-11-29T00:00:00.000Z",
+            "ends_at": "2026-12-01T23:59:59.000Z",
+            "active": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "super_admin_without_security_settings",
+      "description": "Fundador & CEO (super_admin) sem securitySettings assume isSodEnforced=false e mantém acesso pleno.",
+      "input": {
+        "session": {
+          "authenticated": true,
+          "expires_at": "2026-12-31T23:59:59.000Z",
+          "ceo_session_unlocked": true,
+          "support_session": null,
+          "user": {
+            "id": "usr_ceo",
+            "name": "Usuário Fixture",
+            "email": "kaua.marins@vertice.ai",
+            "role_id": "role_platform_super_admin",
+            "platform_role": "super_admin",
+            "approval_ceiling_cents": null,
+            "organization_ids": [
+              "org_atlas_varejo"
+            ],
+            "active_organization_id": "org_atlas_varejo",
+            "department_ids": [
+              "financeiro_fiscal"
+            ]
+          },
+          "active_organization": {
+            "id": "org_atlas_varejo",
+            "slug": "atlas-varejo",
+            "name": "Grupo Atlas Varejo",
+            "segment": "varejo",
+            "cnpj": "08.441.200/0001-76",
+            "status": "active",
+            "plan": "enterprise",
+            "monthly_run_limit": 25000,
+            "monthly_ai_budget_cents": 1500000,
+            "created_at": "2025-03-14T12:00:00Z"
+          },
+          "available_organizations": [
+            {
+              "id": "org_atlas_varejo",
+              "slug": "atlas-varejo",
+              "name": "Grupo Atlas Varejo",
+              "segment": "varejo",
+              "cnpj": "08.441.200/0001-76",
+              "status": "active",
+              "plan": "enterprise",
+              "monthly_run_limit": 25000,
+              "monthly_ai_budget_cents": 1500000,
+              "created_at": "2025-03-14T12:00:00Z"
+            }
+          ]
+        },
+        "roles": [
+          {
+            "id": "role_atlas_org_admin",
+            "organization_id": "org_atlas_varejo",
+            "name": "Admin da Empresa",
+            "base_role": "org_admin",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "ai_providers.manage",
+              "agents.manage",
+              "team.manage",
+              "billing.view",
+              "settings.manage"
+            ],
+            "default_approval_ceiling_cents": null
+          },
+          {
+            "id": "role_atlas_manager",
+            "organization_id": "org_atlas_varejo",
+            "name": "Gestor",
+            "base_role": "manager",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "agents.manage",
+              "billing.view"
+            ],
+            "default_approval_ceiling_cents": 25000000
+          },
+          {
+            "id": "role_atlas_operator",
+            "organization_id": "org_atlas_varejo",
+            "name": "Operador",
+            "base_role": "operator",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_auditor",
+            "organization_id": "org_atlas_varejo",
+            "name": "Auditor Fiscal",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 0
+          },
+          {
+            "id": "role_atlas_senior_buyer",
+            "organization_id": "org_atlas_varejo",
+            "name": "Comprador Sênior",
+            "base_role": "manager",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 50000000
+          }
+        ],
+        "securitySettings": null,
+        "freezeWindows": [],
+        "nowMs": 1796040000000
+      },
+      "expected": {
+        "platformRole": "super_admin",
+        "roleName": "Fundador & CEO · Vértice",
+        "permissions": [
+          "agents.manage",
+          "ai_providers.manage",
+          "approvals.decide",
+          "billing.view",
+          "inbox.view",
+          "integrations.manage",
+          "quarantine.resolve",
+          "reconciliation.execute",
+          "runs.view",
+          "settings.manage",
+          "team.manage",
+          "workflows.edit",
+          "workflows.publish",
+          "workflows.view"
+        ],
+        "approvalCeilingCents": null,
+        "isSodEnforced": false,
+        "activeFreezeWindows": []
+      }
+    },
+    {
+      "id": "org_admin_system_role_matched",
+      "description": "Admin da Empresa (org_admin) com papel de sistema correspondente recebe todas as permissões e teto ilimitado.",
+      "input": {
+        "session": {
+          "authenticated": true,
+          "expires_at": "2026-12-31T23:59:59.000Z",
+          "ceo_session_unlocked": false,
+          "support_session": null,
+          "user": {
+            "id": "usr_admin",
+            "name": "Usuário Fixture",
+            "email": "ricardo.almeida@atlasvarejo.com.br",
+            "role_id": "role_atlas_org_admin",
+            "platform_role": "org_admin",
+            "approval_ceiling_cents": null,
+            "organization_ids": [
+              "org_atlas_varejo"
+            ],
+            "active_organization_id": "org_atlas_varejo",
+            "department_ids": [
+              "financeiro_fiscal"
+            ]
+          },
+          "active_organization": {
+            "id": "org_atlas_varejo",
+            "slug": "atlas-varejo",
+            "name": "Grupo Atlas Varejo",
+            "segment": "varejo",
+            "cnpj": "08.441.200/0001-76",
+            "status": "active",
+            "plan": "enterprise",
+            "monthly_run_limit": 25000,
+            "monthly_ai_budget_cents": 1500000,
+            "created_at": "2025-03-14T12:00:00Z"
+          },
+          "available_organizations": [
+            {
+              "id": "org_atlas_varejo",
+              "slug": "atlas-varejo",
+              "name": "Grupo Atlas Varejo",
+              "segment": "varejo",
+              "cnpj": "08.441.200/0001-76",
+              "status": "active",
+              "plan": "enterprise",
+              "monthly_run_limit": 25000,
+              "monthly_ai_budget_cents": 1500000,
+              "created_at": "2025-03-14T12:00:00Z"
+            }
+          ]
+        },
+        "roles": [
+          {
+            "id": "role_atlas_org_admin",
+            "organization_id": "org_atlas_varejo",
+            "name": "Admin da Empresa",
+            "base_role": "org_admin",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "ai_providers.manage",
+              "agents.manage",
+              "team.manage",
+              "billing.view",
+              "settings.manage"
+            ],
+            "default_approval_ceiling_cents": null
+          },
+          {
+            "id": "role_atlas_manager",
+            "organization_id": "org_atlas_varejo",
+            "name": "Gestor",
+            "base_role": "manager",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "agents.manage",
+              "billing.view"
+            ],
+            "default_approval_ceiling_cents": 25000000
+          },
+          {
+            "id": "role_atlas_operator",
+            "organization_id": "org_atlas_varejo",
+            "name": "Operador",
+            "base_role": "operator",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_auditor",
+            "organization_id": "org_atlas_varejo",
+            "name": "Auditor Fiscal",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 0
+          },
+          {
+            "id": "role_atlas_senior_buyer",
+            "organization_id": "org_atlas_varejo",
+            "name": "Comprador Sênior",
+            "base_role": "manager",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 50000000
+          }
+        ],
+        "securitySettings": {
+          "organization_id": "org_atlas_varejo",
+          "sod_enforced": true,
+          "mfa_policy": "admins_only",
+          "sso_enabled": false,
+          "sso_provider": "none",
+          "sso_domain": "atlasvarejo.com.br",
+          "session_timeout_minutes": 480
+        },
+        "freezeWindows": [],
+        "nowMs": 1796040000000
+      },
+      "expected": {
+        "platformRole": "org_admin",
+        "roleName": "Admin da Empresa",
+        "permissions": [
+          "agents.manage",
+          "ai_providers.manage",
+          "approvals.decide",
+          "billing.view",
+          "inbox.view",
+          "integrations.manage",
+          "quarantine.resolve",
+          "reconciliation.execute",
+          "runs.view",
+          "settings.manage",
+          "team.manage",
+          "workflows.edit",
+          "workflows.publish",
+          "workflows.view"
+        ],
+        "approvalCeilingCents": null,
+        "isSodEnforced": true,
+        "activeFreezeWindows": []
+      }
+    },
+    {
+      "id": "manager_system_role_matched",
+      "description": "Gestor (manager) com papel de sistema correspondente recebe permissões padrão de gestor e teto de R$ 250.000,00.",
+      "input": {
+        "session": {
+          "authenticated": true,
+          "expires_at": "2026-12-31T23:59:59.000Z",
+          "ceo_session_unlocked": false,
+          "support_session": null,
+          "user": {
+            "id": "usr_manager",
+            "name": "Usuário Fixture",
+            "email": "mariana.costa@atlasvarejo.com.br",
+            "role_id": "role_atlas_manager",
+            "platform_role": "manager",
+            "approval_ceiling_cents": 25000000,
+            "organization_ids": [
+              "org_atlas_varejo"
+            ],
+            "active_organization_id": "org_atlas_varejo",
+            "department_ids": [
+              "financeiro_fiscal"
+            ]
+          },
+          "active_organization": {
+            "id": "org_atlas_varejo",
+            "slug": "atlas-varejo",
+            "name": "Grupo Atlas Varejo",
+            "segment": "varejo",
+            "cnpj": "08.441.200/0001-76",
+            "status": "active",
+            "plan": "enterprise",
+            "monthly_run_limit": 25000,
+            "monthly_ai_budget_cents": 1500000,
+            "created_at": "2025-03-14T12:00:00Z"
+          },
+          "available_organizations": [
+            {
+              "id": "org_atlas_varejo",
+              "slug": "atlas-varejo",
+              "name": "Grupo Atlas Varejo",
+              "segment": "varejo",
+              "cnpj": "08.441.200/0001-76",
+              "status": "active",
+              "plan": "enterprise",
+              "monthly_run_limit": 25000,
+              "monthly_ai_budget_cents": 1500000,
+              "created_at": "2025-03-14T12:00:00Z"
+            }
+          ]
+        },
+        "roles": [
+          {
+            "id": "role_atlas_org_admin",
+            "organization_id": "org_atlas_varejo",
+            "name": "Admin da Empresa",
+            "base_role": "org_admin",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "ai_providers.manage",
+              "agents.manage",
+              "team.manage",
+              "billing.view",
+              "settings.manage"
+            ],
+            "default_approval_ceiling_cents": null
+          },
+          {
+            "id": "role_atlas_manager",
+            "organization_id": "org_atlas_varejo",
+            "name": "Gestor",
+            "base_role": "manager",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "agents.manage",
+              "billing.view"
+            ],
+            "default_approval_ceiling_cents": 25000000
+          },
+          {
+            "id": "role_atlas_operator",
+            "organization_id": "org_atlas_varejo",
+            "name": "Operador",
+            "base_role": "operator",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_auditor",
+            "organization_id": "org_atlas_varejo",
+            "name": "Auditor Fiscal",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 0
+          },
+          {
+            "id": "role_atlas_senior_buyer",
+            "organization_id": "org_atlas_varejo",
+            "name": "Comprador Sênior",
+            "base_role": "manager",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 50000000
+          }
+        ],
+        "securitySettings": {
+          "organization_id": "org_atlas_varejo",
+          "sod_enforced": false,
+          "mfa_policy": "admins_only",
+          "sso_enabled": false,
+          "sso_provider": "none",
+          "sso_domain": "atlasvarejo.com.br",
+          "session_timeout_minutes": 480
+        },
+        "freezeWindows": [],
+        "nowMs": 1796040000000
+      },
+      "expected": {
+        "platformRole": "manager",
+        "roleName": "Gestor",
+        "permissions": [
+          "agents.manage",
+          "approvals.decide",
+          "billing.view",
+          "inbox.view",
+          "integrations.manage",
+          "quarantine.resolve",
+          "reconciliation.execute",
+          "runs.view",
+          "workflows.edit",
+          "workflows.publish",
+          "workflows.view"
+        ],
+        "approvalCeilingCents": 25000000,
+        "isSodEnforced": false,
+        "activeFreezeWindows": []
+      }
+    },
+    {
+      "id": "manager_custom_role_higher_ceiling",
+      "description": "Gestor vinculado a papel customizado (Comprador Sênior) aplica exatamente as permissões e teto (R$ 500.000,00) do papel.",
+      "input": {
+        "session": {
+          "authenticated": true,
+          "expires_at": "2026-12-31T23:59:59.000Z",
+          "ceo_session_unlocked": false,
+          "support_session": null,
+          "user": {
+            "id": "usr_buyer",
+            "name": "Usuário Fixture",
+            "email": "comprador@atlasvarejo.com.br",
+            "role_id": "role_atlas_senior_buyer",
+            "platform_role": "manager",
+            "approval_ceiling_cents": 25000000,
+            "organization_ids": [
+              "org_atlas_varejo"
+            ],
+            "active_organization_id": "org_atlas_varejo",
+            "department_ids": [
+              "financeiro_fiscal"
+            ]
+          },
+          "active_organization": {
+            "id": "org_atlas_varejo",
+            "slug": "atlas-varejo",
+            "name": "Grupo Atlas Varejo",
+            "segment": "varejo",
+            "cnpj": "08.441.200/0001-76",
+            "status": "active",
+            "plan": "enterprise",
+            "monthly_run_limit": 25000,
+            "monthly_ai_budget_cents": 1500000,
+            "created_at": "2025-03-14T12:00:00Z"
+          },
+          "available_organizations": [
+            {
+              "id": "org_atlas_varejo",
+              "slug": "atlas-varejo",
+              "name": "Grupo Atlas Varejo",
+              "segment": "varejo",
+              "cnpj": "08.441.200/0001-76",
+              "status": "active",
+              "plan": "enterprise",
+              "monthly_run_limit": 25000,
+              "monthly_ai_budget_cents": 1500000,
+              "created_at": "2025-03-14T12:00:00Z"
+            }
+          ]
+        },
+        "roles": [
+          {
+            "id": "role_atlas_org_admin",
+            "organization_id": "org_atlas_varejo",
+            "name": "Admin da Empresa",
+            "base_role": "org_admin",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "ai_providers.manage",
+              "agents.manage",
+              "team.manage",
+              "billing.view",
+              "settings.manage"
+            ],
+            "default_approval_ceiling_cents": null
+          },
+          {
+            "id": "role_atlas_manager",
+            "organization_id": "org_atlas_varejo",
+            "name": "Gestor",
+            "base_role": "manager",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "agents.manage",
+              "billing.view"
+            ],
+            "default_approval_ceiling_cents": 25000000
+          },
+          {
+            "id": "role_atlas_operator",
+            "organization_id": "org_atlas_varejo",
+            "name": "Operador",
+            "base_role": "operator",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_auditor",
+            "organization_id": "org_atlas_varejo",
+            "name": "Auditor Fiscal",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 0
+          },
+          {
+            "id": "role_atlas_senior_buyer",
+            "organization_id": "org_atlas_varejo",
+            "name": "Comprador Sênior",
+            "base_role": "manager",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 50000000
+          }
+        ],
+        "securitySettings": {
+          "organization_id": "org_atlas_varejo",
+          "sod_enforced": true,
+          "mfa_policy": "admins_only",
+          "sso_enabled": false,
+          "sso_provider": "none",
+          "sso_domain": "atlasvarejo.com.br",
+          "session_timeout_minutes": 480
+        },
+        "freezeWindows": [],
+        "nowMs": 1796040000000
+      },
+      "expected": {
+        "platformRole": "manager",
+        "roleName": "Comprador Sênior",
+        "permissions": [
+          "approvals.decide",
+          "inbox.view",
+          "runs.view",
+          "workflows.view"
+        ],
+        "approvalCeilingCents": 50000000,
+        "isSodEnforced": true,
+        "activeFreezeWindows": []
+      }
+    },
+    {
+      "id": "operator_system_role_matched",
+      "description": "Operador com papel de sistema correspondente aplica permissões e teto de R$ 10.000,00 definidos no papel.",
+      "input": {
+        "session": {
+          "authenticated": true,
+          "expires_at": "2026-12-31T23:59:59.000Z",
+          "ceo_session_unlocked": false,
+          "support_session": null,
+          "user": {
+            "id": "usr_operator",
+            "name": "Usuário Fixture",
+            "email": "lucas.ferreira@atlasvarejo.com.br",
+            "role_id": "role_atlas_operator",
+            "platform_role": "operator",
+            "approval_ceiling_cents": 1000000,
+            "organization_ids": [
+              "org_atlas_varejo"
+            ],
+            "active_organization_id": "org_atlas_varejo",
+            "department_ids": [
+              "financeiro_fiscal"
+            ]
+          },
+          "active_organization": {
+            "id": "org_atlas_varejo",
+            "slug": "atlas-varejo",
+            "name": "Grupo Atlas Varejo",
+            "segment": "varejo",
+            "cnpj": "08.441.200/0001-76",
+            "status": "active",
+            "plan": "enterprise",
+            "monthly_run_limit": 25000,
+            "monthly_ai_budget_cents": 1500000,
+            "created_at": "2025-03-14T12:00:00Z"
+          },
+          "available_organizations": [
+            {
+              "id": "org_atlas_varejo",
+              "slug": "atlas-varejo",
+              "name": "Grupo Atlas Varejo",
+              "segment": "varejo",
+              "cnpj": "08.441.200/0001-76",
+              "status": "active",
+              "plan": "enterprise",
+              "monthly_run_limit": 25000,
+              "monthly_ai_budget_cents": 1500000,
+              "created_at": "2025-03-14T12:00:00Z"
+            }
+          ]
+        },
+        "roles": [
+          {
+            "id": "role_atlas_org_admin",
+            "organization_id": "org_atlas_varejo",
+            "name": "Admin da Empresa",
+            "base_role": "org_admin",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "ai_providers.manage",
+              "agents.manage",
+              "team.manage",
+              "billing.view",
+              "settings.manage"
+            ],
+            "default_approval_ceiling_cents": null
+          },
+          {
+            "id": "role_atlas_manager",
+            "organization_id": "org_atlas_varejo",
+            "name": "Gestor",
+            "base_role": "manager",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "agents.manage",
+              "billing.view"
+            ],
+            "default_approval_ceiling_cents": 25000000
+          },
+          {
+            "id": "role_atlas_operator",
+            "organization_id": "org_atlas_varejo",
+            "name": "Operador",
+            "base_role": "operator",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_auditor",
+            "organization_id": "org_atlas_varejo",
+            "name": "Auditor Fiscal",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 0
+          },
+          {
+            "id": "role_atlas_senior_buyer",
+            "organization_id": "org_atlas_varejo",
+            "name": "Comprador Sênior",
+            "base_role": "manager",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 50000000
+          }
+        ],
+        "securitySettings": {
+          "organization_id": "org_atlas_varejo",
+          "sod_enforced": true,
+          "mfa_policy": "admins_only",
+          "sso_enabled": false,
+          "sso_provider": "none",
+          "sso_domain": "atlasvarejo.com.br",
+          "session_timeout_minutes": 480
+        },
+        "freezeWindows": [],
+        "nowMs": 1796040000000
+      },
+      "expected": {
+        "platformRole": "operator",
+        "roleName": "Operador",
+        "permissions": [
+          "approvals.decide",
+          "inbox.view",
+          "runs.view",
+          "workflows.view"
+        ],
+        "approvalCeilingCents": 1000000,
+        "isSodEnforced": true,
+        "activeFreezeWindows": []
+      }
+    },
+    {
+      "id": "operator_custom_role_zero_ceiling",
+      "description": "Operador vinculado ao papel customizado Auditor Fiscal resolve estritamente por role_id (teto 0, quarantine.resolve sem approvals.decide).",
+      "input": {
+        "session": {
+          "authenticated": true,
+          "expires_at": "2026-12-31T23:59:59.000Z",
+          "ceo_session_unlocked": false,
+          "support_session": null,
+          "user": {
+            "id": "usr_auditor",
+            "name": "Usuário Fixture",
+            "email": "auditor@atlasvarejo.com.br",
+            "role_id": "role_atlas_auditor",
+            "platform_role": "operator",
+            "approval_ceiling_cents": 1000000,
+            "organization_ids": [
+              "org_atlas_varejo"
+            ],
+            "active_organization_id": "org_atlas_varejo",
+            "department_ids": [
+              "financeiro_fiscal"
+            ]
+          },
+          "active_organization": {
+            "id": "org_atlas_varejo",
+            "slug": "atlas-varejo",
+            "name": "Grupo Atlas Varejo",
+            "segment": "varejo",
+            "cnpj": "08.441.200/0001-76",
+            "status": "active",
+            "plan": "enterprise",
+            "monthly_run_limit": 25000,
+            "monthly_ai_budget_cents": 1500000,
+            "created_at": "2025-03-14T12:00:00Z"
+          },
+          "available_organizations": [
+            {
+              "id": "org_atlas_varejo",
+              "slug": "atlas-varejo",
+              "name": "Grupo Atlas Varejo",
+              "segment": "varejo",
+              "cnpj": "08.441.200/0001-76",
+              "status": "active",
+              "plan": "enterprise",
+              "monthly_run_limit": 25000,
+              "monthly_ai_budget_cents": 1500000,
+              "created_at": "2025-03-14T12:00:00Z"
+            }
+          ]
+        },
+        "roles": [
+          {
+            "id": "role_atlas_org_admin",
+            "organization_id": "org_atlas_varejo",
+            "name": "Admin da Empresa",
+            "base_role": "org_admin",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "ai_providers.manage",
+              "agents.manage",
+              "team.manage",
+              "billing.view",
+              "settings.manage"
+            ],
+            "default_approval_ceiling_cents": null
+          },
+          {
+            "id": "role_atlas_manager",
+            "organization_id": "org_atlas_varejo",
+            "name": "Gestor",
+            "base_role": "manager",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "agents.manage",
+              "billing.view"
+            ],
+            "default_approval_ceiling_cents": 25000000
+          },
+          {
+            "id": "role_atlas_operator",
+            "organization_id": "org_atlas_varejo",
+            "name": "Operador",
+            "base_role": "operator",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_auditor",
+            "organization_id": "org_atlas_varejo",
+            "name": "Auditor Fiscal",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 0
+          },
+          {
+            "id": "role_atlas_senior_buyer",
+            "organization_id": "org_atlas_varejo",
+            "name": "Comprador Sênior",
+            "base_role": "manager",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 50000000
+          }
+        ],
+        "securitySettings": {
+          "organization_id": "org_atlas_varejo",
+          "sod_enforced": true,
+          "mfa_policy": "admins_only",
+          "sso_enabled": false,
+          "sso_provider": "none",
+          "sso_domain": "atlasvarejo.com.br",
+          "session_timeout_minutes": 480
+        },
+        "freezeWindows": [],
+        "nowMs": 1796040000000
+      },
+      "expected": {
+        "platformRole": "operator",
+        "roleName": "Auditor Fiscal",
+        "permissions": [
+          "inbox.view",
+          "quarantine.resolve",
+          "runs.view",
+          "workflows.view"
+        ],
+        "approvalCeilingCents": 0,
+        "isSodEnforced": true,
+        "activeFreezeWindows": []
+      }
+    },
+    {
+      "id": "manager_unknown_role_id_fallback_strict",
+      "description": "Quando role_id não existe na lista, faz fallback estrito para DEFAULT_ROLE_PERMISSIONS[manager] sem herdar outro papel por base_role nem escalar para org_admin.",
+      "input": {
+        "session": {
+          "authenticated": true,
+          "expires_at": "2026-12-31T23:59:59.000Z",
+          "ceo_session_unlocked": false,
+          "support_session": null,
+          "user": {
+            "id": "usr_manager_missing",
+            "name": "Usuário Fixture",
+            "email": "gestor.fallback@atlasvarejo.com.br",
+            "role_id": "role_inexistente_999",
+            "platform_role": "manager",
+            "approval_ceiling_cents": 25000000,
+            "organization_ids": [
+              "org_atlas_varejo"
+            ],
+            "active_organization_id": "org_atlas_varejo",
+            "department_ids": [
+              "financeiro_fiscal"
+            ]
+          },
+          "active_organization": {
+            "id": "org_atlas_varejo",
+            "slug": "atlas-varejo",
+            "name": "Grupo Atlas Varejo",
+            "segment": "varejo",
+            "cnpj": "08.441.200/0001-76",
+            "status": "active",
+            "plan": "enterprise",
+            "monthly_run_limit": 25000,
+            "monthly_ai_budget_cents": 1500000,
+            "created_at": "2025-03-14T12:00:00Z"
+          },
+          "available_organizations": [
+            {
+              "id": "org_atlas_varejo",
+              "slug": "atlas-varejo",
+              "name": "Grupo Atlas Varejo",
+              "segment": "varejo",
+              "cnpj": "08.441.200/0001-76",
+              "status": "active",
+              "plan": "enterprise",
+              "monthly_run_limit": 25000,
+              "monthly_ai_budget_cents": 1500000,
+              "created_at": "2025-03-14T12:00:00Z"
+            }
+          ]
+        },
+        "roles": [
+          {
+            "id": "role_atlas_org_admin",
+            "organization_id": "org_atlas_varejo",
+            "name": "Admin da Empresa",
+            "base_role": "org_admin",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "ai_providers.manage",
+              "agents.manage",
+              "team.manage",
+              "billing.view",
+              "settings.manage"
+            ],
+            "default_approval_ceiling_cents": null
+          },
+          {
+            "id": "role_atlas_manager",
+            "organization_id": "org_atlas_varejo",
+            "name": "Gestor",
+            "base_role": "manager",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "agents.manage",
+              "billing.view"
+            ],
+            "default_approval_ceiling_cents": 25000000
+          },
+          {
+            "id": "role_atlas_operator",
+            "organization_id": "org_atlas_varejo",
+            "name": "Operador",
+            "base_role": "operator",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_auditor",
+            "organization_id": "org_atlas_varejo",
+            "name": "Auditor Fiscal",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 0
+          },
+          {
+            "id": "role_atlas_senior_buyer",
+            "organization_id": "org_atlas_varejo",
+            "name": "Comprador Sênior",
+            "base_role": "manager",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 50000000
+          }
+        ],
+        "securitySettings": {
+          "organization_id": "org_atlas_varejo",
+          "sod_enforced": false,
+          "mfa_policy": "admins_only",
+          "sso_enabled": false,
+          "sso_provider": "none",
+          "sso_domain": "atlasvarejo.com.br",
+          "session_timeout_minutes": 480
+        },
+        "freezeWindows": [],
+        "nowMs": 1796040000000
+      },
+      "expected": {
+        "platformRole": "manager",
+        "roleName": "Gestor",
+        "permissions": [
+          "agents.manage",
+          "approvals.decide",
+          "billing.view",
+          "inbox.view",
+          "integrations.manage",
+          "quarantine.resolve",
+          "reconciliation.execute",
+          "runs.view",
+          "workflows.edit",
+          "workflows.publish",
+          "workflows.view"
+        ],
+        "approvalCeilingCents": 25000000,
+        "isSodEnforced": false,
+        "activeFreezeWindows": []
+      }
+    },
+    {
+      "id": "operator_unknown_role_id_empty_roles_fallback",
+      "description": "Operador com lista de papéis vazia aplica fallback estrito para DEFAULT_ROLE_PERMISSIONS[operator] e teto R$ 10.000,00.",
+      "input": {
+        "session": {
+          "authenticated": true,
+          "expires_at": "2026-12-31T23:59:59.000Z",
+          "ceo_session_unlocked": false,
+          "support_session": null,
+          "user": {
+            "id": "usr_operator_fallback",
+            "name": "Usuário Fixture",
+            "email": "operador.fallback@atlasvarejo.com.br",
+            "role_id": "role_deleted_123",
+            "platform_role": "operator",
+            "approval_ceiling_cents": 1000000,
+            "organization_ids": [
+              "org_atlas_varejo"
+            ],
+            "active_organization_id": "org_atlas_varejo",
+            "department_ids": [
+              "financeiro_fiscal"
+            ]
+          },
+          "active_organization": {
+            "id": "org_atlas_varejo",
+            "slug": "atlas-varejo",
+            "name": "Grupo Atlas Varejo",
+            "segment": "varejo",
+            "cnpj": "08.441.200/0001-76",
+            "status": "active",
+            "plan": "enterprise",
+            "monthly_run_limit": 25000,
+            "monthly_ai_budget_cents": 1500000,
+            "created_at": "2025-03-14T12:00:00Z"
+          },
+          "available_organizations": [
+            {
+              "id": "org_atlas_varejo",
+              "slug": "atlas-varejo",
+              "name": "Grupo Atlas Varejo",
+              "segment": "varejo",
+              "cnpj": "08.441.200/0001-76",
+              "status": "active",
+              "plan": "enterprise",
+              "monthly_run_limit": 25000,
+              "monthly_ai_budget_cents": 1500000,
+              "created_at": "2025-03-14T12:00:00Z"
+            }
+          ]
+        },
+        "roles": [],
+        "securitySettings": null,
+        "freezeWindows": [],
+        "nowMs": 1796040000000
+      },
+      "expected": {
+        "platformRole": "operator",
+        "roleName": "Operador",
+        "permissions": [
+          "approvals.decide",
+          "inbox.view",
+          "quarantine.resolve",
+          "runs.view",
+          "workflows.view"
+        ],
+        "approvalCeilingCents": 1000000,
+        "isSodEnforced": false,
+        "activeFreezeWindows": []
+      }
+    },
+    {
+      "id": "org_admin_unknown_role_id_fallback",
+      "description": "Admin da Empresa com role_id ausente na lista usa fallback padrão de org_admin (todas as permissões, teto ilimitado).",
+      "input": {
+        "session": {
+          "authenticated": true,
+          "expires_at": "2026-12-31T23:59:59.000Z",
+          "ceo_session_unlocked": false,
+          "support_session": null,
+          "user": {
+            "id": "usr_admin_fallback",
+            "name": "Usuário Fixture",
+            "email": "admin.fallback@atlasvarejo.com.br",
+            "role_id": "role_removed_admin",
+            "platform_role": "org_admin",
+            "approval_ceiling_cents": null,
+            "organization_ids": [
+              "org_atlas_varejo"
+            ],
+            "active_organization_id": "org_atlas_varejo",
+            "department_ids": [
+              "financeiro_fiscal"
+            ]
+          },
+          "active_organization": {
+            "id": "org_atlas_varejo",
+            "slug": "atlas-varejo",
+            "name": "Grupo Atlas Varejo",
+            "segment": "varejo",
+            "cnpj": "08.441.200/0001-76",
+            "status": "active",
+            "plan": "enterprise",
+            "monthly_run_limit": 25000,
+            "monthly_ai_budget_cents": 1500000,
+            "created_at": "2025-03-14T12:00:00Z"
+          },
+          "available_organizations": [
+            {
+              "id": "org_atlas_varejo",
+              "slug": "atlas-varejo",
+              "name": "Grupo Atlas Varejo",
+              "segment": "varejo",
+              "cnpj": "08.441.200/0001-76",
+              "status": "active",
+              "plan": "enterprise",
+              "monthly_run_limit": 25000,
+              "monthly_ai_budget_cents": 1500000,
+              "created_at": "2025-03-14T12:00:00Z"
+            }
+          ]
+        },
+        "roles": [],
+        "securitySettings": {
+          "organization_id": "org_atlas_varejo",
+          "sod_enforced": true,
+          "mfa_policy": "admins_only",
+          "sso_enabled": false,
+          "sso_provider": "none",
+          "sso_domain": "atlasvarejo.com.br",
+          "session_timeout_minutes": 480
+        },
+        "freezeWindows": [],
+        "nowMs": 1796040000000
+      },
+      "expected": {
+        "platformRole": "org_admin",
+        "roleName": "Admin da Empresa",
+        "permissions": [
+          "agents.manage",
+          "ai_providers.manage",
+          "approvals.decide",
+          "billing.view",
+          "inbox.view",
+          "integrations.manage",
+          "quarantine.resolve",
+          "reconciliation.execute",
+          "runs.view",
+          "settings.manage",
+          "team.manage",
+          "workflows.edit",
+          "workflows.publish",
+          "workflows.view"
+        ],
+        "approvalCeilingCents": null,
+        "isSodEnforced": true,
+        "activeFreezeWindows": []
+      }
+    },
+    {
+      "id": "freeze_window_inclusive_start_boundary",
+      "description": "Fronteira inicial inclusiva (nowMs === starts_at) ativa apenas a janela cujo intervalo já começou e possui active=true.",
+      "input": {
+        "session": {
+          "authenticated": true,
+          "expires_at": "2026-12-31T23:59:59.000Z",
+          "ceo_session_unlocked": false,
+          "support_session": null,
+          "user": {
+            "id": "usr_admin",
+            "name": "Usuário Fixture",
+            "email": "ricardo.almeida@atlasvarejo.com.br",
+            "role_id": "role_atlas_org_admin",
+            "platform_role": "org_admin",
+            "approval_ceiling_cents": null,
+            "organization_ids": [
+              "org_atlas_varejo"
+            ],
+            "active_organization_id": "org_atlas_varejo",
+            "department_ids": [
+              "financeiro_fiscal"
+            ]
+          },
+          "active_organization": {
+            "id": "org_atlas_varejo",
+            "slug": "atlas-varejo",
+            "name": "Grupo Atlas Varejo",
+            "segment": "varejo",
+            "cnpj": "08.441.200/0001-76",
+            "status": "active",
+            "plan": "enterprise",
+            "monthly_run_limit": 25000,
+            "monthly_ai_budget_cents": 1500000,
+            "created_at": "2025-03-14T12:00:00Z"
+          },
+          "available_organizations": [
+            {
+              "id": "org_atlas_varejo",
+              "slug": "atlas-varejo",
+              "name": "Grupo Atlas Varejo",
+              "segment": "varejo",
+              "cnpj": "08.441.200/0001-76",
+              "status": "active",
+              "plan": "enterprise",
+              "monthly_run_limit": 25000,
+              "monthly_ai_budget_cents": 1500000,
+              "created_at": "2025-03-14T12:00:00Z"
+            }
+          ]
+        },
+        "roles": [
+          {
+            "id": "role_atlas_org_admin",
+            "organization_id": "org_atlas_varejo",
+            "name": "Admin da Empresa",
+            "base_role": "org_admin",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "ai_providers.manage",
+              "agents.manage",
+              "team.manage",
+              "billing.view",
+              "settings.manage"
+            ],
+            "default_approval_ceiling_cents": null
+          },
+          {
+            "id": "role_atlas_manager",
+            "organization_id": "org_atlas_varejo",
+            "name": "Gestor",
+            "base_role": "manager",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "agents.manage",
+              "billing.view"
+            ],
+            "default_approval_ceiling_cents": 25000000
+          },
+          {
+            "id": "role_atlas_operator",
+            "organization_id": "org_atlas_varejo",
+            "name": "Operador",
+            "base_role": "operator",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_auditor",
+            "organization_id": "org_atlas_varejo",
+            "name": "Auditor Fiscal",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 0
+          },
+          {
+            "id": "role_atlas_senior_buyer",
+            "organization_id": "org_atlas_varejo",
+            "name": "Comprador Sênior",
+            "base_role": "manager",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 50000000
+          }
+        ],
+        "securitySettings": {
+          "organization_id": "org_atlas_varejo",
+          "sod_enforced": true,
+          "mfa_policy": "admins_only",
+          "sso_enabled": false,
+          "sso_provider": "none",
+          "sso_domain": "atlasvarejo.com.br",
+          "session_timeout_minutes": 480
+        },
+        "freezeWindows": [
+          {
+            "id": "fw_active_financial",
+            "organization_id": "org_atlas_varejo",
+            "title": "Fechamento contábil mensal",
+            "reason": "Bloqueio de publicações durante apuração fiscal",
+            "scope": "financial_only",
+            "starts_at": "2026-11-29T00:00:00.000Z",
+            "ends_at": "2026-12-01T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_active_overlap_depts",
+            "organization_id": "org_atlas_varejo",
+            "title": "Congelamento inventário geral",
+            "reason": "Balanço anual de estoque",
+            "scope": "selected_departments",
+            "department_ids": [
+              "operacoes",
+              "compras"
+            ],
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-02T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_inactive_flag",
+            "organization_id": "org_atlas_varejo",
+            "title": "Janela pausada manualmente",
+            "reason": "Desativada pelo administrador",
+            "scope": "all_production",
+            "starts_at": "2026-11-29T00:00:00.000Z",
+            "ends_at": "2026-12-01T23:59:59.000Z",
+            "active": false
+          },
+          {
+            "id": "fw_expired",
+            "organization_id": "org_atlas_varejo",
+            "title": "Black Friday encerrada",
+            "reason": "Janela passada",
+            "scope": "all_production",
+            "starts_at": "2026-11-20T00:00:00.000Z",
+            "ends_at": "2026-11-25T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_invalid_date",
+            "organization_id": "org_atlas_varejo",
+            "title": "Janela com data malformada",
+            "reason": "Teste defensivo contra datas inválidas",
+            "scope": "all_production",
+            "starts_at": "not-a-date",
+            "ends_at": "2026-12-31T23:59:59.000Z",
+            "active": true
+          }
+        ],
+        "nowMs": 1795910400000
+      },
+      "expected": {
+        "platformRole": "org_admin",
+        "roleName": "Admin da Empresa",
+        "permissions": [
+          "agents.manage",
+          "ai_providers.manage",
+          "approvals.decide",
+          "billing.view",
+          "inbox.view",
+          "integrations.manage",
+          "quarantine.resolve",
+          "reconciliation.execute",
+          "runs.view",
+          "settings.manage",
+          "team.manage",
+          "workflows.edit",
+          "workflows.publish",
+          "workflows.view"
+        ],
+        "approvalCeilingCents": null,
+        "isSodEnforced": true,
+        "activeFreezeWindows": [
+          {
+            "id": "fw_active_financial",
+            "organization_id": "org_atlas_varejo",
+            "title": "Fechamento contábil mensal",
+            "reason": "Bloqueio de publicações durante apuração fiscal",
+            "scope": "financial_only",
+            "starts_at": "2026-11-29T00:00:00.000Z",
+            "ends_at": "2026-12-01T23:59:59.000Z",
+            "active": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "freeze_window_overlapping_inclusive_end_boundary",
+      "description": "Fronteira final inclusiva (nowMs === ends_at) retorna ambas as janelas ativas sobrepostas e ignora inativas, expiradas e malformadas.",
+      "input": {
+        "session": {
+          "authenticated": true,
+          "expires_at": "2026-12-31T23:59:59.000Z",
+          "ceo_session_unlocked": false,
+          "support_session": null,
+          "user": {
+            "id": "usr_admin",
+            "name": "Usuário Fixture",
+            "email": "ricardo.almeida@atlasvarejo.com.br",
+            "role_id": "role_atlas_org_admin",
+            "platform_role": "org_admin",
+            "approval_ceiling_cents": null,
+            "organization_ids": [
+              "org_atlas_varejo"
+            ],
+            "active_organization_id": "org_atlas_varejo",
+            "department_ids": [
+              "financeiro_fiscal"
+            ]
+          },
+          "active_organization": {
+            "id": "org_atlas_varejo",
+            "slug": "atlas-varejo",
+            "name": "Grupo Atlas Varejo",
+            "segment": "varejo",
+            "cnpj": "08.441.200/0001-76",
+            "status": "active",
+            "plan": "enterprise",
+            "monthly_run_limit": 25000,
+            "monthly_ai_budget_cents": 1500000,
+            "created_at": "2025-03-14T12:00:00Z"
+          },
+          "available_organizations": [
+            {
+              "id": "org_atlas_varejo",
+              "slug": "atlas-varejo",
+              "name": "Grupo Atlas Varejo",
+              "segment": "varejo",
+              "cnpj": "08.441.200/0001-76",
+              "status": "active",
+              "plan": "enterprise",
+              "monthly_run_limit": 25000,
+              "monthly_ai_budget_cents": 1500000,
+              "created_at": "2025-03-14T12:00:00Z"
+            }
+          ]
+        },
+        "roles": [
+          {
+            "id": "role_atlas_org_admin",
+            "organization_id": "org_atlas_varejo",
+            "name": "Admin da Empresa",
+            "base_role": "org_admin",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "ai_providers.manage",
+              "agents.manage",
+              "team.manage",
+              "billing.view",
+              "settings.manage"
+            ],
+            "default_approval_ceiling_cents": null
+          },
+          {
+            "id": "role_atlas_manager",
+            "organization_id": "org_atlas_varejo",
+            "name": "Gestor",
+            "base_role": "manager",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "agents.manage",
+              "billing.view"
+            ],
+            "default_approval_ceiling_cents": 25000000
+          },
+          {
+            "id": "role_atlas_operator",
+            "organization_id": "org_atlas_varejo",
+            "name": "Operador",
+            "base_role": "operator",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_auditor",
+            "organization_id": "org_atlas_varejo",
+            "name": "Auditor Fiscal",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 0
+          },
+          {
+            "id": "role_atlas_senior_buyer",
+            "organization_id": "org_atlas_varejo",
+            "name": "Comprador Sênior",
+            "base_role": "manager",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 50000000
+          }
+        ],
+        "securitySettings": {
+          "organization_id": "org_atlas_varejo",
+          "sod_enforced": true,
+          "mfa_policy": "admins_only",
+          "sso_enabled": false,
+          "sso_provider": "none",
+          "sso_domain": "atlasvarejo.com.br",
+          "session_timeout_minutes": 480
+        },
+        "freezeWindows": [
+          {
+            "id": "fw_active_financial",
+            "organization_id": "org_atlas_varejo",
+            "title": "Fechamento contábil mensal",
+            "reason": "Bloqueio de publicações durante apuração fiscal",
+            "scope": "financial_only",
+            "starts_at": "2026-11-29T00:00:00.000Z",
+            "ends_at": "2026-12-01T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_active_overlap_depts",
+            "organization_id": "org_atlas_varejo",
+            "title": "Congelamento inventário geral",
+            "reason": "Balanço anual de estoque",
+            "scope": "selected_departments",
+            "department_ids": [
+              "operacoes",
+              "compras"
+            ],
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-02T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_inactive_flag",
+            "organization_id": "org_atlas_varejo",
+            "title": "Janela pausada manualmente",
+            "reason": "Desativada pelo administrador",
+            "scope": "all_production",
+            "starts_at": "2026-11-29T00:00:00.000Z",
+            "ends_at": "2026-12-01T23:59:59.000Z",
+            "active": false
+          },
+          {
+            "id": "fw_expired",
+            "organization_id": "org_atlas_varejo",
+            "title": "Black Friday encerrada",
+            "reason": "Janela passada",
+            "scope": "all_production",
+            "starts_at": "2026-11-20T00:00:00.000Z",
+            "ends_at": "2026-11-25T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_invalid_date",
+            "organization_id": "org_atlas_varejo",
+            "title": "Janela com data malformada",
+            "reason": "Teste defensivo contra datas inválidas",
+            "scope": "all_production",
+            "starts_at": "not-a-date",
+            "ends_at": "2026-12-31T23:59:59.000Z",
+            "active": true
+          }
+        ],
+        "nowMs": 1796169599000
+      },
+      "expected": {
+        "platformRole": "org_admin",
+        "roleName": "Admin da Empresa",
+        "permissions": [
+          "agents.manage",
+          "ai_providers.manage",
+          "approvals.decide",
+          "billing.view",
+          "inbox.view",
+          "integrations.manage",
+          "quarantine.resolve",
+          "reconciliation.execute",
+          "runs.view",
+          "settings.manage",
+          "team.manage",
+          "workflows.edit",
+          "workflows.publish",
+          "workflows.view"
+        ],
+        "approvalCeilingCents": null,
+        "isSodEnforced": true,
+        "activeFreezeWindows": [
+          {
+            "id": "fw_active_financial",
+            "organization_id": "org_atlas_varejo",
+            "title": "Fechamento contábil mensal",
+            "reason": "Bloqueio de publicações durante apuração fiscal",
+            "scope": "financial_only",
+            "starts_at": "2026-11-29T00:00:00.000Z",
+            "ends_at": "2026-12-01T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_active_overlap_depts",
+            "organization_id": "org_atlas_varejo",
+            "title": "Congelamento inventário geral",
+            "reason": "Balanço anual de estoque",
+            "scope": "selected_departments",
+            "department_ids": [
+              "operacoes",
+              "compras"
+            ],
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-02T23:59:59.000Z",
+            "active": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "freeze_window_outside_all_windows",
+      "description": "Instante posterior a todas as janelas retorna activeFreezeWindows vazio.",
+      "input": {
+        "session": {
+          "authenticated": true,
+          "expires_at": "2026-12-31T23:59:59.000Z",
+          "ceo_session_unlocked": false,
+          "support_session": null,
+          "user": {
+            "id": "usr_admin",
+            "name": "Usuário Fixture",
+            "email": "ricardo.almeida@atlasvarejo.com.br",
+            "role_id": "role_atlas_org_admin",
+            "platform_role": "org_admin",
+            "approval_ceiling_cents": null,
+            "organization_ids": [
+              "org_atlas_varejo"
+            ],
+            "active_organization_id": "org_atlas_varejo",
+            "department_ids": [
+              "financeiro_fiscal"
+            ]
+          },
+          "active_organization": {
+            "id": "org_atlas_varejo",
+            "slug": "atlas-varejo",
+            "name": "Grupo Atlas Varejo",
+            "segment": "varejo",
+            "cnpj": "08.441.200/0001-76",
+            "status": "active",
+            "plan": "enterprise",
+            "monthly_run_limit": 25000,
+            "monthly_ai_budget_cents": 1500000,
+            "created_at": "2025-03-14T12:00:00Z"
+          },
+          "available_organizations": [
+            {
+              "id": "org_atlas_varejo",
+              "slug": "atlas-varejo",
+              "name": "Grupo Atlas Varejo",
+              "segment": "varejo",
+              "cnpj": "08.441.200/0001-76",
+              "status": "active",
+              "plan": "enterprise",
+              "monthly_run_limit": 25000,
+              "monthly_ai_budget_cents": 1500000,
+              "created_at": "2025-03-14T12:00:00Z"
+            }
+          ]
+        },
+        "roles": [
+          {
+            "id": "role_atlas_org_admin",
+            "organization_id": "org_atlas_varejo",
+            "name": "Admin da Empresa",
+            "base_role": "org_admin",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "ai_providers.manage",
+              "agents.manage",
+              "team.manage",
+              "billing.view",
+              "settings.manage"
+            ],
+            "default_approval_ceiling_cents": null
+          },
+          {
+            "id": "role_atlas_manager",
+            "organization_id": "org_atlas_varejo",
+            "name": "Gestor",
+            "base_role": "manager",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "quarantine.resolve",
+              "reconciliation.execute",
+              "workflows.view",
+              "workflows.edit",
+              "workflows.publish",
+              "runs.view",
+              "integrations.manage",
+              "agents.manage",
+              "billing.view"
+            ],
+            "default_approval_ceiling_cents": 25000000
+          },
+          {
+            "id": "role_atlas_operator",
+            "organization_id": "org_atlas_varejo",
+            "name": "Operador",
+            "base_role": "operator",
+            "is_system": true,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 1000000
+          },
+          {
+            "id": "role_atlas_auditor",
+            "organization_id": "org_atlas_varejo",
+            "name": "Auditor Fiscal",
+            "base_role": "operator",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "quarantine.resolve",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 0
+          },
+          {
+            "id": "role_atlas_senior_buyer",
+            "organization_id": "org_atlas_varejo",
+            "name": "Comprador Sênior",
+            "base_role": "manager",
+            "is_system": false,
+            "permissions": [
+              "inbox.view",
+              "approvals.decide",
+              "workflows.view",
+              "runs.view"
+            ],
+            "default_approval_ceiling_cents": 50000000
+          }
+        ],
+        "securitySettings": {
+          "organization_id": "org_atlas_varejo",
+          "sod_enforced": false,
+          "mfa_policy": "admins_only",
+          "sso_enabled": false,
+          "sso_provider": "none",
+          "sso_domain": "atlasvarejo.com.br",
+          "session_timeout_minutes": 480
+        },
+        "freezeWindows": [
+          {
+            "id": "fw_active_financial",
+            "organization_id": "org_atlas_varejo",
+            "title": "Fechamento contábil mensal",
+            "reason": "Bloqueio de publicações durante apuração fiscal",
+            "scope": "financial_only",
+            "starts_at": "2026-11-29T00:00:00.000Z",
+            "ends_at": "2026-12-01T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_active_overlap_depts",
+            "organization_id": "org_atlas_varejo",
+            "title": "Congelamento inventário geral",
+            "reason": "Balanço anual de estoque",
+            "scope": "selected_departments",
+            "department_ids": [
+              "operacoes",
+              "compras"
+            ],
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-02T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_inactive_flag",
+            "organization_id": "org_atlas_varejo",
+            "title": "Janela pausada manualmente",
+            "reason": "Desativada pelo administrador",
+            "scope": "all_production",
+            "starts_at": "2026-11-29T00:00:00.000Z",
+            "ends_at": "2026-12-01T23:59:59.000Z",
+            "active": false
+          },
+          {
+            "id": "fw_expired",
+            "organization_id": "org_atlas_varejo",
+            "title": "Black Friday encerrada",
+            "reason": "Janela passada",
+            "scope": "all_production",
+            "starts_at": "2026-11-20T00:00:00.000Z",
+            "ends_at": "2026-11-25T23:59:59.000Z",
+            "active": true
+          },
+          {
+            "id": "fw_invalid_date",
+            "organization_id": "org_atlas_varejo",
+            "title": "Janela com data malformada",
+            "reason": "Teste defensivo contra datas inválidas",
+            "scope": "all_production",
+            "starts_at": "not-a-date",
+            "ends_at": "2026-12-31T23:59:59.000Z",
+            "active": true
+          }
+        ],
+        "nowMs": 1796904000000
+      },
+      "expected": {
+        "platformRole": "org_admin",
+        "roleName": "Admin da Empresa",
+        "permissions": [
+          "agents.manage",
+          "ai_providers.manage",
+          "approvals.decide",
+          "billing.view",
+          "inbox.view",
+          "integrations.manage",
+          "quarantine.resolve",
+          "reconciliation.execute",
+          "runs.view",
+          "settings.manage",
+          "team.manage",
+          "workflows.edit",
+          "workflows.publish",
+          "workflows.view"
+        ],
+        "approvalCeilingCents": null,
+        "isSodEnforced": false,
+        "activeFreezeWindows": []
+      }
+    }
+  ]
+}

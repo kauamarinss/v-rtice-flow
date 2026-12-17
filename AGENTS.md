@@ -29,6 +29,18 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 
+## Regras de execução das etapas (Antigravity)
+- Ambiente: Windows, PowerShell, Bun.
+- Nunca edite `vite.config.ts`, `src/server.ts` nem `.lovable/project.json`.
+- Rotas e componentes nunca importam `src/services/mock/*`.
+- O contrato só muda quando a etapa autoriza. Nesse caso, atualize juntos: `src/types`, `src/services/schemas` (`.exactOptional()` para `campo?: T`), `contractRoutes.ts`, `endpointAccess.ts`, `HttpVerticeApiClient`, `MockVerticeApiClient`, o encaminhador em `apiClient.ts` e `docs/20-CONTRATO-ENDPOINTS-FASTAPI.md`. Depois rode `bun run openapi:generate` e `bun run contract:fixtures`.
+- Regras de negócio novas: funções puras em `src/domain` com `@migrate-to-backend`, com vetores em `docs/contract-fixtures` quando a etapa pedir. Mock mínimo para funções novas: caminho feliz e erros principais.
+- Depois da INT-04, regra de negócio nova nasce só no backend. O frontend só a duplica quando o editor precisa de resposta imediata (validação enquanto o usuário edita), e sempre com vetores compartilhados em `docs/contract-fixtures`.
+- Proibido: `any`, `@ts-ignore`, `@ts-expect-error`, `eslint-disable`, apagar ou enfraquecer teste, alterar `.md` não citado na etapa. Sem Playwright nem E2E (só na INT-02).
+- Etapa que cria rota: `bun run build` antes do typecheck.
+- Resolva no código. Pare só para decisão de produto, arquivo protegido ou mudança de contrato não autorizada.
+- Fechamento: `bun run check` verde (com timeout de teste no Windows: `bun run test:coverage -- --maxWorkers=2`, depois `build` e `check:bundle`). Commit com a mensagem indicada, `git push origin main`, nunca reescrever histórico (o repositório é sincronizado com o Lovable). Relatório final curto: o que mudou, decisões, resultado da verificação.
+
 ## Project rules
 - Este arquivo (`AGENTS.md`) é a **única fonte de instruções de engenharia** do repositório para o fluxo de desenvolvimento no **Antigravity**.
 - Data access goes **strictly** through `IVerticeApiClient` (`src/types/verticeApi.ts`) for production FastAPI contracts, and `IPrototypeTools` (`getPrototypeTools()` in `src/services/apiClient.ts`) exclusively for local prototype/demo utilities (`switchDemoRole`, `unlockCeoTestMode`, `exportPrototypeSnapshot`, `resetPrototypeStore`, `setMockFailureMode`). `getApiClient()` lazy-loads `MockVerticeApiClient` via dynamic `import()` while mock mode is on — keeps the initial bundle lean and the UI swappable for the future FastAPI backend.

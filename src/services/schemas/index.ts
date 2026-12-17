@@ -3,6 +3,8 @@ export {
   apiErrorDetailsSchema,
   blockingDependencySchema,
   deletionResultSchema,
+  errorEnvelopeSchema,
+  fieldValidationErrorSchema,
   intCentsSchema,
   isoDateTimeSchema,
   jsonRecordSchema,

@@ -4,6 +4,7 @@ import type {
   ApiErrorDetails,
   BlockingDependency,
   DeletionResult,
+  FieldValidationError,
   JsonValue,
   PageRequest,
   PaginatedResponse,
@@ -21,70 +22,95 @@ export const isoDateTimeSchema = z
 
 export const voidResponseSchema = z.void() satisfies z.ZodType<void>;
 
-export const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
-  z.union([
-    z.string(),
-    z.number(),
-    z.boolean(),
-    z.null(),
-    z.array(jsonValueSchema),
-    z.record(z.string(), jsonValueSchema),
-  ]),
-);
+export const jsonValueSchema: z.ZodType<JsonValue> = z
+  .lazy(() =>
+    z.union([
+      z.string(),
+      z.number(),
+      z.boolean(),
+      z.null(),
+      z.array(jsonValueSchema),
+      z.record(z.string(), jsonValueSchema),
+    ]),
+  )
+  .meta({ id: "JsonValue" });
 
 export const jsonRecordSchema = z.record(z.string(), jsonValueSchema) satisfies z.ZodType<
   Record<string, JsonValue>
 >;
 
-export const pageRequestSchema = z.object({
-  cursor: z.string().exactOptional(),
-  limit: z.number().int().exactOptional(),
-  search: z.string().exactOptional(),
-}) satisfies z.ZodType<PageRequest>;
+export const pageRequestSchema = z
+  .object({
+    cursor: z.string().exactOptional(),
+    limit: z.number().int().exactOptional(),
+    search: z.string().exactOptional(),
+  })
+  .meta({ id: "PageRequest" }) satisfies z.ZodType<PageRequest>;
 
-export const platformRoleSchema = z.enum([
-  "super_admin",
-  "org_admin",
-  "manager",
-  "operator",
-]) satisfies z.ZodType<PlatformRole>;
+export const platformRoleSchema = z
+  .enum(["super_admin", "org_admin", "manager", "operator"])
+  .meta({ id: "PlatformRole" }) satisfies z.ZodType<PlatformRole>;
 
-export const apiErrorCodeSchema = z.enum([
-  "UNAUTHORIZED",
-  "INVALID_CREDENTIALS",
-  "ACCOUNT_LOCKED",
-  "MFA_INVALID_CODE",
-  "MFA_CHALLENGE_EXPIRED",
-  "SSO_DOMAIN_NOT_ALLOWED",
-  "SSO_ASSERTION_INVALID",
-  "SSO_USER_NOT_PROVISIONED",
-  "FORBIDDEN",
-  "CSRF_TOKEN_INVALID",
-  "NOT_FOUND",
-  "REVISION_CONFLICT",
-  "DEPENDENCY_CONFLICT",
-  "INVALID_STATE",
-  "DUPLICATE_RESOURCE",
-  "IDEMPOTENCY_KEY_REUSED",
-  "VALIDATION_FAILED",
-  "VALIDATION_ERROR",
-  "RATE_LIMITED",
-  "INTERNAL_ERROR",
-  "SERVICE_UNAVAILABLE",
-  "NETWORK_ERROR",
-  "TIMEOUT_ERROR",
-]) satisfies z.ZodType<ApiErrorCode>;
+export const apiErrorCodeSchema = z
+  .enum([
+    "UNAUTHORIZED",
+    "INVALID_CREDENTIALS",
+    "ACCOUNT_LOCKED",
+    "MFA_INVALID_CODE",
+    "MFA_CHALLENGE_EXPIRED",
+    "SSO_DOMAIN_NOT_ALLOWED",
+    "SSO_ASSERTION_INVALID",
+    "SSO_USER_NOT_PROVISIONED",
+    "FORBIDDEN",
+    "CSRF_TOKEN_INVALID",
+    "NOT_FOUND",
+    "REVISION_CONFLICT",
+    "DEPENDENCY_CONFLICT",
+    "INVALID_STATE",
+    "DUPLICATE_RESOURCE",
+    "IDEMPOTENCY_KEY_REUSED",
+    "VALIDATION_FAILED",
+    "VALIDATION_ERROR",
+    "RATE_LIMITED",
+    "INTERNAL_ERROR",
+    "SERVICE_UNAVAILABLE",
+    "NETWORK_ERROR",
+    "TIMEOUT_ERROR",
+  ])
+  .meta({ id: "ApiErrorCode" }) satisfies z.ZodType<ApiErrorCode>;
 
-export const blockingDependencySchema = z.object({
-  id: z.string(),
-  label: z.string(),
-  type: z.string(),
-}) satisfies z.ZodType<BlockingDependency>;
+export const blockingDependencySchema = z
+  .object({
+    id: z.string(),
+    label: z.string(),
+    type: z.string(),
+  })
+  .meta({ id: "BlockingDependency" }) satisfies z.ZodType<BlockingDependency>;
 
-export const apiErrorDetailsSchema = z.object({
-  blocking_dependencies: z.array(blockingDependencySchema).exactOptional(),
-  retry_after_seconds: z.number().int().nonnegative().exactOptional(),
-}) satisfies z.ZodType<ApiErrorDetails>;
+export const apiErrorDetailsSchema = z
+  .object({
+    blocking_dependencies: z.array(blockingDependencySchema).exactOptional(),
+    retry_after_seconds: z.number().int().nonnegative().exactOptional(),
+  })
+  .meta({ id: "ApiErrorDetails" }) satisfies z.ZodType<ApiErrorDetails>;
+
+export const fieldValidationErrorSchema = z
+  .object({
+    field: z.string(),
+    message: z.string(),
+    code: z.string().exactOptional(),
+  })
+  .meta({ id: "FieldValidationError" }) satisfies z.ZodType<FieldValidationError>;
+
+export const errorEnvelopeSchema = z
+  .object({
+    code: apiErrorCodeSchema,
+    message: z.string(),
+    request_id: z.string().exactOptional(),
+    field_errors: z.array(fieldValidationErrorSchema).exactOptional(),
+    details: apiErrorDetailsSchema.exactOptional(),
+  })
+  .meta({ id: "ErrorEnvelope" });
 
 export const deletionResultSchema = z
   .object({
@@ -101,7 +127,8 @@ export const deletionResultSchema = z
     {
       message: "deleted_at deve ser null em hard delete e string ISO em soft delete.",
     },
-  ) satisfies z.ZodType<DeletionResult>;
+  )
+  .meta({ id: "DeletionResult" }) satisfies z.ZodType<DeletionResult>;
 
 export function paginatedResponseSchema<T>(
   itemSchema: z.ZodType<T>,

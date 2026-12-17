@@ -17,6 +17,8 @@
     "test:coverage": "vitest run --coverage",
     "check:bundle": "node scripts/check-bundle-size.mjs --max-kb=500",
     "check:ssr-headers": "node scripts/ssr-smoke.mjs",
+    "openapi:generate": "bun scripts/generate-openapi.ts",
+    "contract:fixtures": "bun scripts/export-contract-fixtures.ts",
     "check": "bun run lint && bun run typecheck && bun run test:coverage && bun run build && bun run check:bundle"
   },
   "overrides": {

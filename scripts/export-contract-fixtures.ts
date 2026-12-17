@@ -1,0 +1,41 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import process from "node:process";
+import {
+  buildPermissionsFixture,
+  serializePermissionsFixture,
+} from "../src/domain/permissionsFixtures";
+
+interface ContractFixtureExporter {
+  filename: string;
+  render: () => string;
+}
+
+/**
+ * Registro extensível de fixtures de contrato exportadas para `docs/contract-fixtures/`.
+ * Etapas futuras (ex.: validação de grafos, idempotência, políticas de senha/MFA/SSO)
+ * acrescentam novos exportadores neste array sem alterar a estrutura do gerador.
+ */
+const CONTRACT_FIXTURE_EXPORTERS: readonly ContractFixtureExporter[] = [
+  {
+    filename: "permissions.json",
+    render: () => serializePermissionsFixture(buildPermissionsFixture()),
+  },
+];
+
+const OUTPUT_DIR = path.resolve(process.cwd(), "docs", "contract-fixtures");
+
+function main(): void {
+  mkdirSync(OUTPUT_DIR, { recursive: true });
+
+  for (const exporter of CONTRACT_FIXTURE_EXPORTERS) {
+    const targetPath = path.join(OUTPUT_DIR, exporter.filename);
+    const content = exporter.render();
+    writeFileSync(targetPath, content, "utf8");
+    console.log(
+      `[contract:fixtures] Gerado ${path.relative(process.cwd(), targetPath)} (${Buffer.byteLength(content, "utf8")} bytes).`,
+    );
+  }
+}
+
+main();
