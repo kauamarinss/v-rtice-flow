@@ -9,7 +9,11 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/components/vt/permissions";
 import { FLOW_DEV_MODE_KEY, useOptionalPreferences } from "@/components/vt/preferences";
 import { useActiveOrgId } from "@/components/vt/session";
-import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
+import {
+  formatGovernanceBlockedMessage,
+  isGovernanceBlockedError,
+  isServerOrNetworkError,
+} from "@/lib/apiErrorHandler";
 import { requiredPermissionsFor } from "@/domain/endpointAccess";
 import {
   applyAssistantProposalToGraph,
@@ -492,6 +496,10 @@ export function useWorkflowEditor(workflowId: string) {
         setStageModalOpen(false);
         setConflictMessage(err.message);
         toast.error("Conflito de revisão (409 REVISION_CONFLICT) ao alterar estágio.");
+        return;
+      }
+      if (isGovernanceBlockedError(err)) {
+        setStageError(formatGovernanceBlockedMessage(err));
         return;
       }
       const message = err instanceof Error ? err.message : "Não foi possível alterar o estágio.";

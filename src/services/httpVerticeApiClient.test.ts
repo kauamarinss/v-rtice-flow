@@ -6,13 +6,15 @@ import {
   createVerticeQueryClient,
   defaultQueryRetryDelay,
   extractFieldErrors,
+  formatGovernanceBlockedMessage,
   handleGlobalApiError,
+  isGovernanceBlockedError,
   isRevisionConflictError,
   isUnauthorizedError,
 } from "@/lib/apiErrorHandler";
 import { readCookie } from "@/lib/cookies";
 import { createApiClient, resetApiClientForTests } from "@/services/apiClient";
-import { HttpVerticeApiClient } from "@/services/httpVerticeApiClient";
+import { HttpVerticeApiClient, normalizeHttpErrorResponse } from "@/services/httpVerticeApiClient";
 import { VerticeApiError, type SessionState } from "@/types/verticeApi";
 
 function jsonResponse(
@@ -68,6 +70,7 @@ const SAMPLE_APPROVAL = {
   approved_total_cents: 100_000,
   amount_decimal: "1000.00",
   requested_at: "2026-11-29T12:00:00Z",
+  requested_by_user_id: null,
   sla_due_at: "2026-11-30T12:00:00Z",
   revision: 5,
   items: [],
@@ -117,6 +120,8 @@ const SAMPLE_RUN_DETAIL = {
   finished_at: null,
   amount_decimal: null,
   reference: "Manual",
+  triggered_by_user_id: "mem_atlas_001",
+  trigger_kind: "manual" as const,
   idempotency_key: "idem-start-run-explicit-04",
   steps: [],
 };
@@ -142,6 +147,8 @@ const SAMPLE_WORKFLOW_DETAIL = {
   graph: { nodes: [], edges: [] },
   budget_cap_cents: null,
   currency: "BRL" as const,
+  last_edited_by_user_id: "mem_atlas_002",
+  published_by_user_id: null,
 };
 
 const SAMPLE_OVERVIEW = {
@@ -1456,6 +1463,50 @@ describe("LV-50 (A12, A29, A30, A32, B01) — Contrato de Erros, /admin, Retry-A
     expect(
       isRevisionConflictError(new VerticeApiError("IDEMPOTENCY_KEY_REUSED", 409, "idem")),
     ).toBe(false);
+    expect(
+      isRevisionConflictError(
+        new VerticeApiError("GOVERNANCE_BLOCKED", 409, "blocked", [], undefined, {
+          rule: "sod",
+        }),
+      ),
+    ).toBe(false);
+
+    // 2b. 409 GOVERNANCE_BLOCKED não abre banner de revisão e muda a mensagem conforme details.rule
+    const govCeilingErr = new VerticeApiError("GOVERNANCE_BLOCKED", 409, "raw", [], "req-gov-1", {
+      rule: "approval_ceiling",
+      ceiling_cents: 1_000_000,
+    });
+    const govSodErr = new VerticeApiError("GOVERNANCE_BLOCKED", 409, "raw", [], "req-gov-2", {
+      rule: "sod",
+    });
+    const govFreezeErr = new VerticeApiError("GOVERNANCE_BLOCKED", 409, "raw", [], "req-gov-3", {
+      rule: "freeze_window",
+      freeze_window_id: "frz_001",
+      freeze_window_ends_at: "2026-12-31T23:59:00Z",
+    });
+
+    expect(isGovernanceBlockedError(govCeilingErr)).toBe(true);
+    expect(isRevisionConflictError(govCeilingErr)).toBe(false);
+
+    const ceilingMsg = formatGovernanceBlockedMessage(govCeilingErr);
+    const sodMsg = formatGovernanceBlockedMessage(govSodErr);
+    const freezeMsg = formatGovernanceBlockedMessage(govFreezeErr);
+    expect(ceilingMsg).toContain("10.000,00");
+    expect(sodMsg).toContain("Segregação de Funções");
+    expect(freezeMsg).toContain("janela de congelamento");
+    expect(new Set([ceilingMsg, sodMsg, freezeMsg]).size).toBe(3);
+
+    notifyError.mockClear();
+    const govOutcome = handleGlobalApiError(govCeilingErr, {
+      queryClient,
+      source: "mutation",
+      notify: { error: notifyError },
+    });
+    expect(govOutcome).toBe("governance_blocked_notified");
+    expect(notifyError).toHaveBeenCalledWith(ceilingMsg, {
+      id: "vt-api-governance-blocked",
+      description: "ID de suporte: req-gov-1",
+    });
 
     // 3. 403 CSRF_TOKEN_INVALID invalida sessão (sem tratar como FORBIDDEN) e mostra mensagem dedicada
     const csrfErr = new VerticeApiError("CSRF_TOKEN_INVALID", 403, "CSRF mismatch");
@@ -1502,5 +1553,48 @@ describe("LV-50 (A12, A29, A30, A32, B01) — Contrato de Erros, /admin, Retry-A
     expect(defaultQueryRetryDelay(1, new VerticeApiError("INTERNAL_ERROR", 500, "Err"))).toBe(
       2_000,
     );
+  });
+
+  it("LV-59: normalizeHttpErrorResponse preserva 409 GOVERNANCE_BLOCKED com details de regra", async () => {
+    const ceilingResp = jsonResponse(
+      {
+        code: "GOVERNANCE_BLOCKED",
+        message: "Alçada financeira insuficiente.",
+        request_id: "req-gov-ceiling",
+        details: {
+          rule: "approval_ceiling",
+          ceiling_cents: 1_000_000,
+        },
+      },
+      { status: 409 },
+    );
+    const ceilingErr = await normalizeHttpErrorResponse(ceilingResp);
+    expect(ceilingErr.status).toBe(409);
+    expect(ceilingErr.code).toBe("GOVERNANCE_BLOCKED");
+    expect(ceilingErr.details).toEqual({
+      rule: "approval_ceiling",
+      ceiling_cents: 1_000_000,
+    });
+
+    const freezeResp = jsonResponse(
+      {
+        code: "GOVERNANCE_BLOCKED",
+        message: "Janela de congelamento ativa.",
+        details: {
+          rule: "freeze_window",
+          freeze_window_id: "frz_001",
+          freeze_window_ends_at: "2026-12-31T23:59:00Z",
+        },
+      },
+      { status: 409 },
+    );
+    const freezeErr = await normalizeHttpErrorResponse(freezeResp);
+    expect(freezeErr.status).toBe(409);
+    expect(freezeErr.code).toBe("GOVERNANCE_BLOCKED");
+    expect(freezeErr.details).toEqual({
+      rule: "freeze_window",
+      freeze_window_id: "frz_001",
+      freeze_window_ends_at: "2026-12-31T23:59:00Z",
+    });
   });
 });

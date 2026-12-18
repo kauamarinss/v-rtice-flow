@@ -13,8 +13,10 @@ import {
   exceedsAllowanceCeilingDecimal,
   largestRemainderPercentages,
 } from "@/lib/format";
-import { MOCK_STORE_KEY } from "@/services/mockVerticeApiClient";
+import { MOCK_STORE_KEY } from "@/lib/storage";
+import { getApiClient, getPrototypeTools } from "@/services/apiClient";
 import { renderWithSession } from "@/test/renderWithSession";
+import { StageTransitionModal } from "@/components/vt/editor/StageTransitionModal";
 import type { QuarantineRecord } from "@/types/verticeApi";
 
 function renderWithQuery(ui: ReactElement) {
@@ -156,5 +158,63 @@ describe("Componentes LV-03: BatchApprovalDrawer, QuarantineDrawer e Reconciliat
     fireEvent.click(screen.getByRole("radio", { name: /Marcar como já efetivado/i }));
     fireEvent.click(screen.getByRole("button", { name: /Confirmar efeito já gravado/i }));
     expect(screen.getByRole("alert")).toHaveTextContent(/remote_ref/i);
+  });
+
+  it("BatchApprovalDrawer exibe aviso de SoD pela mesma regra de domínio quando solicitante tenta decidir o próprio lote", async () => {
+    const api = getApiClient();
+    const currentSec = await api.getOrgSecuritySettings();
+    await api.saveOrgSecuritySettings({
+      sod_enforced: true,
+      mfa_policy: currentSec.mfa_policy,
+      sso_enabled: currentSec.sso_enabled,
+      sso_provider: currentSec.sso_provider,
+      sso_domain: currentSec.sso_domain,
+      session_timeout_minutes: currentSec.session_timeout_minutes,
+    });
+    const hints = await getPrototypeTools().getDemoAccessHints();
+    await api.login("mariana.costa@atlasvarejo.com.br", hints.demoUserPassword);
+    const marianaSession = await api.getSession();
+
+    // apr_502 tem requested_by_user_id === "mem_atlas_002" (Mariana Costa)
+    renderWithSession(
+      <BatchApprovalDrawer approvalId="apr_502" open={true} onOpenChange={() => {}} />,
+      { session: marianaSession },
+    );
+
+    const banner = await screen.findByTestId("approval-rbac-restriction-banner");
+    expect(banner).toHaveTextContent(/Segregação de Funções \(SoD\)/i);
+    expect(screen.getByRole("button", { name: /Confirmar aprovação/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Rejeitar lote/i })).toBeDisabled();
+  });
+
+  it("StageTransitionModal aplica evaluateWorkflowTransition para SoD e janela de congelamento em shadow e published", async () => {
+    const api = getApiClient();
+    const now = Date.now();
+    await api.upsertFreezeWindow({
+      title: "Fechamento Trimestral",
+      reason: "Congelamento obrigatório de governança.",
+      starts_at: new Date(now - 30 * 60 * 1000).toISOString(),
+      ends_at: new Date(now + 60 * 60 * 1000).toISOString(),
+      scope: "financial_only",
+      active: true,
+    });
+    const wf = await api.getWorkflow("wf_auto_01");
+
+    renderWithQuery(
+      <StageTransitionModal
+        open={true}
+        onOpenChange={() => {}}
+        workflow={wf}
+        hasUnsavedChanges={false}
+        isSubmitting={false}
+        errorMessage={null}
+        onSaveBeforeTransition={() => {}}
+        onConfirmTransition={() => {}}
+      />,
+    );
+
+    const freezeBanner = await screen.findByTestId("stage-publish-freeze-banner");
+    expect(freezeBanner).toHaveTextContent(/Fechamento Trimestral/i);
+    expect(screen.getByTestId("confirm-stage-transition")).toBeDisabled();
   });
 });

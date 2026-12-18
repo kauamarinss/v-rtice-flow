@@ -1,0 +1,884 @@
+{
+  "schema_version": "1.0.0",
+  "financial_department_slugs": [
+    "financeiro_fiscal",
+    "financeiro",
+    "fiscal",
+    "contabil",
+    "tesouraria",
+    "controladoria"
+  ],
+  "ceiling_cases": [
+    {
+      "id": "super_admin_always_unlimited",
+      "description": "Fundador & CEO (super_admin) sempre tem teto ilimitado (null), ignorando overrides numéricos.",
+      "input": {
+        "member": {
+          "platform_role": "super_admin",
+          "approval_ceiling_cents": 500000
+        },
+        "role": {
+          "base_role": "operator",
+          "default_approval_ceiling_cents": 1000000
+        }
+      },
+      "expected": null
+    },
+    {
+      "id": "member_override_lower_than_role",
+      "description": "Override individual menor que o padrão do papel vence o teto do papel.",
+      "input": {
+        "member": {
+          "platform_role": "manager",
+          "approval_ceiling_cents": 10000000
+        },
+        "role": {
+          "base_role": "manager",
+          "default_approval_ceiling_cents": 25000000
+        }
+      },
+      "expected": 10000000
+    },
+    {
+      "id": "member_override_higher_than_role",
+      "description": "Override individual maior que o padrão do papel vence o teto do papel.",
+      "input": {
+        "member": {
+          "platform_role": "operator",
+          "approval_ceiling_cents": 5000000
+        },
+        "role": {
+          "base_role": "operator",
+          "default_approval_ceiling_cents": 1000000
+        }
+      },
+      "expected": 5000000
+    },
+    {
+      "id": "member_override_unlimited_null",
+      "description": "Override individual null (ilimitado) vence o teto numérico padrão do papel.",
+      "input": {
+        "member": {
+          "platform_role": "manager",
+          "approval_ceiling_cents": null
+        },
+        "role": {
+          "base_role": "manager",
+          "default_approval_ceiling_cents": 25000000
+        }
+      },
+      "expected": null
+    },
+    {
+      "id": "member_override_zero",
+      "description": "Override individual zero (0 centavos) vence o teto padrão do papel.",
+      "input": {
+        "member": {
+          "platform_role": "operator",
+          "approval_ceiling_cents": 0
+        },
+        "role": {
+          "base_role": "operator",
+          "default_approval_ceiling_cents": 1000000
+        }
+      },
+      "expected": 0
+    },
+    {
+      "id": "fallback_to_role_default_when_member_override_omitted",
+      "description": "Sem override individual no membro, herda o teto padrão do papel atribuído.",
+      "input": {
+        "member": {
+          "platform_role": "manager"
+        },
+        "role": {
+          "base_role": "manager",
+          "default_approval_ceiling_cents": 25000000
+        }
+      },
+      "expected": 25000000
+    },
+    {
+      "id": "fallback_to_platform_default_when_role_absent",
+      "description": "Sem override individual e sem papel na lista, aplica o teto padrão do platform_role.",
+      "input": {
+        "member": {
+          "platform_role": "operator"
+        },
+        "role": null
+      },
+      "expected": 1000000
+    },
+    {
+      "id": "null_member_and_null_role_fail_closed_zero",
+      "description": "Sem membro nem papel resolvido, opera em fail-closed com teto 0.",
+      "input": {
+        "member": null,
+        "role": null
+      },
+      "expected": 0
+    }
+  ],
+  "approval_cases": [
+    {
+      "id": "approve_below_ceiling_allowed",
+      "description": "Aprovação abaixo do teto financeiro com SoD ativa e atores distintos é permitida.",
+      "input": {
+        "decision": "approved",
+        "approvedTotalCents": 500000,
+        "approverUserId": "mem_atlas_003",
+        "approverCeilingCents": 1000000,
+        "requestedByUserId": "mem_atlas_002",
+        "sodEnforced": true
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "approve_equal_to_ceiling_allowed",
+      "description": "Borda obrigatória: total aprovado exatamente igual ao teto de alçada é permitido.",
+      "input": {
+        "decision": "approved",
+        "approvedTotalCents": 1000000,
+        "approverUserId": "mem_atlas_003",
+        "approverCeilingCents": 1000000,
+        "requestedByUserId": "mem_atlas_002",
+        "sodEnforced": true
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "approve_one_cent_above_ceiling_blocked",
+      "description": "Aprovação 1 centavo acima do teto é bloqueada com rule=approval_ceiling e ceiling_cents.",
+      "input": {
+        "decision": "approved",
+        "approvedTotalCents": 1000001,
+        "approverUserId": "mem_atlas_003",
+        "approverCeilingCents": 1000000,
+        "requestedByUserId": "mem_atlas_002",
+        "sodEnforced": true
+      },
+      "expected": {
+        "allowed": false,
+        "rule": "approval_ceiling",
+        "details": {
+          "rule": "approval_ceiling",
+          "ceiling_cents": 1000000
+        }
+      }
+    },
+    {
+      "id": "approve_zero_ceiling_positive_amount_blocked",
+      "description": "Aprovador com teto zero não pode aprovar lote de valor positivo (1 centavo).",
+      "input": {
+        "decision": "approved",
+        "approvedTotalCents": 1,
+        "approverUserId": "mem_atlas_004",
+        "approverCeilingCents": 0,
+        "requestedByUserId": null,
+        "sodEnforced": true
+      },
+      "expected": {
+        "allowed": false,
+        "rule": "approval_ceiling",
+        "details": {
+          "rule": "approval_ceiling",
+          "ceiling_cents": 0
+        }
+      }
+    },
+    {
+      "id": "approve_zero_ceiling_zero_amount_allowed",
+      "description": "Aprovador com teto zero pode aprovar lote de valor zero (0 centavos).",
+      "input": {
+        "decision": "approved",
+        "approvedTotalCents": 0,
+        "approverUserId": "mem_atlas_004",
+        "approverCeilingCents": 0,
+        "requestedByUserId": null,
+        "sodEnforced": true
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "approve_unlimited_ceiling_null_allowed",
+      "description": "Borda obrigatória: teto null (ilimitado) permite aprovar qualquer valor.",
+      "input": {
+        "decision": "approved",
+        "approvedTotalCents": 999999999,
+        "approverUserId": "mem_atlas_001",
+        "approverCeilingCents": null,
+        "requestedByUserId": "mem_atlas_002",
+        "sodEnforced": true
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "reject_above_ceiling_allowed",
+      "description": "Borda obrigatória: rejeição nunca é bloqueada pelo teto de alçada financeira.",
+      "input": {
+        "decision": "rejected",
+        "approvedTotalCents": 50000000,
+        "approverUserId": "mem_atlas_003",
+        "approverCeilingCents": 1000000,
+        "requestedByUserId": "mem_atlas_002",
+        "sodEnforced": true
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "reject_with_zero_ceiling_allowed",
+      "description": "Rejeição por aprovador com teto zero continua permitida.",
+      "input": {
+        "decision": "rejected",
+        "approvedTotalCents": 4823075,
+        "approverUserId": "mem_atlas_004",
+        "approverCeilingCents": 0,
+        "requestedByUserId": null,
+        "sodEnforced": true
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "sod_enforced_same_user_approve_blocked",
+      "description": "Com SoD ativa, o solicitante não pode aprovar a própria solicitação.",
+      "input": {
+        "decision": "approved",
+        "approvedTotalCents": 500000,
+        "approverUserId": "mem_atlas_002",
+        "approverCeilingCents": null,
+        "requestedByUserId": "mem_atlas_002",
+        "sodEnforced": true
+      },
+      "expected": {
+        "allowed": false,
+        "rule": "sod",
+        "details": {
+          "rule": "sod"
+        }
+      }
+    },
+    {
+      "id": "sod_enforced_same_user_reject_blocked",
+      "description": "Com SoD ativa, o solicitante também não pode rejeitar a própria solicitação.",
+      "input": {
+        "decision": "rejected",
+        "approvedTotalCents": 500000,
+        "approverUserId": "mem_atlas_002",
+        "approverCeilingCents": null,
+        "requestedByUserId": "mem_atlas_002",
+        "sodEnforced": true
+      },
+      "expected": {
+        "allowed": false,
+        "rule": "sod",
+        "details": {
+          "rule": "sod"
+        }
+      }
+    },
+    {
+      "id": "sod_disabled_same_user_approve_allowed",
+      "description": "Com SoD desativada, o solicitante pode aprovar dentro do próprio teto.",
+      "input": {
+        "decision": "approved",
+        "approvedTotalCents": 500000,
+        "approverUserId": "mem_atlas_002",
+        "approverCeilingCents": 25000000,
+        "requestedByUserId": "mem_atlas_002",
+        "sodEnforced": false
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "sod_enforced_automatic_trigger_null_requester_allowed",
+      "description": "Com SoD ativa e gatilho automático (requestedByUserId=null), qualquer aprovador dentro do teto pode decidir.",
+      "input": {
+        "decision": "approved",
+        "approvedTotalCents": 1000000,
+        "approverUserId": "mem_atlas_003",
+        "approverCeilingCents": 1000000,
+        "requestedByUserId": null,
+        "sodEnforced": true
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "sod_precedes_ceiling_when_both_violated",
+      "description": "Quando SoD e teto de alçada são violados simultaneamente, SoD prevalece na avaliação.",
+      "input": {
+        "decision": "approved",
+        "approvedTotalCents": 50000000,
+        "approverUserId": "mem_atlas_003",
+        "approverCeilingCents": 1000000,
+        "requestedByUserId": "mem_atlas_003",
+        "sodEnforced": true
+      },
+      "expected": {
+        "allowed": false,
+        "rule": "sod",
+        "details": {
+          "rule": "sod"
+        }
+      }
+    }
+  ],
+  "transition_cases": [
+    {
+      "id": "publish_allowed_different_actor_no_freeze",
+      "description": "Publicação em produção por usuário distinto sem janela ativa é permitida.",
+      "input": {
+        "targetStatus": "published",
+        "actorUserId": "mem_atlas_001",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [],
+        "workflowDepartment": "financeiro_fiscal",
+        "now": "2026-12-02T12:00:00.000Z"
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "shadow_allowed_different_actor_no_freeze",
+      "description": "Promoção para Modo sombra por usuário distinto sem janela ativa é permitida.",
+      "input": {
+        "targetStatus": "shadow",
+        "actorUserId": "mem_atlas_001",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [],
+        "workflowDepartment": "compras",
+        "now": "2026-12-02T12:00:00.000Z"
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "draft_only_never_blocked_by_sod_or_freeze",
+      "description": "Retorno para Rascunho (draft_only) não é bloqueado por SoD nem por janela de congelamento.",
+      "input": {
+        "targetStatus": "draft_only",
+        "actorUserId": "mem_atlas_002",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [
+          {
+            "id": "frz_all_prod",
+            "organization_id": "org_atlas_varejo",
+            "title": "Inventário Geral de Lojas",
+            "reason": "Bloqueio total durante contagem física anual.",
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-03T23:59:59.000Z",
+            "scope": "all_production",
+            "active": true
+          }
+        ],
+        "workflowDepartment": "financeiro_fiscal",
+        "now": "2026-12-02T12:00:00.000Z"
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "archived_never_blocked_by_sod_or_freeze",
+      "description": "Arquivamento (archived) não é bloqueado por SoD nem por janela de congelamento.",
+      "input": {
+        "targetStatus": "archived",
+        "actorUserId": "mem_atlas_002",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [
+          {
+            "id": "frz_all_prod",
+            "organization_id": "org_atlas_varejo",
+            "title": "Inventário Geral de Lojas",
+            "reason": "Bloqueio total durante contagem física anual.",
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-03T23:59:59.000Z",
+            "scope": "all_production",
+            "active": true
+          }
+        ],
+        "workflowDepartment": "financeiro_fiscal",
+        "now": "2026-12-02T12:00:00.000Z"
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "publish_blocked_by_sod_same_editor",
+      "description": "Com SoD ativa, o último editor não pode publicar o fluxo em produção.",
+      "input": {
+        "targetStatus": "published",
+        "actorUserId": "mem_atlas_002",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [],
+        "workflowDepartment": "compras",
+        "now": "2026-12-02T12:00:00.000Z"
+      },
+      "expected": {
+        "allowed": false,
+        "rule": "sod",
+        "details": {
+          "rule": "sod"
+        }
+      }
+    },
+    {
+      "id": "shadow_blocked_by_sod_same_editor",
+      "description": "Com SoD ativa, o último editor também não pode promover o fluxo para Modo sombra.",
+      "input": {
+        "targetStatus": "shadow",
+        "actorUserId": "mem_atlas_002",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [],
+        "workflowDepartment": "compras",
+        "now": "2026-12-02T12:00:00.000Z"
+      },
+      "expected": {
+        "allowed": false,
+        "rule": "sod",
+        "details": {
+          "rule": "sod"
+        }
+      }
+    },
+    {
+      "id": "publish_allowed_when_sod_disabled_same_editor",
+      "description": "Com SoD desativada, o último editor pode publicar normalmente.",
+      "input": {
+        "targetStatus": "published",
+        "actorUserId": "mem_atlas_002",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": false,
+        "activeFreezeWindows": [],
+        "workflowDepartment": "compras",
+        "now": "2026-12-02T12:00:00.000Z"
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "publish_allowed_when_last_editor_null_sod_on",
+      "description": "Quando lastEditedByUserId é null (ex.: seed ou sistema), SoD não bloqueia a publicação.",
+      "input": {
+        "targetStatus": "published",
+        "actorUserId": "mem_atlas_001",
+        "lastEditedByUserId": null,
+        "sodEnforced": true,
+        "activeFreezeWindows": [],
+        "workflowDepartment": "compras",
+        "now": "2026-12-02T12:00:00.000Z"
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "publish_blocked_by_all_production_freeze",
+      "description": "Janela ativa com escopo all_production bloqueia publicação em qualquer departamento.",
+      "input": {
+        "targetStatus": "published",
+        "actorUserId": "mem_atlas_001",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [
+          {
+            "id": "frz_all_prod",
+            "organization_id": "org_atlas_varejo",
+            "title": "Inventário Geral de Lojas",
+            "reason": "Bloqueio total durante contagem física anual.",
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-03T23:59:59.000Z",
+            "scope": "all_production",
+            "active": true
+          }
+        ],
+        "workflowDepartment": "comercial",
+        "now": "2026-12-02T12:00:00.000Z"
+      },
+      "expected": {
+        "allowed": false,
+        "rule": "freeze_window",
+        "details": {
+          "rule": "freeze_window",
+          "freeze_window_id": "frz_all_prod",
+          "freeze_window_ends_at": "2026-12-03T23:59:59.000Z"
+        }
+      }
+    },
+    {
+      "id": "shadow_blocked_by_all_production_freeze",
+      "description": "Janela ativa com escopo all_production também bloqueia promoção para Modo sombra.",
+      "input": {
+        "targetStatus": "shadow",
+        "actorUserId": "mem_atlas_001",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [
+          {
+            "id": "frz_all_prod",
+            "organization_id": "org_atlas_varejo",
+            "title": "Inventário Geral de Lojas",
+            "reason": "Bloqueio total durante contagem física anual.",
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-03T23:59:59.000Z",
+            "scope": "all_production",
+            "active": true
+          }
+        ],
+        "workflowDepartment": "comercial",
+        "now": "2026-12-02T12:00:00.000Z"
+      },
+      "expected": {
+        "allowed": false,
+        "rule": "freeze_window",
+        "details": {
+          "rule": "freeze_window",
+          "freeze_window_id": "frz_all_prod",
+          "freeze_window_ends_at": "2026-12-03T23:59:59.000Z"
+        }
+      }
+    },
+    {
+      "id": "publish_blocked_by_financial_only_freeze_on_financial_dept",
+      "description": "Janela financial_only bloqueia fluxos do departamento financeiro_fiscal.",
+      "input": {
+        "targetStatus": "published",
+        "actorUserId": "mem_atlas_001",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [
+          {
+            "id": "frz_fin_only",
+            "organization_id": "org_atlas_varejo",
+            "title": "Fechamento Contábil Mensal",
+            "reason": "Estabilidade fiscal durante apuração de balancete.",
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-03T23:59:59.000Z",
+            "scope": "financial_only",
+            "active": true
+          }
+        ],
+        "workflowDepartment": "financeiro_fiscal",
+        "now": "2026-12-02T12:00:00.000Z"
+      },
+      "expected": {
+        "allowed": false,
+        "rule": "freeze_window",
+        "details": {
+          "rule": "freeze_window",
+          "freeze_window_id": "frz_fin_only",
+          "freeze_window_ends_at": "2026-12-03T23:59:59.000Z"
+        }
+      }
+    },
+    {
+      "id": "publish_allowed_by_financial_only_freeze_outside_scope",
+      "description": "Borda obrigatória: janela financial_only não bloqueia departamento fora do escopo (compras).",
+      "input": {
+        "targetStatus": "published",
+        "actorUserId": "mem_atlas_001",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [
+          {
+            "id": "frz_fin_only",
+            "organization_id": "org_atlas_varejo",
+            "title": "Fechamento Contábil Mensal",
+            "reason": "Estabilidade fiscal durante apuração de balancete.",
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-03T23:59:59.000Z",
+            "scope": "financial_only",
+            "active": true
+          }
+        ],
+        "workflowDepartment": "compras",
+        "now": "2026-12-02T12:00:00.000Z"
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "publish_blocked_by_selected_departments_freeze_matching_dept",
+      "description": "Janela selected_departments bloqueia fluxo cujo departamento está na lista department_ids.",
+      "input": {
+        "targetStatus": "published",
+        "actorUserId": "mem_atlas_001",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [
+          {
+            "id": "frz_selected_ops_comp",
+            "organization_id": "org_atlas_varejo",
+            "title": "Congelamento Operações & Compras",
+            "reason": "Migração de ERP WMS nos centros de distribuição.",
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-03T23:59:59.000Z",
+            "scope": "selected_departments",
+            "department_ids": [
+              "operacoes",
+              "compras"
+            ],
+            "active": true
+          }
+        ],
+        "workflowDepartment": "operacoes",
+        "now": "2026-12-02T12:00:00.000Z"
+      },
+      "expected": {
+        "allowed": false,
+        "rule": "freeze_window",
+        "details": {
+          "rule": "freeze_window",
+          "freeze_window_id": "frz_selected_ops_comp",
+          "freeze_window_ends_at": "2026-12-03T23:59:59.000Z"
+        }
+      }
+    },
+    {
+      "id": "publish_allowed_by_selected_departments_freeze_outside_scope",
+      "description": "Borda obrigatória: janela selected_departments não bloqueia departamento fora de department_ids.",
+      "input": {
+        "targetStatus": "published",
+        "actorUserId": "mem_atlas_001",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [
+          {
+            "id": "frz_selected_ops_comp",
+            "organization_id": "org_atlas_varejo",
+            "title": "Congelamento Operações & Compras",
+            "reason": "Migração de ERP WMS nos centros de distribuição.",
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-03T23:59:59.000Z",
+            "scope": "selected_departments",
+            "department_ids": [
+              "operacoes",
+              "compras"
+            ],
+            "active": true
+          }
+        ],
+        "workflowDepartment": "comercial",
+        "now": "2026-12-02T12:00:00.000Z"
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "publish_allowed_by_selected_departments_with_empty_list",
+      "description": "Janela selected_departments com department_ids vazio não bloqueia nenhum departamento.",
+      "input": {
+        "targetStatus": "published",
+        "actorUserId": "mem_atlas_001",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [
+          {
+            "id": "frz_empty_selected",
+            "organization_id": "org_atlas_varejo",
+            "title": "Janela sem departamentos selecionados",
+            "reason": "Configuração sem departamentos vinculados.",
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-03T23:59:59.000Z",
+            "scope": "selected_departments",
+            "department_ids": [],
+            "active": true
+          }
+        ],
+        "workflowDepartment": "operacoes",
+        "now": "2026-12-02T12:00:00.000Z"
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "publish_blocked_when_freeze_ends_now_inclusive",
+      "description": "Borda obrigatória: janela terminando exatamente agora (now === ends_at em UTC) ainda bloqueia (fronteira inclusiva).",
+      "input": {
+        "targetStatus": "published",
+        "actorUserId": "mem_atlas_001",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [
+          {
+            "id": "frz_all_prod",
+            "organization_id": "org_atlas_varejo",
+            "title": "Inventário Geral de Lojas",
+            "reason": "Bloqueio total durante contagem física anual.",
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-03T23:59:59.000Z",
+            "scope": "all_production",
+            "active": true
+          }
+        ],
+        "workflowDepartment": "compras",
+        "now": "2026-12-03T23:59:59.000Z"
+      },
+      "expected": {
+        "allowed": false,
+        "rule": "freeze_window",
+        "details": {
+          "rule": "freeze_window",
+          "freeze_window_id": "frz_all_prod",
+          "freeze_window_ends_at": "2026-12-03T23:59:59.000Z"
+        }
+      }
+    },
+    {
+      "id": "publish_allowed_one_ms_after_freeze_end",
+      "description": "1 milissegundo após ends_at (UTC) a janela expira e a publicação é liberada.",
+      "input": {
+        "targetStatus": "published",
+        "actorUserId": "mem_atlas_001",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [
+          {
+            "id": "frz_all_prod",
+            "organization_id": "org_atlas_varejo",
+            "title": "Inventário Geral de Lojas",
+            "reason": "Bloqueio total durante contagem física anual.",
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-03T23:59:59.000Z",
+            "scope": "all_production",
+            "active": true
+          }
+        ],
+        "workflowDepartment": "compras",
+        "now": "2026-12-03T23:59:59.001Z"
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "publish_blocked_when_freeze_starts_now_inclusive",
+      "description": "Janela iniciando exatamente agora (now === starts_at em UTC) já bloqueia (fronteira inclusiva).",
+      "input": {
+        "targetStatus": "published",
+        "actorUserId": "mem_atlas_001",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [
+          {
+            "id": "frz_all_prod",
+            "organization_id": "org_atlas_varejo",
+            "title": "Inventário Geral de Lojas",
+            "reason": "Bloqueio total durante contagem física anual.",
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-03T23:59:59.000Z",
+            "scope": "all_production",
+            "active": true
+          }
+        ],
+        "workflowDepartment": "compras",
+        "now": "2026-12-01T00:00:00.000Z"
+      },
+      "expected": {
+        "allowed": false,
+        "rule": "freeze_window",
+        "details": {
+          "rule": "freeze_window",
+          "freeze_window_id": "frz_all_prod",
+          "freeze_window_ends_at": "2026-12-03T23:59:59.000Z"
+        }
+      }
+    },
+    {
+      "id": "publish_allowed_when_freeze_inactive_or_expired",
+      "description": "Janelas com active=false ou já encerradas no passado são ignoradas na avaliação.",
+      "input": {
+        "targetStatus": "published",
+        "actorUserId": "mem_atlas_001",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [
+          {
+            "id": "frz_inactive",
+            "organization_id": "org_atlas_varejo",
+            "title": "Janela Desativada Manualmente",
+            "reason": "Suspensa pelo administrador.",
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-03T23:59:59.000Z",
+            "scope": "all_production",
+            "active": false
+          },
+          {
+            "id": "frz_expired",
+            "organization_id": "org_atlas_varejo",
+            "title": "Black Friday Encerrada",
+            "reason": "Congelamento de pico de vendas encerrado.",
+            "starts_at": "2026-11-25T00:00:00.000Z",
+            "ends_at": "2026-11-28T23:59:59.000Z",
+            "scope": "all_production",
+            "active": true
+          }
+        ],
+        "workflowDepartment": "financeiro_fiscal",
+        "now": "2026-12-02T12:00:00.000Z"
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "sod_precedes_freeze_when_both_apply",
+      "description": "Quando SoD e janela de congelamento se aplicam simultaneamente, SoD prevalece na avaliação.",
+      "input": {
+        "targetStatus": "published",
+        "actorUserId": "mem_atlas_002",
+        "lastEditedByUserId": "mem_atlas_002",
+        "sodEnforced": true,
+        "activeFreezeWindows": [
+          {
+            "id": "frz_all_prod",
+            "organization_id": "org_atlas_varejo",
+            "title": "Inventário Geral de Lojas",
+            "reason": "Bloqueio total durante contagem física anual.",
+            "starts_at": "2026-12-01T00:00:00.000Z",
+            "ends_at": "2026-12-03T23:59:59.000Z",
+            "scope": "all_production",
+            "active": true
+          }
+        ],
+        "workflowDepartment": "financeiro_fiscal",
+        "now": "2026-12-02T12:00:00.000Z"
+      },
+      "expected": {
+        "allowed": false,
+        "rule": "sod",
+        "details": {
+          "rule": "sod"
+        }
+      }
+    }
+  ]
+}

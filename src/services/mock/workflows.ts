@@ -20,6 +20,7 @@ import {
   type WorkflowSummary,
   type WorkflowVersionRecord,
 } from "@/types/verticeApi";
+import { evaluateWorkflowTransition } from "@/domain/governance";
 import { computeWorkflowStatusCounts, filterWorkflows } from "@/domain/workflows";
 import {
   buildAntiRuptureCurveAGraph,
@@ -170,7 +171,8 @@ function toWorkflowSummary(store: MockStore, w: WorkflowDetail): WorkflowSummary
     created_from: _cf,
     assistant_starter_prompt: _ap,
     versions: _v,
-    last_edited_by_email: _le,
+    last_edited_by_user_id: _le,
+    published_by_user_id: _pb,
     ...rest
   } = synced;
   return rest;
@@ -338,6 +340,8 @@ export function createWorkflowOp(store: MockStore, req: CreateWorkflowRequest): 
         spark_7d: [0, 0, 0, 0, 0, 0, 0],
         created_from: "blank_assistant",
         ...(trimmedPrompt ? { assistant_starter_prompt: trimmedPrompt } : {}),
+        last_edited_by_user_id: store.session.user.id,
+        published_by_user_id: null,
         graph: { nodes: [], edges: [] },
       });
       break;
@@ -368,6 +372,8 @@ export function createWorkflowOp(store: MockStore, req: CreateWorkflowRequest): 
         has_run_history: false,
         spark_7d: [0, 0, 0, 0, 0, 0, 0],
         created_from: "template_three_way_match",
+        last_edited_by_user_id: store.session.user.id,
+        published_by_user_id: null,
         graph: buildThreeWayMatchGraph(),
       });
       break;
@@ -398,6 +404,8 @@ export function createWorkflowOp(store: MockStore, req: CreateWorkflowRequest): 
         has_run_history: false,
         spark_7d: [0, 0, 0, 0, 0, 0, 0],
         created_from: "template_anti_rupture_curve_a",
+        last_edited_by_user_id: store.session.user.id,
+        published_by_user_id: null,
         graph: buildAntiRuptureCurveAGraph(),
       });
       break;
@@ -432,6 +440,8 @@ export function duplicateWorkflowOp(store: MockStore, id: string): WorkflowDetai
     runs_7d_count: 0,
     has_run_history: false,
     spark_7d: [0, 0, 0, 0, 0, 0, 0],
+    last_edited_by_user_id: store.session.user.id,
+    published_by_user_id: null,
   });
   ensureWorkflowVersions(duplicated);
 
@@ -485,7 +495,7 @@ export function patchWorkflowDraftOp(
   wf.revision += 1;
   syncWorkflowGraphCounts(wf);
   wf.updated_at = new Date().toISOString();
-  wf.last_edited_by_email = store.session.user.email;
+  wf.last_edited_by_user_id = store.session.user.id;
   appendWorkflowVersion(wf, summarizePatchOps(req.ops));
   return clone(wf);
 }
@@ -502,6 +512,27 @@ export function transitionWorkflowStatusOp(
       "REVISION_CONFLICT",
       409,
       `Revisão esperada ${req.expected_revision}, atual ${wf.revision}. Recarregue a revisão mais recente antes de alterar o estágio.`,
+    );
+  }
+  const orgId = getActiveOrgId(store);
+  const sodEnforced = store.org_security_settings[orgId]?.sod_enforced ?? true;
+  const orgFreezeWindows = store.freeze_windows.filter((fw) => fw.organization_id === orgId);
+  const governance = evaluateWorkflowTransition({
+    targetStatus: req.target_status,
+    actorUserId: store.session.user.id,
+    lastEditedByUserId: wf.last_edited_by_user_id,
+    sodEnforced,
+    activeFreezeWindows: orgFreezeWindows,
+    workflowDepartment: wf.department,
+  });
+  if (!governance.allowed) {
+    throw new VerticeApiError(
+      "GOVERNANCE_BLOCKED",
+      409,
+      governance.message,
+      [],
+      undefined,
+      governance.details,
     );
   }
   if (wf.status === req.target_status) {
@@ -532,7 +563,6 @@ export function transitionWorkflowStatusOp(
       );
     }
     if (req.target_status === "published") {
-      const orgId = getActiveOrgId(store);
       const draftFieldErrors: FieldValidationError[] = [];
       for (const node of wf.graph.nodes) {
         if (!node.connection_id) continue;
@@ -561,6 +591,9 @@ export function transitionWorkflowStatusOp(
   ensureWorkflowVersions(wf);
   wf.status = req.target_status;
   wf.active_version = computeNextActiveVersion(wf.active_version, req.target_status);
+  if (req.target_status === "published") {
+    wf.published_by_user_id = store.session.user.id;
+  }
   wf.revision += 1;
   syncWorkflowGraphCounts(wf);
   wf.updated_at = new Date().toISOString();
@@ -601,6 +634,7 @@ export function restoreWorkflowVersionOp(
   wf.graph = clone(target.graph);
   wf.revision += 1;
   wf.updated_at = new Date().toISOString();
+  wf.last_edited_by_user_id = store.session.user.id;
   syncWorkflowGraphCounts(wf);
   appendWorkflowVersion(wf, `Restaurado a partir da revisão r${revision} como novo rascunho`);
   return clone(wf);

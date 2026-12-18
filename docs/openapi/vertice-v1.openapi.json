@@ -14305,6 +14305,7 @@
           "CSRF_TOKEN_INVALID",
           "NOT_FOUND",
           "REVISION_CONFLICT",
+          "GOVERNANCE_BLOCKED",
           "DEPENDENCY_CONFLICT",
           "INVALID_STATE",
           "DUPLICATE_RESOURCE",
@@ -14328,10 +14329,25 @@
             },
             "type": "array"
           },
+          "ceiling_cents": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "freeze_window_ends_at": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "freeze_window_id": {
+            "type": "string"
+          },
           "retry_after_seconds": {
             "maximum": 9007199254740991,
             "minimum": 0,
             "type": "integer"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/GovernanceBlockRule"
           }
         },
         "type": "object"
@@ -14351,6 +14367,9 @@
             "type": "integer"
           },
           "decided_at": {
+            "type": "string"
+          },
+          "decided_by_user_id": {
             "type": "string"
           },
           "decision_comment": {
@@ -14424,6 +14443,12 @@
           "requested_at": {
             "type": "string"
           },
+          "requested_by_user_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "revision": {
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
@@ -14467,6 +14492,7 @@
           "approved_total_cents",
           "amount_decimal",
           "requested_at",
+          "requested_by_user_id",
           "sla_due_at",
           "revision",
           "items"
@@ -15755,6 +15781,14 @@
           "failure_reason"
         ],
         "type": "object"
+      },
+      "GovernanceBlockRule": {
+        "enum": [
+          "approval_ceiling",
+          "sod",
+          "freeze_window"
+        ],
+        "type": "string"
       },
       "GraphEdge": {
         "additionalProperties": false,
@@ -18354,6 +18388,15 @@
             },
             "type": "array"
           },
+          "trigger_kind": {
+            "$ref": "#/components/schemas/RunTriggerKind"
+          },
+          "triggered_by_user_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "workflow_code": {
             "type": "string"
           },
@@ -18378,6 +18421,8 @@
           "finished_at",
           "amount_decimal",
           "reference",
+          "triggered_by_user_id",
+          "trigger_kind",
           "steps",
           "idempotency_key"
         ],
@@ -18583,6 +18628,15 @@
           "status": {
             "$ref": "#/components/schemas/RunStatus"
           },
+          "trigger_kind": {
+            "$ref": "#/components/schemas/RunTriggerKind"
+          },
+          "triggered_by_user_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "workflow_code": {
             "type": "string"
           },
@@ -18606,9 +18660,21 @@
           "started_at",
           "finished_at",
           "amount_decimal",
-          "reference"
+          "reference",
+          "triggered_by_user_id",
+          "trigger_kind"
         ],
         "type": "object"
+      },
+      "RunTriggerKind": {
+        "enum": [
+          "manual",
+          "schedule",
+          "webhook",
+          "retry",
+          "system"
+        ],
+        "type": "string"
       },
       "SeriesPoint": {
         "additionalProperties": false,
@@ -19510,8 +19576,11 @@
           "id": {
             "type": "string"
           },
-          "last_edited_by_email": {
-            "type": "string"
+          "last_edited_by_user_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "name": {
             "type": "string"
@@ -19526,6 +19595,12 @@
           },
           "owner": {
             "type": "string"
+          },
+          "published_by_user_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "revision": {
             "maximum": 9007199254740991,
@@ -19590,7 +19665,9 @@
           "spark_7d",
           "graph",
           "budget_cap_cents",
-          "currency"
+          "currency",
+          "last_edited_by_user_id",
+          "published_by_user_id"
         ],
         "type": "object"
       },

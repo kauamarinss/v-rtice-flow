@@ -877,6 +877,19 @@ export function updateMemberOp(
     member.mfa_enabled = req.mfa_enabled;
   }
 
+  const isCurrentSessionUser =
+    store.session.user.id === member.id ||
+    store.session.user.email.toLowerCase() === member.email.toLowerCase();
+  if (isCurrentSessionUser && store.session.user.platform_role !== "super_admin") {
+    if (req.role_id !== undefined) {
+      store.session.user.role_id = member.role_id;
+      store.session.user.platform_role = member.platform_role;
+    }
+    if (req.approval_ceiling_cents !== undefined) {
+      store.session.user.approval_ceiling_cents = member.approval_ceiling_cents;
+    }
+  }
+
   return clone(member);
 }
 

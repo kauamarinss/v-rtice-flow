@@ -5,6 +5,7 @@ import type {
   BlockingDependency,
   DeletionResult,
   FieldValidationError,
+  GovernanceBlockRule,
   JsonValue,
   PageRequest,
   PaginatedResponse,
@@ -65,6 +66,7 @@ export const apiErrorCodeSchema = z
     "CSRF_TOKEN_INVALID",
     "NOT_FOUND",
     "REVISION_CONFLICT",
+    "GOVERNANCE_BLOCKED",
     "DEPENDENCY_CONFLICT",
     "INVALID_STATE",
     "DUPLICATE_RESOURCE",
@@ -87,10 +89,18 @@ export const blockingDependencySchema = z
   })
   .meta({ id: "BlockingDependency" }) satisfies z.ZodType<BlockingDependency>;
 
+export const governanceBlockRuleSchema = z
+  .enum(["approval_ceiling", "sod", "freeze_window"])
+  .meta({ id: "GovernanceBlockRule" }) satisfies z.ZodType<GovernanceBlockRule>;
+
 export const apiErrorDetailsSchema = z
   .object({
     blocking_dependencies: z.array(blockingDependencySchema).exactOptional(),
     retry_after_seconds: z.number().int().nonnegative().exactOptional(),
+    rule: governanceBlockRuleSchema.exactOptional(),
+    ceiling_cents: intCentsSchema.nonnegative().exactOptional(),
+    freeze_window_id: z.string().exactOptional(),
+    freeze_window_ends_at: isoDateTimeSchema.exactOptional(),
   })
   .meta({ id: "ApiErrorDetails" }) satisfies z.ZodType<ApiErrorDetails>;
 

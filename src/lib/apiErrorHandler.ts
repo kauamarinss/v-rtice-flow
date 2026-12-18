@@ -1,6 +1,7 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { isPublicAuthPath } from "@/components/vt/nav";
+import { formatCentsBRL, formatDateTime } from "@/lib/format";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { VerticeApiError, type FieldValidationError, type SessionState } from "@/types/verticeApi";
 
@@ -82,6 +83,38 @@ export function isDependencyConflictError(error: unknown): boolean {
 
 export function isRevisionConflictError(error: unknown): boolean {
   return isVerticeApiError(error) && error.code === "REVISION_CONFLICT";
+}
+
+export function isGovernanceBlockedError(
+  error: unknown,
+): error is VerticeApiError & { code: "GOVERNANCE_BLOCKED" } {
+  return isVerticeApiError(error) && error.code === "GOVERNANCE_BLOCKED";
+}
+
+/**
+ * Formata uma mensagem clara em pt-BR para erros `409 GOVERNANCE_BLOCKED`,
+ * adaptando o texto conforme `details.rule` (`approval_ceiling`, `sod`, `freeze_window`).
+ */
+export function formatGovernanceBlockedMessage(error: VerticeApiError): string {
+  const details = error.details;
+  switch (details?.rule) {
+    case "approval_ceiling": {
+      if (typeof details.ceiling_cents === "number" && Number.isInteger(details.ceiling_cents)) {
+        return `Aprovação bloqueada pelo teto de alçada financeira (${formatCentsBRL(details.ceiling_cents)}).`;
+      }
+      return "Aprovação bloqueada pelo teto de alçada financeira.";
+    }
+    case "sod":
+      return "Operação bloqueada pela Segregação de Funções (SoD): outro usuário autorizado deve concluir esta ação.";
+    case "freeze_window": {
+      if (details.freeze_window_ends_at) {
+        return `Operação bloqueada por janela de congelamento ativa até ${formatDateTime(details.freeze_window_ends_at)}.`;
+      }
+      return "Operação bloqueada por janela de congelamento ativa.";
+    }
+    default:
+      return error.message || "Operação bloqueada por política de governança.";
+  }
 }
 
 function isRateLimitedError(error: unknown): boolean {
@@ -230,6 +263,7 @@ export type GlobalErrorHandlingOutcome =
   | "csrf_refreshed"
   | "forbidden_notified"
   | "conflict_propagated"
+  | "governance_blocked_notified"
   | "validation_propagated"
   | "rate_limited_notified"
   | "server_or_network_handled"
@@ -330,6 +364,15 @@ export function handleGlobalApiError(
   // 3. 409 REVISION_CONFLICT — preserva propagação para o banner de conflito otimista
   if (isRevisionConflictError(error)) {
     return "conflict_propagated";
+  }
+
+  // 3b. 409 GOVERNANCE_BLOCKED — não abre banner de revisão; notifica conforme details.rule
+  if (isGovernanceBlockedError(error)) {
+    notifier?.error(formatGovernanceBlockedMessage(error), {
+      id: "vt-api-governance-blocked",
+      ...(error.request_id ? { description: `ID de suporte: ${error.request_id}` } : {}),
+    });
+    return "governance_blocked_notified";
   }
 
   // 4. 422 VALIDATION_ERROR — preserva propagação para `extractFieldErrors` nos formulários

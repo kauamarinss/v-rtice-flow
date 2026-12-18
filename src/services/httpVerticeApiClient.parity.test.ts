@@ -196,6 +196,8 @@ const VALID_WORKFLOW_DETAIL: WorkflowDetail = {
   graph: EMPTY_GRAPH,
   budget_cap_cents: 25_000_000,
   currency: "BRL",
+  last_edited_by_user_id: "mem_atlas_002",
+  published_by_user_id: null,
 };
 
 const VALID_WORKFLOW_PAGE: PaginatedResponse<WorkflowSummary> = {
@@ -246,6 +248,8 @@ const VALID_RUN_SUMMARY: RunSummary = {
   has_pending_approval: true,
   has_open_quarantine: false,
   has_uncertain_external_op: false,
+  triggered_by_user_id: null,
+  trigger_kind: "webhook",
 };
 
 const VALID_RUN_DETAIL: RunDetail = {
@@ -304,6 +308,7 @@ const VALID_APPROVAL: Approval = {
   approved_total_cents: 4_823_075,
   amount_decimal: "48230.75",
   requested_at: "2026-11-29T14:00:00Z",
+  requested_by_user_id: null,
   sla_due_at: "2026-11-30T14:00:00Z",
   revision: 3,
   items: [

@@ -1266,7 +1266,8 @@ export function installTemplateOp(store: MockStore, templateId: string): Install
       has_run_history: false,
       spark_7d: [0, 0, 0, 0, 0, 0, 0],
       graph,
-      last_edited_by_email: store.session.user.email,
+      last_edited_by_user_id: store.session.user.id,
+      published_by_user_id: null,
       versions: [
         {
           revision: 1,

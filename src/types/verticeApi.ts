@@ -331,6 +331,8 @@ export type {
 
 export type WorkflowStatus = "draft_only" | "shadow" | "published" | "archived";
 export type RunMode = "simulation" | "shadow" | "production";
+export type RunTriggerKind = "manual" | "schedule" | "webhook" | "retry" | "system";
+export type GovernanceBlockRule = "approval_ceiling" | "sod" | "freeze_window";
 export type RunStatus =
   | "queued"
   | "running"
@@ -463,8 +465,10 @@ export interface WorkflowDetail extends WorkflowSummary {
   assistant_starter_prompt?: string;
   /** Histórico de revisões salvas para linha do tempo e restauração (LV-12). */
   versions?: WorkflowVersionRecord[];
-  /** E-mail do último editor do rascunho (usado na demonstração visual de SoD — LV-13). */
-  last_edited_by_email?: string;
+  /** Identificador do último usuário que editou o rascunho (usado pela trava SoD — LV-59). */
+  last_edited_by_user_id: string | null;
+  /** Identificador do usuário que publicou a versão em produção (LV-59). */
+  published_by_user_id: string | null;
 }
 
 export type PatchOp =
@@ -564,6 +568,10 @@ export interface RunSummary {
   has_pending_approval?: boolean;
   has_open_quarantine?: boolean;
   has_uncertain_external_op?: boolean;
+  /** Identificador do usuário que disparou a execução, ou `null` quando automática (LV-59). */
+  triggered_by_user_id: string | null;
+  /** Origem do disparo da execução (LV-59). */
+  trigger_kind: RunTriggerKind;
 }
 
 export interface RunDetail extends RunSummary {
@@ -659,6 +667,8 @@ export interface Approval {
   approved_total_cents: number;
   amount_decimal: DecimalString | null;
   requested_at: IsoDateTime;
+  /** Identificador do usuário solicitante, ou `null` quando o gatilho foi automático (LV-59). */
+  requested_by_user_id: string | null;
   sla_due_at: IsoDateTime;
   revision: number;
   items: ApprovalBatchItem[];
@@ -666,6 +676,8 @@ export interface Approval {
   decision_comment?: string;
   decision_idempotency_key?: string;
   decided_at?: IsoDateTime;
+  /** Identificador do usuário que decidiu a aprovação (presente após decisão — LV-59). */
+  decided_by_user_id?: string;
   /** Metadados de encaminhamento para alçada superior quando o valor excede o teto do perfil. */
   escalated_to_role?: "manager" | "org_admin" | null;
   escalated_to_name?: string | null;
@@ -776,6 +788,13 @@ export interface BlockingDependency {
 export interface ApiErrorDetails {
   blocking_dependencies?: BlockingDependency[];
   retry_after_seconds?: number;
+  rule?: GovernanceBlockRule;
+  /** Teto de alçada aplicável em centavos inteiros quando `rule === "approval_ceiling"`. */
+  ceiling_cents?: number;
+  /** Identificador da janela de congelamento ativa quando `rule === "freeze_window"`. */
+  freeze_window_id?: string;
+  /** Timestamp ISO-8601 UTC de término da janela quando `rule === "freeze_window"`. */
+  freeze_window_ends_at?: IsoDateTime;
 }
 
 export interface DeletionResult {
@@ -798,6 +817,7 @@ export type ApiErrorCode =
   | "CSRF_TOKEN_INVALID"
   | "NOT_FOUND"
   | "REVISION_CONFLICT"
+  | "GOVERNANCE_BLOCKED"
   | "DEPENDENCY_CONFLICT"
   | "INVALID_STATE"
   | "DUPLICATE_RESOURCE"

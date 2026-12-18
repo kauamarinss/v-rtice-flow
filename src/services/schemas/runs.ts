@@ -30,6 +30,7 @@ import type {
   RunStatusQuery,
   RunStep,
   RunSummary,
+  RunTriggerKind,
   SeriesPoint,
   StartRunRequest,
   StepAuditKind,
@@ -43,6 +44,10 @@ import { nodeKindSchema, workflowGraphSchema } from "./workflows";
 export const runModeSchema = z
   .enum(["simulation", "shadow", "production"])
   .meta({ id: "RunMode" }) satisfies z.ZodType<RunMode>;
+
+export const runTriggerKindSchema = z
+  .enum(["manual", "schedule", "webhook", "retry", "system"])
+  .meta({ id: "RunTriggerKind" }) satisfies z.ZodType<RunTriggerKind>;
 
 export const runStatusSchema = z
   .enum([
@@ -142,6 +147,8 @@ export const runSummarySchema = z
     has_pending_approval: z.boolean().exactOptional(),
     has_open_quarantine: z.boolean().exactOptional(),
     has_uncertain_external_op: z.boolean().exactOptional(),
+    triggered_by_user_id: z.string().nullable(),
+    trigger_kind: runTriggerKindSchema,
   })
   .meta({ id: "RunSummary" }) satisfies z.ZodType<RunSummary>;
 
@@ -322,6 +329,7 @@ export const approvalSchema = z
     approved_total_cents: intCentsSchema,
     amount_decimal: z.string().nullable(),
     requested_at: z.string(),
+    requested_by_user_id: z.string().nullable(),
     sla_due_at: z.string(),
     revision: z.number().int(),
     items: z.array(approvalBatchItemSchema),
@@ -329,6 +337,7 @@ export const approvalSchema = z
     decision_comment: z.string().exactOptional(),
     decision_idempotency_key: z.string().exactOptional(),
     decided_at: z.string().exactOptional(),
+    decided_by_user_id: z.string().exactOptional(),
     escalated_to_role: z.enum(["manager", "org_admin"]).nullable().exactOptional(),
     escalated_to_name: z.string().nullable().exactOptional(),
     escalated_by_name: z.string().nullable().exactOptional(),

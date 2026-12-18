@@ -261,7 +261,7 @@ export function buildDefaultSession(): StoredSession {
     expires_at: computeSessionExpiresAt(Date.now(), DEFAULT_SESSION_TIMEOUT_MINUTES),
     ceo_session_unlocked: false,
     user: {
-      id: "usr_demo_01",
+      id: "mem_atlas_001",
       name: preset.demoName,
       email: preset.demoEmail,
       role_id: "role_atlas_org_admin",
@@ -417,18 +417,36 @@ export function switchDemoRoleOp(
   }
   session.user.platform_role = role;
   session.user.approval_ceiling_cents = preset.approvalCeilingCents;
+  const activeOrgId = session.user.active_organization_id || DEFAULT_ORG_ID;
   if (role === "super_admin") {
+    session.user.id = "usr_ceo_001";
     session.user.name = CEO_DEMO_NAME;
     session.user.email = CEO_DEMO_EMAIL;
     session.ceo_session_unlocked = true;
     session.user.organization_ids = organizations
       .filter((o) => o.deleted_at == null)
       .map((o) => o.id);
-  } else if (session.ceo_session_unlocked) {
-    session.user.name = preset.demoName;
-    session.user.email = preset.demoEmail;
+  } else {
+    if (session.ceo_session_unlocked) {
+      session.user.name = preset.demoName;
+      session.user.email = preset.demoEmail;
+    }
+    const matchedMember =
+      members?.find(
+        (m) =>
+          m.organization_id === activeOrgId &&
+          m.email.toLowerCase() === session.user.email.toLowerCase() &&
+          m.platform_role === role,
+      ) ??
+      members?.find(
+        (m) =>
+          m.email.toLowerCase() === session.user.email.toLowerCase() && m.platform_role === role,
+      );
+    session.user.id = matchedMember?.id ?? `usr_demo_${role}`;
+    if (matchedMember) {
+      session.user.approval_ceiling_cents = matchedMember.approval_ceiling_cents;
+    }
   }
-  const activeOrgId = session.user.active_organization_id || DEFAULT_ORG_ID;
   session.user.role_id = resolveRoleIdForOrg(roles, members, activeOrgId, role, session.user.email);
   if (session.authenticated) {
     session.expires_at = computeSessionExpiresAt(
@@ -454,6 +472,7 @@ export function unlockCeoTestModeOp(
   }
   session.authenticated = true;
   session.ceo_session_unlocked = true;
+  session.user.id = "usr_ceo_001";
   session.user.name = CEO_DEMO_NAME;
   session.user.email = CEO_DEMO_EMAIL;
   session.user.role_id = "role_platform_super_admin";
@@ -583,9 +602,12 @@ export function loginDemoOp(store: MockStore, email: string, password: string): 
   nextUser.email = trimmed;
   let nextCeoUnlocked = false;
 
+  const matchedMember = members?.find((m) => m.email.toLowerCase() === trimmed);
+
   if (matchedRole === "super_admin") {
     const preset = ROLE_DEMO_META.super_admin;
     nextCeoUnlocked = true;
+    nextUser.id = "usr_ceo_001";
     nextUser.platform_role = "super_admin";
     nextUser.name = preset.demoName;
     nextUser.approval_ceiling_cents = preset.approvalCeilingCents;
@@ -593,13 +615,17 @@ export function loginDemoOp(store: MockStore, email: string, password: string): 
   } else if (matchedRole) {
     const preset = ROLE_DEMO_META[matchedRole];
     nextCeoUnlocked = false;
+    nextUser.id = matchedMember?.id ?? `usr_demo_${matchedRole}`;
     nextUser.platform_role = matchedRole;
-    nextUser.name = preset.demoName;
-    nextUser.approval_ceiling_cents = preset.approvalCeilingCents;
+    nextUser.name = matchedMember?.name ?? preset.demoName;
+    nextUser.approval_ceiling_cents =
+      matchedMember !== undefined
+        ? matchedMember.approval_ceiling_cents
+        : preset.approvalCeilingCents;
   } else {
     nextCeoUnlocked = false;
-    const matchedMember = members?.find((m) => m.email.toLowerCase() === trimmed);
     if (matchedMember) {
+      nextUser.id = matchedMember.id;
       nextUser.name = matchedMember.name;
       nextUser.platform_role = matchedMember.platform_role;
       nextUser.role_id = matchedMember.role_id;
@@ -609,6 +635,7 @@ export function loginDemoOp(store: MockStore, email: string, password: string): 
         nextUser.organization_ids = [matchedMember.organization_id];
       }
     } else {
+      nextUser.id = `usr_${trimmed.replace(/[^a-z0-9]+/g, "_")}`;
       nextUser.name = deriveNameFromEmail(trimmed);
     }
   }
@@ -1410,6 +1437,8 @@ export function acceptInviteDemoOp(
   }
   store.session.authenticated = true;
   store.session.ceo_session_unlocked = false;
+  store.session.user.id =
+    matchedMember?.id ?? `usr_invite_${trimmedEmail.replace(/[^a-z0-9]+/g, "_")}`;
   store.session.user.active_organization_id = orgId;
   store.session.user.name = trimmedName;
   store.session.user.email = trimmedEmail;

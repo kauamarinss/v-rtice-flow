@@ -17,6 +17,7 @@ import {
   type StartRunRequest,
   type WorkflowGraph,
 } from "@/types/verticeApi";
+import { evaluateApprovalDecision, resolveApprovalCeilingCents } from "@/domain/governance";
 import { computeRunStatusCounts, filterRuns } from "@/domain/runs";
 import { paginateItems } from "./pagination";
 import {
@@ -334,6 +335,8 @@ export function startRunOp(store: MockStore, req: StartRunRequest): RunDetail {
       (req.mode === "simulation"
         ? `Simulação no editor (r${wf.revision} · Mocks Locais)`
         : "Execução manual"),
+    triggered_by_user_id: store.session.user.id,
+    trigger_kind: "manual",
     idempotency_key: req.idempotency_key,
     steps: traced.steps,
   };
@@ -664,22 +667,85 @@ export function decideApprovalOp(
       "Esta aprovação foi alterada por outra pessoa.",
     );
   }
+  const expectedHash = req.expected_preview_sha256.trim();
+  if (expectedHash && expectedHash !== apr.expected_preview_sha256) {
+    throw new VerticeApiError(
+      "REVISION_CONFLICT",
+      409,
+      "O resumo do lote foi alterado antes da confirmação.",
+    );
+  }
+
+  // Ordem de avaliação (§5.3): 401/403 → 404 → 409 REVISION_CONFLICT → 409 GOVERNANCE_BLOCKED → validação de conteúdo
+  const actor = store.session.user;
+  const matchedMember = store.members.find(
+    (m) =>
+      m.organization_id === orgId &&
+      (m.id === actor.id || m.email.toLowerCase() === actor.email.toLowerCase()),
+  );
+  const matchedRole = store.roles.find(
+    (r) => r.organization_id === orgId && r.id === actor.role_id,
+  );
+  const approverCeilingCents = resolveApprovalCeilingCents(
+    matchedMember ?? {
+      platform_role: actor.platform_role,
+      approval_ceiling_cents: actor.approval_ceiling_cents,
+    },
+    matchedRole ?? null,
+  );
+  const sodEnforced = store.org_security_settings[orgId]?.sod_enforced ?? true;
+
+  let preliminaryApprovedTotalBigInt = 0n;
+  if (req.decision === "approved") {
+    if (apr.items.length > 0) {
+      const selectedSet =
+        req.selected_item_ids !== undefined ? new Set(req.selected_item_ids) : null;
+      for (const item of apr.items) {
+        const isSelected = selectedSet !== null ? selectedSet.has(item.id) : item.selected;
+        if (!isSelected) continue;
+        const overrideRaw = req.item_overrides?.[item.id];
+        const qtyDecimal =
+          overrideRaw !== undefined
+            ? normalizeDecimalQuantityInput(overrideRaw)
+            : String(item.suggested_qty);
+        if (qtyDecimal !== null) {
+          preliminaryApprovedTotalBigInt += BigInt(
+            calculateItemLineCents(qtyDecimal, item.unit_price_cents),
+          );
+        }
+      }
+    } else {
+      preliminaryApprovedTotalBigInt = BigInt(apr.suggested_total_cents);
+    }
+  }
+
+  const governance = evaluateApprovalDecision({
+    decision: req.decision,
+    approvedTotalCents: Number(preliminaryApprovedTotalBigInt),
+    approverUserId: actor.id,
+    approverCeilingCents,
+    requestedByUserId: apr.requested_by_user_id,
+    sodEnforced,
+  });
+  if (!governance.allowed) {
+    throw new VerticeApiError(
+      "GOVERNANCE_BLOCKED",
+      409,
+      governance.message,
+      [],
+      undefined,
+      governance.details,
+    );
+  }
+
   if (apr.status !== "pending") {
     throw new VerticeApiError("INVALID_STATE", 422, "Aprovação não está pendente.");
   }
-  const expectedHash = req.expected_preview_sha256.trim();
   if (!expectedHash) {
     throw new VerticeApiError(
       "VALIDATION_FAILED",
       422,
       "Hash da prévia do lote (expected_preview_sha256) obrigatório.",
-    );
-  }
-  if (expectedHash !== apr.expected_preview_sha256) {
-    throw new VerticeApiError(
-      "REVISION_CONFLICT",
-      409,
-      "O resumo do lote foi alterado antes da confirmação.",
     );
   }
 
@@ -807,6 +873,7 @@ export function decideApprovalOp(
   apr.status = req.decision;
   apr.revision += 1;
   apr.decided_at = now;
+  apr.decided_by_user_id = actor.id;
   apr.decision_idempotency_key = idempotencyKey;
   if (justification) {
     apr.justification = justification;

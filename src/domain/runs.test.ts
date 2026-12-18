@@ -29,6 +29,8 @@ function makeRun(overrides: Partial<RunSummary> = {}): RunSummary {
     has_pending_approval: false,
     has_open_quarantine: false,
     has_uncertain_external_op: false,
+    triggered_by_user_id: null,
+    trigger_kind: "webhook",
     ...overrides,
   };
 }

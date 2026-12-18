@@ -537,6 +537,38 @@ function normalizeStoreLegacyValues(store: MockStore): { store: MockStore; chang
     changed = true;
   }
 
+  for (const wf of store.workflows) {
+    if (!wf || typeof wf !== "object") continue;
+    if (wf.last_edited_by_user_id === undefined) {
+      wf.last_edited_by_user_id = null;
+      changed = true;
+    }
+    if (wf.published_by_user_id === undefined) {
+      wf.published_by_user_id = null;
+      changed = true;
+    }
+  }
+
+  for (const run of store.runs) {
+    if (!run || typeof run !== "object") continue;
+    if (run.triggered_by_user_id === undefined) {
+      run.triggered_by_user_id = null;
+      changed = true;
+    }
+    if (!run.trigger_kind) {
+      run.trigger_kind = run.mode === "simulation" ? "manual" : "system";
+      changed = true;
+    }
+  }
+
+  for (const apr of store.approvals) {
+    if (!apr || typeof apr !== "object") continue;
+    if (apr.requested_by_user_id === undefined) {
+      apr.requested_by_user_id = null;
+      changed = true;
+    }
+  }
+
   return { store, changed };
 }
 

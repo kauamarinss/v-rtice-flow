@@ -138,6 +138,24 @@ O backend FastAPI deve retornar erros JSON no envelope canônico abaixo (o `Http
 }
 ```
 
+```json
+{
+  "code": "GOVERNANCE_BLOCKED",
+  "message": "Alçada financeira insuficiente: o lote soma R$ 48.230,75, acima do teto configurado de R$ 10.000,00.",
+  "request_id": "req_01J9X6N2P3Q4R5S6",
+  "details": {
+    "rule": "approval_ceiling",
+    "ceiling_cents": 1000000
+  }
+}
+```
+
+> **Envelope `details` de `409 GOVERNANCE_BLOCKED` (`ApiErrorDetails`):**
+> - `details.rule`: `"approval_ceiling" | "sod" | "freeze_window"` (obrigatório quando `code === "GOVERNANCE_BLOCKED"`).
+> - Quando `rule === "approval_ceiling"`: inclui `details.ceiling_cents` (inteiro em centavos `>= 0`).
+> - Quando `rule === "sod"`: contém apenas `{ "rule": "sod" }`.
+> - Quando `rule === "freeze_window"`: inclui `details.freeze_window_id` (`string`) e `details.freeze_window_ends_at` (`IsoDateTime` em UTC).
+
 ### Tabela de Códigos HTTP & Comportamento no Interceptador Global (`src/lib/apiErrorHandler.ts`)
 
 | HTTP | `code` canônico | Comportamento no Frontend (`QueryCache` / `MutationCache`) |
@@ -154,8 +172,9 @@ O backend FastAPI deve retornar erros JSON no envelope canônico abaixo (o `Http
 | `404` | `NOT_FOUND` | Propagado para o estado de recurso não encontrado da tela chamadora. |
 | `408` | `TIMEOUT_ERROR` | Gerado pelo adaptador em timeout/abort; exibível via `<ApiErrorState>` com botão **Tentar novamente**. |
 | `409` | `REVISION_CONFLICT` | Reservado exclusivamente para concorrência otimista (`expected_revision` / `If-Match`). `isRevisionConflictError` verifica **somente** `code === "REVISION_CONFLICT"`; preserva propagação para o banner de conflito otimista nos editores (`/flows/$id` e `/agents/$id`) sem toast duplicado. |
+| `409` | `GOVERNANCE_BLOCKED` | Bloqueio por regra de governança (`details.rule`: `"approval_ceiling"`, `"sod"` ou `"freeze_window"`), acompanhado conforme a regra de `details.ceiling_cents`, `details.freeze_window_id` e `details.freeze_window_ends_at`. **Não** é conflito de revisão (`isRevisionConflictError` retorna `false` e não abre o banner de conflito). O interceptador global (`formatGovernanceBlockedMessage`) adapta a mensagem exibida conforme `details.rule`. |
 | `409` | `DEPENDENCY_CONFLICT` | Reservado para bloqueios por vínculos/integridade referencial (exclusões governadas, variáveis vinculadas a conexões, departamentos com automações) com `details.blocking_dependencies: Array<{ id, label, type }>`. Não abre banner de revisão. |
-| `409` | `INVALID_STATE` | Transição ou operação não permitida no estado atual (freeze window, SoD, status incompatível). Também é o código padrão de fallback no adaptador HTTP quando um `409` chega sem `code` conhecido. Não abre banner de revisão. |
+| `409` | `INVALID_STATE` | Transição ou operação não permitida no estado atual (ex.: status incompatível). Também é o código padrão de fallback no adaptador HTTP quando um `409` chega sem `code` conhecido. Não abre banner de revisão. |
 | `409` | `DUPLICATE_RESOURCE` | Violação de unicidade (ex.: chave de variável duplicada, nome/slug de departamento duplicado) acompanhada de `field_errors` no campo correspondente; os formulários consomem via `extractFieldErrors`. Não abre banner de revisão. |
 | `409` | `IDEMPOTENCY_KEY_REUSED` | Mesma `Idempotency-Key` reutilizada com payload diferente em mutação idempotente (regras detalhadas na Etapa de Idempotência / `LV-51`). Não abre banner de revisão. |
 | `422` | `VALIDATION_ERROR` / `VALIDATION_FAILED` | Propagado com `field_errors` estruturados; formulários utilizam `extractFieldErrors(error)` para exibir erros por campo e focar automaticamente o primeiro campo inválido. |
@@ -260,11 +279,19 @@ Total mapeado: **125 métodos** de `IVerticeApiClient` (distribuídos em 8 domí
 | 18 | `createWorkflow(req)` | `POST /api/v1/workflows` | `workflows.edit` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `CreateWorkflowRequest`. Retorna `WorkflowDetail`. |
 | 19 | `duplicateWorkflow(id)` | `POST /api/v1/workflows/{id}/duplicate` | `workflows.edit` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Clona automação em `draft_only`. Retorna `WorkflowDetail`. |
 | 20 | `patchWorkflowDraft(id, req)` | `PATCH /api/v1/workflows/{id}/draft` | `workflows.edit` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`If-Match`** | Body `PatchDraftRequest` (`expected_revision`, `ops`). Retorna `WorkflowDetail` ou `409 REVISION_CONFLICT`. |
-| 21 | `transitionWorkflowStatus(id, req)` | `POST /api/v1/workflows/{id}/status` | `workflows.view` + refinamento por `target_status`: `shadow` \| `published` → `workflows.publish`; `draft_only` \| `archived` → `workflows.edit` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`If-Match`** | Body `TransitionWorkflowStatusRequest`. Promover não exige `workflows.edit` (base para SoD). Valida SoD e Freeze Windows (retorna `409 INVALID_STATE` se bloqueado). Retorna `WorkflowDetail`. |
+| 21 | `transitionWorkflowStatus(id, req)` | `POST /api/v1/workflows/{id}/status` | `workflows.view` + refinamento por `target_status`: `shadow` \| `published` → `workflows.publish`; `draft_only` \| `archived` → `workflows.edit` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`If-Match`** | Body `TransitionWorkflowStatusRequest`. Promover não exige `workflows.edit` (base para SoD). Avalia `401/403 → 404 → 409 REVISION_CONFLICT → 409 GOVERNANCE_BLOCKED (SoD e Freeze Windows) → validação de conteúdo (422)`. Atualiza `published_by_user_id` ao publicar e retorna `WorkflowDetail`. |
 | 22 | `validateWorkflow(id, draftGraph?)` | `POST /api/v1/workflows/{id}/validate` | `workflows.view` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `{ draft_graph? }`. Retorna `ValidationReport` (`validation_source: "server_compiler"`). |
 | 23 | `restoreWorkflowVersion(id, revision, expectedRevision)` | `POST /api/v1/workflows/{id}/versions/{revision}/restore` | `workflows.edit` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`If-Match`** | Body `{ expected_revision }`. Retorna `WorkflowDetail`. |
 | 24 | `testWorkflowNode(workflowId, nodeId, draftGraph)` | `POST /api/v1/workflows/{workflowId}/nodes/{nodeId}/test` | `workflows.view` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `{ draft_graph }`. Retorna `NodeTestResult`. |
 | 25 | `deleteWorkflow(workflowId)` | `DELETE /api/v1/workflows/{id}` | `workflows.edit` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Bloqueia `409 DEPENDENCY_CONFLICT` se `status` for `published` ou `shadow`. Em `draft_only`/`archived`: hard delete sem execuções ou soft delete (`deleted_at`) preservando `/runs` se houver histórico. Retorna `200 OK` com `DeletionResult`. |
+
+#### Governança em `transitionWorkflowStatus` (vetores compartilhados em `docs/contract-fixtures/governance.json`)
+
+- **Campos de autoria em `WorkflowDetail`:** `last_edited_by_user_id: string | null` (atualizado em criação, duplicação, edição de rascunho e restauração de revisão) e `published_by_user_id: string | null` (atualizado quando `target_status === "published"`).
+- **Ordem obrigatória de avaliação:** `401/403` (autenticação, tenant e permissão refinada por `target_status`) → `404 NOT_FOUND` → `409 REVISION_CONFLICT` (`expected_revision` / `If-Match`) → `409 GOVERNANCE_BLOCKED` → validação de conteúdo (`422 INVALID_STATE` / `VALIDATION_FAILED`).
+- **Travas avaliadas em `409 GOVERNANCE_BLOCKED` (somente para `target_status` em `"shadow"` ou `"published"`; `draft_only` e `archived` nunca são bloqueados):**
+  1. **Segregação de Funções (`details.rule = "sod"`):** quando `sod_enforced === true` e `actorUserId === last_edited_by_user_id` (não nulo), bloqueia a promoção para `shadow` ou `published`.
+  2. **Janela de Congelamento (`details.rule = "freeze_window"`):** quando existe janela com `active === true`, `starts_at <= now <= ends_at` em **UTC** (fronteiras inclusivas) e escopo aplicável ao departamento do fluxo (`all_production`, `financial_only` para departamentos financeiros/fiscais, ou `selected_departments` contendo `workflow.department`), bloqueia com `details.freeze_window_id` e `details.freeze_window_ends_at`.
 
 ### 5.3 Execuções, Aprovações, Quarentena, Reconciliação & Visão Operacional (15 métodos)
 
@@ -278,13 +305,24 @@ Total mapeado: **125 métodos** de `IVerticeApiClient` (distribuídos em 8 domí
 | 31 | `reconcileExternalOp(idOrRunId, req)` | `POST /api/v1/external-ops/{idOrRunId}/reconcile` | `reconciliation.execute` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`Idempotency-Key`**, `If-Match` (se revisão enviada) | Body `ReconcileExternalOpRequest`. Zero retry cego; apenas em `production`. Retorna `ExternalOp`. |
 | 32 | `listApprovals(status?)` | `GET /api/v1/approvals` | `inbox.view` | Cookie, `X-Organization-Id` | Query `status`. Retorna `Approval[]`. |
 | 33 | `getApproval(id)` | `GET /api/v1/approvals/{id}` | `inbox.view` | Cookie, `X-Organization-Id` | Retorna `Approval`. |
-| 34 | `decideApproval(id, req)` | `POST /api/v1/approvals/{id}/decide` | `approvals.decide` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`Idempotency-Key`**, `If-Match` (se revisão enviada) | Body `DecideApprovalRequest` (`expected_preview_sha256`, `item_overrides` decimais). Valida teto de alçada e regra +20%. Retorna `Approval`. |
+| 34 | `decideApproval(id, req)` | `POST /api/v1/approvals/{id}/decide` | `approvals.decide` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`Idempotency-Key`**, `If-Match` (se revisão enviada) | Body `DecideApprovalRequest` (`expected_preview_sha256`, `item_overrides` decimais). Avalia `401/403 → 404 → 409 REVISION_CONFLICT → 409 GOVERNANCE_BLOCKED (SoD e teto de alçada) → validação de conteúdo (422, incluindo regra +20%)`. Registra `decided_by_user_id` e retorna `Approval`. |
 | 35 | `escalateApproval(id, req?)` | `POST /api/v1/approvals/{id}/escalate` | `approvals.decide` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, `If-Match` (se revisão enviada) | Body `EscalateApprovalRequest`. Retorna `Approval`. |
 | 36 | `listQuarantines(runId?)` | `GET /api/v1/quarantines` | `inbox.view` | Cookie, `X-Organization-Id` | Query `run_id`. Retorna `QuarantineRecord[]`. |
 | 37 | `getQuarantine(id)` | `GET /api/v1/quarantines/{id}` | `inbox.view` | Cookie, `X-Organization-Id` | Retorna `QuarantineRecord`. |
 | 38 | `resolveQuarantine(id, req)` | `POST /api/v1/quarantines/{id}/resolve` | `quarantine.resolve` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`Idempotency-Key`**, **`If-Match`** | Body `ResolveQuarantineRequest`. Retorna `QuarantineRecord`. |
 | 39 | `getOperationsOverview(filter)` | `GET /api/v1/operations/overview` | `inbox.view` | Cookie, `X-Organization-Id` | Query `period` (`today \| 7d \| 30d`), `from` (`YYYY-MM-DD`), `to` (`YYYY-MM-DD`), `tz` (IANA, ex.: `America/Sao_Paulo`) via `OverviewFilter`. Retorna `OperationsOverview`. |
 | 40 | `getNavigationCounts()` | `GET /api/v1/navigation/counts` | `authenticated` | Cookie, `X-Organization-Id` | Retorna `NavigationCounts` (`{ inbox_pending: int, runs_attention: int }`) calculado sobre todos os registros da organização ativa (sem truncamento por página) para os badges globais da sidebar. |
+
+#### Autoria em `RunSummary` / `Approval` e Governança em `decideApproval` (`docs/contract-fixtures/governance.json`)
+
+- **Campos de autoria:**
+  - `RunSummary`: `triggered_by_user_id: string | null` e `trigger_kind: "manual" | "schedule" | "webhook" | "retry" | "system"`.
+  - `Approval`: `requested_by_user_id: string | null` (`null` quando o gatilho foi automático) e `decided_by_user_id?: string` (preenchido após a decisão).
+- **Resolução do teto de alçada (`resolveApprovalCeilingCents`):** `super_admin` sempre tem teto `null` (ilimitado); override individual do colaborador (`OrganizationMember.approval_ceiling_cents`) vence o padrão do papel (`CustomRoleEntity.default_approval_ceiling_cents`); `null` significa ilimitado; centavos sempre inteiros.
+- **Ordem obrigatória de avaliação em `decideApproval`:** `401/403` (`approvals.decide`) → `404 NOT_FOUND` → replay idempotente → `409 REVISION_CONFLICT` (`expected_revision` / `If-Match` / `expected_preview_sha256`) → `409 GOVERNANCE_BLOCKED` → validação de conteúdo (`422 INVALID_STATE` / `VALIDATION_FAILED`, incluindo itens desconhecidos, regra `+20%` e justificativa obrigatória).
+- **Travas avaliadas em `409 GOVERNANCE_BLOCKED`:**
+  1. **Segregação de Funções (`details.rule = "sod"`):** quando `sod_enforced === true`, `requested_by_user_id !== null` e `approverUserId === requested_by_user_id`, bloqueia tanto `"approved"` quanto `"rejected"`.
+  2. **Teto de alçada financeira (`details.rule = "approval_ceiling"`):** quando `decision === "approved"`, o teto efetivo não é `null` e `approved_total_cents > approverCeilingCents`, bloqueia com `details.ceiling_cents`. Rejeições (`decision === "rejected"`), totais iguais ao teto e teto `null` (ilimitado) nunca são bloqueados pela alçada.
 
 ### 5.4 Central de Integrações v2 & Cofre de Variáveis (17 métodos)
 

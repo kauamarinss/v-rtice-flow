@@ -600,6 +600,8 @@ function createAtlasVarejoSeed(): {
     has_run_history: true,
     spark_7d: [22, 26, 25, 29, 27, 31, 24],
     created_from: "template_three_way_match",
+    last_edited_by_user_id: "mem_atlas_002",
+    published_by_user_id: null,
     graph: buildThreeWayMatchGraph(),
   });
 
@@ -626,6 +628,8 @@ function createAtlasVarejoSeed(): {
     has_run_history: true,
     spark_7d: [1, 2, 2, 3, 1, 3, 2],
     created_from: "template_anti_rupture_curve_a",
+    last_edited_by_user_id: "mem_atlas_002",
+    published_by_user_id: null,
     graph: buildAntiRuptureCurveAGraph(),
   });
 
@@ -651,6 +655,8 @@ function createAtlasVarejoSeed(): {
     runs_7d_count: 312,
     has_run_history: true,
     spark_7d: [41, 44, 46, 43, 49, 45, 44],
+    last_edited_by_user_id: "mem_atlas_002",
+    published_by_user_id: "mem_atlas_001",
     graph: {
       nodes: [
         n(
@@ -817,6 +823,8 @@ function createAtlasVarejoSeed(): {
     runs_7d_count: 228,
     has_run_history: true,
     spark_7d: [29, 34, 31, 36, 35, 33, 30],
+    last_edited_by_user_id: "mem_atlas_002",
+    published_by_user_id: "mem_atlas_001",
     graph: {
       nodes: [
         n(
@@ -981,6 +989,8 @@ function createAtlasVarejoSeed(): {
       estimated_ai_cost_cents: 42,
       amount_decimal: "264500.00",
       reference: "Ciclo Curva A · CD-01 · Braskem / Cromex / BASF",
+      triggered_by_user_id: "mem_atlas_002",
+      trigger_kind: "manual",
       idempotency_key: "idem_run_1043",
       steps: buildSeedSteps(
         auto02,
@@ -1060,6 +1070,8 @@ function createAtlasVarejoSeed(): {
       estimated_ai_cost_cents: 38,
       amount_decimal: "48230.75",
       reference: "NFe 35261108…0412 · Atlas Embalagens",
+      triggered_by_user_id: null,
+      trigger_kind: "webhook",
       idempotency_key: "idem_run_1042",
       steps: buildSeedSteps(
         auto01,
@@ -1174,6 +1186,8 @@ function createAtlasVarejoSeed(): {
       estimated_ai_cost_cents: 0,
       amount_decimal: "12873.40",
       reference: "NFe 35261108…0398 · Embalagens Vale",
+      triggered_by_user_id: null,
+      trigger_kind: "webhook",
       idempotency_key: "idem_run_1041",
       steps: buildSeedSteps(
         auto01,
@@ -1244,6 +1258,8 @@ function createAtlasVarejoSeed(): {
       estimated_ai_cost_cents: 0,
       amount_decimal: "9120.00",
       reference: "NFe 35261108…0377 · Metalúrgica Paulista",
+      triggered_by_user_id: null,
+      trigger_kind: "webhook",
       idempotency_key: "idem_run_1040_sap_miro_0377",
       steps: buildSeedSteps(
         auto01,
@@ -1310,6 +1326,8 @@ function createAtlasVarejoSeed(): {
       estimated_ai_cost_cents: 38,
       amount_decimal: "231400.00",
       reference: "Ciclo semanal 48 · Curva A",
+      triggered_by_user_id: "mem_atlas_001",
+      trigger_kind: "manual",
       idempotency_key: "idem_run_1039",
       steps: buildSeedSteps(
         auto02,
@@ -1348,6 +1366,8 @@ function createAtlasVarejoSeed(): {
       estimated_ai_cost_cents: 0,
       amount_decimal: "3310.90",
       reference: "NFe 35261108…0351 · Distribuidora Horizonte",
+      triggered_by_user_id: null,
+      trigger_kind: "schedule",
       idempotency_key: "idem_run_1038",
       steps: buildSeedSteps(
         auto01,
@@ -1394,6 +1414,8 @@ function createAtlasVarejoSeed(): {
       estimated_ai_cost_cents: 38,
       amount_decimal: "18750.00",
       reference: "NFe 35261108…0322 · Suprimentos Sul",
+      triggered_by_user_id: null,
+      trigger_kind: "webhook",
       idempotency_key: "idem_run_1037",
       steps: buildSeedSteps(
         auto01,
@@ -1454,6 +1476,7 @@ function createAtlasVarejoSeed(): {
       approved_total_cents: 4_823_075,
       amount_decimal: "48230.75",
       requested_at: "2026-11-29T13:04:00Z",
+      requested_by_user_id: null,
       sla_due_at: "2026-11-30T13:04:00Z",
       revision: 1,
       items: [
@@ -1592,6 +1615,7 @@ function createAtlasVarejoSeed(): {
       approved_total_cents: 26_450_000,
       amount_decimal: "264500.00",
       requested_at: "2026-11-29T14:20:00Z",
+      requested_by_user_id: "mem_atlas_002",
       sla_due_at: "2026-11-30T10:00:00Z",
       revision: 1,
       items: [
@@ -1720,6 +1744,7 @@ function createAtlasVarejoSeed(): {
       approved_total_cents: 0,
       amount_decimal: "18750.00",
       requested_at: "2026-11-27T09:01:00Z",
+      requested_by_user_id: null,
       sla_due_at: "2026-11-28T09:01:00Z",
       revision: 2,
       items: [],
@@ -1840,6 +1865,8 @@ function createPrismaContabilSeed(): {
     runs_7d_count: 68,
     has_run_history: true,
     spark_7d: [8, 10, 9, 11, 10, 12, 8],
+    last_edited_by_user_id: "mem_prisma_002",
+    published_by_user_id: "mem_prisma_001",
     graph: {
       nodes: [
         n(
@@ -1976,6 +2003,8 @@ function createPrismaContabilSeed(): {
     runs_7d_count: 42,
     has_run_history: true,
     spark_7d: [5, 6, 7, 5, 6, 7, 6],
+    last_edited_by_user_id: "mem_prisma_002",
+    published_by_user_id: null,
     graph: {
       nodes: [
         n(
@@ -2094,6 +2123,8 @@ function createPrismaContabilSeed(): {
       estimated_ai_cost_cents: 38,
       amount_decimal: "19450.00",
       reference: "Extrato Itaú · Cliente Indústria Alfa · 11/2026",
+      triggered_by_user_id: "mem_prisma_002",
+      trigger_kind: "manual",
       idempotency_key: "idem_run_prisma_202",
       steps: buildSeedSteps(
         cont02,
@@ -2132,6 +2163,8 @@ function createPrismaContabilSeed(): {
       estimated_ai_cost_cents: 38,
       amount_decimal: "84320.00",
       reference: "Competência 11/2026 · Carteira Lucro Real (14 CNPJs)",
+      triggered_by_user_id: null,
+      trigger_kind: "schedule",
       idempotency_key: "idem_run_prisma_201",
       steps: buildSeedSteps(
         cont01,
@@ -2168,6 +2201,7 @@ function createPrismaContabilSeed(): {
       approved_total_cents: 1_945_000,
       amount_decimal: "19450.00",
       requested_at: "2026-11-29T13:42:00Z",
+      requested_by_user_id: "mem_prisma_002",
       sla_due_at: "2026-11-30T13:42:00Z",
       revision: 1,
       items: [
@@ -2282,6 +2316,8 @@ function createVanguardaComercialSeed(): {
     runs_7d_count: 54,
     has_run_history: true,
     spark_7d: [6, 8, 7, 9, 8, 9, 7],
+    last_edited_by_user_id: "mem_vanguarda_001",
+    published_by_user_id: "mem_vanguarda_001",
     graph: {
       nodes: [
         n(
@@ -2419,6 +2455,8 @@ function createVanguardaComercialSeed(): {
     runs_7d_count: 0,
     has_run_history: false,
     spark_7d: [0, 0, 0, 0, 0, 0, 0],
+    last_edited_by_user_id: "mem_vanguarda_001",
+    published_by_user_id: null,
     graph: {
       nodes: [
         n(
@@ -2520,6 +2558,8 @@ function createVanguardaComercialSeed(): {
       estimated_ai_cost_cents: 38,
       amount_decimal: "114200.00",
       reference: "Simulação Tabela Q4 · Contas Enterprise",
+      triggered_by_user_id: "mem_vanguarda_001",
+      trigger_kind: "manual",
       idempotency_key: "idem_run_vanguarda_302",
       steps: buildSeedSteps(
         com01,
@@ -2544,6 +2584,8 @@ function createVanguardaComercialSeed(): {
       estimated_ai_cost_cents: 0,
       amount_decimal: "62800.00",
       reference: "Proposta #8841 · Rede Mercantil Centro",
+      triggered_by_user_id: null,
+      trigger_kind: "webhook",
       idempotency_key: "idem_run_vanguarda_301",
       steps: buildSeedSteps(
         com01,

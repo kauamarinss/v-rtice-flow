@@ -36,7 +36,11 @@ import {
   normalizeDecimalQuantityInput,
   parseCanonicalDecimalScaled,
 } from "@/lib/format";
-import { isServerOrNetworkError } from "@/lib/apiErrorHandler";
+import {
+  formatGovernanceBlockedMessage,
+  isGovernanceBlockedError,
+  isServerOrNetworkError,
+} from "@/lib/apiErrorHandler";
 import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
@@ -169,6 +173,10 @@ export function BatchApprovalDrawer({
       onOpenChange(false);
     },
     onError: (err: Error) => {
+      if (isGovernanceBlockedError(err)) {
+        setFormError(formatGovernanceBlockedMessage(err));
+        return;
+      }
       setFormError(err.message);
       if (isServerOrNetworkError(err)) return;
       toast.error(err.message);
@@ -194,6 +202,10 @@ export function BatchApprovalDrawer({
       onResolved?.(updated);
     },
     onError: (err: Error) => {
+      if (isGovernanceBlockedError(err)) {
+        setFormError(formatGovernanceBlockedMessage(err));
+        return;
+      }
       setFormError(err.message);
       if (isServerOrNetworkError(err)) return;
       toast.error(err.message);
@@ -276,8 +288,15 @@ export function BatchApprovalDrawer({
   const deltaCents = totals.approvedTotalCents - totals.suggestedTotalCents;
   const hasCeilingBlock = rowErrors.size > 0;
   const noItemsSelected = Boolean(approval && approval.items.length > 0 && selectedIds.size === 0);
-  const canDecideApprovals = perms.can("approvals.decide");
-  const approvalRestriction = perms.getApprovalRestriction(totals.approvedTotalCents);
+  const approvalRestriction = perms.getApprovalRestriction(totals.approvedTotalCents, {
+    decision: "approved",
+    requestedByUserId: approval?.requested_by_user_id ?? null,
+  });
+  const rejectRestriction = perms.getApprovalRestriction(totals.approvedTotalCents, {
+    decision: "rejected",
+    requestedByUserId: approval?.requested_by_user_id ?? null,
+  });
+  const canRejectApproval = rejectRestriction.allowed;
   const hasRbacApprovalBlock = !approvalRestriction.allowed;
 
   const hasApprovalContent = !isLoading && !error && Boolean(approval);
@@ -310,7 +329,7 @@ export function BatchApprovalDrawer({
                 role="menuitem"
                 data-testid="batch-approval-mobile-reject-item"
                 disabled={
-                  decideMutation.isPending || approval.status !== "pending" || !canDecideApprovals
+                  decideMutation.isPending || approval.status !== "pending" || !canRejectApproval
                 }
                 onClick={() => {
                   setMoreActionsOpen(false);
@@ -367,7 +386,7 @@ export function BatchApprovalDrawer({
               variant="secondary"
               className="text-vt-danger"
               disabled={
-                decideMutation.isPending || approval.status !== "pending" || !canDecideApprovals
+                decideMutation.isPending || approval.status !== "pending" || !canRejectApproval
               }
               onClick={() => handleSubmit("rejected")}
             >
@@ -568,13 +587,17 @@ export function BatchApprovalDrawer({
                   <p className="font-semibold">
                     {approvalRestriction.kind === "ceiling"
                       ? "Aprovação bloqueada por teto de alçada financeira"
-                      : "Aprovação bloqueada por permissão RBAC"}
+                      : approvalRestriction.kind === "sod"
+                        ? "Decisão bloqueada por Segregação de Funções (SoD)"
+                        : "Aprovação bloqueada por permissão RBAC"}
                   </p>
                   <p className="leading-relaxed text-vt-graphite">{approvalRestriction.reason}</p>
                   <p className="text-[11px] text-vt-muted-text">
                     {approvalRestriction.kind === "ceiling"
                       ? "Reduza os itens/quantidades para ficar dentro da sua alçada ou encaminhe imediatamente para a alçada superior (Gestor / Admin da Empresa)."
-                      : "Altere para um perfil com a permissão approvals.decide ou ajuste a matriz RBAC em Equipe e permissões."}
+                      : approvalRestriction.kind === "sod"
+                        ? "Com SoD habilitado, outro aprovador autorizado deve revisar e decidir este lote."
+                        : "Altere para um perfil com a permissão approvals.decide ou ajuste a matriz RBAC em Equipe e permissões."}
                     {isMockMode && " · Simulação visual de interface."}
                   </p>
                   {approval.escalated_at && (

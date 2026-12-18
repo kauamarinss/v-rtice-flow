@@ -18,6 +18,7 @@ import { VtButton } from "@/components/vt/surfaces";
 import { usePermissions } from "@/components/vt/permissions";
 import { VtModal } from "@/components/vt/VtModal";
 import { requiredPermissionsFor } from "@/domain/endpointAccess";
+import { evaluateWorkflowTransition } from "@/domain/governance";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { isMockMode } from "@/services/apiClient";
@@ -100,12 +101,14 @@ function defaultTargetStatus(current: WorkflowStatus): WorkflowStatus {
   }
 }
 
+const EMPTY_CONNECTIONS: readonly ConnectorConnection[] = [];
+
 export function StageTransitionModal({
   open,
   onOpenChange,
   workflow,
   draftGraph,
-  connections = [],
+  connections = EMPTY_CONNECTIONS,
   hasUnsavedChanges,
   isSubmitting,
   errorMessage,
@@ -169,16 +172,31 @@ export function StageTransitionModal({
   });
   const missingTargetPermissions = requiredTargetPermissions.filter((perm) => !perms.can(perm));
   const targetPermissionBlocked = missingTargetPermissions.length > 0;
-  const sodBlocked =
-    isPublishTarget &&
-    perms.isSodEnforced &&
-    Boolean(
-      workflow.last_edited_by_email &&
-      perms.userEmail &&
-      workflow.last_edited_by_email.toLowerCase() === perms.userEmail.toLowerCase(),
-    );
-  const activeFreezeBlock = isPublishTarget
-    ? perms.getPublishFreezeBlock(workflow.department)
+  const governanceCheck = useMemo(
+    () =>
+      evaluateWorkflowTransition({
+        targetStatus: target,
+        actorUserId: perms.userId ?? "",
+        lastEditedByUserId: workflow.last_edited_by_user_id,
+        sodEnforced: perms.isSodEnforced,
+        activeFreezeWindows: perms.activeFreezeWindows,
+        workflowDepartment: workflow.department,
+      }),
+    [
+      target,
+      perms.userId,
+      workflow.last_edited_by_user_id,
+      perms.isSodEnforced,
+      perms.activeFreezeWindows,
+      workflow.department,
+    ],
+  );
+  const sodBlocked = !governanceCheck.allowed && governanceCheck.rule === "sod";
+  const freezeBlocked = !governanceCheck.allowed && governanceCheck.rule === "freeze_window";
+  const blockingFreezeDetails = freezeBlocked ? governanceCheck.details : null;
+  const activeFreezeBlock = blockingFreezeDetails
+    ? (perms.activeFreezeWindows.find((fw) => fw.id === blockingFreezeDetails.freeze_window_id) ??
+      null)
     : null;
   const draftConnBlocked = isPublishTarget && draftConnectionViolations.length > 0;
 
@@ -187,8 +205,7 @@ export function StageTransitionModal({
     !isSubmitting &&
     isTransitionAllowed(workflow.status, target) &&
     !targetPermissionBlocked &&
-    !sodBlocked &&
-    !activeFreezeBlock &&
+    governanceCheck.allowed &&
     !draftConnBlocked;
 
   const canApplyRemap =
@@ -285,7 +302,7 @@ export function StageTransitionModal({
         </div>
       )}
 
-      {sodBlocked && (
+      {sodBlocked && !governanceCheck.allowed && (
         <div
           role="alert"
           data-testid="stage-publish-sod-banner"
@@ -294,18 +311,17 @@ export function StageTransitionModal({
           <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
           <div className="space-y-0.5">
             <p className="font-semibold">
-              Segregação de Funções (SoD) ativa — auto-publicação bloqueada
+              Segregação de Funções (SoD) ativa — auto-promoção bloqueada
             </p>
             <p className="leading-relaxed text-vt-graphite">
-              Você é o autor da última alteração deste rascunho ({workflow.last_edited_by_email}).
-              Com SoD habilitado, outro aprovador autorizado deve revisar e publicar em produção.
-              {isMockMode && " (Demonstração visual.)"}
+              {governanceCheck.message}
+              {isMockMode && " (Modo Protótipo.)"}
             </p>
           </div>
         </div>
       )}
 
-      {activeFreezeBlock && (
+      {blockingFreezeDetails && (
         <div
           role="alert"
           data-testid="stage-publish-freeze-banner"
@@ -314,14 +330,16 @@ export function StageTransitionModal({
           <Snowflake aria-hidden className="mt-0.5 size-4 shrink-0" />
           <div className="space-y-0.5">
             <p className="font-semibold">
-              Janela de Congelamento ativa — {activeFreezeBlock.title}
+              Janela de Congelamento ativa
+              {activeFreezeBlock ? ` — ${activeFreezeBlock.title}` : ""}
             </p>
             <p className="leading-relaxed text-vt-graphite">
-              Publicações em produção estão congeladas até{" "}
+              {isPublishTarget ? "Publicações em produção" : "Promoções para Modo sombra"} estão
+              congeladas até{" "}
               <span className="vt-num font-semibold">
-                {formatDateTime(activeFreezeBlock.ends_at)}
+                {formatDateTime(blockingFreezeDetails.freeze_window_ends_at)}
               </span>
-              . Motivo: {activeFreezeBlock.reason}
+              {activeFreezeBlock ? `. Motivo: ${activeFreezeBlock.reason}` : "."}
             </p>
           </div>
         </div>

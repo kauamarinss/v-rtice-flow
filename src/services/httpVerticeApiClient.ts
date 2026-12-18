@@ -46,6 +46,7 @@ import {
   type ExternalOp,
   type FieldValidationError,
   type FreezeWindowEntity,
+  type GovernanceBlockRule,
   type IVerticeApiClient,
   type InstalledTemplateResult,
   type InviteMemberRequest,
@@ -185,6 +186,7 @@ const KNOWN_ERROR_CODES: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([
   "CSRF_TOKEN_INVALID",
   "NOT_FOUND",
   "REVISION_CONFLICT",
+  "GOVERNANCE_BLOCKED",
   "DEPENDENCY_CONFLICT",
   "INVALID_STATE",
   "DUPLICATE_RESOURCE",
@@ -339,6 +341,19 @@ function parseRetryAfterSeconds(headerValue: string | null): number | undefined 
   return undefined;
 }
 
+const VALID_GOVERNANCE_RULES: ReadonlySet<GovernanceBlockRule> = new Set<GovernanceBlockRule>([
+  "approval_ceiling",
+  "sod",
+  "freeze_window",
+]);
+
+function parseGovernanceRule(raw: unknown): GovernanceBlockRule | undefined {
+  if (typeof raw === "string" && VALID_GOVERNANCE_RULES.has(raw as GovernanceBlockRule)) {
+    return raw as GovernanceBlockRule;
+  }
+  return undefined;
+}
+
 function parseErrorDetails(raw: unknown): ApiErrorDetails | undefined {
   if (!isRecord(raw)) return undefined;
   const blockingDependencies = parseBlockingDependencies(raw["blocking_dependencies"]);
@@ -347,14 +362,41 @@ function parseErrorDetails(raw: unknown): ApiErrorDetails | undefined {
     typeof rawRetryAfter === "number" && Number.isFinite(rawRetryAfter) && rawRetryAfter >= 0
       ? Math.ceil(rawRetryAfter)
       : undefined;
+  const rule = parseGovernanceRule(raw["rule"]);
+  const rawCeiling = raw["ceiling_cents"];
+  const ceilingCents =
+    typeof rawCeiling === "number" && Number.isInteger(rawCeiling) && rawCeiling >= 0
+      ? rawCeiling
+      : undefined;
+  const rawFreezeWindowId = raw["freeze_window_id"];
+  const freezeWindowId =
+    typeof rawFreezeWindowId === "string" && rawFreezeWindowId.trim()
+      ? rawFreezeWindowId.trim()
+      : undefined;
+  const rawFreezeWindowEndsAt = raw["freeze_window_ends_at"];
+  const freezeWindowEndsAt =
+    typeof rawFreezeWindowEndsAt === "string" && rawFreezeWindowEndsAt.trim()
+      ? rawFreezeWindowEndsAt.trim()
+      : undefined;
 
-  if (blockingDependencies === undefined && retryAfterSeconds === undefined) {
+  if (
+    blockingDependencies === undefined &&
+    retryAfterSeconds === undefined &&
+    rule === undefined &&
+    ceilingCents === undefined &&
+    freezeWindowId === undefined &&
+    freezeWindowEndsAt === undefined
+  ) {
     return undefined;
   }
 
   return {
     ...(blockingDependencies !== undefined ? { blocking_dependencies: blockingDependencies } : {}),
     ...(retryAfterSeconds !== undefined ? { retry_after_seconds: retryAfterSeconds } : {}),
+    ...(rule !== undefined ? { rule } : {}),
+    ...(ceilingCents !== undefined ? { ceiling_cents: ceilingCents } : {}),
+    ...(freezeWindowId !== undefined ? { freeze_window_id: freezeWindowId } : {}),
+    ...(freezeWindowEndsAt !== undefined ? { freeze_window_ends_at: freezeWindowEndsAt } : {}),
   };
 }
 

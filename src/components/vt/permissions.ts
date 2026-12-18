@@ -1,10 +1,17 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import {
+  evaluateApprovalDecision,
+  findBlockingFreezeWindow,
+  resolveApprovalCeilingCents,
+  type GovernanceBlockRule,
+} from "@/domain/governance";
 import { resolveEffectivePermissions } from "@/domain/permissions";
 import { formatCentsBRL } from "@/lib/format";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type {
+  ApiErrorDetails,
   Department,
   FreezeWindowEntity,
   PermissionKey,
@@ -12,15 +19,23 @@ import type {
 } from "@/types/verticeApi";
 import { useActiveOrgId, useOptionalSession } from "./session";
 
+export interface ApprovalRestrictionOptions {
+  decision?: "approved" | "rejected";
+  requestedByUserId?: string | null;
+}
+
 export interface ApprovalRestrictionResult {
   allowed: boolean;
-  kind: "permission" | "ceiling" | null;
+  kind: "permission" | "ceiling" | "sod" | null;
+  rule: GovernanceBlockRule | null;
   reason: string | null;
+  details: ApiErrorDetails | null;
 }
 
 export interface PermissionsContextValue {
   platformRole: PlatformRole | null;
   roleName: string | null;
+  userId: string | null;
   userEmail: string | null;
   permissions: ReadonlySet<PermissionKey>;
   approvalCeilingCents: number | null;
@@ -29,19 +44,13 @@ export interface PermissionsContextValue {
   can: (permission: PermissionKey) => boolean;
   canAny: (permissions: readonly PermissionKey[]) => boolean;
   canApproveAmountCents: (amountCents: number) => boolean;
-  getApprovalRestriction: (amountCents: number) => ApprovalRestrictionResult;
+  getApprovalRestriction: (
+    amountCents: number,
+    options?: ApprovalRestrictionOptions,
+  ) => ApprovalRestrictionResult;
   getPublishFreezeBlock: (workflowDepartment: Department) => FreezeWindowEntity | null;
   isLoading: boolean;
 }
-
-const FINANCIAL_DEPARTMENT_SLUGS = new Set([
-  "financeiro_fiscal",
-  "financeiro",
-  "fiscal",
-  "contabil",
-  "tesouraria",
-  "controladoria",
-]);
 
 /**
  * Hook de permissões efetivas RBAC, alçadas em centavos inteiros,
@@ -55,6 +64,7 @@ export function usePermissions(): PermissionsContextValue {
   const session = sessionCtx?.session ?? null;
   const isAuthenticated = session?.authenticated === true;
   const activeOrgId = useActiveOrgId();
+  const userId = isAuthenticated ? session.user.id : null;
   const userEmail = isAuthenticated ? session.user.email : null;
 
   const rolesQuery = useQuery({
@@ -79,21 +89,30 @@ export function usePermissions(): PermissionsContextValue {
   });
 
   return useMemo<PermissionsContextValue>(() => {
+    const roles = rolesQuery.data ?? [];
     const resolved = resolveEffectivePermissions({
       session,
-      roles: rolesQuery.data ?? [],
+      roles,
       securitySettings: securityQuery.data ?? null,
       freezeWindows: freezeQuery.data ?? [],
     });
 
-    const {
-      platformRole,
-      roleName,
-      permissions,
-      approvalCeilingCents,
-      isSodEnforced,
-      activeFreezeWindows,
-    } = resolved;
+    const { platformRole, roleName, permissions, isSodEnforced, activeFreezeWindows } = resolved;
+
+    const matchedRole =
+      isAuthenticated && session
+        ? (roles.find((role) => role.id === session.user.role_id) ?? null)
+        : null;
+    const approvalCeilingCents =
+      isAuthenticated && session
+        ? resolveApprovalCeilingCents(
+            {
+              platform_role: session.user.platform_role,
+              approval_ceiling_cents: session.user.approval_ceiling_cents,
+            },
+            matchedRole,
+          )
+        : 0;
 
     const displayRoleName = roleName ?? "Sessão não autenticada";
 
@@ -104,49 +123,62 @@ export function usePermissions(): PermissionsContextValue {
       return required.length === 0 || required.some((perm) => permissions.has(perm));
     };
 
-    const canApproveAmountCents = (amountCents: number): boolean => {
-      if (!permissions.has("approvals.decide")) return false;
-      if (approvalCeilingCents === null) return true;
-      return amountCents <= approvalCeilingCents;
-    };
-
-    const getApprovalRestriction = (amountCents: number): ApprovalRestrictionResult => {
+    const getApprovalRestriction = (
+      amountCents: number,
+      options?: ApprovalRestrictionOptions,
+    ): ApprovalRestrictionResult => {
       if (!permissions.has("approvals.decide")) {
         return {
           allowed: false,
           kind: "permission",
+          rule: null,
           reason: `O papel ativo (${displayRoleName}) não possui a permissão "approvals.decide" para decidir lotes de aprovação.`,
+          details: null,
         };
       }
-      if (approvalCeilingCents !== null && amountCents > approvalCeilingCents) {
+
+      const evaluation = evaluateApprovalDecision({
+        decision: options?.decision ?? "approved",
+        approvedTotalCents: amountCents,
+        approverUserId: userId ?? "",
+        approverCeilingCents: approvalCeilingCents,
+        requestedByUserId: options?.requestedByUserId ?? null,
+        sodEnforced: isSodEnforced,
+      });
+
+      if (!evaluation.allowed) {
+        if (evaluation.rule === "approval_ceiling") {
+          const ceilingCents = evaluation.details.ceiling_cents;
+          return {
+            allowed: false,
+            kind: "ceiling",
+            rule: evaluation.rule,
+            reason: `Alçada financeira insuficiente para o papel ${displayRoleName}: o lote soma ${formatCentsBRL(amountCents)}, acima do teto configurado de ${formatCentsBRL(ceilingCents)}.`,
+            details: evaluation.details,
+          };
+        }
         return {
           allowed: false,
-          kind: "ceiling",
-          reason: `Alçada financeira insuficiente para o papel ${displayRoleName}: o lote soma ${formatCentsBRL(amountCents)}, acima do teto configurado de ${formatCentsBRL(approvalCeilingCents)}.`,
+          kind: "sod",
+          rule: evaluation.rule,
+          reason: evaluation.message,
+          details: evaluation.details,
         };
       }
-      return { allowed: true, kind: null, reason: null };
+
+      return { allowed: true, kind: null, rule: null, reason: null, details: null };
     };
 
-    const getPublishFreezeBlock = (workflowDepartment: Department): FreezeWindowEntity | null => {
-      for (const fw of activeFreezeWindows) {
-        if (fw.scope === "all_production") return fw;
-        if (fw.scope === "financial_only" && FINANCIAL_DEPARTMENT_SLUGS.has(workflowDepartment)) {
-          return fw;
-        }
-        if (
-          fw.scope === "selected_departments" &&
-          fw.department_ids?.includes(workflowDepartment)
-        ) {
-          return fw;
-        }
-      }
-      return null;
-    };
+    const canApproveAmountCents = (amountCents: number): boolean =>
+      getApprovalRestriction(amountCents).allowed;
+
+    const getPublishFreezeBlock = (workflowDepartment: Department): FreezeWindowEntity | null =>
+      findBlockingFreezeWindow(activeFreezeWindows, workflowDepartment);
 
     return {
       platformRole,
       roleName,
+      userId,
       userEmail,
       permissions,
       approvalCeilingCents,
@@ -171,6 +203,7 @@ export function usePermissions(): PermissionsContextValue {
     securityQuery.data,
     securityQuery.isLoading,
     freezeQuery.data,
+    userId,
     userEmail,
   ]);
 }

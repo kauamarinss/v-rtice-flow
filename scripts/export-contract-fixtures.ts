@@ -2,6 +2,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import {
+  buildGovernanceFixture,
+  serializeGovernanceFixture,
+} from "../src/domain/governanceFixtures";
+import {
   buildPermissionsFixture,
   serializePermissionsFixture,
 } from "../src/domain/permissionsFixtures";
@@ -20,6 +24,10 @@ const CONTRACT_FIXTURE_EXPORTERS: readonly ContractFixtureExporter[] = [
   {
     filename: "permissions.json",
     render: () => serializePermissionsFixture(buildPermissionsFixture()),
+  },
+  {
+    filename: "governance.json",
+    render: () => serializeGovernanceFixture(buildGovernanceFixture()),
   },
 ];
 

@@ -169,7 +169,8 @@ export const workflowDetailSchema = workflowSummarySchema
     created_from: workflowCreationOriginSchema.exactOptional(),
     assistant_starter_prompt: z.string().exactOptional(),
     versions: z.array(workflowVersionRecordSchema).exactOptional(),
-    last_edited_by_email: z.string().exactOptional(),
+    last_edited_by_user_id: z.string().nullable(),
+    published_by_user_id: z.string().nullable(),
   })
   .meta({ id: "WorkflowDetail" }) satisfies z.ZodType<WorkflowDetail>;
 
