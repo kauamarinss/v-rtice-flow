@@ -217,7 +217,7 @@ export function requestPlanChangeDemoOp(
 ): OrganizationSummary {
   if (!VALID_PLANS.has(newPlan)) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       `Plano inválido: "${String(newPlan)}". Escolha Starter, Growth ou Enterprise.`,
     );
@@ -264,7 +264,7 @@ export function computeQuotaTotalsForOrg(
       activity30d += 1;
     }
   }
-  const orgRuns = store.runs.filter((r) => (r.organization_id ?? DEFAULT_ORG_ID) === activeOrgId);
+  const orgRuns = store.runs.filter((r) => r.organization_id === activeOrgId);
   const runsUsed = getOrgCycleBaseRuns(activeOrgId, activity30d) + orgRuns.length;
   const aiSpendCents = store.ai_providers.reduce(
     (acc, p) =>

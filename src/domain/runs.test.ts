@@ -14,6 +14,7 @@ import type { RunSummary } from "@/types/verticeApi";
 function makeRun(overrides: Partial<RunSummary> = {}): RunSummary {
   return {
     id: "run_2001",
+    organization_id: "org_atlas_varejo",
     workflow_id: "wf_auto_01",
     workflow_code: "AUTO-01",
     workflow_name: "Auditoria 3-Way Match NFe × Pedido × Recebimento",

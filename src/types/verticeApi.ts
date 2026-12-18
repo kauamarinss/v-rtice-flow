@@ -431,7 +431,7 @@ export type NodeDemoTestResult = NodeTestResult;
 
 export interface WorkflowSummary {
   id: string;
-  organization_id?: string;
+  organization_id: string;
   code: string;
   name: string;
   description: string;
@@ -545,7 +545,7 @@ export interface RunStep {
 
 export interface RunSummary {
   id: string;
-  organization_id?: string;
+  organization_id: string;
   workflow_id: string;
   workflow_code: string;
   workflow_name: string;
@@ -586,14 +586,14 @@ export interface ThreeWayMatchEvidence {
     access_key: string;
     invoice_number: string;
     ncm: string;
-    billed_qty: number;
+    billed_qty: DecimalString;
     unit_price_cents: number;
     issued_at: IsoDateTime;
   };
   purchase_order: {
     po_number: string;
     buyer: string;
-    ordered_qty: number;
+    ordered_qty: DecimalString;
     contracted_price_cents: number;
     tolerance_rule: string;
   };
@@ -601,8 +601,8 @@ export interface ThreeWayMatchEvidence {
     receipt_id: string;
     dock: string;
     inspector: string;
-    received_qty: number;
-    damaged_qty: number;
+    received_qty: DecimalString;
+    damaged_qty: DecimalString;
     received_at: IsoDateTime;
   };
 }
@@ -612,23 +612,23 @@ export interface StockTurnoverEvidence {
   divergence_summary: string;
   wms_position: {
     warehouse: string;
-    free_stock_qty: number;
-    in_transit_qty: number;
-    safety_stock_qty: number;
+    free_stock_qty: DecimalString;
+    in_transit_qty: DecimalString;
+    safety_stock_qty: DecimalString;
     /** Dias de cobertura como string decimal exata (ex.: "3.5"), sem float */
     coverage_days_decimal: DecimalString;
   };
   turnover_history: {
     abc_class: "A" | "B" | "C";
-    avg_daily_consumption: number;
-    consumed_30d: number;
-    consumed_60d: number;
-    consumed_90d: number;
+    avg_daily_consumption: DecimalString;
+    consumed_30d: DecimalString;
+    consumed_60d: DecimalString;
+    consumed_90d: DecimalString;
   };
   replenishment_policy: {
     supplier_name: string;
     lead_time_days: number;
-    min_lot_qty: number;
+    min_lot_qty: DecimalString;
     budget_cap_cents: number;
   };
 }
@@ -640,8 +640,8 @@ export interface ApprovalBatchItem {
   sku: string;
   description: string;
   unit: string;
-  suggested_qty: number;
-  approved_qty: number;
+  /** Quantidade sugerida como string decimal exata (sem float) */
+  suggested_qty_decimal: DecimalString;
   /** Quantidade aprovada como string decimal exata (sem float) */
   approved_qty_decimal: DecimalString;
   /** Preço unitário em centavos inteiros exatos */
@@ -652,7 +652,7 @@ export interface ApprovalBatchItem {
 
 export interface Approval {
   id: string;
-  organization_id?: string;
+  organization_id: string;
   run_id: string;
   workflow_code: string;
   title: string;
@@ -735,7 +735,7 @@ export interface ReconcileAuditEntry {
 
 export interface ExternalOp {
   id: string;
-  organization_id?: string;
+  organization_id: string;
   run_id: string;
   workflow_code: string;
   target_system: string;
@@ -822,7 +822,6 @@ export type ApiErrorCode =
   | "INVALID_STATE"
   | "DUPLICATE_RESOURCE"
   | "IDEMPOTENCY_KEY_REUSED"
-  | "VALIDATION_FAILED"
   | "VALIDATION_ERROR"
   | "RATE_LIMITED"
   | "INTERNAL_ERROR"
@@ -916,7 +915,7 @@ export interface QuarantineRow {
 
 export interface QuarantineRecord {
   id: string;
-  organization_id?: string;
+  organization_id: string;
   run_id: string;
   workflow_code: string;
   title: string;

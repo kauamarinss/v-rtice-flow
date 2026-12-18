@@ -59,7 +59,7 @@ function extractHostnameOrThrow(endpointUrl: string): string {
   const trimmed = endpointUrl.trim();
   if (!/^https?:\/\/.+/i.test(trimmed)) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe uma URL Streamable HTTP válida iniciando com https:// ou http://.",
       [{ field: "endpoint_url", message: "URL inválida.", code: "INVALID_URL" }],
@@ -73,7 +73,7 @@ function extractHostnameOrThrow(endpointUrl: string): string {
     return parsed.hostname.toLowerCase();
   } catch {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Não foi possível interpretar o domínio da URL do servidor MCP.",
       [{ field: "endpoint_url", message: "Domínio inválido.", code: "INVALID_URL" }],
@@ -604,7 +604,7 @@ export function discoverMcpServerOp(
   if (req.transport === "on_prem_gateway_planned") {
     throw new VerticeApiError(
       "INVALID_STATE",
-      422,
+      409,
       "O transporte via Gateway On-Premise está planejado para liberação futura. Utilize Streamable HTTP (HTTPS).",
     );
   }
@@ -614,7 +614,7 @@ export function discoverMcpServerOp(
 
   if (req.auth_method === "static_header" && !(req.auth_token ?? "").trim()) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe o token ou cabeçalho de autenticação estático para descobrir ferramentas.",
       [{ field: "auth_token", message: "Token obrigatório.", code: "REQUIRED" }],
@@ -628,7 +628,7 @@ export function discoverMcpServerOp(
     );
     if (!ref || !found) {
       throw new VerticeApiError(
-        "VALIDATION_FAILED",
+        "VALIDATION_ERROR",
         422,
         "Selecione um segredo válido no cofre (/variables) da organização ativa.",
         [{ field: "secret_ref", message: "Segredo não encontrado.", code: "UNKNOWN_SECRET_REF" }],
@@ -658,7 +658,7 @@ export function createMcpConnectionOp(
   if (req.transport === "on_prem_gateway_planned") {
     throw new VerticeApiError(
       "INVALID_STATE",
-      422,
+      409,
       "Gateway On-Premise é uma opção futura e ainda não pode ser salvo.",
     );
   }
@@ -677,7 +677,7 @@ export function createMcpConnectionOp(
   fieldErrors.push(...validateToolPoliciesFailClosed(req.tool_policies));
 
   if (fieldErrors.length > 0) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, fieldErrors[0]!.message, fieldErrors);
+    throw new VerticeApiError("VALIDATION_ERROR", 422, fieldErrors[0]!.message, fieldErrors);
   }
 
   const activeOrgId = getActiveOrgId(store);
@@ -782,7 +782,7 @@ function findOrgMcpConnectionOrThrow(store: MockStore, connectionId: string): Co
   if (conn.connector_slug !== MCP_CONNECTOR_SLUG || !conn.mcp_metadata) {
     throw new VerticeApiError(
       "INVALID_STATE",
-      422,
+      409,
       `A conexão "${conn.account_label}" não é um servidor MCP governado.`,
     );
   }
@@ -797,7 +797,7 @@ export function updateMcpToolPoliciesOp(
   const conn = findOrgMcpConnectionOrThrow(store, connectionId);
   const errors = validateToolPoliciesFailClosed(req.tool_policies);
   if (errors.length > 0) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, errors[0]!.message, errors);
+    throw new VerticeApiError("VALIDATION_ERROR", 422, errors[0]!.message, errors);
   }
 
   const meta = conn.mcp_metadata!;
@@ -846,7 +846,7 @@ export function checkMcpServerChangesOp(
   if (caps.length === 0) {
     throw new VerticeApiError(
       "INVALID_STATE",
-      422,
+      409,
       "Este servidor MCP não possui ferramentas descobertas.",
     );
   }
@@ -875,7 +875,7 @@ export function simulateMcpDriftOp(
   if (caps.length === 0) {
     throw new VerticeApiError(
       "INVALID_STATE",
-      422,
+      409,
       "Este servidor MCP não possui ferramentas descobertas.",
     );
   }
@@ -1004,7 +1004,7 @@ export function deleteMcpServerOp(store: MockStore, connectionId: string): Delet
 
   const blockingMap = new Map<string, BlockingDependency>();
   for (const wf of store.workflows) {
-    if ((wf.organization_id ?? DEFAULT_ORG_ID) !== activeOrgId || wf.deleted_at != null) continue;
+    if (wf.organization_id !== activeOrgId || wf.deleted_at != null) continue;
     if (wf.status !== "published" && wf.status !== "shadow") continue;
 
     const usesDirectly = wf.graph.nodes.some((node) => node.connection_id === conn.id);
@@ -1065,7 +1065,7 @@ export function upsertMcpDomainRuleOp(
   const pattern = normalizeDomainPattern(req.domain_pattern);
   if (!pattern || !/^[a-z0-9*.-]+\.[a-z0-9-]+$/i.test(pattern)) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe um padrão de domínio válido (ex.: *.empresa.interno ou mcp.parceiro.com.br).",
       [{ field: "domain_pattern", message: "Padrão de domínio inválido.", code: "INVALID_DOMAIN" }],

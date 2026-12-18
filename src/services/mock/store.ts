@@ -176,34 +176,39 @@ export function getActiveOrgId(store: MockStore): string {
 export function scopeStoreForOrg(store: MockStore, orgId = getActiveOrgId(store)): ScopedOrgStore {
   return {
     organization_id: orgId,
-    workflows: store.workflows.filter(
-      (w) => (w.organization_id ?? DEFAULT_ORG_ID) === orgId && w.deleted_at == null,
-    ),
-    runs: store.runs.filter((r) => (r.organization_id ?? DEFAULT_ORG_ID) === orgId),
-    approvals: store.approvals.filter((a) => (a.organization_id ?? DEFAULT_ORG_ID) === orgId),
-    quarantine: store.quarantine.filter((q) => (q.organization_id ?? DEFAULT_ORG_ID) === orgId),
-    external_ops: store.external_ops.filter(
-      (op) => (op.organization_id ?? DEFAULT_ORG_ID) === orgId,
-    ),
+    workflows: store.workflows.filter((w) => w.organization_id === orgId && w.deleted_at == null),
+    runs: store.runs.filter((r) => r.organization_id === orgId),
+    approvals: store.approvals.filter((a) => a.organization_id === orgId),
+    quarantine: store.quarantine.filter((q) => q.organization_id === orgId),
+    external_ops: store.external_ops.filter((op) => op.organization_id === orgId),
     reference_at: store.reference_at,
     activity: store.activity_by_org[orgId] ?? [],
   };
 }
 
-function hasValidCoreEntities(parsed: {
-  workflows?: WorkflowDetail[];
-  runs?: RunDetail[];
-  approvals?: Approval[];
-  quarantine?: QuarantineRecord[];
-  external_ops?: ExternalOp[];
-}): boolean {
-  if (!Array.isArray(parsed.quarantine) || !Array.isArray(parsed.external_ops)) {
+function hasValidCoreEntities(
+  parsed: {
+    workflows?: WorkflowDetail[];
+    runs?: RunDetail[];
+    approvals?: Approval[];
+    quarantine?: QuarantineRecord[];
+    external_ops?: ExternalOp[];
+  },
+  requireOrganizationId = true,
+): boolean {
+  if (
+    !Array.isArray(parsed.quarantine) ||
+    !Array.isArray(parsed.external_ops) ||
+    (requireOrganizationId &&
+      !parsed.external_ops.every((op) => typeof op.organization_id === "string"))
+  ) {
     return false;
   }
   if (
     !Array.isArray(parsed.workflows) ||
     !parsed.workflows.every(
       (w) =>
+        (!requireOrganizationId || typeof w.organization_id === "string") &&
         typeof w.department === "string" &&
         typeof w.deterministic_node_count === "number" &&
         typeof w.ai_node_count === "number" &&
@@ -216,10 +221,12 @@ function hasValidCoreEntities(parsed: {
     !Array.isArray(parsed.approvals) ||
     !parsed.approvals.every(
       (a) =>
+        (!requireOrganizationId || typeof a.organization_id === "string") &&
         Array.isArray(a.items) &&
         typeof a.expected_preview_sha256 === "string" &&
         a.items.every(
           (it) =>
+            typeof it.suggested_qty_decimal === "string" &&
             typeof it.approved_qty_decimal === "string" &&
             (it.evidence.kind !== "stock_turnover" ||
               typeof it.evidence.wms_position.coverage_days_decimal === "string"),
@@ -230,7 +237,10 @@ function hasValidCoreEntities(parsed: {
   }
   if (
     !parsed.quarantine.every(
-      (q) => Array.isArray(q.rows) && typeof q.total_rows_ingested === "number",
+      (q) =>
+        (!requireOrganizationId || typeof q.organization_id === "string") &&
+        Array.isArray(q.rows) &&
+        typeof q.total_rows_ingested === "number",
     )
   ) {
     return false;
@@ -239,6 +249,7 @@ function hasValidCoreEntities(parsed: {
     !Array.isArray(parsed.runs) ||
     !parsed.runs.every(
       (r) =>
+        (!requireOrganizationId || typeof r.organization_id === "string") &&
         typeof r.workflow_version === "string" &&
         Array.isArray(r.steps) &&
         r.steps.every((s) => typeof s.node_kind === "string"),
@@ -268,7 +279,7 @@ function isLegacyV211Store(
 ): parsed is LegacyV211Store {
   if (!parsed || parsed.version !== "2.1.1") return false;
   if (!Array.isArray(parsed.activity)) return false;
-  return hasValidCoreEntities(parsed);
+  return hasValidCoreEntities(parsed, false);
 }
 
 function migrateLegacyV211ToMultiTenant(legacy: LegacyV211Store): MockStore {

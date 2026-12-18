@@ -14310,7 +14310,6 @@
           "INVALID_STATE",
           "DUPLICATE_RESOURCE",
           "IDEMPOTENCY_KEY_REUSED",
-          "VALIDATION_FAILED",
           "VALIDATION_ERROR",
           "RATE_LIMITED",
           "INTERNAL_ERROR",
@@ -14480,6 +14479,7 @@
         },
         "required": [
           "id",
+          "organization_id",
           "run_id",
           "workflow_code",
           "title",
@@ -14502,11 +14502,8 @@
       "ApprovalBatchItem": {
         "additionalProperties": false,
         "properties": {
-          "approved_qty": {
-            "type": "number"
-          },
           "approved_qty_decimal": {
-            "type": "string"
+            "$ref": "#/components/schemas/DecimalString"
           },
           "description": {
             "type": "string"
@@ -14523,8 +14520,8 @@
           "sku": {
             "type": "string"
           },
-          "suggested_qty": {
-            "type": "number"
+          "suggested_qty_decimal": {
+            "$ref": "#/components/schemas/DecimalString"
           },
           "unit": {
             "type": "string"
@@ -14540,8 +14537,7 @@
           "sku",
           "description",
           "unit",
-          "suggested_qty",
-          "approved_qty",
+          "suggested_qty_decimal",
           "approved_qty_decimal",
           "unit_price_cents",
           "selected",
@@ -15342,6 +15338,10 @@
         ],
         "type": "object"
       },
+      "DecimalString": {
+        "pattern": "^\\d+(?:\\.\\d{1,4})?$",
+        "type": "string"
+      },
       "DeletionResult": {
         "additionalProperties": false,
         "properties": {
@@ -15636,6 +15636,7 @@
         },
         "required": [
           "id",
+          "organization_id",
           "run_id",
           "workflow_code",
           "target_system",
@@ -18177,6 +18178,7 @@
         },
         "required": [
           "id",
+          "organization_id",
           "run_id",
           "workflow_code",
           "title",
@@ -18412,6 +18414,7 @@
         },
         "required": [
           "id",
+          "organization_id",
           "workflow_id",
           "workflow_code",
           "workflow_name",
@@ -18652,6 +18655,7 @@
         },
         "required": [
           "id",
+          "organization_id",
           "workflow_id",
           "workflow_code",
           "workflow_name",
@@ -18885,7 +18889,7 @@
                 "type": "integer"
               },
               "min_lot_qty": {
-                "type": "number"
+                "$ref": "#/components/schemas/DecimalString"
               },
               "supplier_name": {
                 "type": "string"
@@ -18911,16 +18915,16 @@
                 "type": "string"
               },
               "avg_daily_consumption": {
-                "type": "number"
+                "$ref": "#/components/schemas/DecimalString"
               },
               "consumed_30d": {
-                "type": "number"
+                "$ref": "#/components/schemas/DecimalString"
               },
               "consumed_60d": {
-                "type": "number"
+                "$ref": "#/components/schemas/DecimalString"
               },
               "consumed_90d": {
-                "type": "number"
+                "$ref": "#/components/schemas/DecimalString"
               }
             },
             "required": [
@@ -18936,16 +18940,16 @@
             "additionalProperties": false,
             "properties": {
               "coverage_days_decimal": {
-                "type": "string"
+                "$ref": "#/components/schemas/DecimalString"
               },
               "free_stock_qty": {
-                "type": "number"
+                "$ref": "#/components/schemas/DecimalString"
               },
               "in_transit_qty": {
-                "type": "number"
+                "$ref": "#/components/schemas/DecimalString"
               },
               "safety_stock_qty": {
-                "type": "number"
+                "$ref": "#/components/schemas/DecimalString"
               },
               "warehouse": {
                 "type": "string"
@@ -19179,7 +19183,7 @@
             "additionalProperties": false,
             "properties": {
               "damaged_qty": {
-                "type": "number"
+                "$ref": "#/components/schemas/DecimalString"
               },
               "dock": {
                 "type": "string"
@@ -19194,7 +19198,7 @@
                 "type": "string"
               },
               "received_qty": {
-                "type": "number"
+                "$ref": "#/components/schemas/DecimalString"
               }
             },
             "required": [
@@ -19218,7 +19222,7 @@
                 "type": "string"
               },
               "billed_qty": {
-                "type": "number"
+                "$ref": "#/components/schemas/DecimalString"
               },
               "invoice_number": {
                 "type": "string"
@@ -19257,7 +19261,7 @@
                 "type": "integer"
               },
               "ordered_qty": {
-                "type": "number"
+                "$ref": "#/components/schemas/DecimalString"
               },
               "po_number": {
                 "type": "string"
@@ -19647,6 +19651,7 @@
         },
         "required": [
           "id",
+          "organization_id",
           "code",
           "name",
           "description",
@@ -19795,6 +19800,7 @@
         },
         "required": [
           "id",
+          "organization_id",
           "code",
           "name",
           "description",

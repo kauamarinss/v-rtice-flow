@@ -583,7 +583,7 @@ export function updateGlobalConnectorAvailabilityOp(
 ): ConnectorDefinition {
   if (!VALID_CONNECTOR_AVAILABILITIES.has(availability)) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       `Disponibilidade inválida: "${String(availability)}".`,
     );
@@ -616,7 +616,7 @@ function deriveConnectionBindings(
 ): { workflowIds: string[]; agentIds: string[] } {
   const workflowIdSet = new Set<string>();
   for (const wf of store.workflows) {
-    if ((wf.organization_id ?? DEFAULT_ORG_ID) !== activeOrgId || wf.deleted_at != null) continue;
+    if (wf.organization_id !== activeOrgId || wf.deleted_at != null) continue;
     if (wf.graph.nodes.some((node) => node.connection_id === connectionId)) {
       workflowIdSet.add(wf.id);
     }
@@ -737,7 +737,7 @@ export function createConnectionOp(
   if (connector.availability === "planned") {
     throw new VerticeApiError(
       "INVALID_STATE",
-      422,
+      409,
       `O conector ${connector.name} está planejado para integração futura e não permite criar conexões.`,
     );
   }
@@ -757,7 +757,7 @@ export function createConnectionOp(
   fieldErrors.push(...validateConnectorConfigFields(store, connector, values, false));
 
   if (fieldErrors.length > 0) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, fieldErrors[0]!.message, fieldErrors);
+    throw new VerticeApiError("VALIDATION_ERROR", 422, fieldErrors[0]!.message, fieldErrors);
   }
 
   const selectedScopes =
@@ -835,7 +835,7 @@ export function updateConnectionOp(
   }
 
   if (fieldErrors.length > 0) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, fieldErrors[0]!.message, fieldErrors);
+    throw new VerticeApiError("VALIDATION_ERROR", 422, fieldErrors[0]!.message, fieldErrors);
   }
 
   if (req.environment !== undefined) {
@@ -877,7 +877,7 @@ export function testConnectionOp(
     if (existing.status === "disabled") {
       throw new VerticeApiError(
         "INVALID_STATE",
-        422,
+        409,
         "Esta conta está desativada. Reautorize-a antes de executar o teste.",
       );
     }
@@ -1015,7 +1015,7 @@ export function initiateConnectionOAuthOp(
   if (connector.availability === "planned") {
     throw new VerticeApiError(
       "INVALID_STATE",
-      422,
+      409,
       `O conector ${connector.name} está planejado para integração futura.`,
     );
   }
@@ -1081,7 +1081,7 @@ export function completeConnectionOAuthOp(
   if (connector.availability === "planned") {
     throw new VerticeApiError(
       "INVALID_STATE",
-      422,
+      409,
       `O conector ${connector.name} está planejado para integração futura.`,
     );
   }
@@ -1102,7 +1102,7 @@ export function reauthorizeConnectionOp(
   if (connector.availability === "planned") {
     throw new VerticeApiError(
       "INVALID_STATE",
-      422,
+      409,
       `O conector ${connector.name} está planejado para integração futura.`,
     );
   }
@@ -1167,7 +1167,7 @@ export function upsertCustomHttpOperationOp(
   ) {
     throw new VerticeApiError(
       "INVALID_STATE",
-      422,
+      409,
       "Operações HTTP nomeadas são suportadas apenas em conexões de API REST Personalizada ou OpenAPI.",
     );
   }
@@ -1205,7 +1205,7 @@ export function upsertCustomHttpOperationOp(
   }
 
   if (fieldErrors.length > 0) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, fieldErrors[0]!.message, fieldErrors);
+    throw new VerticeApiError("VALIDATION_ERROR", 422, fieldErrors[0]!.message, fieldErrors);
   }
 
   const properties: Record<string, VerticeSchemaProperty> = {};
@@ -1295,7 +1295,7 @@ export function listConnectionUsageOp(
 
   // 1. Deriva dinamicamente a partir dos nós reais nos grafos da organização (Fix I8)
   for (const wf of store.workflows) {
-    if ((wf.organization_id ?? DEFAULT_ORG_ID) !== activeOrgId || wf.deleted_at != null) continue;
+    if (wf.organization_id !== activeOrgId || wf.deleted_at != null) continue;
     for (const node of wf.graph.nodes) {
       if (node.connection_id !== existing.id) continue;
       const capKey =
@@ -1519,7 +1519,7 @@ function resolveVariableWorkflowRefs(
   if (workflowIds.length === 0) return [];
   const workflowById = new Map(
     store.workflows
-      .filter((w) => (w.organization_id ?? DEFAULT_ORG_ID) === activeOrgId && w.deleted_at == null)
+      .filter((w) => w.organization_id === activeOrgId && w.deleted_at == null)
       .map((w) => [w.id, w]),
   );
   const refs: EnvironmentVariableWorkflowRef[] = [];
@@ -1562,7 +1562,7 @@ export function upsertVariableOp(
 
   if (!ENV_VAR_KEY_REGEX.test(key)) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "O nome da variável deve começar com letra maiúscula e conter apenas A–Z, 0–9 e underscore (ex.: LIMITE_APROVACAO_AUTO_CENTS).",
     );
@@ -1601,7 +1601,7 @@ export function upsertVariableOp(
   if (existing) {
     if (!req.is_secret && !rawValue && existing.is_secret) {
       throw new VerticeApiError(
-        "VALIDATION_FAILED",
+        "VALIDATION_ERROR",
         422,
         "Informe um valor explícito ao converter um segredo para variável comum.",
       );
@@ -1632,7 +1632,7 @@ export function upsertVariableOp(
 
   if (!rawValue) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       req.is_secret
         ? "Informe o valor do segredo (ele será imediatamente mascarado como ••••••••)."

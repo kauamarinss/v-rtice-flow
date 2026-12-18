@@ -14,6 +14,11 @@ import type {
 
 export const intCentsSchema = z.number().int();
 
+export const decimalStringSchema = z
+  .string()
+  .regex(/^\d+(?:\.\d{1,4})?$/, "Valor decimal inválido (use string decimal não negativa).")
+  .meta({ id: "DecimalString" });
+
 export const isoDateTimeSchema = z
   .string()
   .min(1)
@@ -71,7 +76,6 @@ export const apiErrorCodeSchema = z
     "INVALID_STATE",
     "DUPLICATE_RESOURCE",
     "IDEMPOTENCY_KEY_REUSED",
-    "VALIDATION_FAILED",
     "VALIDATION_ERROR",
     "RATE_LIMITED",
     "INTERNAL_ERROR",

@@ -140,7 +140,7 @@ export const workflowCreationOriginSchema = z
 export const workflowSummarySchema = z
   .object({
     id: z.string(),
-    organization_id: z.string().exactOptional(),
+    organization_id: z.string(),
     code: z.string(),
     name: z.string(),
     description: z.string(),

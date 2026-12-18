@@ -58,6 +58,7 @@ const SAMPLE_ENTITLEMENTS = {
 
 const SAMPLE_APPROVAL = {
   id: "apr_101",
+  organization_id: "org_prisma_contabil",
   run_id: "run_101",
   workflow_code: "AUTO-01",
   title: "Aprovação NFe",
@@ -78,6 +79,7 @@ const SAMPLE_APPROVAL = {
 
 const SAMPLE_QUARANTINE = {
   id: "q_201",
+  organization_id: "org_prisma_contabil",
   run_id: "run_201",
   workflow_code: "AUTO-01",
   title: "Quarentena NFe",
@@ -94,6 +96,7 @@ const SAMPLE_QUARANTINE = {
 
 const SAMPLE_EXTERNAL_OP = {
   id: "ext_901",
+  organization_id: "org_prisma_contabil",
   run_id: "run_901",
   workflow_code: "AUTO-01",
   target_system: "SAP S/4HANA",
@@ -111,6 +114,7 @@ const SAMPLE_EXTERNAL_OP = {
 
 const SAMPLE_RUN_DETAIL = {
   id: "run_1045",
+  organization_id: "org_prisma_contabil",
   workflow_id: "wf_auto_01",
   workflow_code: "AUTO-01",
   workflow_name: "Auditoria 3-Way Match",
@@ -128,6 +132,7 @@ const SAMPLE_RUN_DETAIL = {
 
 const SAMPLE_WORKFLOW_DETAIL = {
   id: "wf_auto_01",
+  organization_id: "org_prisma_contabil",
   code: "AUTO-01",
   name: "Auditoria 3-Way Match",
   description: "Conciliação fiscal",
@@ -867,10 +872,10 @@ describe("Etapa 20 — HttpVerticeApiClient, Interceptador Global e Roteamento a
     const singleton = freshApiModule.getApiClient();
     expect(singleton.isMockMode).toBe(false);
 
-    // Prototype tools must reject with 403 outside mock mode
+    // Prototype tools must reject with 403 FORBIDDEN outside mock mode
     await expect(freshApiModule.getPrototypeTools().resetPrototypeStore()).rejects.toMatchObject({
       status: 403,
-      code: "INVALID_STATE",
+      code: "FORBIDDEN",
     });
   });
 
@@ -1410,6 +1415,31 @@ describe("LV-50 (A12, A29, A30, A32, B01) — Contrato de Erros, /admin, Retry-A
     ).rejects.toMatchObject({
       status: 409,
       code: "IDEMPOTENCY_KEY_REUSED",
+    });
+  });
+
+  it("LV-60: aceita o código legado VALIDATION_FAILED vindo do servidor e o converte para VALIDATION_ERROR", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      jsonResponse(
+        {
+          code: "VALIDATION_FAILED",
+          message: "Campo obrigatório ausente.",
+          field_errors: [{ field: "name", message: "Obrigatório." }],
+        },
+        { status: 422 },
+      ),
+    );
+
+    const client = new HttpVerticeApiClient({
+      baseUrl: "http://localhost:8000",
+      fetchImpl: fetchMock,
+    });
+
+    await expect(client.createWorkflow({ origin: "blank_assistant" })).rejects.toMatchObject({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      message: "Campo obrigatório ausente.",
+      field_errors: [{ field: "name", message: "Obrigatório." }],
     });
   });
 

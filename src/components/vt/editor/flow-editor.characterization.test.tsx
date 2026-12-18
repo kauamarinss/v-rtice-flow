@@ -416,7 +416,7 @@ describe("Caracterização — Editor de Fluxo Híbrido (src/routes/flows.$id.ts
     const transitionSpy = vi
       .spyOn(api, "transitionWorkflowStatus")
       .mockRejectedValueOnce(
-        new VerticeApiError("VALIDATION_FAILED", 422, "Grafo com erro bloqueante"),
+        new VerticeApiError("VALIDATION_ERROR", 422, "Grafo com erro bloqueante"),
       );
 
     fireEvent.click(screen.getByRole("button", { name: /Alterar estágio \/ Publicar/i }));

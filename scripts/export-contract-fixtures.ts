@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { buildErrorsFixture, serializeErrorsFixture } from "../src/domain/errorCatalog";
 import {
   buildGovernanceFixture,
   serializeGovernanceFixture,
@@ -28,6 +29,10 @@ const CONTRACT_FIXTURE_EXPORTERS: readonly ContractFixtureExporter[] = [
   {
     filename: "governance.json",
     render: () => serializeGovernanceFixture(buildGovernanceFixture()),
+  },
+  {
+    filename: "errors.json",
+    render: () => serializeErrorsFixture(buildErrorsFixture()),
   },
 ];
 

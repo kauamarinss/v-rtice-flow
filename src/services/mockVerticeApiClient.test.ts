@@ -157,7 +157,7 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
         item_overrides: { itm_501_1: "145" },
         justification: "Tentativa acima do teto.",
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     await expect(
       api.decideApproval("apr_501", {
@@ -168,7 +168,7 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
         item_overrides: { itm_501_1: "144.01" },
         justification: "Tentativa decimal acima do teto.",
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     const exactCeiling = await api.decideApproval("apr_501", {
       idempotency_key: "idem_exact_20pct",
@@ -192,7 +192,7 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
         decision: "approved",
         selected_item_ids: ["itm_501_1", "itm_501_2"],
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     // Quantity adjusted without justification
     await expect(
@@ -203,7 +203,7 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
         selected_item_ids: ["itm_501_1", "itm_501_2", "itm_501_3"],
         item_overrides: { itm_501_1: "110" },
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     // Total rejection without justification
     await expect(
@@ -212,7 +212,7 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
         expected_preview_sha256: apr.expected_preview_sha256,
         decision: "rejected",
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     // Total rejection WITH justification succeeds
     const rejected = await api.decideApproval("apr_501", {
@@ -241,7 +241,7 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
         action: "discard",
         expected_revision: 1,
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     const resolved = await api.resolveQuarantine("qtn_301", {
       idempotency_key: "idem-qtn-discard-ok-03",
@@ -272,7 +272,7 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
         action: "mark_already_committed",
         note: "Faltou remote_ref",
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     await expect(
       api.reconcileExternalOp("ext_901", {
@@ -280,7 +280,7 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
         action: "mark_already_committed",
         remote_ref: "SAP-BELNR-5105609921",
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     const committed = await api.reconcileExternalOp("ext_901", {
       idempotency_key: "idem-reconcile-commit-ok-04",
@@ -299,7 +299,7 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
         idempotency_key: "idem-reconcile-retry-no-note-05",
         action: "authorize_single_retry",
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     const retried = await api.reconcileExternalOp("ext_901", {
       idempotency_key: "idem-reconcile-retry-ok-06",
@@ -317,7 +317,7 @@ describe("Central de operações, aprovações em lote, quarentena, reconciliaç
         action: "abort",
       }),
     ).rejects.toMatchObject({
-      code: "VALIDATION_FAILED",
+      code: "VALIDATION_ERROR",
       status: 422,
     });
 
@@ -503,7 +503,7 @@ describe("Editor /flows/:id (LV-05): transições de estágio, validação mock_
         target_status: "published",
         expected_revision: archived.revision,
       }),
-    ).rejects.toMatchObject({ code: "INVALID_STATE", status: 422 });
+    ).rejects.toMatchObject({ code: "INVALID_STATE", status: 409 });
 
     // Blank graph cannot be promoted directly to shadow/published
     const blank = await api.createWorkflow({ origin: "blank_assistant" });
@@ -512,7 +512,7 @@ describe("Editor /flows/:id (LV-05): transições de estágio, validação mock_
         target_status: "shadow",
         expected_revision: blank.revision,
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
   });
 
   it("validates unsaved draft graph locally and tags canonical ValidationSource as server_compiler", async () => {
@@ -935,7 +935,7 @@ describe("Central de Integrações Extensível e Conexões Multi-Conta (Etapa 9 
     expect(disconnected.status).toBe("disabled");
     await expect(api.testConnection(sheetsFin.id)).rejects.toMatchObject({
       code: "INVALID_STATE",
-      status: 422,
+      status: 409,
     });
 
     // Reauthorize restores active with honest note
@@ -970,7 +970,7 @@ describe("Central de Integrações Extensível e Conexões Multi-Conta (Etapa 9 
         environment: "shadow",
         config_values: { gcp_project_id: "proj", dataset_id: "ds" },
       }),
-    ).rejects.toMatchObject({ code: "INVALID_STATE", status: 422 });
+    ).rejects.toMatchObject({ code: "INVALID_STATE", status: 409 });
 
     await expect(
       api.createConnection({
@@ -979,7 +979,7 @@ describe("Central de Integrações Extensível e Conexões Multi-Conta (Etapa 9 
         environment: "shadow",
         config_values: {},
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
   });
 
   it("enforces strict multi-tenant isolation of connections and usage logs across organizations", async () => {
@@ -1076,7 +1076,7 @@ describe("Provedores de IA (BYOK) e Cofre de Variáveis e Segredos (Etapa 10 / P
         display_name: "OpenAI",
         monthly_budget_cents: 1234.56,
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     // Local self-hosted blocks BYOK keys and default promotion
     await expect(
@@ -1085,10 +1085,10 @@ describe("Provedores de IA (BYOK) e Cofre de Variáveis e Segredos (Etapa 10 / P
         raw_key: "local-secret-1234",
         scope: "organization",
       }),
-    ).rejects.toMatchObject({ code: "INVALID_STATE", status: 422 });
+    ).rejects.toMatchObject({ code: "INVALID_STATE", status: 409 });
     await expect(api.setDefaultAiModel(local.id, "llama-3.3-70b-instruct")).rejects.toMatchObject({
       code: "INVALID_STATE",
-      status: 422,
+      status: 409,
     });
 
     // Exact integer threshold helpers (zero float)
@@ -1181,7 +1181,7 @@ describe("Provedores de IA (BYOK) e Cofre de Variáveis e Segredos (Etapa 10 / P
         environment: "production",
         description: "Invalida",
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     // Create variable and secret in Atlas
     const createdVar = await api.upsertVariable({
@@ -1317,7 +1317,7 @@ describe("Estúdio de Agentes de IA, Ferramentas, Orquestração Multi-Agente e 
         expected_revision: 1,
         temperature_tenths: 2.5,
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     await expect(
       api.updateAgent(createdNl.id, {
@@ -1327,7 +1327,7 @@ describe("Estúdio de Agentes de IA, Ferramentas, Orquestração Multi-Agente e 
           max_cost_per_run_cents: 12.75,
         },
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     // 2. Update agent with valid expected_revision -> increments revision and appends version snapshot
     const v2 = await api.updateAgent(createdNl.id, {
@@ -1472,7 +1472,7 @@ describe("Equipe, Departamentos Dinâmicos, RBAC, SoD, Freeze Windows e Seguran�
         department_ids: ["dept_atlas_fin"],
         approval_ceiling_cents: 1_000_000,
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     // Float ceiling rejected
     await expect(
@@ -1483,7 +1483,7 @@ describe("Equipe, Departamentos Dinâmicos, RBAC, SoD, Freeze Windows e Seguran�
         department_ids: ["dept_atlas_fin"],
         approval_ceiling_cents: 100.5,
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     // Valid invite creates invited member with copyable invite_token
     const invited = await api.inviteMember({
@@ -1540,7 +1540,7 @@ describe("Equipe, Departamentos Dinâmicos, RBAC, SoD, Freeze Windows e Seguran�
         scope: "all_production",
         active: true,
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     const createdFreeze = await api.upsertFreezeWindow({
       title: "Black Friday Congelamento",
@@ -1750,7 +1750,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
         monthly_run_limit: 10_000,
         monthly_ai_budget_cents: 1234.56,
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     await expect(
       api.createOrganization({
@@ -1765,7 +1765,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
         monthly_run_limit: 3_000,
         monthly_ai_budget_cents: 250_000,
       }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED", status: 422 });
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 422 });
 
     // Create Varejo organization
     const varejoOrg = await api.createOrganization({
@@ -2034,7 +2034,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
         expect(err).toBeInstanceOf(VerticeApiError);
         const apiErr = err as VerticeApiError;
         expect(apiErr.status).toBe(422);
-        expect(apiErr.code).toBe("VALIDATION_FAILED");
+        expect(apiErr.code).toBe("VALIDATION_ERROR");
         expect(apiErr.fieldErrors?.some((fe) => fe.field === "timeout_ms")).toBe(true);
       }
 
@@ -2207,7 +2207,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
         expect(err).toBeInstanceOf(VerticeApiError);
         const apiErr = err as VerticeApiError;
         expect(apiErr.status).toBe(422);
-        expect(apiErr.code).toBe("VALIDATION_FAILED");
+        expect(apiErr.code).toBe("VALIDATION_ERROR");
         expect(apiErr.fieldErrors?.some((fe) => fe.code === "DRAFT_CONNECTION_FORBIDDEN")).toBe(
           true,
         );

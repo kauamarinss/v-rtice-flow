@@ -42,7 +42,7 @@ function loadMockClient(): Promise<MockClientInstance> {
   if (isMockBlockedInProduction) {
     return Promise.reject(
       new VerticeApiError(
-        "INVALID_STATE",
+        "FORBIDDEN",
         403,
         "Modo de demonstração bloqueado em produção sem VITE_ALLOW_MOCK_IN_PRODUCTION=true.",
       ),
@@ -218,7 +218,7 @@ function forwardPrototype<K extends PrototypeToolKey>(method: K): IPrototypeTool
   return (async (...args: Parameters<IPrototypeTools[K]>) => {
     if (!isMockMode || isMockBlockedInProduction) {
       throw new VerticeApiError(
-        "INVALID_STATE",
+        "FORBIDDEN",
         403,
         `Ferramenta de protótipo "${method}" indisponível fora do Modo Protótipo.`,
       );

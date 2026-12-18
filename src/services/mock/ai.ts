@@ -861,7 +861,7 @@ function findOrgProviderOrThrow(store: MockStore, providerId: string): AiProvide
 function assertIntegerNonNegative(value: number, fieldLabel: string): void {
   if (!Number.isInteger(value) || value < 0) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       `${fieldLabel} deve ser um número inteiro maior ou igual a zero (sem ponto flutuante).`,
     );
@@ -881,7 +881,7 @@ export function upsertAiProviderOp(
   const displayName = req.display_name.trim();
   if (!displayName) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe o nome de exibição do provedor de IA.",
     );
@@ -902,7 +902,7 @@ export function upsertAiProviderOp(
     if (existing.kind === "local_self_hosted" && req.status && req.status !== "planned_local") {
       throw new VerticeApiError(
         "INVALID_STATE",
-        422,
+        409,
         "Modelos Locais (vLLM / Ollama) estão em suporte planejado nesta etapa e não podem ser ativados.",
       );
     }
@@ -924,7 +924,7 @@ export function upsertAiProviderOp(
       const modelExists = existing.available_models.some((m) => m.id === req.default_model_id);
       if (!modelExists) {
         throw new VerticeApiError(
-          "VALIDATION_FAILED",
+          "VALIDATION_ERROR",
           422,
           `Modelo "${req.default_model_id}" não pertence ao catálogo de ${existing.display_name}.`,
         );
@@ -935,7 +935,7 @@ export function upsertAiProviderOp(
       if (existing.status === "planned_local" || existing.status === "disabled") {
         throw new VerticeApiError(
           "INVALID_STATE",
-          422,
+          409,
           "Apenas provedores ativos podem ser definidos como padrão da organização.",
         );
       }
@@ -997,7 +997,7 @@ export function addAiProviderKeyOp(
   if (provider.status === "planned_local" || provider.kind === "local_self_hosted") {
     throw new VerticeApiError(
       "INVALID_STATE",
-      422,
+      409,
       "Modelos Locais (vLLM / Ollama) estão em suporte planejado e não aceitam chaves BYOK nesta etapa.",
     );
   }
@@ -1005,7 +1005,7 @@ export function addAiProviderKeyOp(
   const label = req.label.trim();
   if (!label) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe um rótulo para identificar esta chave de API.",
     );
@@ -1014,7 +1014,7 @@ export function addAiProviderKeyOp(
   const rawKey = req.raw_key.trim();
   if (rawKey.length < 8) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe uma chave de demonstração com pelo menos 8 caracteres (apenas o preview mascarado será salvo).",
     );
@@ -1085,7 +1085,7 @@ export function validateAiKeyFormatDemoOp(
     );
   }
   if (target.status === "revoked") {
-    throw new VerticeApiError("INVALID_STATE", 422, "Não é possível validar uma chave revogada.");
+    throw new VerticeApiError("INVALID_STATE", 409, "Não é possível validar uma chave revogada.");
   }
 
   const now = new Date().toISOString();
@@ -1120,7 +1120,7 @@ export function setDefaultAiModelOp(
   if (provider.status === "planned_local" || provider.kind === "local_self_hosted") {
     throw new VerticeApiError(
       "INVALID_STATE",
-      422,
+      409,
       "Provedores em suporte planejado não podem ser definidos como padrão da organização.",
     );
   }
@@ -1128,7 +1128,7 @@ export function setDefaultAiModelOp(
   const model = provider.available_models.find((m) => m.id === modelId);
   if (!model) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       `Modelo "${modelId}" não disponível em ${provider.display_name}.`,
     );
@@ -1194,7 +1194,7 @@ export function saveAiFallbackPolicyOp(
 
   if (policy.enabled && uniqueTriggers.length === 0) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Selecione ao menos um gatilho (429, Timeout ou 5xx) para manter o fallback ativo.",
     );
@@ -1202,7 +1202,7 @@ export function saveAiFallbackPolicyOp(
 
   if (policy.enabled && policy.ordered_chain.length < 2) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "A política de fallback ativa exige pelo menos 2 etapas na cadeia (primário e secundário).",
     );
@@ -1212,21 +1212,21 @@ export function saveAiFallbackPolicyOp(
     const prov = orgProviders.get(step.provider_id);
     if (!prov) {
       throw new VerticeApiError(
-        "VALIDATION_FAILED",
+        "VALIDATION_ERROR",
         422,
         `Provedor "${step.provider_id}" na cadeia de fallback não pertence à organização ativa.`,
       );
     }
     if (prov.status === "planned_local") {
       throw new VerticeApiError(
-        "VALIDATION_FAILED",
+        "VALIDATION_ERROR",
         422,
         `O provedor "${prov.display_name}" está em suporte planejado e não pode compor a cadeia de fallback.`,
       );
     }
     if (!prov.available_models.some((m) => m.id === step.model_id)) {
       throw new VerticeApiError(
-        "VALIDATION_FAILED",
+        "VALIDATION_ERROR",
         422,
         `O modelo "${step.model_id}" não existe no provedor "${prov.display_name}".`,
       );
@@ -1829,7 +1829,7 @@ function nextAgentCodeForOrg(store: MockStore, orgId: string): string {
 function assertValidTemperatureTenths(tenths: number): void {
   if (!Number.isInteger(tenths) || tenths < 0 || tenths > 10) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "A temperatura deve ser um inteiro entre 0 e 10 (representando 0,0 a 1,0 em décimos, sem float).",
     );
@@ -1843,14 +1843,14 @@ function assertValidMemoryConfig(cfg: AgentMemoryConfig): void {
     cfg.short_term_window_messages > 100
   ) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "A janela de memória de curto prazo deve ser um número inteiro entre 0 e 100 mensagens.",
     );
   }
   if (!Number.isInteger(cfg.max_tokens_per_run) || cfg.max_tokens_per_run < 256) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "O teto de tokens por execução deve ser um número inteiro maior ou igual a 256.",
     );
@@ -1869,7 +1869,7 @@ function validateProviderAndModel(
   }
   if (!providerId) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Selecione um provedor de IA válido ou opte por herdar o padrão da organização.",
     );
@@ -1879,7 +1879,7 @@ function validateProviderAndModel(
   );
   if (!provider) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       `Provedor de IA "${providerId}" não pertence à organização ativa.`,
     );
@@ -1887,14 +1887,14 @@ function validateProviderAndModel(
   if (provider.status === "planned_local") {
     throw new VerticeApiError(
       "INVALID_STATE",
-      422,
+      409,
       `O provedor "${provider.display_name}" está em suporte planejado e não pode ser vinculado a agentes ativos.`,
     );
   }
   const chosenModel = modelId ?? provider.default_model_id;
   if (!provider.available_models.some((m) => m.id === chosenModel)) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       `O modelo "${chosenModel}" não pertence ao catálogo de ${provider.display_name}.`,
     );
@@ -1918,14 +1918,14 @@ function validateToolBindings(
     const conn = orgConns.get(b.connection_id);
     if (!conn) {
       throw new VerticeApiError(
-        "VALIDATION_FAILED",
+        "VALIDATION_ERROR",
         422,
         `Conexão "${b.connection_id}" não pertence à organização ativa.`,
       );
     }
     if (conn.connector_slug !== b.connector_slug) {
       throw new VerticeApiError(
-        "VALIDATION_FAILED",
+        "VALIDATION_ERROR",
         422,
         `A conexão "${conn.account_label}" não corresponde ao conector "${b.connector_slug}".`,
       );
@@ -1937,7 +1937,7 @@ function validateToolBindings(
       connectorDef?.capabilities.find((cap) => cap.key === b.capability_key);
     if (!connectorDef || !matchedCap) {
       throw new VerticeApiError(
-        "VALIDATION_FAILED",
+        "VALIDATION_ERROR",
         422,
         `Capacidade "${b.capability_key}" não encontrada no conector "${b.connector_slug}".`,
       );
@@ -1946,20 +1946,20 @@ function validateToolBindings(
     if (mcpPolicy && !mcpPolicy.enabled) {
       throw new VerticeApiError(
         "INVALID_STATE",
-        422,
+        409,
         `A ferramenta MCP "${b.capability_key}" está desativada pela política de governança.`,
       );
     }
     if (mcpPolicy && mcpPolicy.suspension_scope !== "none") {
       throw new VerticeApiError(
         "INVALID_STATE",
-        422,
+        409,
         `A ferramenta MCP "${b.capability_key}" está suspensa para agentes até revisão de alteração de schema/descrição.`,
       );
     }
     if (!VALID_TOOL_PERMISSIONS.has(b.permission_mode)) {
       throw new VerticeApiError(
-        "VALIDATION_FAILED",
+        "VALIDATION_ERROR",
         422,
         `Modo de permissão inválido: "${b.permission_mode}".`,
       );
@@ -1997,7 +1997,7 @@ function validateDelegatedAgents(
   for (const targetId of uniqueIds) {
     if (selfId && targetId === selfId) {
       throw new VerticeApiError(
-        "VALIDATION_FAILED",
+        "VALIDATION_ERROR",
         422,
         "Um agente coordenador não pode delegar tarefas para si mesmo.",
       );
@@ -2005,7 +2005,7 @@ function validateDelegatedAgents(
     const target = orgAgents.get(targetId);
     if (!target) {
       throw new VerticeApiError(
-        "VALIDATION_FAILED",
+        "VALIDATION_ERROR",
         422,
         `Sub-agente "${targetId}" não encontrado na organização ativa.`,
       );
@@ -2178,7 +2178,7 @@ function resolveAgentLinkedWorkflows(store: MockStore, agent: AgentEntity): Agen
   return store.workflows
     .filter(
       (w) =>
-        (w.organization_id ?? DEFAULT_ORG_ID) === agent.organization_id &&
+        w.organization_id === agent.organization_id &&
         w.deleted_at == null &&
         (idSet.has(w.id) || w.graph.nodes.some((n) => n.agent_id === agent.id)),
     )
@@ -2221,13 +2221,13 @@ export function createAgentOp(store: MockStore, req: CreateAgentRequest): AgentE
 
   const roleKind: AgentRoleKind = req.role_kind ?? synthesized?.role_kind ?? "specialist";
   if (!VALID_AGENT_ROLES.has(roleKind)) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, `Tipo de agente inválido: "${roleKind}".`);
+    throw new VerticeApiError("VALIDATION_ERROR", 422, `Tipo de agente inválido: "${roleKind}".`);
   }
 
   const name = (req.name?.trim() || synthesized?.name || "").trim();
   if (!name) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe o nome do agente ou descreva seu comportamento em linguagem natural.",
     );
@@ -2235,12 +2235,12 @@ export function createAgentOp(store: MockStore, req: CreateAgentRequest): AgentE
 
   const tone: AgentTone = req.tone ?? synthesized?.tone ?? "analytical_direct";
   if (!VALID_AGENT_TONES.has(tone)) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, `Tom de comunicação inválido: "${tone}".`);
+    throw new VerticeApiError("VALIDATION_ERROR", 422, `Tom de comunicação inválido: "${tone}".`);
   }
 
   const sharedWith: AgentShareScope = req.shared_with ?? "organization";
   if (!VALID_SHARE_SCOPES.has(sharedWith)) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, `Escopo de compartilhamento inválido.`);
+    throw new VerticeApiError("VALIDATION_ERROR", 422, `Escopo de compartilhamento inválido.`);
   }
 
   const temperatureTenths = req.temperature_tenths ?? 2;
@@ -2343,27 +2343,27 @@ export function updateAgentOp(store: MockStore, id: string, req: UpdateAgentRequ
 
   const nextName = req.name !== undefined ? req.name.trim() : existing.name;
   if (!nextName) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, "O nome do agente não pode ficar vazio.");
+    throw new VerticeApiError("VALIDATION_ERROR", 422, "O nome do agente não pode ficar vazio.");
   }
 
   const nextRoleKind = req.role_kind ?? existing.role_kind;
   if (!VALID_AGENT_ROLES.has(nextRoleKind)) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, `Tipo de agente inválido.`);
+    throw new VerticeApiError("VALIDATION_ERROR", 422, `Tipo de agente inválido.`);
   }
 
   const nextStatus = req.status ?? existing.status;
   if (!VALID_AGENT_STATUSES.has(nextStatus)) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, `Status de agente inválido.`);
+    throw new VerticeApiError("VALIDATION_ERROR", 422, `Status de agente inválido.`);
   }
 
   const nextTone = req.tone ?? existing.tone;
   if (!VALID_AGENT_TONES.has(nextTone)) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, `Tom de comunicação inválido.`);
+    throw new VerticeApiError("VALIDATION_ERROR", 422, `Tom de comunicação inválido.`);
   }
 
   const nextShare = req.shared_with ?? existing.shared_with;
   if (!VALID_SHARE_SCOPES.has(nextShare)) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, `Escopo de compartilhamento inválido.`);
+    throw new VerticeApiError("VALIDATION_ERROR", 422, `Escopo de compartilhamento inválido.`);
   }
 
   const nextTemp = req.temperature_tenths ?? existing.temperature_tenths;
@@ -2398,7 +2398,7 @@ export function updateAgentOp(store: MockStore, id: string, req: UpdateAgentRequ
     req.instructions !== undefined ? req.instructions.trim() : existing.instructions;
   if (!nextInstructions) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe as instruções do agente antes de salvar.",
     );
@@ -2530,7 +2530,7 @@ export function runAgentPlaygroundDemoOp(
   const trimmedPrompt = prompt.trim();
   if (!trimmedPrompt) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Digite um cenário ou pergunta para executar o teste simulado no Playground.",
     );
@@ -2717,7 +2717,7 @@ export function deleteAgentOp(store: MockStore, agentId: string): DeletionResult
   const usedWorkflowIdSet = new Set(agent.used_in_workflow_ids);
 
   for (const wf of store.workflows) {
-    if ((wf.organization_id ?? DEFAULT_ORG_ID) !== activeOrgId || wf.deleted_at != null) continue;
+    if (wf.organization_id !== activeOrgId || wf.deleted_at != null) continue;
     const referencedInGraph = wf.graph.nodes.some((node) => node.agent_id === agent.id);
     if (referencedInGraph || usedWorkflowIdSet.has(wf.id)) {
       if (!seenWfIds.has(wf.id)) {
@@ -2747,15 +2747,13 @@ export function deleteAgentOp(store: MockStore, agentId: string): DeletionResult
   // Verifica histórico operacional: versões adicionais, estágio diferente de rascunho ou execuções em workflows históricos
   const workflowsWithAgent = new Set<string>(agent.used_in_workflow_ids);
   for (const wf of store.workflows) {
-    if ((wf.organization_id ?? DEFAULT_ORG_ID) !== activeOrgId) continue;
+    if (wf.organization_id !== activeOrgId) continue;
     if (wf.graph.nodes.some((node) => node.agent_id === agent.id)) {
       workflowsWithAgent.add(wf.id);
     }
   }
   const hasHistoricalRuns = store.runs.some(
-    (r) =>
-      (r.organization_id ?? DEFAULT_ORG_ID) === activeOrgId &&
-      workflowsWithAgent.has(r.workflow_id),
+    (r) => r.organization_id === activeOrgId && workflowsWithAgent.has(r.workflow_id),
   );
   const hasHistory = agent.versions.length > 1 || agent.status !== "draft" || hasHistoricalRuns;
 

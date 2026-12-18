@@ -1,4 +1,5 @@
 import type * as z from "zod";
+import { ALL_API_ERROR_CODES } from "@/domain/errorCatalog";
 import { isValidIdempotencyKey } from "@/domain/idempotency";
 import { isValidHttpsUrl } from "@/domain/sso";
 import { readCookie } from "@/lib/cookies";
@@ -173,32 +174,15 @@ const STATE_CHANGING_METHODS: ReadonlySet<HttpMethod> = new Set<HttpMethod>([
   "DELETE",
 ]);
 
-const KNOWN_ERROR_CODES: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([
-  "UNAUTHORIZED",
-  "INVALID_CREDENTIALS",
-  "ACCOUNT_LOCKED",
-  "MFA_INVALID_CODE",
-  "MFA_CHALLENGE_EXPIRED",
-  "SSO_DOMAIN_NOT_ALLOWED",
-  "SSO_ASSERTION_INVALID",
-  "SSO_USER_NOT_PROVISIONED",
-  "FORBIDDEN",
-  "CSRF_TOKEN_INVALID",
-  "NOT_FOUND",
-  "REVISION_CONFLICT",
-  "GOVERNANCE_BLOCKED",
-  "DEPENDENCY_CONFLICT",
-  "INVALID_STATE",
-  "DUPLICATE_RESOURCE",
-  "IDEMPOTENCY_KEY_REUSED",
-  "VALIDATION_FAILED",
-  "VALIDATION_ERROR",
-  "RATE_LIMITED",
-  "INTERNAL_ERROR",
-  "SERVICE_UNAVAILABLE",
-  "NETWORK_ERROR",
-  "TIMEOUT_ERROR",
-]);
+const KNOWN_ERROR_CODES: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>(ALL_API_ERROR_CODES);
+
+/**
+ * Tolerância documentada (LV-60): caso o servidor envie o código legado `"VALIDATION_FAILED"`,
+ * o cliente HTTP o normaliza para o código canônico `"VALIDATION_ERROR"`.
+ */
+const LEGACY_ERROR_CODE_ALIASES: Readonly<Record<string, ApiErrorCode>> = {
+  VALIDATION_FAILED: "VALIDATION_ERROR",
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -402,9 +386,13 @@ function parseErrorDetails(raw: unknown): ApiErrorDetails | undefined {
 
 function parseErrorCode(candidate: unknown, status: number): ApiErrorCode {
   if (typeof candidate === "string") {
-    const upper = candidate.trim().toUpperCase() as ApiErrorCode;
-    if (KNOWN_ERROR_CODES.has(upper)) {
-      return upper;
+    const upper = candidate.trim().toUpperCase();
+    const aliased = LEGACY_ERROR_CODE_ALIASES[upper];
+    if (aliased !== undefined) {
+      return aliased;
+    }
+    if (KNOWN_ERROR_CODES.has(upper as ApiErrorCode)) {
+      return upper as ApiErrorCode;
     }
   }
   return mapStatusToErrorCode(status);

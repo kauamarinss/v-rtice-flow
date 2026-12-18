@@ -53,6 +53,7 @@ function makeWorkflow(overrides: Partial<WorkflowDetail> = {}): WorkflowDetail {
   const e1 = makeEdge("n1", "n2");
   return {
     id: "wf_test_01",
+    organization_id: "org_atlas_varejo",
     code: "AUTO-99",
     name: "Fluxo de Teste",
     description: "Descrição original",

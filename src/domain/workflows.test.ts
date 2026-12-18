@@ -10,6 +10,7 @@ import type { DepartmentEntity, WorkflowSummary } from "@/types/verticeApi";
 function makeWorkflow(overrides: Partial<WorkflowSummary> = {}): WorkflowSummary {
   return {
     id: "wf_1",
+    organization_id: "org_atlas_varejo",
     code: "AUTO-01",
     name: "Auditoria 3-Way Match",
     description: "Conciliação fiscal NFe × Pedido × Doca",

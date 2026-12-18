@@ -38,7 +38,12 @@ import type {
   StockTurnoverEvidence,
   ThreeWayMatchEvidence,
 } from "@/types/verticeApi";
-import { intCentsSchema, jsonRecordSchema, paginatedResponseSchema } from "./common";
+import {
+  decimalStringSchema,
+  intCentsSchema,
+  jsonRecordSchema,
+  paginatedResponseSchema,
+} from "./common";
 import { nodeKindSchema, workflowGraphSchema } from "./workflows";
 
 export const runModeSchema = z
@@ -130,7 +135,7 @@ export const runStepSchema = z
 export const runSummarySchema = z
   .object({
     id: z.string(),
-    organization_id: z.string().exactOptional(),
+    organization_id: z.string(),
     workflow_id: z.string(),
     workflow_code: z.string(),
     workflow_name: z.string(),
@@ -204,7 +209,7 @@ export const reconcileAuditEntrySchema = z
 export const externalOpSchema = z
   .object({
     id: z.string(),
-    organization_id: z.string().exactOptional(),
+    organization_id: z.string(),
     run_id: z.string(),
     workflow_code: z.string(),
     target_system: z.string(),
@@ -245,14 +250,14 @@ export const threeWayMatchEvidenceSchema = z
       access_key: z.string(),
       invoice_number: z.string(),
       ncm: z.string(),
-      billed_qty: z.number(),
+      billed_qty: decimalStringSchema,
       unit_price_cents: intCentsSchema,
       issued_at: z.string(),
     }),
     purchase_order: z.object({
       po_number: z.string(),
       buyer: z.string(),
-      ordered_qty: z.number(),
+      ordered_qty: decimalStringSchema,
       contracted_price_cents: intCentsSchema,
       tolerance_rule: z.string(),
     }),
@@ -260,8 +265,8 @@ export const threeWayMatchEvidenceSchema = z
       receipt_id: z.string(),
       dock: z.string(),
       inspector: z.string(),
-      received_qty: z.number(),
-      damaged_qty: z.number(),
+      received_qty: decimalStringSchema,
+      damaged_qty: decimalStringSchema,
       received_at: z.string(),
     }),
   })
@@ -273,22 +278,22 @@ export const stockTurnoverEvidenceSchema = z
     divergence_summary: z.string(),
     wms_position: z.object({
       warehouse: z.string(),
-      free_stock_qty: z.number(),
-      in_transit_qty: z.number(),
-      safety_stock_qty: z.number(),
-      coverage_days_decimal: z.string(),
+      free_stock_qty: decimalStringSchema,
+      in_transit_qty: decimalStringSchema,
+      safety_stock_qty: decimalStringSchema,
+      coverage_days_decimal: decimalStringSchema,
     }),
     turnover_history: z.object({
       abc_class: z.enum(["A", "B", "C"]),
-      avg_daily_consumption: z.number(),
-      consumed_30d: z.number(),
-      consumed_60d: z.number(),
-      consumed_90d: z.number(),
+      avg_daily_consumption: decimalStringSchema,
+      consumed_30d: decimalStringSchema,
+      consumed_60d: decimalStringSchema,
+      consumed_90d: decimalStringSchema,
     }),
     replenishment_policy: z.object({
       supplier_name: z.string(),
       lead_time_days: z.number().int(),
-      min_lot_qty: z.number(),
+      min_lot_qty: decimalStringSchema,
       budget_cap_cents: intCentsSchema,
     }),
   })
@@ -304,9 +309,8 @@ export const approvalBatchItemSchema = z
     sku: z.string(),
     description: z.string(),
     unit: z.string(),
-    suggested_qty: z.number(),
-    approved_qty: z.number(),
-    approved_qty_decimal: z.string(),
+    suggested_qty_decimal: decimalStringSchema,
+    approved_qty_decimal: decimalStringSchema,
     unit_price_cents: intCentsSchema,
     selected: z.boolean(),
     evidence: approvalItemEvidenceSchema,
@@ -316,7 +320,7 @@ export const approvalBatchItemSchema = z
 export const approvalSchema = z
   .object({
     id: z.string(),
-    organization_id: z.string().exactOptional(),
+    organization_id: z.string(),
     run_id: z.string(),
     workflow_code: z.string(),
     title: z.string(),
@@ -381,7 +385,7 @@ export const quarantineRowSchema = z
 export const quarantineRecordSchema = z
   .object({
     id: z.string(),
-    organization_id: z.string().exactOptional(),
+    organization_id: z.string(),
     run_id: z.string(),
     workflow_code: z.string(),
     title: z.string(),

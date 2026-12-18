@@ -27,16 +27,16 @@ describe("Aritmética exata em centavos, Maior Resto e proteção CSV contra fó
   it("converts cents and decimals without float drift and sums percentages to 100%", () => {
     expect(centsToDecimal(4_823_075)).toBe("48230.75");
     expect(decimalToCents("48230.75")).toBe(4_823_075);
-    expect(exceedsAllowanceCeilingDecimal("144", 120)).toBe(false);
-    expect(exceedsAllowanceCeilingDecimal("144.0001", 120)).toBe(true);
+    expect(exceedsAllowanceCeilingDecimal("144", "120")).toBe(false);
+    expect(exceedsAllowanceCeilingDecimal("144.0001", "120")).toBe(true);
 
     const pcts = largestRemainderPercentages([1, 1, 1]);
     expect(pcts.reduce((a, b) => a + b, 0)).toBe(100);
 
     const batch = calculateBatchTotalsCents(
       [
-        { id: "a", suggested_qty: 120, unit_price_cents: 18_450 },
-        { id: "b", suggested_qty: 850, unit_price_cents: 1_985 },
+        { id: "a", suggested_qty_decimal: "120", unit_price_cents: 18_450 },
+        { id: "b", suggested_qty_decimal: "850", unit_price_cents: 1_985 },
       ],
       new Set(["a"]),
       { a: "100" },
@@ -56,6 +56,7 @@ describe("Aritmética exata em centavos, Maior Resto e proteção CSV contra fó
 
     const sampleRecord: QuarantineRecord = {
       id: "qtn_csv",
+      organization_id: "org_atlas_varejo",
       run_id: "run_1041",
       workflow_code: "AUTO-01",
       title: "Teste CSV",

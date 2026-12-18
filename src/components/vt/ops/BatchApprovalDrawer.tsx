@@ -31,6 +31,7 @@ import {
   exceedsAllowanceCeilingDecimal,
   formatCentsBRL,
   formatDateTime,
+  formatDecimalPtBr,
   isDifferentFromSuggested,
   maxAllowanceQty,
   normalizeDecimalQuantityInput,
@@ -45,8 +46,6 @@ import { cn } from "@/lib/utils";
 import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import type { Approval, ApprovalBatchItem, DecideApprovalRequest } from "@/types/verticeApi";
-
-const nf = new Intl.NumberFormat("pt-BR");
 
 export interface BatchApprovalDrawerProps {
   approvalId: string | null;
@@ -99,7 +98,7 @@ export function BatchApprovalDrawer({
     setSelectedIds(new Set(approval.items.filter((i) => i.selected).map((i) => i.id)));
     const initialQty: Record<string, string> = {};
     for (const item of approval.items) {
-      initialQty[item.id] = item.approved_qty_decimal || String(item.suggested_qty);
+      initialQty[item.id] = item.approved_qty_decimal || item.suggested_qty_decimal;
     }
     setQtyInputs(initialQty);
     setEvidenceItemId(approval.items[0]?.id ?? null);
@@ -126,10 +125,10 @@ export function BatchApprovalDrawer({
         );
         continue;
       }
-      if (exceedsAllowanceCeilingDecimal(canonical, item.suggested_qty)) {
+      if (exceedsAllowanceCeilingDecimal(canonical, item.suggested_qty_decimal)) {
         errs.set(
           item.id,
-          `Quantidade de ${item.sku} ultrapassa o teto de alçada de +20% (máximo permitido: ${nf.format(maxAllowanceQty(item.suggested_qty))} ${item.unit}).`,
+          `Quantidade de ${item.sku} ultrapassa o teto de alçada de +20% (máximo permitido: ${formatDecimalPtBr(maxAllowanceQty(item.suggested_qty_decimal))} ${item.unit}).`,
         );
       }
     }
@@ -153,7 +152,7 @@ export function BatchApprovalDrawer({
       if (!selectedIds.has(item.id)) return true;
       const canonical = normalizeDecimalQuantityInput(qtyInputs[item.id] ?? "");
       if (canonical === null) return true;
-      return isDifferentFromSuggested(canonical, item.suggested_qty);
+      return isDifferentFromSuggested(canonical, item.suggested_qty_decimal);
     });
   }, [approval, selectedIds, qtyInputs]);
 
@@ -261,9 +260,9 @@ export function BatchApprovalDrawer({
       for (const item of approval.items) {
         if (!selectedIds.has(item.id)) continue;
         const canonical = normalizeDecimalQuantityInput(
-          qtyInputs[item.id] ?? String(item.suggested_qty),
+          qtyInputs[item.id] ?? item.suggested_qty_decimal,
         );
-        if (canonical !== null && isDifferentFromSuggested(canonical, item.suggested_qty)) {
+        if (canonical !== null && isDifferentFromSuggested(canonical, item.suggested_qty_decimal)) {
           overrides[item.id] = canonical;
         }
       }
@@ -700,10 +699,11 @@ export function BatchApprovalDrawer({
                     renderCell: (item) => (
                       <>
                         <p className="font-medium text-vt-graphite">
-                          {nf.format(item.suggested_qty)} {item.unit}
+                          {formatDecimalPtBr(item.suggested_qty_decimal)} {item.unit}
                         </p>
                         <p className="text-[11px] text-vt-muted-text">
-                          máx. {nf.format(maxAllowanceQty(item.suggested_qty))} {item.unit}
+                          máx. {formatDecimalPtBr(maxAllowanceQty(item.suggested_qty_decimal))}{" "}
+                          {item.unit}
                         </p>
                       </>
                     ),
@@ -717,7 +717,7 @@ export function BatchApprovalDrawer({
                     cellClassName: "px-3 py-3 text-right align-top",
                     renderCell: (item) => {
                       const checked = selectedIds.has(item.id);
-                      const rawQty = qtyInputs[item.id] ?? String(item.suggested_qty);
+                      const rawQty = qtyInputs[item.id] ?? item.suggested_qty_decimal;
                       const rowErr = rowErrors.get(item.id);
                       return (
                         <>
@@ -767,7 +767,7 @@ export function BatchApprovalDrawer({
                       "vt-num px-3 py-3 text-right align-top font-semibold text-vt-graphite",
                     renderCell: (item) => {
                       const checked = selectedIds.has(item.id);
-                      const rawQty = qtyInputs[item.id] ?? String(item.suggested_qty);
+                      const rawQty = qtyInputs[item.id] ?? item.suggested_qty_decimal;
                       const canonicalQty = normalizeDecimalQuantityInput(rawQty);
                       const lineCents =
                         checked && canonicalQty !== null
@@ -803,7 +803,7 @@ export function BatchApprovalDrawer({
               }
               renderMobileCard={(item) => {
                 const checked = selectedIds.has(item.id);
-                const rawQty = qtyInputs[item.id] ?? String(item.suggested_qty);
+                const rawQty = qtyInputs[item.id] ?? item.suggested_qty_decimal;
                 const canonicalQty = normalizeDecimalQuantityInput(rawQty);
                 const rowErr = rowErrors.get(item.id);
                 const lineCents =
@@ -811,7 +811,7 @@ export function BatchApprovalDrawer({
                     ? calculateItemLineCents(canonicalQty, item.unit_price_cents)
                     : 0;
                 const isEvidenceOpen = evidenceItemId === item.id;
-                const maxQty = maxAllowanceQty(item.suggested_qty);
+                const maxQty = maxAllowanceQty(item.suggested_qty_decimal);
 
                 return (
                   <div className="space-y-3">
@@ -836,8 +836,8 @@ export function BatchApprovalDrawer({
 
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="vt-num text-vt-muted-text">
-                        Sugerido: {nf.format(item.suggested_qty)} {item.unit} (máx.{" "}
-                        {nf.format(maxQty)}) · Unit. {formatCentsBRL(item.unit_price_cents)}
+                        Sugerido: {formatDecimalPtBr(item.suggested_qty_decimal)} {item.unit} (máx.{" "}
+                        {formatDecimalPtBr(maxQty)}) · Unit. {formatCentsBRL(item.unit_price_cents)}
                       </span>
                       <div className="inline-flex items-center gap-1.5">
                         <input

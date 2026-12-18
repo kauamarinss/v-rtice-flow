@@ -195,28 +195,46 @@ export function parseCanonicalDecimalScaled(decimal: string): bigint | null {
   return BigInt(intPart) * QTY_SCALE + BigInt(paddedFrac);
 }
 
-/** Calcula o teto máximo permitido de quantidade inteira pela alçada (+20%) usando apenas inteiros. */
-export function maxAllowanceQty(suggestedQty: number): number {
-  const scaledMax = (BigInt(Math.trunc(suggestedQty)) * 120n) / 100n;
-  return Number(scaledMax);
+/** Converte BigInt escalado em 10^4 de volta para string decimal canônica (zero float). */
+function formatScaledDecimalCanonical(scaled: bigint): string {
+  const neg = scaled < 0n;
+  const abs = neg ? -scaled : scaled;
+  const whole = abs / QTY_SCALE;
+  const fracRaw = String(abs % QTY_SCALE)
+    .padStart(QTY_SCALE_DIGITS, "0")
+    .replace(/0+$/, "");
+  const prefix = neg ? "-" : "";
+  return fracRaw ? `${prefix}${whole.toString()}.${fracRaw}` : `${prefix}${whole.toString()}`;
+}
+
+/** Calcula o teto máximo permitido de quantidade pela alçada (+20%) como DecimalString exata (zero float). */
+export function maxAllowanceQty(suggestedQtyDecimal: string): string {
+  const suggestedScaled = parseCanonicalDecimalScaled(suggestedQtyDecimal);
+  if (suggestedScaled === null || suggestedScaled <= 0n) return "0";
+  const scaledMax = (suggestedScaled * 120n) / 100n;
+  return formatScaledDecimalCanonical(scaledMax);
 }
 
 /** Verifica se uma string decimal exata ultrapassa o teto de alçada (+20%) sem float. */
 export function exceedsAllowanceCeilingDecimal(
   approvedDecimal: string,
-  suggestedQty: number,
+  suggestedQtyDecimal: string,
 ): boolean {
   const approvedScaled = parseCanonicalDecimalScaled(approvedDecimal);
-  if (approvedScaled === null) return true;
-  const suggestedScaled = BigInt(Math.trunc(suggestedQty)) * QTY_SCALE;
+  const suggestedScaled = parseCanonicalDecimalScaled(suggestedQtyDecimal);
+  if (approvedScaled === null || suggestedScaled === null) return true;
   return approvedScaled * 100n > suggestedScaled * 120n;
 }
 
 /** Verifica se uma string decimal exata difere da quantidade sugerida original (sem float). */
-export function isDifferentFromSuggested(approvedDecimal: string, suggestedQty: number): boolean {
+export function isDifferentFromSuggested(
+  approvedDecimal: string,
+  suggestedQtyDecimal: string,
+): boolean {
   const approvedScaled = parseCanonicalDecimalScaled(approvedDecimal);
-  if (approvedScaled === null) return true;
-  return approvedScaled !== BigInt(Math.trunc(suggestedQty)) * QTY_SCALE;
+  const suggestedScaled = parseCanonicalDecimalScaled(suggestedQtyDecimal);
+  if (approvedScaled === null || suggestedScaled === null) return true;
+  return approvedScaled !== suggestedScaled;
 }
 
 /** Calcula o subtotal em centavos inteiros exatos para `qtyDecimal * unitPriceCents` sem float. */
@@ -232,7 +250,7 @@ export function calculateItemLineCents(approvedDecimal: string, unitPriceCents: 
 
 /** Calcula os totais sugerido e aprovado de um lote em centavos inteiros exatos (zero float). */
 export function calculateBatchTotalsCents(
-  items: ReadonlyArray<{ id: string; suggested_qty: number; unit_price_cents: number }>,
+  items: ReadonlyArray<{ id: string; suggested_qty_decimal: string; unit_price_cents: number }>,
   selectedIds: ReadonlySet<string>,
   overrides?: Readonly<Record<string, string>>,
 ): { suggestedTotalCents: number; approvedTotalCents: number } {
@@ -240,15 +258,14 @@ export function calculateBatchTotalsCents(
   let approved = 0n;
 
   for (const item of items) {
-    const unitPrice = BigInt(item.unit_price_cents);
-    suggested += BigInt(Math.trunc(item.suggested_qty)) * unitPrice;
+    suggested += BigInt(calculateItemLineCents(item.suggested_qty_decimal, item.unit_price_cents));
 
     if (selectedIds.has(item.id)) {
       const overrideRaw = overrides?.[item.id];
       const qtyDecimal =
         overrideRaw !== undefined
           ? normalizeDecimalQuantityInput(overrideRaw)
-          : String(Math.trunc(item.suggested_qty));
+          : item.suggested_qty_decimal;
       if (qtyDecimal !== null) {
         approved += BigInt(calculateItemLineCents(qtyDecimal, item.unit_price_cents));
       }

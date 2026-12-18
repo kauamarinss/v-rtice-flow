@@ -122,12 +122,7 @@ function isRateLimitedError(error: unknown): boolean {
 }
 
 function isValidationError(error: unknown): boolean {
-  return (
-    isVerticeApiError(error) &&
-    (error.status === 422 ||
-      error.code === "VALIDATION_ERROR" ||
-      error.code === "VALIDATION_FAILED")
-  );
+  return isVerticeApiError(error) && (error.status === 422 || error.code === "VALIDATION_ERROR");
 }
 
 export function isServerOrNetworkError(error: unknown): boolean {
@@ -188,7 +183,7 @@ function focusFirstInvalidField(fieldName: string, container?: ParentNode | null
 }
 
 /**
- * Helper reutilizável para erros `422 VALIDATION_ERROR` / `VALIDATION_FAILED`:
+ * Helper reutilizável para erros `422 VALIDATION_ERROR`:
  * extrai mapa `campo -> mensagem`, lista completa de `field_errors` e foca automaticamente
  * o primeiro campo inválido no DOM (desativável via `focusFirst: false`).
  */

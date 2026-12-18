@@ -30,7 +30,6 @@ import {
 import { CONNECTOR_CATALOG } from "./connectorsCatalog";
 import { paginateItems } from "./pagination";
 import { clone, getActiveOrgId, type MockStore } from "./store";
-import { DEFAULT_ORG_ID } from "./tenants";
 
 const DEFAULT_OWNER_BY_DEPARTMENT: Record<string, string> = {
   financeiro_fiscal: "Controladoria — Contas a Pagar",
@@ -155,14 +154,12 @@ function computeWorkflowHasRunHistory(
   workflowId: string,
   orgId: string,
 ): boolean {
-  return store.runs.some(
-    (r) => r.workflow_id === workflowId && (r.organization_id ?? DEFAULT_ORG_ID) === orgId,
-  );
+  return store.runs.some((r) => r.workflow_id === workflowId && r.organization_id === orgId);
 }
 
 function toWorkflowSummary(store: MockStore, w: WorkflowDetail): WorkflowSummary {
   const synced = syncWorkflowGraphCounts(clone(w));
-  const orgId = synced.organization_id ?? DEFAULT_ORG_ID;
+  const orgId = synced.organization_id;
   synced.has_run_history = computeWorkflowHasRunHistory(store, synced.id, orgId);
   const {
     graph: _g,
@@ -249,7 +246,7 @@ function summarizePatchOps(ops: PatchDraftRequest["ops"]): string {
 function findScopedWorkflow(store: MockStore, id: string): WorkflowDetail | undefined {
   const orgId = getActiveOrgId(store);
   return store.workflows.find(
-    (w) => w.id === id && (w.organization_id ?? DEFAULT_ORG_ID) === orgId && w.deleted_at == null,
+    (w) => w.id === id && w.organization_id === orgId && w.deleted_at == null,
   );
 }
 
@@ -259,7 +256,7 @@ export function listWorkflowsOp(
 ): PaginatedResponse<WorkflowSummary> {
   const orgId = getActiveOrgId(store);
   const all = store.workflows
-    .filter((w) => (w.organization_id ?? DEFAULT_ORG_ID) === orgId && w.deleted_at == null)
+    .filter((w) => w.organization_id === orgId && w.deleted_at == null)
     .map((w) => toWorkflowSummary(store, w));
   const orgDepartments = store.departments.filter((d) => d.organization_id === orgId);
 
@@ -291,11 +288,7 @@ export function getWorkflowOp(store: MockStore, id: string): WorkflowDetail {
   if (!wf) throw new VerticeApiError("NOT_FOUND", 404, `Fluxo ${id} não encontrado.`);
   ensureWorkflowVersions(wf);
   const result = syncWorkflowGraphCounts(clone(wf));
-  result.has_run_history = computeWorkflowHasRunHistory(
-    store,
-    result.id,
-    result.organization_id ?? DEFAULT_ORG_ID,
-  );
+  result.has_run_history = computeWorkflowHasRunHistory(store, result.id, result.organization_id);
   return result;
 }
 
@@ -536,19 +529,19 @@ export function transitionWorkflowStatusOp(
     );
   }
   if (wf.status === req.target_status) {
-    throw new VerticeApiError("INVALID_STATE", 422, "A automação já se encontra neste estágio.");
+    throw new VerticeApiError("INVALID_STATE", 409, "A automação já se encontra neste estágio.");
   }
   if (wf.status === "archived" && req.target_status !== "draft_only") {
     throw new VerticeApiError(
       "INVALID_STATE",
-      422,
+      409,
       "Reative o fluxo como Rascunho antes de promovê-lo para Modo sombra ou Produção.",
     );
   }
   if (req.target_status === "shadow" || req.target_status === "published") {
     if (wf.graph.nodes.length === 0) {
       throw new VerticeApiError(
-        "VALIDATION_FAILED",
+        "VALIDATION_ERROR",
         422,
         "Adicione ao menos uma etapa ao grafo antes de promover para Modo sombra ou Produção.",
       );
@@ -557,7 +550,7 @@ export function transitionWorkflowStatusOp(
     const firstError = issues.find((issue) => issue.severity === "error");
     if (firstError) {
       throw new VerticeApiError(
-        "VALIDATION_FAILED",
+        "VALIDATION_ERROR",
         422,
         `Corrija os erros estruturais antes de promover o fluxo: ${firstError.message}`,
       );
@@ -579,7 +572,7 @@ export function transitionWorkflowStatusOp(
       }
       if (draftFieldErrors.length > 0) {
         throw new VerticeApiError(
-          "VALIDATION_FAILED",
+          "VALIDATION_ERROR",
           422,
           draftFieldErrors[0]!.message,
           draftFieldErrors,
@@ -974,10 +967,7 @@ export function validateWorkflowOp(
 export function deleteWorkflowOp(store: MockStore, workflowId: string): DeletionResult {
   const orgId = getActiveOrgId(store);
   const idx = store.workflows.findIndex(
-    (w) =>
-      w.id === workflowId &&
-      (w.organization_id ?? DEFAULT_ORG_ID) === orgId &&
-      w.deleted_at == null,
+    (w) => w.id === workflowId && w.organization_id === orgId && w.deleted_at == null,
   );
   if (idx === -1) {
     throw new VerticeApiError("NOT_FOUND", 404, `Fluxo ${workflowId} não encontrado.`);

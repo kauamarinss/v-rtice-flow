@@ -50,7 +50,7 @@ function assertValidCeilingCents(value: number | null, fieldLabel: string): void
   if (value === null) return;
   if (!Number.isInteger(value) || value < 0) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       `${fieldLabel} deve ser um inteiro em centavos >= 0 ou null (ilimitado).`,
     );
@@ -470,7 +470,7 @@ export function upsertDepartmentOp(
   const name = req.name.trim();
   if (name.length < 2) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe um nome de departamento com pelo menos 2 caracteres.",
     );
@@ -540,10 +540,7 @@ export function deleteDepartmentOp(store: MockStore, id: string): void {
   }
   const target = store.departments[idx]!;
   const referencingWorkflows = store.workflows.filter(
-    (wf) =>
-      (wf.organization_id ?? DEFAULT_ORG_ID) === orgId &&
-      wf.deleted_at == null &&
-      wf.department === target.slug,
+    (wf) => wf.organization_id === orgId && wf.deleted_at == null && wf.department === target.slug,
   );
   if (referencingWorkflows.length > 0) {
     throw new VerticeApiError(
@@ -582,7 +579,7 @@ export function upsertTeamOp(store: MockStore, req: UpsertTeamRequest): TeamEnti
   const name = req.name.trim();
   if (name.length < 2) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe um nome de equipe com pelo menos 2 caracteres.",
     );
@@ -659,7 +656,7 @@ export function upsertRoleOp(store: MockStore, req: UpsertRoleRequest): CustomRo
   const name = req.name.trim();
   if (name.length < 2) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe um nome de função com pelo menos 2 caracteres.",
     );
@@ -668,7 +665,7 @@ export function upsertRoleOp(store: MockStore, req: UpsertRoleRequest): CustomRo
   const permissions = sanitizePermissions(req.permissions);
   if (permissions.length === 0) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Selecione ao menos uma permissão para a função.",
     );
@@ -704,7 +701,7 @@ export function upsertRoleOp(store: MockStore, req: UpsertRoleRequest): CustomRo
 
   if (orgRoles.some((r) => r.name.toLowerCase() === name.toLowerCase())) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       `Já existe uma função chamada "${name}" nesta organização.`,
     );
@@ -760,14 +757,14 @@ export function inviteMemberOp(store: MockStore, req: InviteMemberRequest): Orga
 
   if (name.length < 3) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe o nome completo do colaborador (mínimo 3 caracteres).",
     );
   }
   if (!EMAIL_RE.test(email)) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe um endereço de e-mail corporativo válido.",
     );
@@ -779,7 +776,7 @@ export function inviteMemberOp(store: MockStore, req: InviteMemberRequest): Orga
   );
   if (duplicate) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       `Já existe um colaborador ou convite cadastrado para ${email}.`,
     );
@@ -835,7 +832,7 @@ export function updateMemberOp(
     const trimmed = req.name.trim();
     if (trimmed.length < 3) {
       throw new VerticeApiError(
-        "VALIDATION_FAILED",
+        "VALIDATION_ERROR",
         422,
         "O nome do colaborador deve ter ao menos 3 caracteres.",
       );
@@ -866,7 +863,7 @@ export function updateMemberOp(
   if (req.delegate_member_id !== undefined) {
     if (req.delegate_member_id === member.id) {
       throw new VerticeApiError(
-        "VALIDATION_FAILED",
+        "VALIDATION_ERROR",
         422,
         "O colaborador não pode ser definido como substituto de si mesmo.",
       );
@@ -1003,7 +1000,7 @@ export function upsertFreezeWindowOp(
   const reason = req.reason.trim();
   if (title.length < 3) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe um título para a Janela de Congelamento (mínimo 3 caracteres).",
     );
@@ -1012,14 +1009,14 @@ export function upsertFreezeWindowOp(
   const endMs = Date.parse(req.ends_at);
   if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe datas de início e fim válidas para a Janela de Congelamento.",
     );
   }
   if (endMs <= startMs) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "A data/hora de término deve ser posterior ao início da Janela de Congelamento.",
     );
@@ -1113,7 +1110,7 @@ export function saveOrgSecuritySettingsOp(
     req.session_timeout_minutes > 1440
   ) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "O tempo de expiração da sessão deve ser um inteiro entre 15 e 1440 minutos.",
     );
@@ -1122,14 +1119,14 @@ export function saveOrgSecuritySettingsOp(
   if (req.sso_enabled) {
     if (req.sso_provider === "none") {
       throw new VerticeApiError(
-        "VALIDATION_FAILED",
+        "VALIDATION_ERROR",
         422,
         "Selecione um provedor SSO (Okta, Microsoft Entra ID ou Google Workspace SAML) ao ativar SSO.",
       );
     }
     if (!/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(ssoDomain)) {
       throw new VerticeApiError(
-        "VALIDATION_FAILED",
+        "VALIDATION_ERROR",
         422,
         "Informe um domínio corporativo válido para SSO (ex.: empresa.com.br).",
       );

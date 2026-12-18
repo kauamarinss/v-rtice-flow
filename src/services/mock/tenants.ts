@@ -383,7 +383,7 @@ export function switchOrganizationOp(
   }
   if (!session.user.organization_ids.includes(orgId)) {
     throw new VerticeApiError(
-      "INVALID_STATE",
+      "FORBIDDEN",
       403,
       `O perfil atual não possui acesso à organização ${target.name}.`,
     );
@@ -413,7 +413,7 @@ export function switchDemoRoleOp(
 ): SessionState {
   const preset = ROLE_DEMO_META[role];
   if (!preset) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, `Papel inválido: ${String(role)}.`);
+    throw new VerticeApiError("VALIDATION_ERROR", 422, `Papel inválido: ${String(role)}.`);
   }
   session.user.platform_role = role;
   session.user.approval_ceiling_cents = preset.approvalCeilingCents;
@@ -465,7 +465,7 @@ export function unlockCeoTestModeOp(
 ): SessionState {
   if (passcode.trim() !== CEO_DEMO_PASSCODE) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "INVALID_CREDENTIALS",
       401,
       `Senha demonstrativa do CEO inválida. Utilize "${CEO_DEMO_PASSCODE}" no ambiente de teste.`,
     );
@@ -1169,7 +1169,7 @@ export function enterCeoSupportModeOp(
     Boolean(store.session.ceo_session_unlocked);
   if (!isCeo) {
     throw new VerticeApiError(
-      "INVALID_STATE",
+      "FORBIDDEN",
       403,
       "Modo Suporte Executivo é restrito ao Fundador & CEO · Vértice.",
     );
@@ -1177,7 +1177,7 @@ export function enterCeoSupportModeOp(
   const reason = rawReason.trim();
   if (reason.length < 5) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe uma justificativa de suporte com pelo menos 5 caracteres.",
     );
@@ -1385,7 +1385,7 @@ export function acceptInviteDemoOp(
   if (resolution.status !== "valid" || !resolution.organization_id || !resolution.role) {
     throw new VerticeApiError(
       "INVALID_STATE",
-      422,
+      409,
       resolution.status === "expired"
         ? "Este convite expirou. Solicite um novo convite ao administrador da organização."
         : resolution.status === "used"
@@ -1398,13 +1398,13 @@ export function acceptInviteDemoOp(
   const trimmedEmail = req.email.trim().toLowerCase();
   if (trimmedName.length < 3) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe seu nome completo (mínimo 3 caracteres).",
     );
   }
   if (!EMAIL_RE.test(trimmedEmail)) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, "Informe um e-mail corporativo válido.");
+    throw new VerticeApiError("VALIDATION_ERROR", 422, "Informe um e-mail corporativo válido.");
   }
   if (!req.password || !isPasswordStrong(req.password)) {
     throw new VerticeApiError(
@@ -1619,7 +1619,7 @@ export function getPlatformAdminDetailsOp(store: MockStore): PlatformAdminDetail
 
   const orgUsage: OrganizationAdminUsageRow[] = activeOrgs.map((org) => {
     const totals = computeQuotaTotalsForOrg(store, org.id);
-    const orgRuns = store.runs.filter((r) => (r.organization_id ?? DEFAULT_ORG_ID) === org.id);
+    const orgRuns = store.runs.filter((r) => r.organization_id === org.id);
     const failedRuns = orgRuns.filter(
       (r) =>
         r.status === "failed" || r.status === "expired" || r.status === "requires_reconciliation",
@@ -1634,12 +1634,12 @@ export function getPlatformAdminDetailsOp(store: MockStore): PlatformAdminDetail
     ).length;
     const activeWorkflows = store.workflows.filter(
       (w) =>
-        (w.organization_id ?? DEFAULT_ORG_ID) === org.id &&
+        w.organization_id === org.id &&
         w.deleted_at == null &&
         (w.status === "shadow" || w.status === "published"),
     ).length;
     const openReconciliations = store.external_ops.filter(
-      (op) => (op.organization_id ?? DEFAULT_ORG_ID) === org.id && op.status === "uncertain",
+      (op) => op.organization_id === org.id && op.status === "uncertain",
     ).length;
 
     return {
@@ -1671,7 +1671,7 @@ export function getPlatformAdminDetailsOp(store: MockStore): PlatformAdminDetail
   const openReconciliations: GlobalReconciliationSummary[] = store.external_ops
     .filter((op) => op.status === "uncertain")
     .map((op) => {
-      const orgId = op.organization_id ?? DEFAULT_ORG_ID;
+      const orgId = op.organization_id;
       return {
         external_op_id: op.id,
         run_id: op.run_id,
@@ -1704,7 +1704,7 @@ export function createOrganizationOp(
   const name = req.name.trim();
   if (name.length < 3) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe a razão social ou nome fantasia da empresa (mínimo 3 caracteres).",
     );
@@ -1713,14 +1713,14 @@ export function createOrganizationOp(
   const cleanSlug = slugifyOrg(req.slug.trim() || name);
   if (cleanSlug.length < 2) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe um identificador (slug) válido para a organização.",
     );
   }
   if (store.organizations.some((o) => o.slug === cleanSlug)) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       `Já existe uma empresa cadastrada com o slug "${cleanSlug}".`,
     );
@@ -1728,7 +1728,7 @@ export function createOrganizationOp(
 
   if (!VALID_SEGMENTS.has(req.segment)) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       `Segmento inválido: "${String(req.segment)}".`,
     );
@@ -1737,20 +1737,20 @@ export function createOrganizationOp(
   const formattedCnpj = normalizeCnpj(req.cnpj);
   if (!formattedCnpj) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe um CNPJ válido com 14 dígitos (ex.: 12.345.678/0001-90).",
     );
   }
 
   if (!VALID_PLANS.has(req.plan)) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, `Plano inválido: "${String(req.plan)}".`);
+    throw new VerticeApiError("VALIDATION_ERROR", 422, `Plano inválido: "${String(req.plan)}".`);
   }
 
   const adminName = req.admin_name.trim();
   if (adminName.length < 3) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe o nome completo do administrador inicial (mínimo 3 caracteres).",
     );
@@ -1759,7 +1759,7 @@ export function createOrganizationOp(
   const adminEmail = req.admin_email.trim().toLowerCase();
   if (!EMAIL_RE.test(adminEmail)) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "Informe um e-mail corporativo válido para o administrador inicial.",
     );
@@ -1767,7 +1767,7 @@ export function createOrganizationOp(
 
   if (!Number.isInteger(req.monthly_run_limit) || req.monthly_run_limit <= 0) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "O limite mensal de execuções deve ser um número inteiro maior que zero.",
     );
@@ -1775,7 +1775,7 @@ export function createOrganizationOp(
 
   if (!Number.isInteger(req.monthly_ai_budget_cents) || req.monthly_ai_budget_cents < 0) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "O orçamento mensal de IA deve ser um valor inteiro em centavos >= 0.",
     );
@@ -1887,20 +1887,20 @@ export function updateOrganizationAdminOp(
 
   if (req.status !== undefined && !VALID_ORG_STATUSES.has(req.status)) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       `Status organizacional inválido: "${String(req.status)}".`,
     );
   }
   if (req.plan !== undefined && !VALID_PLANS.has(req.plan)) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, `Plano inválido: "${String(req.plan)}".`);
+    throw new VerticeApiError("VALIDATION_ERROR", 422, `Plano inválido: "${String(req.plan)}".`);
   }
   if (
     req.monthly_run_limit !== undefined &&
     (!Number.isInteger(req.monthly_run_limit) || req.monthly_run_limit <= 0)
   ) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "O limite mensal de execuções deve ser um número inteiro maior que zero.",
     );
@@ -1910,7 +1910,7 @@ export function updateOrganizationAdminOp(
     (!Number.isInteger(req.monthly_ai_budget_cents) || req.monthly_ai_budget_cents < 0)
   ) {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       "O orçamento mensal de IA deve ser um valor inteiro em centavos >= 0.",
     );
@@ -1991,7 +1991,7 @@ export function resolveSupportTicketDemoOp(
   }
   if (nextStatus !== "in_progress" && nextStatus !== "resolved") {
     throw new VerticeApiError(
-      "VALIDATION_FAILED",
+      "VALIDATION_ERROR",
       422,
       `Status de chamado inválido: "${String(nextStatus)}".`,
     );
@@ -2077,7 +2077,7 @@ export function requestCapacityRevisionOp(
     }
   }
   if (fieldErrors.length > 0) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, fieldErrors[0]!.message, fieldErrors);
+    throw new VerticeApiError("VALIDATION_ERROR", 422, fieldErrors[0]!.message, fieldErrors);
   }
 
   const activeOrgId = store.session.user.active_organization_id || DEFAULT_ORG_ID;
@@ -2187,7 +2187,7 @@ export function updateOrganizationEntitlementsOp(
     }
   }
   if (fieldErrors.length > 0) {
-    throw new VerticeApiError("VALIDATION_FAILED", 422, fieldErrors[0]!.message, fieldErrors);
+    throw new VerticeApiError("VALIDATION_ERROR", 422, fieldErrors[0]!.message, fieldErrors);
   }
 
   const current = org.entitlements ?? buildDefaultEntitlementsForOrg(org);

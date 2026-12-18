@@ -47,5 +47,8 @@ jobs:
           VITE_USE_MOCK_API: "false"
         run: bun run build
 
+      - name: Bundle size report (HTTP mode)
+        run: bun run check:bundle
+
       - name: Security audit
         run: bun audit --audit-level=high

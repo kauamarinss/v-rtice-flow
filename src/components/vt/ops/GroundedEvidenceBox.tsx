@@ -85,7 +85,7 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Qtd. faturada</dt>
                 <dd className="vt-num font-semibold text-vt-graphite">
-                  {nf.format(evidence.nfe_xml.billed_qty)} {item.unit}
+                  {formatDecimalPtBr(evidence.nfe_xml.billed_qty)} {item.unit}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
@@ -122,7 +122,7 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Qtd. contratada</dt>
                 <dd className="vt-num font-semibold text-vt-graphite">
-                  {nf.format(evidence.purchase_order.ordered_qty)} {item.unit}
+                  {formatDecimalPtBr(evidence.purchase_order.ordered_qty)} {item.unit}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
@@ -163,13 +163,13 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Qtd. recebida física</dt>
                 <dd className="vt-num font-semibold text-vt-success">
-                  {nf.format(evidence.dock_receipt.received_qty)} {item.unit}
+                  {formatDecimalPtBr(evidence.dock_receipt.received_qty)} {item.unit}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Avarias / recusas</dt>
                 <dd className="vt-num text-vt-graphite">
-                  {nf.format(evidence.dock_receipt.damaged_qty)} {item.unit}
+                  {formatDecimalPtBr(evidence.dock_receipt.damaged_qty)} {item.unit}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
@@ -198,19 +198,19 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Estoque livre</dt>
                 <dd className="vt-num font-semibold text-vt-graphite">
-                  {nf.format(evidence.wms_position.free_stock_qty)} {item.unit}
+                  {formatDecimalPtBr(evidence.wms_position.free_stock_qty)} {item.unit}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Em trânsito</dt>
                 <dd className="vt-num text-vt-graphite">
-                  {nf.format(evidence.wms_position.in_transit_qty)} {item.unit}
+                  {formatDecimalPtBr(evidence.wms_position.in_transit_qty)} {item.unit}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Estoque de segurança</dt>
                 <dd className="vt-num text-vt-graphite">
-                  {nf.format(evidence.wms_position.safety_stock_qty)} {item.unit}
+                  {formatDecimalPtBr(evidence.wms_position.safety_stock_qty)} {item.unit}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
@@ -237,25 +237,26 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Consumo médio/dia</dt>
                 <dd className="vt-num font-semibold text-vt-graphite">
-                  {nf.format(evidence.turnover_history.avg_daily_consumption)} {item.unit}/dia
+                  {formatDecimalPtBr(evidence.turnover_history.avg_daily_consumption)} {item.unit}
+                  /dia
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Saídas 30 dias</dt>
                 <dd className="vt-num text-vt-graphite">
-                  {nf.format(evidence.turnover_history.consumed_30d)} {item.unit}
+                  {formatDecimalPtBr(evidence.turnover_history.consumed_30d)} {item.unit}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Saídas 60 dias</dt>
                 <dd className="vt-num text-vt-graphite">
-                  {nf.format(evidence.turnover_history.consumed_60d)} {item.unit}
+                  {formatDecimalPtBr(evidence.turnover_history.consumed_60d)} {item.unit}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Saídas 90 dias</dt>
                 <dd className="vt-num text-vt-graphite">
-                  {nf.format(evidence.turnover_history.consumed_90d)} {item.unit}
+                  {formatDecimalPtBr(evidence.turnover_history.consumed_90d)} {item.unit}
                 </dd>
               </div>
             </dl>
@@ -282,7 +283,7 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
               <div className="flex justify-between gap-2">
                 <dt className="text-vt-muted-text">Lote mínimo</dt>
                 <dd className="vt-num text-vt-graphite">
-                  {nf.format(evidence.replenishment_policy.min_lot_qty)} {item.unit}
+                  {formatDecimalPtBr(evidence.replenishment_policy.min_lot_qty)} {item.unit}
                 </dd>
               </div>
               <div className="flex justify-between gap-2">

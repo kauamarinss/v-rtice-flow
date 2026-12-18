@@ -173,7 +173,7 @@ export function useAgentStudio(agentId: string) {
         versionSummary,
       });
       if (!built.ok) {
-        throw new VerticeApiError("VALIDATION_FAILED", 422, built.errorMessage);
+        throw new VerticeApiError("VALIDATION_ERROR", 422, built.errorMessage);
       }
       return getApiClient().updateAgent(savedSnapshot.id, built.payload);
     },

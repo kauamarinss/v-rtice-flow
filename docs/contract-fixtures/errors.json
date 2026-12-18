@@ -1,0 +1,120 @@
+{
+  "schema_version": "1.0.0",
+  "errors": {
+    "UNAUTHORIZED": {
+      "status": 401,
+      "default_message": "Sua sessão expirou. Faça login novamente para continuar.",
+      "scope": "server"
+    },
+    "INVALID_CREDENTIALS": {
+      "status": 401,
+      "default_message": "E-mail ou senha incorretos.",
+      "scope": "server"
+    },
+    "MFA_INVALID_CODE": {
+      "status": 401,
+      "default_message": "Código de verificação inválido.",
+      "scope": "server"
+    },
+    "MFA_CHALLENGE_EXPIRED": {
+      "status": 401,
+      "default_message": "Desafio de verificação expirado. Inicie o fluxo novamente.",
+      "scope": "server"
+    },
+    "SSO_ASSERTION_INVALID": {
+      "status": 401,
+      "default_message": "Asserção ou token de autenticação SSO inválido ou expirado.",
+      "scope": "server"
+    },
+    "FORBIDDEN": {
+      "status": 403,
+      "default_message": "Você não tem permissão para executar esta operação.",
+      "scope": "server"
+    },
+    "CSRF_TOKEN_INVALID": {
+      "status": 403,
+      "default_message": "Token de segurança CSRF inválido ou expirado.",
+      "scope": "server"
+    },
+    "SSO_DOMAIN_NOT_ALLOWED": {
+      "status": 403,
+      "default_message": "Domínio de e-mail não autorizado para login via SSO nesta organização.",
+      "scope": "server"
+    },
+    "SSO_USER_NOT_PROVISIONED": {
+      "status": 403,
+      "default_message": "Usuário não provisionado ou desativado nesta organização.",
+      "scope": "server"
+    },
+    "NOT_FOUND": {
+      "status": 404,
+      "default_message": "Recurso não encontrado na organização ativa.",
+      "scope": "server"
+    },
+    "REVISION_CONFLICT": {
+      "status": 409,
+      "default_message": "O recurso foi alterado por outra pessoa. Recarregue a versão atual.",
+      "scope": "server"
+    },
+    "DEPENDENCY_CONFLICT": {
+      "status": 409,
+      "default_message": "Operação bloqueada por dependências ativas vinculadas a este recurso.",
+      "scope": "server"
+    },
+    "INVALID_STATE": {
+      "status": 409,
+      "default_message": "A operação não é permitida no estado atual do recurso.",
+      "scope": "server"
+    },
+    "DUPLICATE_RESOURCE": {
+      "status": 409,
+      "default_message": "Já existe um registro com este identificador na organização.",
+      "scope": "server"
+    },
+    "IDEMPOTENCY_KEY_REUSED": {
+      "status": 409,
+      "default_message": "Chave de idempotência já utilizada com payload diferente.",
+      "scope": "server"
+    },
+    "GOVERNANCE_BLOCKED": {
+      "status": 409,
+      "default_message": "Operação bloqueada por política de governança da organização.",
+      "scope": "server"
+    },
+    "VALIDATION_ERROR": {
+      "status": 422,
+      "default_message": "Alguns campos precisam de correção antes de continuar.",
+      "scope": "server"
+    },
+    "ACCOUNT_LOCKED": {
+      "status": 423,
+      "default_message": "Conta temporariamente bloqueada devido a múltiplas tentativas inválidas.",
+      "scope": "server"
+    },
+    "RATE_LIMITED": {
+      "status": 429,
+      "default_message": "Muitas requisições em sequência. Aguarde alguns instantes.",
+      "scope": "server"
+    },
+    "INTERNAL_ERROR": {
+      "status": 500,
+      "default_message": "Erro interno ao processar a solicitação no servidor da Vértice.",
+      "scope": "server"
+    },
+    "SERVICE_UNAVAILABLE": {
+      "status": 503,
+      "default_message": "Serviço temporariamente indisponível. Tente novamente em instantes.",
+      "scope": "server"
+    },
+    "TIMEOUT_ERROR": {
+      "status": 408,
+      "default_message": "A requisição excedeu o tempo limite. Tente novamente.",
+      "scope": "client_only"
+    },
+    "NETWORK_ERROR": {
+      "status": 0,
+      "default_message": "Não foi possível conectar ao servidor. Verifique sua conexão.",
+      "scope": "client_only"
+    }
+  }
+}
