@@ -20,6 +20,7 @@ import { OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfa
 import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { CursorPaginationBar } from "@/components/vt/PaginationBar";
 import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
 import { useActiveOrgId } from "@/components/vt/session";
@@ -45,7 +46,13 @@ import { QuarantineDrawer } from "@/components/vt/ops/QuarantineDrawer";
 import { ReconciliationModal } from "@/components/vt/ops/ReconciliationModal";
 import { formatCentsBRL, formatDateTime, formatDecimalBRL, formatTenths } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { OperationalQueueItem, OverviewFilter, QueueKind } from "@/types/verticeApi";
+import type {
+  Approval,
+  OperationalQueueItem,
+  OverviewFilter,
+  QuarantineRecord,
+  QueueKind,
+} from "@/types/verticeApi";
 
 export const Route = createFileRoute("/inbox")({
   head: () => ({
@@ -132,6 +139,44 @@ function slaSortKey(item: OperationalQueueItem): number {
   return item.kind === "reconciliation" ? 0 : Number.MAX_SAFE_INTEGER;
 }
 
+function approvalToQueueItem(apr: Approval, referenceAtMs: number): OperationalQueueItem {
+  const dueMs = Date.parse(apr.sla_due_at);
+  const slaNear = !Number.isNaN(dueMs) && dueMs - referenceAtMs <= 4 * 3_600_000;
+  return {
+    id: `q_apr_${apr.id}`,
+    kind: "approval",
+    ref_id: apr.id,
+    run_id: apr.run_id,
+    workflow_code: apr.workflow_code,
+    title: apr.title,
+    detail: apr.reason,
+    mode: apr.mode,
+    run_status: "waiting_approval",
+    amount_decimal: apr.amount_decimal,
+    due_at: apr.sla_due_at,
+    sla_near: slaNear,
+    revision: apr.revision,
+  };
+}
+
+function quarantineToQueueItem(q: QuarantineRecord): OperationalQueueItem {
+  return {
+    id: `q_quar_${q.id}`,
+    kind: "quarantine",
+    ref_id: q.id,
+    run_id: q.run_id,
+    workflow_code: q.workflow_code,
+    title: q.title,
+    detail: q.reason,
+    mode: "production",
+    run_status: "waiting_approval",
+    amount_decimal: q.amount_decimal,
+    due_at: null,
+    sla_near: false,
+    revision: q.revision,
+  };
+}
+
 export function OperationsPage() {
   const perms = usePermissions();
   const isMobile = useIsMobile();
@@ -164,6 +209,22 @@ export function OperationsPage() {
   const [activeQuarantineId, setActiveQuarantineId] = useState<string | null>(null);
   const [activeReconcileId, setActiveReconcileId] = useState<string | null>(null);
 
+  const [approvalCursorState, setApprovalCursorState] = useState<{
+    orgId: string | null;
+    history: Array<string | undefined>;
+  }>({ orgId: activeOrgId, history: [undefined] });
+  const approvalCursorHistory =
+    approvalCursorState.orgId === activeOrgId ? approvalCursorState.history : [undefined];
+  const currentApprovalCursor = approvalCursorHistory[approvalCursorHistory.length - 1];
+
+  const [quarantineCursorState, setQuarantineCursorState] = useState<{
+    orgId: string | null;
+    history: Array<string | undefined>;
+  }>({ orgId: activeOrgId, history: [undefined] });
+  const quarantineCursorHistory =
+    quarantineCursorState.orgId === activeOrgId ? quarantineCursorState.history : [undefined];
+  const currentQuarantineCursor = quarantineCursorHistory[quarantineCursorHistory.length - 1];
+
   const {
     data: o,
     isLoading,
@@ -178,15 +239,57 @@ export function OperationsPage() {
     placeholderData: (prev) => prev,
   });
 
+  const approvalFilterParams = useMemo(
+    () => ({
+      status: "pending" as const,
+      limit: 25,
+      ...(currentApprovalCursor ? { cursor: currentApprovalCursor } : {}),
+    }),
+    [currentApprovalCursor],
+  );
+  const { data: paginatedApprovals } = useQuery({
+    queryKey: queryKeys.runs.approvals(activeOrgId, approvalFilterParams),
+    queryFn: () => getApiClient().listApprovals(approvalFilterParams),
+    staleTime: STALE_TIMES.OPERATIONAL,
+    enabled: activeOrgId !== null && canViewInbox && filter === "approval",
+    placeholderData: (prev) => prev,
+  });
+
+  const quarantineFilterParams = useMemo(
+    () => ({
+      status: "open" as const,
+      limit: 25,
+      ...(currentQuarantineCursor ? { cursor: currentQuarantineCursor } : {}),
+    }),
+    [currentQuarantineCursor],
+  );
+  const { data: paginatedQuarantines } = useQuery({
+    queryKey: queryKeys.runs.quarantines(activeOrgId, quarantineFilterParams),
+    queryFn: () => getApiClient().listQuarantines(quarantineFilterParams),
+    staleTime: STALE_TIMES.OPERATIONAL,
+    enabled: activeOrgId !== null && canViewInbox && filter === "quarantine",
+    placeholderData: (prev) => prev,
+  });
+
   const sortedQueue = useMemo(() => {
     if (!o) return [];
-    const base = filter === "all" ? o.queue : o.queue.filter((q) => q.kind === filter);
+    const referenceMs = Date.parse(o.reference_at) || Date.now();
+    let base: OperationalQueueItem[];
+    if (filter === "approval" && paginatedApprovals) {
+      base = paginatedApprovals.items.map((apr) => approvalToQueueItem(apr, referenceMs));
+    } else if (filter === "quarantine" && paginatedQuarantines) {
+      base = paginatedQuarantines.items.map((q) => quarantineToQueueItem(q));
+    } else if (filter === "all") {
+      base = o.queue;
+    } else {
+      base = o.queue.filter((q) => q.kind === filter);
+    }
     if (slaSort === "default") return base;
     return [...base].sort((a, b) => {
       const diff = slaSortKey(a) - slaSortKey(b);
       return slaSort === "asc" ? diff : -diff;
     });
-  }, [o, filter, slaSort]);
+  }, [o, filter, slaSort, paginatedApprovals, paginatedQuarantines]);
 
   if (!canViewInbox) {
     return (
@@ -388,15 +491,63 @@ export function OperationsPage() {
                 description="Quando uma automação pedir intervenção, ela aparece aqui."
               />
             ) : (
-              <QueueDataTable
-                items={sortedQueue}
-                firstReconciliationId={firstReconciliationId}
-                slaSort={slaSort}
-                onToggleSlaSort={toggleSlaSort}
-                onOpenApproval={(refId) => setActiveApprovalId(refId)}
-                onOpenQuarantine={(refId) => setActiveQuarantineId(refId)}
-                onOpenReconcile={(refId) => setActiveReconcileId(refId)}
-              />
+              <>
+                <QueueDataTable
+                  items={sortedQueue}
+                  firstReconciliationId={firstReconciliationId}
+                  slaSort={slaSort}
+                  onToggleSlaSort={toggleSlaSort}
+                  onOpenApproval={(refId) => setActiveApprovalId(refId)}
+                  onOpenQuarantine={(refId) => setActiveQuarantineId(refId)}
+                  onOpenReconcile={(refId) => setActiveReconcileId(refId)}
+                />
+                {filter === "approval" && paginatedApprovals && (
+                  <CursorPaginationBar
+                    shownCount={paginatedApprovals.items.length}
+                    totalCount={paginatedApprovals.total}
+                    hasPrev={approvalCursorHistory.length > 1}
+                    hasNext={Boolean(paginatedApprovals.next_cursor)}
+                    onPrev={() =>
+                      setApprovalCursorState({
+                        orgId: activeOrgId,
+                        history: approvalCursorHistory.slice(0, -1),
+                      })
+                    }
+                    onNext={() => {
+                      if (!paginatedApprovals.next_cursor) return;
+                      setApprovalCursorState({
+                        orgId: activeOrgId,
+                        history: [...approvalCursorHistory, paginatedApprovals.next_cursor],
+                      });
+                    }}
+                    itemLabel="aprovações pendentes"
+                    testId="inbox-approvals-pagination"
+                  />
+                )}
+                {filter === "quarantine" && paginatedQuarantines && (
+                  <CursorPaginationBar
+                    shownCount={paginatedQuarantines.items.length}
+                    totalCount={paginatedQuarantines.total}
+                    hasPrev={quarantineCursorHistory.length > 1}
+                    hasNext={Boolean(paginatedQuarantines.next_cursor)}
+                    onPrev={() =>
+                      setQuarantineCursorState({
+                        orgId: activeOrgId,
+                        history: quarantineCursorHistory.slice(0, -1),
+                      })
+                    }
+                    onNext={() => {
+                      if (!paginatedQuarantines.next_cursor) return;
+                      setQuarantineCursorState({
+                        orgId: activeOrgId,
+                        history: [...quarantineCursorHistory, paginatedQuarantines.next_cursor],
+                      });
+                    }}
+                    itemLabel="quarentenas abertas"
+                    testId="inbox-quarantines-pagination"
+                  />
+                )}
+              </>
             )}
           </OpaqueSurface>
         ) : (

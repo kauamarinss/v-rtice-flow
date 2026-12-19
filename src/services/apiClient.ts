@@ -129,10 +129,6 @@ function extractRequestBodyForMock(method: AsyncApiMethodKey, args: readonly unk
 
 function extractQueryParamsForMock(method: AsyncApiMethodKey, args: readonly unknown[]): unknown {
   switch (method) {
-    case "listApprovals":
-      return args[0] !== undefined ? { status: args[0] } : {};
-    case "listQuarantines":
-      return args[0] !== undefined ? { run_id: args[0] } : {};
     case "listConnections":
       return args[0] !== undefined ? { connector_slug: args[0] } : {};
     case "listVariables":
@@ -142,6 +138,8 @@ function extractQueryParamsForMock(method: AsyncApiMethodKey, args: readonly unk
     case "listCapacityRevisionRequests":
       return args[0] !== undefined ? { organization_id: args[0] } : {};
     case "listConnectionUsage":
+    case "listWorkflowVersions":
+    case "listAgentVersions":
       return stripUndefinedFields(args[1] ?? {});
     default:
       return stripUndefinedFields(args[0] ?? {});
@@ -263,6 +261,8 @@ function createLazyMockApiClient(): IVerticeApiClient {
     patchWorkflowDraft: forwardApi("patchWorkflowDraft"),
     transitionWorkflowStatus: forwardApi("transitionWorkflowStatus"),
     validateWorkflow: forwardApi("validateWorkflow"),
+    listWorkflowVersions: forwardApi("listWorkflowVersions"),
+    getWorkflowVersion: forwardApi("getWorkflowVersion"),
     restoreWorkflowVersion: forwardApi("restoreWorkflowVersion"),
     testWorkflowNode: forwardApi("testWorkflowNode"),
     deleteWorkflow: forwardApi("deleteWorkflow"),
@@ -318,6 +318,7 @@ function createLazyMockApiClient(): IVerticeApiClient {
     deleteMcpDomainRule: forwardApi("deleteMcpDomainRule"),
     listAgents: forwardApi("listAgents"),
     getAgent: forwardApi("getAgent"),
+    listAgentVersions: forwardApi("listAgentVersions"),
     createAgent: forwardApi("createAgent"),
     updateAgent: forwardApi("updateAgent"),
     duplicateAgent: forwardApi("duplicateAgent"),

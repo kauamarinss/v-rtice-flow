@@ -41,6 +41,37 @@ export interface RunListParams {
   to?: string | undefined;
 }
 
+export interface ApprovalListParams {
+  limit?: number | undefined;
+  cursor?: string | undefined;
+  search?: string | undefined;
+  status?: string | undefined;
+  run_id?: string | undefined;
+  workflow_id?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+}
+
+export interface QuarantineListParams {
+  limit?: number | undefined;
+  cursor?: string | undefined;
+  search?: string | undefined;
+  status?: string | undefined;
+  run_id?: string | undefined;
+}
+
+export interface VersionListParams {
+  limit?: number | undefined;
+  cursor?: string | undefined;
+  search?: string | undefined;
+}
+
+export interface ConnectionUsageParams {
+  limit?: number | undefined;
+  cursor?: string | undefined;
+  search?: string | undefined;
+}
+
 export interface AgentListParams {
   limit?: number | undefined;
   cursor?: string | undefined;
@@ -106,8 +137,12 @@ export const queryKeys = {
       ["workflows", orgId, "list", normalizeParams(params)] as const,
     detail: (orgId: string | null, id: string | null) =>
       ["workflows", orgId, "detail", id] as const,
-    versions: (orgId: string | null, id: string | null) =>
-      ["workflows", orgId, "versions", id] as const,
+    versions: (orgId: string | null, id: string | null, params?: VersionListParams) =>
+      params !== undefined
+        ? (["workflows", orgId, "versions", id, normalizeParams(params)] as const)
+        : (["workflows", orgId, "versions", id] as const),
+    version: (orgId: string | null, id: string | null, revision: number | null) =>
+      ["workflows", orgId, "version", id, revision] as const,
   },
 
   runs: {
@@ -117,12 +152,12 @@ export const queryKeys = {
     detail: (orgId: string | null, id: string | null) => ["runs", orgId, "detail", id] as const,
     externalOp: (orgId: string | null, id: string | null) =>
       ["runs", orgId, "external-op", id] as const,
-    approvals: (orgId: string | null, runId?: string | null) =>
-      ["runs", orgId, "approvals", runId ?? "all"] as const,
+    approvals: (orgId: string | null, params?: ApprovalListParams) =>
+      ["runs", orgId, "approvals", normalizeParams(params)] as const,
     approval: (orgId: string | null, approvalId: string | null) =>
       ["runs", orgId, "approval", approvalId] as const,
-    quarantines: (orgId: string | null, runId?: string | null) =>
-      ["runs", orgId, "quarantines", runId ?? "all"] as const,
+    quarantines: (orgId: string | null, params?: QuarantineListParams) =>
+      ["runs", orgId, "quarantines", normalizeParams(params)] as const,
     quarantine: (orgId: string | null, quarantineId: string | null) =>
       ["runs", orgId, "quarantine", quarantineId] as const,
   },
@@ -132,6 +167,10 @@ export const queryKeys = {
     list: (orgId: string | null, params?: AgentListParams) =>
       ["agents", orgId, "list", normalizeParams(params)] as const,
     detail: (orgId: string | null, id: string | null) => ["agents", orgId, "detail", id] as const,
+    versions: (orgId: string | null, id: string | null, params?: VersionListParams) =>
+      params !== undefined
+        ? (["agents", orgId, "versions", id, normalizeParams(params)] as const)
+        : (["agents", orgId, "versions", id] as const),
   },
 
   integrations: {
@@ -148,8 +187,10 @@ export const queryKeys = {
       ["integrations", orgId, "capabilities", "by-slug", slug, connectionIdsKey] as const,
     boundCapabilities: (orgId: string | null, connectionIdsKey: string) =>
       ["integrations", orgId, "capabilities", "bound", connectionIdsKey] as const,
-    usage: (orgId: string | null, slug: string, connectionIdsKey: string) =>
-      ["integrations", orgId, "usage", slug, connectionIdsKey] as const,
+    usage: (orgId: string | null, connectionId: string | null, params?: ConnectionUsageParams) =>
+      params !== undefined
+        ? (["integrations", orgId, "usage", connectionId, normalizeParams(params)] as const)
+        : (["integrations", orgId, "usage", connectionId] as const),
     mcpServers: (orgId: string | null) => ["integrations", orgId, "mcp-servers"] as const,
     mcpChanges: (orgId: string | null, connectionId: string | null) =>
       ["integrations", orgId, "mcp-changes", connectionId] as const,

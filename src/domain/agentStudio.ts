@@ -9,11 +9,13 @@
 import { parseBrlToCents } from "@/lib/ai";
 import type {
   AgentEntity,
+  AgentFilter,
   AgentLinkedWorkflow,
   AgentMemoryConfig,
   AgentRoleKind,
   AgentShareScope,
   AgentStatus,
+  AgentSummary,
   AgentTone,
   AgentToolBinding,
   AiModelOption,
@@ -21,6 +23,14 @@ import type {
   BlockingDependency,
   UpdateAgentRequest,
 } from "@/types/verticeApi";
+
+export interface AgentStatusCounts extends Record<string, number> {
+  all: number;
+  draft: number;
+  shadow: number;
+  active: number;
+  archived: number;
+}
 
 export type StudioTab = "identity" | "model" | "tools" | "memory" | "versions";
 
@@ -154,7 +164,7 @@ export function resolveOrgDefaultProvider(
  * Monta o rótulo legível do provedor/modelo ativo de um agente persistido.
  */
 export function resolveAgentModelLabel(
-  savedSnapshot: AgentEntity | null,
+  savedSnapshot: AgentSummary | null,
   providers: readonly AiProviderConfig[],
 ): string {
   if (!savedSnapshot) return "Padrão da organização";
@@ -201,9 +211,9 @@ export function resolveEffectiveProviderModel(
  * @migrate-to-backend
  */
 export function getAvailableSubAgents(
-  allOrgAgents: readonly AgentEntity[],
+  allOrgAgents: readonly AgentSummary[],
   currentAgentId: string,
-): AgentEntity[] {
+): AgentSummary[] {
   return allOrgAgents.filter(
     (a) => a.id !== currentAgentId && a.role_kind === "specialist" && a.status !== "archived",
   );
@@ -262,15 +272,14 @@ export function buildAgentUpdatePayload(params: {
 
 /**
  * Consolida e deduplica dependências bloqueantes de exclusão do agente a partir de
- * `linked_workflows`, `used_in_workflow_ids` (fallback) e retorno 409 do servidor.
+ * `linked_workflows` e retorno 409 do servidor.
  * @migrate-to-backend
  */
 export function computeAgentDeleteBlockingDependencies(params: {
   linkedWorkflows: readonly AgentLinkedWorkflow[];
-  usedInWorkflowIds: readonly string[];
   serverBlocking: readonly BlockingDependency[];
 }): BlockingDependency[] {
-  const { linkedWorkflows, usedInWorkflowIds, serverBlocking } = params;
+  const { linkedWorkflows, serverBlocking } = params;
   const map = new Map<string, BlockingDependency>();
 
   for (const wf of linkedWorkflows) {
@@ -280,17 +289,6 @@ export function computeAgentDeleteBlockingDependencies(params: {
       type: "workflow",
     };
     map.set(`${dep.type}:${dep.id}`, dep);
-  }
-
-  if (linkedWorkflows.length === 0 && usedInWorkflowIds.length > 0) {
-    for (const wfId of usedInWorkflowIds) {
-      const dep: BlockingDependency = {
-        id: wfId,
-        label: wfId,
-        type: "workflow",
-      };
-      map.set(`${dep.type}:${dep.id}`, dep);
-    }
   }
 
   for (const dep of serverBlocking) {
@@ -305,8 +303,92 @@ export function computeAgentDeleteBlockingDependencies(params: {
  * em vez de exclusão definitiva (`hard delete`).
  * @migrate-to-backend
  */
-export function shouldArchiveAgentOnDelete(agent: AgentEntity | null): boolean {
-  return Boolean(agent && (agent.versions.length > 1 || agent.status !== "draft"));
+export function shouldArchiveAgentOnDelete(agent: AgentSummary | null): boolean {
+  return Boolean(agent && (agent.revision > 1 || agent.status !== "draft"));
+}
+
+function normalizeAgentText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+/**
+ * Ordenação determinística de agentes para paginação por cursor opaco:
+ * `updated_at` decrescente, depois `id` decrescente.
+ *
+ * @migrate-to-backend Mesma cláusula `ORDER BY updated_at DESC, id DESC` no backend FastAPI.
+ */
+export function sortAgentsStable<T extends Pick<AgentSummary, "id" | "updated_at">>(
+  agents: readonly T[],
+): T[] {
+  return [...agents].sort((a, b) => {
+    const aMs = Date.parse(a.updated_at);
+    const bMs = Date.parse(b.updated_at);
+    if (!Number.isNaN(aMs) && !Number.isNaN(bMs) && bMs !== aMs) {
+      return bMs - aMs;
+    }
+    if (b.updated_at !== a.updated_at) {
+      return b.updated_at.localeCompare(a.updated_at);
+    }
+    return b.id.localeCompare(a.id);
+  });
+}
+
+/**
+ * Avalia se um agente corresponde ao termo de busca textual livre.
+ *
+ * @migrate-to-backend A busca textual de `GET /api/v1/agents` deve ser executada no backend
+ * FastAPI antes da paginação por cursor.
+ */
+export function matchesAgentSearch(agent: AgentSummary, rawQuery: string): boolean {
+  const q = normalizeAgentText(rawQuery);
+  if (!q) return true;
+  const haystack = normalizeAgentText(
+    `${agent.code} ${agent.name} ${agent.description} ${agent.department_label}`,
+  );
+  return haystack.includes(q);
+}
+
+/**
+ * Filtra agentes por busca textual e status.
+ *
+ * @migrate-to-backend A filtragem de `GET /api/v1/agents` deve ocorrer no backend FastAPI
+ * antes da paginação por cursor.
+ */
+export function filterAgents<T extends AgentSummary>(
+  agents: readonly T[],
+  filter?: Pick<AgentFilter, "search" | "status">,
+): T[] {
+  const search = filter?.search ?? "";
+  const status = filter?.status;
+  return agents.filter((agent) => {
+    if (status && agent.status !== status) return false;
+    if (search && !matchesAgentSearch(agent, search)) return false;
+    return true;
+  });
+}
+
+/**
+ * Calcula `status_counts` sobre o conjunto filtrado de agentes antes da paginação.
+ *
+ * @migrate-to-backend As contagens agregadas (`status_counts`) de `GET /api/v1/agents` devem ser
+ * calculadas no backend FastAPI antes do `LIMIT`/cursor.
+ */
+export function computeAgentStatusCounts(agents: readonly AgentSummary[]): AgentStatusCounts {
+  const counts: AgentStatusCounts = {
+    all: agents.length,
+    draft: 0,
+    shadow: 0,
+    active: 0,
+    archived: 0,
+  };
+  for (const agent of agents) {
+    counts[agent.status] += 1;
+  }
+  return counts;
 }
 
 /**

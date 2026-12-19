@@ -22,6 +22,7 @@ import type {
   WorkflowStatus,
   WorkflowSummary,
   WorkflowVersionRecord,
+  WorkflowVersionSummary,
 } from "@/types/verticeApi";
 import { intCentsSchema, jsonRecordSchema, paginatedResponseSchema } from "./common";
 
@@ -123,15 +124,24 @@ export const workflowGraphSchema = z
   })
   .meta({ id: "WorkflowGraph" }) satisfies z.ZodType<WorkflowGraph>;
 
-export const workflowVersionRecordSchema = z
+export const workflowVersionSummarySchema = z
   .object({
     revision: z.number().int(),
     saved_at: z.string(),
     summary: z.string(),
     status: workflowStatusSchema,
+  })
+  .meta({ id: "WorkflowVersionSummary" }) satisfies z.ZodType<WorkflowVersionSummary>;
+
+export const workflowVersionRecordSchema = workflowVersionSummarySchema
+  .extend({
     graph: workflowGraphSchema,
   })
   .meta({ id: "WorkflowVersionRecord" }) satisfies z.ZodType<WorkflowVersionRecord>;
+
+export const paginatedWorkflowVersionsSchema = paginatedResponseSchema(
+  workflowVersionSummarySchema,
+) satisfies z.ZodType<PaginatedResponse<WorkflowVersionSummary>>;
 
 export const workflowCreationOriginSchema = z
   .enum(["blank_assistant", "template_three_way_match", "template_anti_rupture_curve_a"])
@@ -168,7 +178,6 @@ export const workflowDetailSchema = workflowSummarySchema
     currency: z.literal("BRL"),
     created_from: workflowCreationOriginSchema.exactOptional(),
     assistant_starter_prompt: z.string().exactOptional(),
-    versions: z.array(workflowVersionRecordSchema).exactOptional(),
     last_edited_by_user_id: z.string().nullable(),
     published_by_user_id: z.string().nullable(),
   })

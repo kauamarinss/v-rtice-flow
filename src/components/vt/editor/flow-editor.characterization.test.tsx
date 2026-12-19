@@ -343,7 +343,7 @@ describe("Caracterização — Editor de Fluxo Híbrido (src/routes/flows.$id.ts
     });
     fireEvent.click(screen.getByTestId("open-versions-modal-btn"));
     const versionsModal = await screen.findByTestId("workflow-versions-modal");
-    fireEvent.click(within(versionsModal).getByTestId("restore-version-r6"));
+    fireEvent.click(await within(versionsModal).findByTestId("restore-version-r6"));
 
     await waitFor(() => {
       expect(screen.queryByTestId("workflow-versions-modal")).not.toBeInTheDocument();
@@ -444,7 +444,7 @@ describe("Caracterização — Editor de Fluxo Híbrido (src/routes/flows.$id.ts
     // 5b. Restauração de versão (r6 -> r9)
     fireEvent.click(screen.getByTestId("open-versions-modal-btn"));
     const versionsModal = await screen.findByTestId("workflow-versions-modal");
-    fireEvent.click(within(versionsModal).getByTestId("restore-version-r6"));
+    fireEvent.click(await within(versionsModal).findByTestId("restore-version-r6"));
     await waitFor(() => {
       expect(screen.queryByTestId("workflow-versions-modal")).not.toBeInTheDocument();
       expect(screen.getByTestId("editor-revision-badge")).toHaveTextContent(/r9/);

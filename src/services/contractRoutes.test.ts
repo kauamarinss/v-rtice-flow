@@ -54,7 +54,7 @@ describe("LV-55 (B10 / B09 parte A) — Tabela Única CONTRACT_ROUTES e Validaç
     resetApiClientForTests();
   });
 
-  it("registra exatamente 100% dos 125 métodos de IVerticeApiClient em sincronia com HttpVerticeApiClient e ENDPOINT_ACCESS", () => {
+  it("registra exatamente 100% dos 128 métodos de IVerticeApiClient em sincronia com HttpVerticeApiClient e ENDPOINT_ACCESS", () => {
     const adapterMethods = Object.getOwnPropertyNames(HttpVerticeApiClient.prototype)
       .filter(
         (name) =>
@@ -69,7 +69,7 @@ describe("LV-55 (B10 / B09 parte A) — Tabela Única CONTRACT_ROUTES e Validaç
 
     expect(routeMethods).toEqual(adapterMethods);
     expect(routeMethods).toEqual(accessMethods);
-    expect(routeMethods).toHaveLength(125);
+    expect(routeMethods).toHaveLength(128);
   });
 
   it("mantém paths bem-formados (iniciam com /, sem prefixo /api/v1 e sem barra final) em rotas principais e variantes", () => {
@@ -132,7 +132,7 @@ describe("LV-55 (B10 / B09 parte A) — Tabela Única CONTRACT_ROUTES e Validaç
     }
   });
 
-  it("garante que 100% dos 125 métodos possuem responseSchema não nulo (0 métodos sem schema) e 204 usam voidResponseSchema", () => {
+  it("garante que 100% dos 128 métodos possuem responseSchema não nulo (0 métodos sem schema) e 204 usam voidResponseSchema", () => {
     expect(PART_A_CONTRACT_METHODS).toHaveLength(57);
     expect(new Set(PART_A_CONTRACT_METHODS).size).toBe(57);
 
@@ -140,7 +140,7 @@ describe("LV-55 (B10 / B09 parte A) — Tabela Única CONTRACT_ROUTES e Validaç
     const withResponseSchema = entries.filter(([, route]) => route.responseSchema != null);
     const withoutResponseSchema = entries.filter(([, route]) => route.responseSchema == null);
 
-    expect(withResponseSchema).toHaveLength(125);
+    expect(withResponseSchema).toHaveLength(128);
     expect(withoutResponseSchema).toHaveLength(0);
 
     for (const [methodName, route] of entries) {

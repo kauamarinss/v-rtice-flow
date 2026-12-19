@@ -8,14 +8,17 @@ import {
   type AcceptInviteRequest,
   type AddAiProviderKeyRequest,
   type AgentEntity,
+  type AgentFilter,
   type AgentPlaygroundMessage,
+  type AgentSummary,
+  type AgentVersionSnapshot,
   type AiFallbackPolicy,
   type AiKeyFormatValidationResult,
   type AiProviderConfig,
   type ApiErrorCode,
   type ApiErrorDetails,
   type Approval,
-  type ApprovalStatus,
+  type ApprovalFilter,
   type ApproveMcpToolChangeRequest,
   type AuthenticatedSession,
   type BlockingDependency,
@@ -74,6 +77,7 @@ import {
   type PatchDraftRequest,
   type PlatformAdminDetails,
   type PlatformOverviewMetrics,
+  type QuarantineFilter,
   type QuarantineRecord,
   type ReconcileExternalOpRequest,
   type ReconcileRequest,
@@ -118,6 +122,8 @@ import {
   type WorkflowFilter,
   type WorkflowGraph,
   type WorkflowSummary,
+  type WorkflowVersionRecord,
+  type WorkflowVersionSummary,
 } from "@/types/verticeApi";
 import { CONTRACT_ROUTES } from "./contractRoutes";
 
@@ -1059,6 +1065,27 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     });
   }
 
+  listWorkflowVersions(
+    id: string,
+    page?: PageRequest,
+  ): Promise<PaginatedResponse<WorkflowVersionSummary>> {
+    return this.request<PaginatedResponse<WorkflowVersionSummary>>({
+      method: "GET",
+      path: `/workflows/${encodeSegment(id)}/versions`,
+      query: buildPageQuery(page),
+      querySchema: CONTRACT_ROUTES.listWorkflowVersions.querySchema,
+      schema: CONTRACT_ROUTES.listWorkflowVersions.responseSchema,
+    });
+  }
+
+  getWorkflowVersion(id: string, revision: number): Promise<WorkflowVersionRecord> {
+    return this.request<WorkflowVersionRecord>({
+      method: "GET",
+      path: `/workflows/${encodeSegment(id)}/versions/${revision}`,
+      schema: CONTRACT_ROUTES.getWorkflowVersion.responseSchema,
+    });
+  }
+
   restoreWorkflowVersion(
     id: string,
     revision: number,
@@ -1168,11 +1195,18 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     });
   }
 
-  listApprovals(status?: ApprovalStatus): Promise<Approval[]> {
-    return this.request<Approval[]>({
+  listApprovals(filter?: ApprovalFilter): Promise<PaginatedResponse<Approval>> {
+    return this.request<PaginatedResponse<Approval>>({
       method: "GET",
       path: "/approvals",
-      query: { status },
+      query: {
+        ...buildPageQuery(filter),
+        status: filter?.status,
+        run_id: filter?.run_id,
+        workflow_id: filter?.workflow_id,
+        from: filter?.from,
+        to: filter?.to,
+      },
       querySchema: CONTRACT_ROUTES.listApprovals.querySchema,
       schema: CONTRACT_ROUTES.listApprovals.responseSchema,
     });
@@ -1210,11 +1244,15 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     });
   }
 
-  listQuarantines(runId?: string): Promise<QuarantineRecord[]> {
-    return this.request<QuarantineRecord[]>({
+  listQuarantines(filter?: QuarantineFilter): Promise<PaginatedResponse<QuarantineRecord>> {
+    return this.request<PaginatedResponse<QuarantineRecord>>({
       method: "GET",
       path: "/quarantines",
-      query: { run_id: runId },
+      query: {
+        ...buildPageQuery(filter),
+        status: filter?.status,
+        run_id: filter?.run_id,
+      },
       querySchema: CONTRACT_ROUTES.listQuarantines.querySchema,
       schema: CONTRACT_ROUTES.listQuarantines.responseSchema,
     });
@@ -1645,10 +1683,15 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     });
   }
 
-  listAgents(): Promise<AgentEntity[]> {
-    return this.request<AgentEntity[]>({
+  listAgents(filter?: AgentFilter): Promise<PaginatedResponse<AgentSummary>> {
+    return this.request<PaginatedResponse<AgentSummary>>({
       method: "GET",
       path: "/agents",
+      query: {
+        ...buildPageQuery(filter),
+        status: filter?.status,
+      },
+      querySchema: CONTRACT_ROUTES.listAgents.querySchema,
       schema: CONTRACT_ROUTES.listAgents.responseSchema,
     });
   }
@@ -1658,6 +1701,19 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       method: "GET",
       path: `/agents/${encodeSegment(id)}`,
       schema: CONTRACT_ROUTES.getAgent.responseSchema,
+    });
+  }
+
+  listAgentVersions(
+    id: string,
+    page?: PageRequest,
+  ): Promise<PaginatedResponse<AgentVersionSnapshot>> {
+    return this.request<PaginatedResponse<AgentVersionSnapshot>>({
+      method: "GET",
+      path: `/agents/${encodeSegment(id)}/versions`,
+      query: buildPageQuery(page),
+      querySchema: CONTRACT_ROUTES.listAgentVersions.querySchema,
+      schema: CONTRACT_ROUTES.listAgentVersions.responseSchema,
     });
   }
 

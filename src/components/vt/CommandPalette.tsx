@@ -50,6 +50,7 @@ import { useActiveOrgId, useOptionalSession } from "./session";
 import { VtModal } from "./VtModal";
 import type {
   AgentStatus,
+  AgentSummary,
   AiProviderStatus,
   ConnectionStatus,
   ConnectorAvailability,
@@ -141,6 +142,7 @@ const NAV_SUBTITLES: Record<(typeof NAV_ITEMS)[number]["to"], string> = {
 const COMMAND_PALETTE_SEARCH_DEBOUNCE_MS = 300;
 const EMPTY_ORGANIZATIONS: readonly OrganizationSummary[] = [];
 const EMPTY_WORKFLOWS: readonly WorkflowSummary[] = [];
+const EMPTY_AGENTS: readonly AgentSummary[] = [];
 const EMPTY_RUNS: readonly RunSummary[] = [];
 const EMPTY_MEMBERS: readonly OrganizationMember[] = [];
 
@@ -227,11 +229,16 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
     enabled: open && activeOrgId !== null,
   });
 
-  const { data: agents = [] } = useQuery({
-    queryKey: queryKeys.agents.list(activeOrgId),
-    queryFn: () => getApiClient().listAgents(),
+  const { data: agentsPage, isLoading: isLoadingAgents } = useQuery({
+    queryKey: queryKeys.agents.list(activeOrgId, { search: remoteSearch, limit: 10 }),
+    queryFn: () =>
+      getApiClient().listAgents({
+        ...(remoteSearch ? { search: remoteSearch } : {}),
+        limit: 10,
+      }),
     enabled: open && activeOrgId !== null,
   });
+  const agents = agentsPage?.items ?? EMPTY_AGENTS;
 
   const { data: membersPage, isLoading: isLoadingMembers } = useQuery({
     queryKey: queryKeys.team.members(activeOrgId, { search: remoteSearch }),
@@ -492,25 +499,26 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
       })
       .filter((it) => matchesTokens(it.keywords, tokens));
 
-    const agentItems: PaletteItem[] = agents
-      .filter((a) => a.status !== "archived")
-      .map((agent): PaletteItem => {
-        const roleLabel = AGENT_ROLE_KIND_LABELS[agent.role_kind];
-        return {
-          id: `agent-${agent.id}`,
-          group: "agents",
-          title: agent.name,
-          subtitle: `${roleLabel} · ${agent.department_label} · ${agent.tool_bindings.length} ferramenta(s)`,
-          monoCode: agent.code,
-          agentStatus: agent.status,
-          actionBadge: roleLabel,
-          icon: agent.role_kind === "coordinator" ? Network : Bot,
-          keywords: `agente ia estudio playground ${agent.code} ${agent.name} ${roleLabel} ${agent.department_label} ${agent.description}`,
-          onSelect: () =>
-            runAction(() => void navigate({ to: "/agents/$id", params: { id: agent.id } })),
-        };
-      })
-      .filter((it) => matchesTokens(it.keywords, tokens));
+    const agentItems: PaletteItem[] = isDebouncing
+      ? []
+      : agents
+          .filter((a) => a.status !== "archived")
+          .map((agent): PaletteItem => {
+            const roleLabel = AGENT_ROLE_KIND_LABELS[agent.role_kind];
+            return {
+              id: `agent-${agent.id}`,
+              group: "agents",
+              title: agent.name,
+              subtitle: `${roleLabel} · ${agent.department_label} · r${agent.revision}`,
+              monoCode: agent.code,
+              agentStatus: agent.status,
+              actionBadge: roleLabel,
+              icon: agent.role_kind === "coordinator" ? Network : Bot,
+              keywords: `agente ia estudio playground ${agent.code} ${agent.name} ${roleLabel} ${agent.department_label} ${agent.description}`,
+              onSelect: () =>
+                runAction(() => void navigate({ to: "/agents/$id", params: { id: agent.id } })),
+            };
+          });
 
     const memberItems: PaletteItem[] = isDebouncing
       ? []
@@ -768,9 +776,11 @@ export function CommandPalette({ open, onOpenChange, onOpenCreateWorkflow }: Com
           </div>
 
           <div className="flex items-center gap-2">
-            {(isDebouncing || isLoadingWorkflows || isLoadingRuns || isLoadingMembers) && (
-              <span>Sincronizando…</span>
-            )}
+            {(isDebouncing ||
+              isLoadingWorkflows ||
+              isLoadingAgents ||
+              isLoadingRuns ||
+              isLoadingMembers) && <span>Sincronizando…</span>}
             <span className="vt-num font-medium">
               {flatItems.length} {flatItems.length === 1 ? "item" : "itens"}
             </span>

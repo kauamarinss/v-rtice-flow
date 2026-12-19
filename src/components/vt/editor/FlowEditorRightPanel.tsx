@@ -17,7 +17,7 @@ import type { DraftGraphCounts } from "@/domain/workflowEditor";
 import { formatCentsBRL } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type {
-  AgentEntity,
+  AgentSummary,
   AiProviderConfig,
   ConnectorConnection,
   ConnectorDefinition,
@@ -45,7 +45,7 @@ export interface FlowEditorRightPanelProps {
   draftCounts: DraftGraphCounts;
   connections: readonly ConnectorConnection[];
   connectors: readonly ConnectorDefinition[];
-  agents: readonly AgentEntity[];
+  agents: readonly AgentSummary[];
   aiProviders: readonly AiProviderConfig[];
   variables: readonly EnvironmentVariable[];
   validationReport: ValidationReport | null;

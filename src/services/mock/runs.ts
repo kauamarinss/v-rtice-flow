@@ -1,11 +1,12 @@
 import {
   VerticeApiError,
   type Approval,
-  type ApprovalStatus,
+  type ApprovalFilter,
   type DecideApprovalRequest,
   type EscalateApprovalRequest,
   type ExternalOp,
   type PaginatedResponse,
+  type QuarantineFilter,
   type QuarantineRecord,
   type ReconcileExternalOpRequest,
   type ReconcileRequest,
@@ -18,7 +19,16 @@ import {
   type WorkflowGraph,
 } from "@/types/verticeApi";
 import { evaluateApprovalDecision, resolveApprovalCeilingCents } from "@/domain/governance";
-import { computeRunStatusCounts, filterRuns } from "@/domain/runs";
+import {
+  computeApprovalStatusCounts,
+  computeQuarantineStatusCounts,
+  computeRunStatusCounts,
+  filterApprovals,
+  filterQuarantines,
+  filterRuns,
+  sortApprovalsStable,
+  sortQuarantinesStable,
+} from "@/domain/runs";
 import { paginateItems } from "./pagination";
 import {
   calculateItemLineCents,
@@ -597,11 +607,56 @@ export function reconcileRunOp(store: MockStore, id: string, req: ReconcileReque
   return clone(run);
 }
 
-export function listApprovalsOp(store: MockStore, status?: ApprovalStatus): Approval[] {
+export function listApprovalsOp(
+  store: MockStore,
+  filter?: ApprovalFilter,
+): PaginatedResponse<Approval> {
   const orgId = getActiveOrgId(store);
-  return clone(
-    store.approvals.filter((a) => a.organization_id === orgId && (!status || a.status === status)),
+  const runWorkflowIdByRunId = new Map(
+    store.runs.filter((r) => r.organization_id === orgId).map((r) => [r.id, r.workflow_id]),
   );
+  const workflowIdByCode = new Map(
+    store.workflows.filter((w) => w.organization_id === orgId).map((w) => [w.code, w.id]),
+  );
+  const resolveWorkflowId = (apr: Approval): string | undefined =>
+    runWorkflowIdByRunId.get(apr.run_id) ?? workflowIdByCode.get(apr.workflow_code);
+
+  const scopedSorted = sortApprovalsStable(
+    store.approvals.filter((a) => a.organization_id === orgId),
+  );
+
+  // Calcula status_counts sobre o conjunto filtrado (antes do filtro `status` e paginação)
+  const baseForCounts = filterApprovals(
+    scopedSorted,
+    {
+      ...(filter?.search !== undefined ? { search: filter.search } : {}),
+      ...(filter?.run_id !== undefined ? { run_id: filter.run_id } : {}),
+      ...(filter?.workflow_id !== undefined ? { workflow_id: filter.workflow_id } : {}),
+      ...(filter?.from !== undefined ? { from: filter.from } : {}),
+      ...(filter?.to !== undefined ? { to: filter.to } : {}),
+    },
+    resolveWorkflowId,
+  );
+  const status_counts = computeApprovalStatusCounts(baseForCounts);
+
+  const matched = filter?.status
+    ? filterApprovals(baseForCounts, { status: filter.status }, resolveWorkflowId)
+    : baseForCounts;
+
+  const page = paginateItems(
+    matched,
+    {
+      ...(filter?.cursor !== undefined ? { cursor: filter.cursor } : {}),
+      ...(filter?.limit !== undefined ? { limit: filter.limit } : {}),
+    },
+    { defaultLimit: 25, maxLimit: 100 },
+  );
+
+  return {
+    ...page,
+    items: clone(page.items),
+    status_counts,
+  };
 }
 
 export function getApprovalOp(store: MockStore, id: string): Approval {
@@ -968,11 +1023,39 @@ export function escalateApprovalOp(
   return clone(apr);
 }
 
-export function listQuarantinesOp(store: MockStore, runId?: string): QuarantineRecord[] {
+export function listQuarantinesOp(
+  store: MockStore,
+  filter?: QuarantineFilter,
+): PaginatedResponse<QuarantineRecord> {
   const orgId = getActiveOrgId(store);
-  return clone(
-    store.quarantine.filter((q) => q.organization_id === orgId && (!runId || q.run_id === runId)),
+  const scopedSorted = sortQuarantinesStable(
+    store.quarantine.filter((q) => q.organization_id === orgId),
   );
+
+  const baseForCounts = filterQuarantines(scopedSorted, {
+    ...(filter?.search !== undefined ? { search: filter.search } : {}),
+    ...(filter?.run_id !== undefined ? { run_id: filter.run_id } : {}),
+  });
+  const status_counts = computeQuarantineStatusCounts(baseForCounts);
+
+  const matched = filter?.status
+    ? filterQuarantines(baseForCounts, { status: filter.status })
+    : baseForCounts;
+
+  const page = paginateItems(
+    matched,
+    {
+      ...(filter?.cursor !== undefined ? { cursor: filter.cursor } : {}),
+      ...(filter?.limit !== undefined ? { limit: filter.limit } : {}),
+    },
+    { defaultLimit: 25, maxLimit: 100 },
+  );
+
+  return {
+    ...page,
+    items: clone(page.items),
+    status_counts,
+  };
 }
 
 export function getQuarantineOp(store: MockStore, id: string): QuarantineRecord {

@@ -101,7 +101,7 @@ describe("LV-57 — OpenAPI 3.1 gerado do contrato e extensões x-vertice", () =
     expect(serializeOpenApiDocument(buildOpenApiDocument())).toBe(generatedRaw);
   });
 
-  it("(b) declara exatamente 125 operationIds únicos alinhados a CONTRACT_ROUTES e metadados OpenAPI 3.1", () => {
+  it("(b) declara exatamente 128 operationIds únicos alinhados a CONTRACT_ROUTES e metadados OpenAPI 3.1", () => {
     expect(generatedDoc.openapi).toBe("3.1.0");
     expect(generatedDoc.jsonSchemaDialect).toBe("https://json-schema.org/draft/2020-12/schema");
     expect(generatedDoc.info).toEqual({
@@ -119,8 +119,8 @@ describe("LV-57 — OpenAPI 3.1 gerado do contrato e extensões x-vertice", () =
     const operations = listAllOperations(generatedDoc);
     const operationIds = operations.map((entry) => entry.operation.operationId);
 
-    expect(operations).toHaveLength(125);
-    expect(new Set(operationIds).size).toBe(125);
+    expect(operations).toHaveLength(128);
+    expect(new Set(operationIds).size).toBe(128);
     expect([...operationIds].sort()).toEqual(Object.keys(CONTRACT_ROUTES).sort());
   });
 
@@ -138,7 +138,7 @@ describe("LV-57 — OpenAPI 3.1 gerado do contrato e extensões x-vertice", () =
     }
   });
 
-  it("(d) espelha x-vertice-access = ENDPOINT_ACCESS, flags x-vertice-* e security/headers em todos os 125 métodos", () => {
+  it("(d) espelha x-vertice-access = ENDPOINT_ACCESS, flags x-vertice-* e security/headers em todos os 128 métodos", () => {
     const operations = listAllOperations(generatedDoc);
 
     for (const { operation } of operations) {

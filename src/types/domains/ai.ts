@@ -159,7 +159,7 @@ export interface AgentLinkedWorkflow {
   status: "draft_only" | "shadow" | "published" | "archived";
 }
 
-export interface AgentEntity {
+export interface AgentSummary {
   id: string;
   organization_id: string;
   code: string;
@@ -169,7 +169,6 @@ export interface AgentEntity {
   status: AgentStatus;
   department_label: string;
   tone: AgentTone;
-  instructions: string;
   /** Regras opcionais de saída estruturada (JSON / campos obrigatórios). */
   structured_output_rules?: string;
   /** `null` indica herdar o provedor padrão da organização. */
@@ -178,19 +177,21 @@ export interface AgentEntity {
   model_id: string | null;
   /** Temperatura em décimos inteiros (`0..10` representando `0,0` a `1,0`, zero float). */
   temperature_tenths: number;
-  tool_bindings: AgentToolBinding[];
   /** Sub-agentes delegados (usado quando `role_kind === "coordinator"`). */
   delegated_agent_ids: string[];
-  memory_config: AgentMemoryConfig;
   shared_with: AgentShareScope;
   revision: number;
-  versions: AgentVersionSnapshot[];
-  used_in_workflow_ids: string[];
   /** Automações vinculadas resolvidas diretamente pela camada de dados (sem listagem truncada no cliente). */
   linked_workflows?: AgentLinkedWorkflow[];
   updated_at: string;
   /** Timestamp ISO-8601 quando excluído via soft delete; omitido ou `null` quando ativo. */
   deleted_at?: string | null;
+}
+
+export interface AgentEntity extends AgentSummary {
+  instructions: string;
+  tool_bindings: AgentToolBinding[];
+  memory_config: AgentMemoryConfig;
 }
 
 export interface AgentPlaygroundSimulatedToolCall {

@@ -16,7 +16,7 @@ import { VtButton } from "@/components/vt/surfaces";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { cn } from "@/lib/utils";
 import type {
-  AgentEntity,
+  AgentSummary,
   AiProviderConfig,
   ConnectorConnection,
   ConnectorDefinition,
@@ -44,7 +44,7 @@ export interface AssistantPanelProps {
   currentGraph: WorkflowGraph;
   connectors?: readonly ConnectorDefinition[];
   connections?: readonly ConnectorConnection[];
-  agents?: readonly AgentEntity[];
+  agents?: readonly AgentSummary[];
   providers?: readonly AiProviderConfig[];
   onApplyProposal: (proposal: AssistantProposal, overrideMode?: "replace" | "append") => void;
 }

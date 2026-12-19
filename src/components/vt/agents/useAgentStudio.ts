@@ -53,11 +53,12 @@ export function useAgentStudio(agentId: string) {
     queryFn: () => getApiClient().getAgent(agentId),
     enabled: hasOrg,
   });
-  const { data: allOrgAgents = [] } = useQuery({
-    queryKey: queryKeys.agents.list(activeOrgId),
-    queryFn: () => getApiClient().listAgents(),
+  const { data: allOrgAgentsPage } = useQuery({
+    queryKey: queryKeys.agents.list(activeOrgId, { limit: 50 }),
+    queryFn: () => getApiClient().listAgents({ limit: 50 }),
     enabled: hasOrg,
   });
+  const allOrgAgents = useMemo(() => allOrgAgentsPage?.items ?? [], [allOrgAgentsPage?.items]);
   const { data: aiProviders = [] } = useQuery({
     queryKey: queryKeys.aiProviders.list(activeOrgId),
     queryFn: () => getApiClient().listAiProviders(),
@@ -81,6 +82,29 @@ export function useAgentStudio(agentId: string) {
 
   const [savedSnapshot, setSavedSnapshot] = useState<AgentEntity | null>(null);
   const [activeTab, setActiveTab] = useState<StudioTab>("identity");
+  const [versionsPaginationState, setVersionsPaginationState] = useState<{
+    agentId: string;
+    history: Array<string | undefined>;
+  }>({ agentId, history: [undefined] });
+  const versionsCursorHistory =
+    versionsPaginationState.agentId === agentId ? versionsPaginationState.history : [undefined];
+  const currentVersionsCursor = versionsCursorHistory[versionsCursorHistory.length - 1];
+  const versionsPageParams = useMemo(
+    () => ({
+      limit: 25,
+      ...(currentVersionsCursor ? { cursor: currentVersionsCursor } : {}),
+    }),
+    [currentVersionsCursor],
+  );
+  const versionsQuery = useQuery({
+    queryKey: queryKeys.agents.versions(activeOrgId, agentId, versionsPageParams),
+    queryFn: () => getApiClient().listAgentVersions(agentId, versionsPageParams),
+    enabled: hasOrg && activeTab === "versions",
+    placeholderData: (prev) => prev,
+  });
+  const versions = useMemo(() => versionsQuery.data?.items ?? [], [versionsQuery.data?.items]);
+  const versionsTotal = versionsQuery.data?.total ?? null;
+  const nextVersionsCursor = versionsQuery.data?.next_cursor ?? null;
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
   const [isReloadingLatest, setIsReloadingLatest] = useState(false);
   const [moreActionsOpen, setMoreActionsOpen] = useState(false);
@@ -261,10 +285,9 @@ export function useAgentStudio(agentId: string) {
     () =>
       computeAgentDeleteBlockingDependencies({
         linkedWorkflows: usedInWorkflows,
-        usedInWorkflowIds: savedSnapshot?.used_in_workflow_ids ?? [],
         serverBlocking: deleteDialog.serverBlocking,
       }),
-    [usedInWorkflows, savedSnapshot, deleteDialog.serverBlocking],
+    [usedInWorkflows, deleteDialog.serverBlocking],
   );
 
   const deleteUsesArchive = useMemo(
@@ -378,6 +401,24 @@ export function useAgentStudio(agentId: string) {
     resolvedModelLabel,
     availableSubAgents,
     usedInWorkflows,
+    versions,
+    versionsTotal,
+    isLoadingVersions: versionsQuery.isLoading,
+    isErrorVersions: versionsQuery.isError,
+    versionsHasPrev: versionsCursorHistory.length > 1,
+    versionsHasNext: Boolean(nextVersionsCursor),
+    onVersionsPrev: () =>
+      setVersionsPaginationState({
+        agentId,
+        history: versionsCursorHistory.slice(0, -1),
+      }),
+    onVersionsNext: () => {
+      if (!nextVersionsCursor) return;
+      setVersionsPaginationState({
+        agentId,
+        history: [...versionsCursorHistory, nextVersionsCursor],
+      });
+    },
     saveMutation,
     duplicateMutation,
     restoreVersionMutation,

@@ -275,7 +275,6 @@ export interface EnvironmentVariable {
   environment: VariableEnvironment;
   description: string;
   updated_at: string;
-  used_in_workflow_ids: string[];
   /** Automações vinculadas resolvidas na camada de dados (evita listagem truncada no cliente). */
   used_in_workflows?: EnvironmentVariableWorkflowRef[];
   /** IDs de conexões que referenciam este segredo/variável via campo `secret_ref`. */

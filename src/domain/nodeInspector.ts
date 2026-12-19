@@ -1,7 +1,7 @@
 import { decimalToCents } from "@/lib/format";
 import { MCP_CONNECTOR_SLUG } from "@/lib/integrations";
 import type {
-  AgentEntity,
+  AgentSummary,
   AiProviderConfig,
   ConnectorCapability,
   ConnectorConnection,
@@ -357,7 +357,7 @@ export function resolveInitialAiMode(node: GraphNode): AiConfigMode {
  */
 export function resolveSelectedAiProvider(
   node: GraphNode,
-  selectedAgent: AgentEntity | null,
+  selectedAgent: AgentSummary | null,
   aiProviders: readonly AiProviderConfig[],
 ): AiProviderConfig | undefined {
   return (
@@ -373,7 +373,7 @@ export function resolveSelectedAiProvider(
 export function applyAgentSelection(
   prev: GraphNode,
   agentId: string | null,
-  agents: readonly AgentEntity[],
+  agents: readonly AgentSummary[],
 ): GraphNode {
   const found = agents.find((a) => a.id === agentId);
   return {

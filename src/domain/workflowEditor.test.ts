@@ -75,7 +75,6 @@ function makeWorkflow(overrides: Partial<WorkflowDetail> = {}): WorkflowDetail {
     last_edited_by_user_id: "mem_atlas_002",
     published_by_user_id: null,
     graph: { nodes: [n1, n2], edges: [e1] },
-    versions: [],
     ...overrides,
   };
 }

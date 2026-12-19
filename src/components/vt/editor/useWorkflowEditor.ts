@@ -126,11 +126,12 @@ export function useWorkflowEditor(workflowId: string) {
     enabled: activeOrgId !== null,
   });
 
-  const { data: agents = [] } = useQuery({
-    queryKey: queryKeys.agents.list(activeOrgId),
-    queryFn: () => getApiClient().listAgents(),
+  const { data: agentsPage } = useQuery({
+    queryKey: queryKeys.agents.list(activeOrgId, { limit: 50 }),
+    queryFn: () => getApiClient().listAgents({ limit: 50 }),
     enabled: activeOrgId !== null,
   });
+  const agents = useMemo(() => agentsPage?.items ?? [], [agentsPage?.items]);
 
   const { data: aiProviders = [] } = useQuery({
     queryKey: queryKeys.aiProviders.list(activeOrgId),

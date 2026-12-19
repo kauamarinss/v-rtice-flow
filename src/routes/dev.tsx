@@ -151,7 +151,7 @@ interface ReadinessCheck {
 const READINESS_CHECKS: readonly ReadinessCheck[] = [
   {
     id: "http-adapter-ready",
-    title: "Adaptador HttpVerticeApiClient (Contrato v2 · 118 operações)",
+    title: "Adaptador HttpVerticeApiClient (Contrato v2 · 128 operações)",
     detail:
       "fetch nativo com credentials: 'include', header X-Organization-Id automático, Idempotency-Key em mutações críticas e If-Match em revisões otimistas.",
   },

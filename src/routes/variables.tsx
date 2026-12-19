@@ -148,10 +148,7 @@ export function VariablesPage() {
 
   const deleteWarnings = useMemo<string[] | undefined>(() => {
     if (!deletingVar) return undefined;
-    const refs =
-      deletingVar.used_in_workflows && deletingVar.used_in_workflows.length > 0
-        ? deletingVar.used_in_workflows.map((wf) => `${wf.code} · ${wf.name}`)
-        : deletingVar.used_in_workflow_ids;
+    const refs = (deletingVar.used_in_workflows ?? []).map((wf) => `${wf.code} · ${wf.name}`);
     if (refs.length === 0) return undefined;
     return refs.map((label) => `Referenciada na automação ${label}.`);
   }, [deletingVar]);
@@ -401,11 +398,7 @@ export function VariablesPage() {
               <tbody className="divide-y divide-vt-border-subtle bg-vt-surface">
                 {filteredVariables.map((item) => {
                   const isCopied = copiedId === item.id;
-                  const workflowRefs = item.used_in_workflows
-                    ? item.used_in_workflows.slice(0, 4)
-                    : item.used_in_workflow_ids
-                        .slice(0, 4)
-                        .map((wfId) => ({ id: wfId, code: wfId, name: wfId }));
+                  const workflowRefs = (item.used_in_workflows ?? []).slice(0, 4);
 
                   return (
                     <tr

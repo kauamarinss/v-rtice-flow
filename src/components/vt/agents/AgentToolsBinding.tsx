@@ -28,8 +28,8 @@ import { cn } from "@/lib/utils";
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type {
-  AgentEntity,
   AgentRoleKind,
+  AgentSummary,
   AgentToolBinding,
   AgentToolPermissionMode,
   ConnectorCapability,
@@ -43,7 +43,7 @@ export interface AgentToolsBindingProps {
   toolBindings: AgentToolBinding[];
   onChangeToolBindings: (next: AgentToolBinding[]) => void;
   roleKind: AgentRoleKind;
-  availableSubAgents: AgentEntity[];
+  availableSubAgents: AgentSummary[];
   delegatedAgentIds: string[];
   onChangeDelegatedAgentIds: (next: string[]) => void;
 }
@@ -566,7 +566,7 @@ export function AgentToolsBinding({
                         {sub.name}
                       </p>
                       <p className="mt-0.5 text-[11px] text-vt-muted-text">
-                        {sub.department_label} · {sub.tool_bindings.length} ferramenta(s)
+                        {sub.department_label} · r{sub.revision}
                       </p>
                     </div>
                   </button>

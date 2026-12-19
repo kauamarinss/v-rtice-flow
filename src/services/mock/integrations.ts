@@ -1345,7 +1345,7 @@ export function listConnectionUsageOp(
         agent_id: agent.id,
         capability_key: binding.capability_key,
         last_used_at: agent.updated_at,
-        calls_7d: Math.max(1, agent.versions.length * 14),
+        calls_7d: Math.max(1, (store.agent_versions[agent.id]?.length ?? agent.revision) * 14),
       });
     }
   }
@@ -1363,8 +1363,26 @@ export function listConnectionUsageOp(
 
 const MASKED_SECRET_PREVIEW = "••••••••";
 
-export function buildSeedVariables(): EnvironmentVariable[] {
-  return [
+export interface SeededVariablesBundle {
+  variables: EnvironmentVariable[];
+  variableWorkflowIds: Record<string, string[]>;
+}
+
+export function buildSeedVariables(): SeededVariablesBundle {
+  const variableWorkflowIds: Record<string, string[]> = {
+    var_atlas_01: ["wf_auto_01"],
+    var_atlas_02: ["wf_auto_01", "wf_auto_03"],
+    var_atlas_03: ["wf_auto_01", "wf_auto_02", "wf_auto_03"],
+    var_atlas_04: ["wf_auto_02"],
+    var_atlas_05: [],
+    var_prisma_01: ["wf_prisma_01"],
+    var_prisma_02: ["wf_prisma_01"],
+    var_prisma_03: ["wf_prisma_02"],
+    var_vanguarda_01: ["wf_vanguarda_01"],
+    var_vanguarda_02: ["wf_vanguarda_01", "wf_vanguarda_02"],
+  };
+
+  const variables: EnvironmentVariable[] = [
     /* Grupo Atlas Varejo */
     {
       id: "var_atlas_01",
@@ -1376,7 +1394,6 @@ export function buildSeedVariables(): EnvironmentVariable[] {
       description:
         "Tolerância máxima de variação de preço no 3-Way Match em basis points (50 bp = 0,5%).",
       updated_at: "2026-11-27T14:20:00Z",
-      used_in_workflow_ids: ["wf_auto_01"],
     },
     {
       id: "var_atlas_02",
@@ -1388,7 +1405,6 @@ export function buildSeedVariables(): EnvironmentVariable[] {
       description:
         "Caixa corporativa para escalonamento de SLA expirado e alertas de auditoria fiscal.",
       updated_at: "2026-11-26T18:10:00Z",
-      used_in_workflow_ids: ["wf_auto_01", "wf_auto_03"],
     },
     {
       id: "var_atlas_03",
@@ -1400,7 +1416,6 @@ export function buildSeedVariables(): EnvironmentVariable[] {
       description:
         "Segredo demonstrativo de cliente OAuth/OData SAP S/4HANA (simulado localmente; em produção via KMS).",
       updated_at: "2026-11-28T09:45:00Z",
-      used_in_workflow_ids: ["wf_auto_01", "wf_auto_02", "wf_auto_03"],
     },
     {
       id: "var_atlas_04",
@@ -1412,7 +1427,6 @@ export function buildSeedVariables(): EnvironmentVariable[] {
       description:
         "Teto orçamentário em centavos inteiros (R$ 250.000,00) para trava de reposição Curva A.",
       updated_at: "2026-11-28T11:30:00Z",
-      used_in_workflow_ids: ["wf_auto_02"],
     },
     {
       id: "var_atlas_05",
@@ -1424,7 +1438,6 @@ export function buildSeedVariables(): EnvironmentVariable[] {
       description:
         "Segredo HMAC demonstrativo utilizado em testes e rascunhos de webhooks internos.",
       updated_at: "2026-11-25T16:00:00Z",
-      used_in_workflow_ids: [],
     },
 
     /* Contabilidade Prisma Ltda. */
@@ -1437,7 +1450,6 @@ export function buildSeedVariables(): EnvironmentVariable[] {
       environment: "production",
       description: "Destinatário das notificações de validação SPED Fiscal e XMLs de clientes.",
       updated_at: "2026-11-28T10:15:00Z",
-      used_in_workflow_ids: ["wf_prisma_01"],
     },
     {
       id: "var_prisma_02",
@@ -1448,7 +1460,6 @@ export function buildSeedVariables(): EnvironmentVariable[] {
       environment: "production",
       description: "Senha demonstrativa do cofre fiscal para leitura simulada de XMLs.",
       updated_at: "2026-11-27T15:40:00Z",
-      used_in_workflow_ids: ["wf_prisma_01"],
     },
     {
       id: "var_prisma_03",
@@ -1459,7 +1470,6 @@ export function buildSeedVariables(): EnvironmentVariable[] {
       environment: "shadow",
       description: "Janela de conciliação em dias inteiros para extratos OFX em Modo sombra.",
       updated_at: "2026-11-26T12:00:00Z",
-      used_in_workflow_ids: ["wf_prisma_02"],
     },
 
     /* Vanguarda Comercial B2B */
@@ -1472,7 +1482,6 @@ export function buildSeedVariables(): EnvironmentVariable[] {
       environment: "production",
       description: "Desconto comercial máximo sem alçada em basis points (800 bp = 8%).",
       updated_at: "2026-11-29T08:30:00Z",
-      used_in_workflow_ids: ["wf_vanguarda_01"],
     },
     {
       id: "var_vanguarda_02",
@@ -1483,9 +1492,10 @@ export function buildSeedVariables(): EnvironmentVariable[] {
       environment: "production",
       description: "Chave secreta demonstrativa para assinatura de webhooks do HubSpot.",
       updated_at: "2026-11-28T17:50:00Z",
-      used_in_workflow_ids: ["wf_vanguarda_01", "wf_vanguarda_02"],
     },
   ];
+
+  return { variables, variableWorkflowIds };
 }
 
 function findConnectionsReferencingVariable(
@@ -1514,18 +1524,22 @@ function findConnectionsReferencingVariable(
 function resolveVariableWorkflowRefs(
   store: MockStore,
   activeOrgId: string,
-  workflowIds: readonly string[],
+  variable: EnvironmentVariable,
 ): EnvironmentVariableWorkflowRef[] {
-  if (workflowIds.length === 0) return [];
-  const workflowById = new Map(
-    store.workflows
-      .filter((w) => w.organization_id === activeOrgId && w.deleted_at == null)
-      .map((w) => [w.id, w]),
-  );
+  const token = `{{env.${variable.key}}}`;
+  const seededIds = new Set(store.variable_workflow_ids[variable.id] ?? []);
   const refs: EnvironmentVariableWorkflowRef[] = [];
-  for (const wfId of workflowIds) {
-    const wf = workflowById.get(wfId);
-    if (wf) {
+  for (const wf of store.workflows) {
+    if (wf.organization_id !== activeOrgId || wf.deleted_at != null) continue;
+    const referencedInGraph =
+      seededIds.has(wf.id) ||
+      wf.graph.nodes.some((node) => {
+        for (const val of Object.values(node.config)) {
+          if (typeof val === "string" && val.includes(token)) return true;
+        }
+        return (node.input_mappings ?? []).some((m) => m.expression.includes(token));
+      });
+    if (referencedInGraph) {
       refs.push({ id: wf.id, code: wf.code, name: wf.name });
     }
   }
@@ -1545,7 +1559,7 @@ export function listVariablesOp(
       const linkedConns = findConnectionsReferencingVariable(store, activeOrgId, v);
       return {
         ...v,
-        used_in_workflows: resolveVariableWorkflowRefs(store, activeOrgId, v.used_in_workflow_ids),
+        used_in_workflows: resolveVariableWorkflowRefs(store, activeOrgId, v),
         used_in_connection_ids: linkedConns.map((c) => c.id),
       };
     });
@@ -1621,11 +1635,7 @@ export function upsertVariableOp(
     const linkedConns = findConnectionsReferencingVariable(store, activeOrgId, existing);
     return clone({
       ...existing,
-      used_in_workflows: resolveVariableWorkflowRefs(
-        store,
-        activeOrgId,
-        existing.used_in_workflow_ids,
-      ),
+      used_in_workflows: resolveVariableWorkflowRefs(store, activeOrgId, existing),
       used_in_connection_ids: linkedConns.map((c) => c.id),
     });
   }
@@ -1649,13 +1659,13 @@ export function upsertVariableOp(
     environment: req.environment,
     description,
     updated_at: now,
-    used_in_workflow_ids: [],
   };
 
   store.environment_variables.unshift(created);
+  store.variable_workflow_ids[created.id] = [];
   return clone({
     ...created,
-    used_in_workflows: [],
+    used_in_workflows: resolveVariableWorkflowRefs(store, activeOrgId, created),
     used_in_connection_ids: [],
   });
 }

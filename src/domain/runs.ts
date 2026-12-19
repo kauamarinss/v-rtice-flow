@@ -1,10 +1,30 @@
 import type {
+  Approval,
+  ApprovalFilter,
+  QuarantineFilter,
+  QuarantineRecord,
   RunFilter,
   RunStatus,
   RunStatusFilter,
   RunStatusQuery,
   RunSummary,
 } from "@/types/verticeApi";
+
+export interface ApprovalStatusCounts extends Record<string, number> {
+  all: number;
+  pending: number;
+  approved: number;
+  rejected: number;
+  expired: number;
+  cancelled: number;
+}
+
+export interface QuarantineStatusCounts extends Record<string, number> {
+  all: number;
+  open: number;
+  released: number;
+  discarded: number;
+}
 
 export interface RunStatusCounts extends Record<string, number> {
   all: number;
@@ -97,6 +117,37 @@ export function matchesRunStatusFilter(
   }
 }
 
+export function matchesIsoDateBounds(isoDate: string, from?: string, to?: string): boolean {
+  const trimmedFrom = from?.trim() ?? "";
+  const trimmedTo = to?.trim() ?? "";
+  if (!trimmedFrom && !trimmedTo) return true;
+
+  const targetMs = Date.parse(isoDate);
+  if (Number.isNaN(targetMs)) return true;
+
+  const targetDateIso = toIsoLocalDate(new Date(targetMs));
+
+  if (trimmedFrom) {
+    if (isIsoDateOnly(trimmedFrom)) {
+      if (targetDateIso < trimmedFrom) return false;
+    } else {
+      const fromMs = Date.parse(trimmedFrom);
+      if (!Number.isNaN(fromMs) && targetMs < fromMs) return false;
+    }
+  }
+
+  if (trimmedTo) {
+    if (isIsoDateOnly(trimmedTo)) {
+      if (targetDateIso > trimmedTo) return false;
+    } else {
+      const toMs = Date.parse(trimmedTo);
+      if (!Number.isNaN(toMs) && targetMs > toMs) return false;
+    }
+  }
+
+  return true;
+}
+
 /**
  * Avalia se o instante `started_at` da execução está dentro dos limites inclusivos `[from..to]`.
  *
@@ -104,34 +155,7 @@ export function matchesRunStatusFilter(
  * diretamente na consulta SQL do backend FastAPI.
  */
 export function matchesRunDateBounds(run: RunSummary, from?: string, to?: string): boolean {
-  const trimmedFrom = from?.trim() ?? "";
-  const trimmedTo = to?.trim() ?? "";
-  if (!trimmedFrom && !trimmedTo) return true;
-
-  const startedMs = Date.parse(run.started_at);
-  if (Number.isNaN(startedMs)) return true;
-
-  const runDateIso = toIsoLocalDate(new Date(startedMs));
-
-  if (trimmedFrom) {
-    if (isIsoDateOnly(trimmedFrom)) {
-      if (runDateIso < trimmedFrom) return false;
-    } else {
-      const fromMs = Date.parse(trimmedFrom);
-      if (!Number.isNaN(fromMs) && startedMs < fromMs) return false;
-    }
-  }
-
-  if (trimmedTo) {
-    if (isIsoDateOnly(trimmedTo)) {
-      if (runDateIso > trimmedTo) return false;
-    } else {
-      const toMs = Date.parse(trimmedTo);
-      if (!Number.isNaN(toMs) && startedMs > toMs) return false;
-    }
-  }
-
-  return true;
+  return matchesIsoDateBounds(run.started_at, from, to);
 }
 
 /**
@@ -242,5 +266,167 @@ export function computeRunStatusCounts(runs: readonly RunSummary[]): RunStatusCo
     }
   }
 
+  return counts;
+}
+
+function compareIsoDescThenIdDesc(aDate: string, aId: string, bDate: string, bId: string): number {
+  const aMs = Date.parse(aDate);
+  const bMs = Date.parse(bDate);
+  if (!Number.isNaN(aMs) && !Number.isNaN(bMs) && bMs !== aMs) {
+    return bMs - aMs;
+  }
+  if (bDate !== aDate) {
+    return bDate.localeCompare(aDate);
+  }
+  return bId.localeCompare(aId);
+}
+
+/**
+ * Ordenação determinística de aprovações para paginação por cursor opaco:
+ * `requested_at` decrescente, depois `id` decrescente.
+ *
+ * @migrate-to-backend Mesma cláusula `ORDER BY requested_at DESC, id DESC` no backend FastAPI.
+ */
+export function sortApprovalsStable(approvals: readonly Approval[]): Approval[] {
+  return [...approvals].sort((a, b) =>
+    compareIsoDescThenIdDesc(a.requested_at, a.id, b.requested_at, b.id),
+  );
+}
+
+/**
+ * Avalia se uma aprovação corresponde ao termo de busca textual livre.
+ *
+ * @migrate-to-backend A busca textual de `GET /api/v1/approvals` deve ser executada no backend
+ * FastAPI antes da paginação por cursor.
+ */
+export function matchesApprovalSearch(approval: Approval, rawQuery: string): boolean {
+  const q = normalizeRunText(rawQuery);
+  if (!q) return true;
+  const haystack = normalizeRunText(
+    `${approval.id} ${approval.run_id} ${approval.workflow_code} ${approval.title} ${approval.reason} ${approval.target_system}`,
+  );
+  return haystack.includes(q);
+}
+
+/**
+ * Filtra aprovações do tenant por `status`, `run_id`, `workflow_id`, intervalo temporal (`from`/`to`)
+ * e busca textual.
+ *
+ * @migrate-to-backend A filtragem de `GET /api/v1/approvals` deve ocorrer integralmente no backend
+ * FastAPI antes da paginação por cursor.
+ */
+export function filterApprovals(
+  approvals: readonly Approval[],
+  filter?: Pick<ApprovalFilter, "search" | "status" | "run_id" | "workflow_id" | "from" | "to">,
+  resolveWorkflowId?: (approval: Approval) => string | undefined,
+): Approval[] {
+  const search = filter?.search ?? "";
+  const status = filter?.status;
+  const runId = filter?.run_id;
+  const workflowId = filter?.workflow_id;
+  const from = filter?.from;
+  const to = filter?.to;
+
+  return approvals.filter((apr) => {
+    if (runId && apr.run_id !== runId) return false;
+    if (workflowId) {
+      const resolvedWfId = resolveWorkflowId?.(apr);
+      if (resolvedWfId !== workflowId) return false;
+    }
+    if (!matchesIsoDateBounds(apr.requested_at, from, to)) return false;
+    if (status && apr.status !== status) return false;
+    if (search && !matchesApprovalSearch(apr, search)) return false;
+    return true;
+  });
+}
+
+/**
+ * Calcula `status_counts` sobre o conjunto filtrado de aprovações antes da paginação.
+ *
+ * @migrate-to-backend As contagens agregadas (`status_counts`) de `GET /api/v1/approvals` devem ser
+ * calculadas no backend FastAPI antes do `LIMIT`/cursor.
+ */
+export function computeApprovalStatusCounts(approvals: readonly Approval[]): ApprovalStatusCounts {
+  const counts: ApprovalStatusCounts = {
+    all: approvals.length,
+    pending: 0,
+    approved: 0,
+    rejected: 0,
+    expired: 0,
+    cancelled: 0,
+  };
+  for (const apr of approvals) {
+    counts[apr.status] += 1;
+  }
+  return counts;
+}
+
+/**
+ * Ordenação determinística de registros em quarentena para paginação por cursor opaco:
+ * `detected_at` decrescente, depois `id` decrescente.
+ *
+ * @migrate-to-backend Mesma cláusula `ORDER BY detected_at DESC, id DESC` no backend FastAPI.
+ */
+export function sortQuarantinesStable(records: readonly QuarantineRecord[]): QuarantineRecord[] {
+  return [...records].sort((a, b) =>
+    compareIsoDescThenIdDesc(a.detected_at, a.id, b.detected_at, b.id),
+  );
+}
+
+/**
+ * Avalia se um registro em quarentena corresponde ao termo de busca textual livre.
+ *
+ * @migrate-to-backend A busca textual de `GET /api/v1/quarantines` deve ser executada no backend
+ * FastAPI antes da paginação por cursor.
+ */
+export function matchesQuarantineSearch(record: QuarantineRecord, rawQuery: string): boolean {
+  const q = normalizeRunText(rawQuery);
+  if (!q) return true;
+  const haystack = normalizeRunText(
+    `${record.id} ${record.run_id} ${record.workflow_code} ${record.title} ${record.reason} ${record.target_system}`,
+  );
+  return haystack.includes(q);
+}
+
+/**
+ * Filtra registros em quarentena do tenant por `status`, `run_id` e busca textual.
+ *
+ * @migrate-to-backend A filtragem de `GET /api/v1/quarantines` deve ocorrer integralmente no backend
+ * FastAPI antes da paginação por cursor.
+ */
+export function filterQuarantines(
+  records: readonly QuarantineRecord[],
+  filter?: Pick<QuarantineFilter, "search" | "status" | "run_id">,
+): QuarantineRecord[] {
+  const search = filter?.search ?? "";
+  const status = filter?.status;
+  const runId = filter?.run_id;
+
+  return records.filter((rec) => {
+    if (runId && rec.run_id !== runId) return false;
+    if (status && rec.status !== status) return false;
+    if (search && !matchesQuarantineSearch(rec, search)) return false;
+    return true;
+  });
+}
+
+/**
+ * Calcula `status_counts` sobre o conjunto filtrado de quarentenas antes da paginação.
+ *
+ * @migrate-to-backend As contagens agregadas (`status_counts`) de `GET /api/v1/quarantines` devem ser
+ * calculadas no backend FastAPI antes do `LIMIT`/cursor.
+ */
+export function computeQuarantineStatusCounts(
+  records: readonly QuarantineRecord[],
+): QuarantineStatusCounts {
+  const counts: QuarantineStatusCounts = {
+    all: records.length,
+    open: 0,
+    released: 0,
+    discarded: 0,
+  };
+  for (const rec of records) {
+    counts[rec.status] += 1;
+  }
   return counts;
 }

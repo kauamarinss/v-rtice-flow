@@ -24,7 +24,7 @@ import { EmptyState } from "@/components/vt/EmptyState";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
 import { cn } from "@/lib/utils";
 import type {
-  AgentEntity,
+  AgentSummary,
   AiProviderConfig,
   ConnectorConnection,
   ConnectorDefinition,
@@ -59,7 +59,7 @@ export interface HybridGraphCanvasProps {
   onRedo?: () => void;
   connections?: readonly ConnectorConnection[];
   connectors?: readonly ConnectorDefinition[];
-  agents?: readonly AgentEntity[];
+  agents?: readonly AgentSummary[];
   aiProviders?: readonly AiProviderConfig[];
   simulatedNodeIds: readonly string[];
   validationIssues: readonly ValidationIssue[];

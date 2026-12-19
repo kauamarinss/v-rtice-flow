@@ -229,8 +229,6 @@ const AGENTS: AgentEntity[] = [
     },
     shared_with: "organization",
     revision: 1,
-    versions: [],
-    used_in_workflow_ids: [],
     updated_at: "2026-01-01T00:00:00Z",
   },
 ];

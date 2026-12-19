@@ -281,7 +281,7 @@ describe("LV-26A — Exclusão Governada, DEPENDENCY_CONFLICT, DeletionResult e 
     expect(typeof softRes.deleted_at).toBe("string");
 
     const agentsAfter = await api.listAgents();
-    expect(agentsAfter.some((a) => a.id === versionedAgent.id)).toBe(false);
+    expect(agentsAfter.items.some((a) => a.id === versionedAgent.id)).toBe(false);
     await expect(api.getAgent(versionedAgent.id)).rejects.toMatchObject({ status: 404 });
 
     // 403 FORBIDDEN para operator

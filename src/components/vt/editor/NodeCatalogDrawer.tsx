@@ -6,7 +6,7 @@ import { VtDrawer } from "@/components/vt/VtDrawer";
 import { useResizableDrawer } from "@/hooks/useResizableDrawer";
 import { cn } from "@/lib/utils";
 import type {
-  AgentEntity,
+  AgentSummary,
   AiProviderConfig,
   ConnectorConnection,
   ConnectorDefinition,
@@ -25,7 +25,7 @@ export interface NodeCatalogDrawerProps {
   onOpenChange: (open: boolean) => void;
   connections: readonly ConnectorConnection[];
   connectors: readonly ConnectorDefinition[];
-  agents: readonly AgentEntity[];
+  agents: readonly AgentSummary[];
   aiProviders?: readonly AiProviderConfig[];
   onSelectTemplate: (template: CatalogNodeTemplate) => void;
 }
@@ -115,7 +115,7 @@ export function NodeCatalogDrawer({
         modelId: agent.model_id,
         defaultConfig: {
           connector: `${agent.code} · ${agent.name}`,
-          ai_prompt: agent.instructions.slice(0, 180),
+          ai_prompt: agent.description.slice(0, 180),
           failure_mode: "escalate",
         },
         defaultOutputSchema: [

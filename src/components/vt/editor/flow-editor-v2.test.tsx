@@ -259,9 +259,11 @@ describe("Construtor Visual v2 (PROMPT-LV-12) — Catálogo, Lista Acessível, D
       expect(screen.getByTestId("editor-revision-badge")).toHaveTextContent(/r8/);
     });
 
-    const persisted = await new MockVerticeApiClient(0).getWorkflow("wf_auto_01");
+    const mockClient = new MockVerticeApiClient(0);
+    const persisted = await mockClient.getWorkflow("wf_auto_01");
     expect(persisted.revision).toBe(8);
-    expect(persisted.versions?.some((v) => v.revision === 8 && v.summary.includes("r6"))).toBe(
+    const persistedVersions = await mockClient.listWorkflowVersions("wf_auto_01");
+    expect(persistedVersions.items.some((v) => v.revision === 8 && v.summary.includes("r6"))).toBe(
       true,
     );
   });

@@ -22,7 +22,7 @@ import { queryKeys, STALE_TIMES } from "@/services/queryKeys";
 import { CreateWorkflowModal } from "@/components/vt/flows/CreateWorkflowModal";
 import { VtButton } from "@/components/vt/surfaces";
 import type {
-  AgentEntity,
+  AgentSummary,
   ConnectorDefinition,
   PaginatedResponse,
   WorkflowSummary,
@@ -637,8 +637,19 @@ function FloatingHeader({
     }
 
     if (agentDetailId) {
-      const cachedList = qc.getQueryData<AgentEntity[]>(queryKeys.agents.list(activeOrgId));
-      const fromList = cachedList?.find((a) => a.id === agentDetailId);
+      const cachedPages = qc.getQueriesData<PaginatedResponse<AgentSummary>>({
+        queryKey: queryKeys.agents.all(activeOrgId),
+      });
+      let fromList: AgentSummary | undefined;
+      for (const [, page] of cachedPages) {
+        if (page && Array.isArray(page.items)) {
+          const hit = page.items.find((a) => a.id === agentDetailId);
+          if (hit) {
+            fromList = hit;
+            break;
+          }
+        }
+      }
       const label =
         agentDetail?.code ?? fromList?.code ?? formatFriendlyCodeFallback(agentDetailId);
       return [{ label: "Agentes de IA", to: "/agents" }, { label }];

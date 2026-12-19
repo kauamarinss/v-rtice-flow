@@ -30,6 +30,7 @@ import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { ApiErrorState } from "@/components/vt/ApiErrorState";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { CursorPaginationBar } from "@/components/vt/PaginationBar";
 import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
@@ -59,7 +60,6 @@ import { formatDateTime } from "@/lib/format";
 import {
   VerticeApiError,
   type BlockingDependency,
-  type ConnectionUsageLog,
   type ConnectorCapability,
   type ConnectorConnection,
   type McpToolPolicy,
@@ -107,6 +107,11 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
   const [activeTab, setActiveTab] = useState<DetailTab>("connections");
   const [mcpTab, setMcpTab] = useState<McpDetailTab>("tools");
   const [selectedMcpConnId, setSelectedMcpConnId] = useState<string>("");
+  const [selectedUsageConnId, setSelectedUsageConnId] = useState<string>("");
+  const [usageCursorState, setUsageCursorState] = useState<{
+    connectionId: string | null;
+    history: Array<string | undefined>;
+  }>({ connectionId: null, history: [undefined] });
   const [draftMcpPolicies, setDraftMcpPolicies] = useState<Record<string, McpToolPolicy>>({});
   const [mcpPoliciesDirty, setMcpPoliciesDirty] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -146,19 +151,66 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
 
   const connectionIdsKey = connections.map((c) => c.id).join(",");
 
-  const { data: usageLogs = [] } = useQuery({
-    queryKey: queryKeys.integrations.usage(activeOrgId, slug, connectionIdsKey),
-    queryFn: async (): Promise<ConnectionUsageLog[]> => {
-      const api = getApiClient();
-      const pages = await Promise.all(
-        connections.map((c) => api.listConnectionUsage(c.id, { limit: 100 })),
-      );
-      return pages
-        .flatMap((p) => p.items)
-        .sort((a, b) => Date.parse(b.last_used_at) - Date.parse(a.last_used_at));
-    },
-    enabled: activeOrgId !== null && connections.length > 0,
+  const activeMcpConnection = useMemo(() => {
+    if (!isMcpConnector || connections.length === 0) return null;
+    return connections.find((c) => c.id === selectedMcpConnId) ?? connections[0] ?? null;
+  }, [isMcpConnector, connections, selectedMcpConnId]);
+
+  const activeUsageConnection = useMemo(() => {
+    if (connections.length === 0) return null;
+    if (isMcpConnector) return activeMcpConnection;
+    const explicit = connections.find((c) => c.id === selectedUsageConnId);
+    if (explicit) return explicit;
+    return (
+      connections.find(
+        (c) => c.usage_workflow_ids.length > 0 || (c.usage_agent_ids?.length ?? 0) > 0,
+      ) ??
+      connections[0] ??
+      null
+    );
+  }, [connections, isMcpConnector, activeMcpConnection, selectedUsageConnId]);
+
+  const activeUsageConnectionId = activeUsageConnection?.id ?? null;
+  const usageCursorHistory =
+    usageCursorState.connectionId === activeUsageConnectionId
+      ? usageCursorState.history
+      : [undefined];
+  const currentUsageCursor = usageCursorHistory[usageCursorHistory.length - 1];
+  const usagePageParams = useMemo(
+    () => ({
+      limit: 25,
+      ...(currentUsageCursor ? { cursor: currentUsageCursor } : {}),
+    }),
+    [currentUsageCursor],
+  );
+  const isUsageTabActive = isMcpConnector ? mcpTab === "usage" : activeTab === "usage";
+
+  const { data: usagePage, isLoading: isLoadingUsage } = useQuery({
+    queryKey: queryKeys.integrations.usage(activeOrgId, activeUsageConnectionId, usagePageParams),
+    queryFn: () => getApiClient().listConnectionUsage(activeUsageConnectionId!, usagePageParams),
+    enabled: activeOrgId !== null && isUsageTabActive && activeUsageConnectionId !== null,
+    placeholderData: (prev) => prev,
   });
+
+  const usageLogs = useMemo(() => usagePage?.items ?? [], [usagePage?.items]);
+  const totalUsageLogs = usagePage?.total ?? usageLogs.length;
+  const nextUsageCursor = usagePage?.next_cursor ?? null;
+
+  const estimatedTotalUsageBadge = useMemo(() => {
+    if (isMcpConnector) {
+      if (isUsageTabActive && usagePage) return usagePage.total;
+      if (!activeMcpConnection) return 0;
+      return (
+        activeMcpConnection.usage_workflow_ids.length +
+        (activeMcpConnection.usage_agent_ids?.length ?? 0)
+      );
+    }
+    if (isUsageTabActive && usagePage) return usagePage.total;
+    return connections.reduce(
+      (sum, c) => sum + c.usage_workflow_ids.length + (c.usage_agent_ids?.length ?? 0),
+      0,
+    );
+  }, [isMcpConnector, isUsageTabActive, usagePage, activeMcpConnection, connections]);
 
   const { data: dynamicCapabilities = [] } = useQuery({
     queryKey: queryKeys.integrations.capabilitiesBySlug(activeOrgId, slug, connectionIdsKey),
@@ -217,11 +269,6 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
       toast.error(err.message || "Não foi possível desativar.");
     },
   });
-
-  const activeMcpConnection = useMemo(() => {
-    if (!isMcpConnector || connections.length === 0) return null;
-    return connections.find((c) => c.id === selectedMcpConnId) ?? connections[0] ?? null;
-  }, [isMcpConnector, connections, selectedMcpConnId]);
 
   useEffect(() => {
     if (!isMcpConnector) return;
@@ -644,8 +691,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
                     {
                       value: "usage",
                       label: "Histórico de uso",
-                      badge: usageLogs.filter((u) => u.connection_id === activeMcpConnection?.id)
-                        .length,
+                      badge: estimatedTotalUsageBadge,
                       icon: Activity,
                     },
                     {
@@ -695,8 +741,9 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
 
               {mcpTab === "usage" && activeMcpConnection && (
                 <section aria-label="Histórico de uso MCP">
-                  {usageLogs.filter((u) => u.connection_id === activeMcpConnection.id).length ===
-                  0 ? (
+                  {isLoadingUsage && usageLogs.length === 0 ? (
+                    <VtCardsSkeleton count={1} columnsClassName="grid-cols-1" />
+                  ) : usageLogs.length === 0 ? (
                     <OpaqueSurface>
                       <EmptyState
                         icon={Activity}
@@ -717,29 +764,48 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-vt-border-subtle bg-vt-surface">
-                            {usageLogs
-                              .filter((u) => u.connection_id === activeMcpConnection.id)
-                              .map((log) => (
-                                <tr key={log.id} className="hover:bg-vt-surface-subtle/60">
-                                  <td className="px-6 py-3.5 font-semibold text-vt-graphite">
-                                    {log.workflow_code} · {log.workflow_name}
-                                  </td>
-                                  <td className="px-4 py-3.5">
-                                    <code className="rounded-md border border-vt-border-subtle bg-vt-surface-subtle px-2 py-0.5 font-mono text-xs text-vt-graphite">
-                                      {log.capability_key}
-                                    </code>
-                                  </td>
-                                  <td className="vt-num px-4 py-3.5 text-xs text-vt-muted-text">
-                                    {formatDateTime(log.last_used_at)}
-                                  </td>
-                                  <td className="vt-num px-6 py-3.5 text-right font-semibold text-vt-graphite">
-                                    {nf.format(log.calls_7d)}
-                                  </td>
-                                </tr>
-                              ))}
+                            {usageLogs.map((log) => (
+                              <tr key={log.id} className="hover:bg-vt-surface-subtle/60">
+                                <td className="px-6 py-3.5 font-semibold text-vt-graphite">
+                                  {log.workflow_code} · {log.workflow_name}
+                                </td>
+                                <td className="px-4 py-3.5">
+                                  <code className="rounded-md border border-vt-border-subtle bg-vt-surface-subtle px-2 py-0.5 font-mono text-xs text-vt-graphite">
+                                    {log.capability_key}
+                                  </code>
+                                </td>
+                                <td className="vt-num px-4 py-3.5 text-xs text-vt-muted-text">
+                                  {formatDateTime(log.last_used_at)}
+                                </td>
+                                <td className="vt-num px-6 py-3.5 text-right font-semibold text-vt-graphite">
+                                  {nf.format(log.calls_7d)}
+                                </td>
+                              </tr>
+                            ))}
                           </tbody>
                         </table>
                       </div>
+                      <CursorPaginationBar
+                        shownCount={usageLogs.length}
+                        totalCount={totalUsageLogs}
+                        hasPrev={usageCursorHistory.length > 1}
+                        hasNext={Boolean(nextUsageCursor)}
+                        onPrev={() =>
+                          setUsageCursorState({
+                            connectionId: activeUsageConnectionId,
+                            history: usageCursorHistory.slice(0, -1),
+                          })
+                        }
+                        onNext={() => {
+                          if (!nextUsageCursor) return;
+                          setUsageCursorState({
+                            connectionId: activeUsageConnectionId,
+                            history: [...usageCursorHistory, nextUsageCursor],
+                          });
+                        }}
+                        itemLabel="registros de uso"
+                        testId="mcp-usage-pagination"
+                      />
                     </OpaqueSurface>
                   )}
                 </section>
@@ -869,7 +935,7 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
                 {
                   value: "usage",
                   label: "Histórico de utilização",
-                  badge: usageLogs.length,
+                  badge: estimatedTotalUsageBadge,
                   icon: Activity,
                 },
               ]}
@@ -1039,9 +1105,24 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
                             </span>
                           )}
                         </div>
-                        <span className="vt-num shrink-0 font-medium">
-                          Criada em {formatDateTime(conn.created_at)}
-                        </span>
+                        <div className="flex shrink-0 items-center gap-3">
+                          <button
+                            type="button"
+                            data-testid={`inspect-connection-usage-${conn.id}`}
+                            onClick={() => {
+                              setSelectedUsageConnId(conn.id);
+                              setActiveTab("usage");
+                            }}
+                            className="inline-flex items-center gap-1 font-semibold text-vt-orange-deep hover:underline"
+                          >
+                            <Activity aria-hidden className="size-3.5" />
+                            Ver uso (
+                            {conn.usage_workflow_ids.length + (conn.usage_agent_ids?.length ?? 0)})
+                          </button>
+                          <span className="vt-num font-medium">
+                            Criada em {formatDateTime(conn.created_at)}
+                          </span>
+                        </div>
                       </div>
                     </OpaqueSurface>
                   ))}
@@ -1085,21 +1166,63 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
             </section>
           )}
 
-          {/* Aba 3: Histórico de utilização */}
+          {/* Aba 3: Histórico de utilização (sob demanda por conexão selecionada) */}
           {activeTab === "usage" && (
-            <section aria-label="Histórico de utilização">
-              {usageLogs.length === 0 ? (
+            <section aria-label="Histórico de utilização" className="space-y-4">
+              {connections.length > 1 && (
+                <OpaqueSurface
+                  variant="card"
+                  className="flex flex-wrap items-center justify-between gap-3 py-3.5"
+                >
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <label
+                      htmlFor="usage-connection-selector"
+                      className="text-xs font-semibold text-vt-muted-text"
+                    >
+                      Conta selecionada:
+                    </label>
+                    <select
+                      id="usage-connection-selector"
+                      data-testid="usage-connection-selector"
+                      value={activeUsageConnectionId ?? ""}
+                      onChange={(ev) => setSelectedUsageConnId(ev.target.value)}
+                      className="h-9 rounded-control border border-vt-border-control bg-vt-surface px-3 text-xs font-semibold text-vt-graphite"
+                    >
+                      {connections.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.account_label} ({c.environment})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {activeUsageConnection && (
+                    <StatusBadge kind="connection_status" value={activeUsageConnection.status} />
+                  )}
+                </OpaqueSurface>
+              )}
+
+              {connections.length === 0 ? (
+                <OpaqueSurface>
+                  <EmptyState
+                    icon={Activity}
+                    title="Nenhuma conta conectada"
+                    description="Conecte uma conta para acompanhar o histórico de utilização deste conector."
+                  />
+                </OpaqueSurface>
+              ) : isLoadingUsage && usageLogs.length === 0 ? (
+                <VtCardsSkeleton count={1} columnsClassName="grid-cols-1" />
+              ) : usageLogs.length === 0 ? (
                 <OpaqueSurface>
                   <EmptyState
                     icon={Activity}
                     title="Sem utilização registrada nos últimos 7 dias"
-                    description="Quando automações da organização ativa consumirem contas deste conector, o volume demonstrativo aparecerá aqui."
+                    description="Quando automações da organização ativa consumirem esta conta conectada, o volume demonstrativo aparecerá aqui."
                   />
                 </OpaqueSurface>
               ) : (
                 <OpaqueSurface variant="table" data-testid="connection-usage-table">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-vt-border-subtle bg-vt-surface-subtle px-6 py-3 text-xs text-vt-muted-text">
-                    <span>Automações e agentes da organização que utilizam este conector</span>
+                    <span>Automações e agentes da organização que utilizam esta conta</span>
                     {isMockMode && (
                       <span className="font-medium text-vt-warning">
                         Volumes demonstrativos derivados dos grafos e agentes (Mocks Locais · 7d)
@@ -1164,6 +1287,27 @@ export function IntegrationDetailPage({ slug }: { slug: string }) {
                       </tbody>
                     </table>
                   </div>
+                  <CursorPaginationBar
+                    shownCount={usageLogs.length}
+                    totalCount={totalUsageLogs}
+                    hasPrev={usageCursorHistory.length > 1}
+                    hasNext={Boolean(nextUsageCursor)}
+                    onPrev={() =>
+                      setUsageCursorState({
+                        connectionId: activeUsageConnectionId,
+                        history: usageCursorHistory.slice(0, -1),
+                      })
+                    }
+                    onNext={() => {
+                      if (!nextUsageCursor) return;
+                      setUsageCursorState({
+                        connectionId: activeUsageConnectionId,
+                        history: [...usageCursorHistory, nextUsageCursor],
+                      });
+                    }}
+                    itemLabel="registros de uso"
+                    testId="connection-usage-pagination"
+                  />
                 </OpaqueSurface>
               )}
             </section>

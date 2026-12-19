@@ -8,13 +8,13 @@ import {
   type AiConfigMode,
 } from "@/domain/nodeInspector";
 import { cn } from "@/lib/utils";
-import type { AgentEntity, AiProviderConfig, GraphNode } from "@/types/verticeApi";
+import type { AgentSummary, AiProviderConfig, GraphNode } from "@/types/verticeApi";
 
 export interface AiNodeSectionProps {
   node: GraphNode;
   aiMode: AiConfigMode;
   onAiModeChange: (mode: AiConfigMode) => void;
-  agents: readonly AgentEntity[];
+  agents: readonly AgentSummary[];
   aiProviders: readonly AiProviderConfig[];
   selectedProvider?: AiProviderConfig | undefined;
   onUpdateNode: (nodeId: string, updater: (prev: GraphNode) => GraphNode) => void;

@@ -173,24 +173,22 @@ export function RunDetailPage({ runId }: { runId: string }) {
     enabled: activeOrgId !== null,
   });
 
-  const { data: allApprovals = [] } = useQuery({
-    queryKey: queryKeys.runs.approvals(activeOrgId),
-    queryFn: () => getApiClient().listApprovals(),
+  const { data: approvalsPage } = useQuery({
+    queryKey: queryKeys.runs.approvals(activeOrgId, { run_id: runId, limit: 25 }),
+    queryFn: () => getApiClient().listApprovals({ run_id: runId, limit: 25 }),
     staleTime: STALE_TIMES.OPERATIONAL,
     enabled: activeOrgId !== null,
   });
 
-  const { data: runQuarantines = [] } = useQuery({
-    queryKey: queryKeys.runs.quarantines(activeOrgId, runId),
-    queryFn: () => getApiClient().listQuarantines(runId),
+  const { data: quarantinesPage } = useQuery({
+    queryKey: queryKeys.runs.quarantines(activeOrgId, { run_id: runId, limit: 25 }),
+    queryFn: () => getApiClient().listQuarantines({ run_id: runId, limit: 25 }),
     staleTime: STALE_TIMES.OPERATIONAL,
     enabled: activeOrgId !== null,
   });
 
-  const runApprovals = useMemo(
-    () => allApprovals.filter((a) => a.run_id === runId),
-    [allApprovals, runId],
-  );
+  const runApprovals = useMemo(() => approvalsPage?.items ?? [], [approvalsPage?.items]);
+  const runQuarantines = useMemo(() => quarantinesPage?.items ?? [], [quarantinesPage?.items]);
 
   const pendingApproval = useMemo(
     () => runApprovals.find((a) => a.status === "pending") ?? null,

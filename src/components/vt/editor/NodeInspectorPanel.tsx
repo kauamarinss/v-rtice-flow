@@ -12,7 +12,7 @@ import {
 import { getApiClient } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import type {
-  AgentEntity,
+  AgentSummary,
   AiProviderConfig,
   ConnectorConnection,
   ConnectorDefinition,
@@ -46,7 +46,7 @@ export interface NodeInspectorPanelProps {
   edges: readonly GraphEdge[];
   connections: readonly ConnectorConnection[];
   connectors: readonly ConnectorDefinition[];
-  agents: readonly AgentEntity[];
+  agents: readonly AgentSummary[];
   aiProviders: readonly AiProviderConfig[];
   variables: readonly EnvironmentVariable[];
   onUpdateNode: (nodeId: string, updater: (prev: GraphNode) => GraphNode) => void;

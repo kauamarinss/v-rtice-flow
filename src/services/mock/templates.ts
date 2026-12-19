@@ -1268,18 +1268,18 @@ export function installTemplateOp(store: MockStore, templateId: string): Install
       graph,
       last_edited_by_user_id: store.session.user.id,
       published_by_user_id: null,
-      versions: [
-        {
-          revision: 1,
-          saved_at: now,
-          summary: `Instalado a partir do template "${recipe.item.name}"`,
-          status: "draft_only",
-          graph: clone(graph),
-        },
-      ],
     });
 
     store.workflows.unshift(created);
+    store.workflow_versions[created.id] = [
+      {
+        revision: 1,
+        saved_at: now,
+        summary: `Instalado a partir do template "${recipe.item.name}"`,
+        status: "draft_only",
+        graph: clone(graph),
+      },
+    ];
     return {
       kind: "workflow",
       template_id: recipe.item.id,

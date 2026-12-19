@@ -375,7 +375,7 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
                     )}
                     {tab.id === "versions" && (
                       <span className="vt-num rounded-pill bg-vt-surface px-1.5 py-0.5 text-[10px] text-vt-graphite">
-                        {savedSnapshot.versions.length}
+                        {studio.versionsTotal ?? savedSnapshot.revision}
                       </span>
                     )}
                   </button>
@@ -442,7 +442,14 @@ export function AgentStudioPage({ agentId }: { agentId: string }) {
             {studio.activeTab === "versions" && (
               <AgentVersionsTab
                 currentRevision={savedSnapshot.revision}
-                versions={savedSnapshot.versions}
+                versions={studio.versions}
+                totalVersions={studio.versionsTotal ?? studio.versions.length}
+                isLoading={studio.isLoadingVersions}
+                isError={studio.isErrorVersions}
+                hasPrev={studio.versionsHasPrev}
+                hasNext={studio.versionsHasNext}
+                onPrev={studio.onVersionsPrev}
+                onNext={studio.onVersionsNext}
                 usedInWorkflows={studio.usedInWorkflows}
                 isRestoring={studio.restoreVersionMutation.isPending}
                 onRestoreVersion={(version) => studio.restoreVersionMutation.mutate(version)}

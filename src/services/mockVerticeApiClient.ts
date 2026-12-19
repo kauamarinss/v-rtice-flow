@@ -3,12 +3,15 @@ import {
   type AcceptInviteRequest,
   type AddAiProviderKeyRequest,
   type AgentEntity,
+  type AgentFilter,
   type AgentPlaygroundMessage,
+  type AgentSummary,
+  type AgentVersionSnapshot,
   type AiFallbackPolicy,
   type AiKeyFormatValidationResult,
   type AiProviderConfig,
   type Approval,
-  type ApprovalStatus,
+  type ApprovalFilter,
   type ApproveMcpToolChangeRequest,
   type AuthenticatedSession,
   type CapacityRevisionRequest,
@@ -72,6 +75,7 @@ import {
   type PlatformOverviewMetrics,
   type PlatformRole,
   type PrototypeSnapshot,
+  type QuarantineFilter,
   type QuarantineRecord,
   type ReconcileExternalOpRequest,
   type ReconcileRequest,
@@ -116,6 +120,8 @@ import {
   type WorkflowFilter,
   type WorkflowGraph,
   type WorkflowSummary,
+  type WorkflowVersionRecord,
+  type WorkflowVersionSummary,
 } from "@/types/verticeApi";
 import {
   IDEMPOTENCY_TTL_MS,
@@ -186,6 +192,8 @@ import {
   deleteWorkflowOp,
   duplicateWorkflowOp,
   getWorkflowOp,
+  getWorkflowVersionOp,
+  listWorkflowVersionsOp,
   listWorkflowsOp,
   patchWorkflowDraftOp,
   restoreWorkflowVersionOp,
@@ -246,6 +254,7 @@ import {
   duplicateAgentOp,
   getAgentOp,
   getAiFallbackPolicyOp,
+  listAgentVersionsOp,
   listAgentsOp,
   listAiProvidersOp,
   restoreAgentVersionOp,
@@ -709,6 +718,21 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     );
   }
 
+  listWorkflowVersions(
+    id: string,
+    page?: PageRequest,
+  ): Promise<PaginatedResponse<WorkflowVersionSummary>> {
+    return this.executeApi("listWorkflowVersions", (store) =>
+      listWorkflowVersionsOp(store, id, page),
+    );
+  }
+
+  getWorkflowVersion(id: string, revision: number): Promise<WorkflowVersionRecord> {
+    return this.executeApi("getWorkflowVersion", (store) =>
+      getWorkflowVersionOp(store, id, revision),
+    );
+  }
+
   restoreWorkflowVersion(
     id: string,
     revision: number,
@@ -777,8 +801,8 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     });
   }
 
-  listApprovals(status?: ApprovalStatus): Promise<Approval[]> {
-    return this.executeApi("listApprovals", (store) => listApprovalsOp(store, status));
+  listApprovals(filter?: ApprovalFilter): Promise<PaginatedResponse<Approval>> {
+    return this.executeApi("listApprovals", (store) => listApprovalsOp(store, filter));
   }
 
   getApproval(id: string): Promise<Approval> {
@@ -798,8 +822,8 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     });
   }
 
-  listQuarantines(runId?: string): Promise<QuarantineRecord[]> {
-    return this.executeApi("listQuarantines", (store) => listQuarantinesOp(store, runId));
+  listQuarantines(filter?: QuarantineFilter): Promise<PaginatedResponse<QuarantineRecord>> {
+    return this.executeApi("listQuarantines", (store) => listQuarantinesOp(store, filter));
   }
 
   getQuarantine(id: string): Promise<QuarantineRecord> {
@@ -1071,12 +1095,19 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
 
   /* ── Estúdio de Agentes de IA & Orquestração Multi-Agente (LV-11) ──────── */
 
-  listAgents(): Promise<AgentEntity[]> {
-    return this.executeApi("listAgents", (store) => listAgentsOp(store));
+  listAgents(filter?: AgentFilter): Promise<PaginatedResponse<AgentSummary>> {
+    return this.executeApi("listAgents", (store) => listAgentsOp(store, filter));
   }
 
   getAgent(id: string): Promise<AgentEntity> {
     return this.executeApi("getAgent", (store) => getAgentOp(store, id));
+  }
+
+  listAgentVersions(
+    id: string,
+    page?: PageRequest,
+  ): Promise<PaginatedResponse<AgentVersionSnapshot>> {
+    return this.executeApi("listAgentVersions", (store) => listAgentVersionsOp(store, id, page));
   }
 
   createAgent(req: CreateAgentRequest): Promise<AgentEntity> {

@@ -216,7 +216,7 @@ describe("Etapa 7 (LV-33 / A16) — Contagens de navegação, referências enriq
     const listWorkflowsSpy = vi.spyOn(api, "listWorkflows");
 
     const vars = await api.listVariables();
-    const withWf = vars.find((v) => v.used_in_workflow_ids.length > 0);
+    const withWf = vars.find((v) => (v.used_in_workflows?.length ?? 0) > 0);
     expect(withWf).toBeDefined();
     expect(withWf?.used_in_workflows?.length).toBeGreaterThan(0);
     expect(withWf?.used_in_workflows?.[0]?.code).toMatch(/^AUTO-/);

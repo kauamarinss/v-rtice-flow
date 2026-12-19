@@ -8,6 +8,7 @@ import {
   type JsonValue,
   type NodeOutputField,
   type NodeTestResult,
+  type PageRequest,
   type PaginatedResponse,
   type PatchDraftRequest,
   type TransitionWorkflowStatusRequest,
@@ -19,6 +20,7 @@ import {
   type WorkflowStatus,
   type WorkflowSummary,
   type WorkflowVersionRecord,
+  type WorkflowVersionSummary,
 } from "@/types/verticeApi";
 import { evaluateWorkflowTransition } from "@/domain/governance";
 import { computeWorkflowStatusCounts, filterWorkflows } from "@/domain/workflows";
@@ -167,7 +169,6 @@ function toWorkflowSummary(store: MockStore, w: WorkflowDetail): WorkflowSummary
     currency: _c,
     created_from: _cf,
     assistant_starter_prompt: _ap,
-    versions: _v,
     last_edited_by_user_id: _le,
     published_by_user_id: _pb,
     ...rest
@@ -176,9 +177,10 @@ function toWorkflowSummary(store: MockStore, w: WorkflowDetail): WorkflowSummary
 }
 
 /** Garante que qualquer fluxo legado ou recém-criado possua linha do tempo de revisões coerente. */
-function ensureWorkflowVersions(wf: WorkflowDetail): WorkflowVersionRecord[] {
-  if (Array.isArray(wf.versions) && wf.versions.length > 0) {
-    return wf.versions;
+function ensureWorkflowVersions(store: MockStore, wf: WorkflowDetail): WorkflowVersionRecord[] {
+  const existing = store.workflow_versions[wf.id];
+  if (Array.isArray(existing) && existing.length > 0) {
+    return existing;
   }
   const baseMs = Date.parse(wf.updated_at) || Date.parse("2026-11-29T12:00:00Z");
   const history: WorkflowVersionRecord[] = [];
@@ -211,12 +213,12 @@ function ensureWorkflowVersions(wf: WorkflowDetail): WorkflowVersionRecord[] {
     status: wf.status,
     graph: clone(wf.graph),
   });
-  wf.versions = history;
+  store.workflow_versions[wf.id] = history;
   return history;
 }
 
-function appendWorkflowVersion(wf: WorkflowDetail, summary: string): void {
-  const versions = ensureWorkflowVersions(wf);
+function appendWorkflowVersion(store: MockStore, wf: WorkflowDetail, summary: string): void {
+  const versions = ensureWorkflowVersions(store, wf);
   const filtered = versions.filter((v) => v.revision !== wf.revision);
   filtered.push({
     revision: wf.revision,
@@ -225,7 +227,7 @@ function appendWorkflowVersion(wf: WorkflowDetail, summary: string): void {
     status: wf.status,
     graph: clone(wf.graph),
   });
-  wf.versions = filtered;
+  store.workflow_versions[wf.id] = filtered;
 }
 
 function summarizePatchOps(ops: PatchDraftRequest["ops"]): string {
@@ -286,7 +288,7 @@ export function listWorkflowsOp(
 export function getWorkflowOp(store: MockStore, id: string): WorkflowDetail {
   const wf = findScopedWorkflow(store, id);
   if (!wf) throw new VerticeApiError("NOT_FOUND", 404, `Fluxo ${id} não encontrado.`);
-  ensureWorkflowVersions(wf);
+  ensureWorkflowVersions(store, wf);
   const result = syncWorkflowGraphCounts(clone(wf));
   result.has_run_history = computeWorkflowHasRunHistory(store, result.id, result.organization_id);
   return result;
@@ -405,7 +407,7 @@ export function createWorkflowOp(store: MockStore, req: CreateWorkflowRequest): 
     }
   }
 
-  ensureWorkflowVersions(created);
+  ensureWorkflowVersions(store, created);
   store.workflows.unshift(created);
   return clone(created);
 }
@@ -418,9 +420,8 @@ export function duplicateWorkflowOp(store: MockStore, id: string): WorkflowDetai
   const nextIds = nextWorkflowIdentifiers(store);
   const now = new Date().toISOString();
   const baseName = source.name.replace(/\s*\(Cópia(?:\s+\d+)?\)$/i, "");
-  const { versions: _ignoredVersions, ...sourceWithoutVersions } = clone(source);
   const duplicated: WorkflowDetail = syncWorkflowGraphCounts({
-    ...sourceWithoutVersions,
+    ...clone(source),
     id: nextIds.id,
     organization_id: orgId,
     code: nextIds.code,
@@ -436,7 +437,7 @@ export function duplicateWorkflowOp(store: MockStore, id: string): WorkflowDetai
     last_edited_by_user_id: store.session.user.id,
     published_by_user_id: null,
   });
-  ensureWorkflowVersions(duplicated);
+  ensureWorkflowVersions(store, duplicated);
 
   store.workflows.unshift(duplicated);
   return clone(duplicated);
@@ -456,7 +457,7 @@ export function patchWorkflowDraftOp(
       `Revisão esperada ${req.expected_revision}, atual ${wf.revision}.`,
     );
   }
-  ensureWorkflowVersions(wf);
+  ensureWorkflowVersions(store, wf);
   const g = wf.graph;
   for (const op of req.ops) {
     switch (op.op) {
@@ -484,12 +485,12 @@ export function patchWorkflowDraftOp(
         break;
     }
   }
-  ensureWorkflowVersions(wf);
+  ensureWorkflowVersions(store, wf);
   wf.revision += 1;
   syncWorkflowGraphCounts(wf);
   wf.updated_at = new Date().toISOString();
   wf.last_edited_by_user_id = store.session.user.id;
-  appendWorkflowVersion(wf, summarizePatchOps(req.ops));
+  appendWorkflowVersion(store, wf, summarizePatchOps(req.ops));
   return clone(wf);
 }
 
@@ -581,7 +582,7 @@ export function transitionWorkflowStatusOp(
     }
   }
 
-  ensureWorkflowVersions(wf);
+  ensureWorkflowVersions(store, wf);
   wf.status = req.target_status;
   wf.active_version = computeNextActiveVersion(wf.active_version, req.target_status);
   if (req.target_status === "published") {
@@ -591,12 +592,62 @@ export function transitionWorkflowStatusOp(
   syncWorkflowGraphCounts(wf);
   wf.updated_at = new Date().toISOString();
   appendWorkflowVersion(
+    store,
     wf,
     req.note
       ? `Estágio alterado para ${req.target_status}: ${req.note}`
       : `Estágio alterado para ${req.target_status}`,
   );
   return clone(wf);
+}
+
+export function listWorkflowVersionsOp(
+  store: MockStore,
+  id: string,
+  page?: PageRequest,
+): PaginatedResponse<WorkflowVersionSummary> {
+  const wf = findScopedWorkflow(store, id);
+  if (!wf) throw new VerticeApiError("NOT_FOUND", 404, `Fluxo ${id} não encontrado.`);
+  const versions = ensureWorkflowVersions(store, wf);
+  const sorted = [...versions].sort((a, b) => {
+    const aMs = Date.parse(a.saved_at);
+    const bMs = Date.parse(b.saved_at);
+    if (!Number.isNaN(aMs) && !Number.isNaN(bMs) && bMs !== aMs) {
+      return bMs - aMs;
+    }
+    return b.revision - a.revision;
+  });
+  const summaries: WorkflowVersionSummary[] = sorted.map((v) => ({
+    revision: v.revision,
+    saved_at: v.saved_at,
+    summary: v.summary,
+    status: v.status,
+  }));
+  return paginateItems(summaries, page, {
+    defaultLimit: 25,
+    maxLimit: 100,
+    searchMatcher: (item, q) =>
+      `r${item.revision} ${item.summary} ${item.status}`.toLowerCase().includes(q),
+  });
+}
+
+export function getWorkflowVersionOp(
+  store: MockStore,
+  id: string,
+  revision: number,
+): WorkflowVersionRecord {
+  const wf = findScopedWorkflow(store, id);
+  if (!wf) throw new VerticeApiError("NOT_FOUND", 404, `Fluxo ${id} não encontrado.`);
+  const versions = ensureWorkflowVersions(store, wf);
+  const target = versions.find((v) => v.revision === revision);
+  if (!target) {
+    throw new VerticeApiError(
+      "NOT_FOUND",
+      404,
+      `Revisão r${revision} não encontrada no histórico do fluxo ${wf.code}.`,
+    );
+  }
+  return clone(target);
 }
 
 export function restoreWorkflowVersionOp(
@@ -614,7 +665,7 @@ export function restoreWorkflowVersionOp(
       `Revisão esperada ${expectedRevision}, atual ${wf.revision}. Recarregue a revisão mais recente antes de restaurar.`,
     );
   }
-  const versions = ensureWorkflowVersions(wf);
+  const versions = ensureWorkflowVersions(store, wf);
   const target = versions.find((v) => v.revision === revision);
   if (!target) {
     throw new VerticeApiError(
@@ -629,7 +680,11 @@ export function restoreWorkflowVersionOp(
   wf.updated_at = new Date().toISOString();
   wf.last_edited_by_user_id = store.session.user.id;
   syncWorkflowGraphCounts(wf);
-  appendWorkflowVersion(wf, `Restaurado a partir da revisão r${revision} como novo rascunho`);
+  appendWorkflowVersion(
+    store,
+    wf,
+    `Restaurado a partir da revisão r${revision} como novo rascunho`,
+  );
   return clone(wf);
 }
 
@@ -1008,14 +1063,21 @@ export function deleteWorkflowOp(store: MockStore, workflowId: string): Deletion
   }
 
   store.workflows.splice(idx, 1);
+  delete store.workflow_versions[wf.id];
   for (const agent of store.agents) {
-    if (agent.organization_id === orgId && agent.used_in_workflow_ids.includes(wf.id)) {
-      agent.used_in_workflow_ids = agent.used_in_workflow_ids.filter((id) => id !== wf.id);
+    if (agent.organization_id === orgId) {
+      const refs = store.agent_workflow_ids[agent.id];
+      if (refs && refs.includes(wf.id)) {
+        store.agent_workflow_ids[agent.id] = refs.filter((id) => id !== wf.id);
+      }
     }
   }
   for (const variable of store.environment_variables) {
-    if (variable.organization_id === orgId && variable.used_in_workflow_ids.includes(wf.id)) {
-      variable.used_in_workflow_ids = variable.used_in_workflow_ids.filter((id) => id !== wf.id);
+    if (variable.organization_id === orgId) {
+      const refs = store.variable_workflow_ids[variable.id];
+      if (refs && refs.includes(wf.id)) {
+        store.variable_workflow_ids[variable.id] = refs.filter((id) => id !== wf.id);
+      }
     }
   }
 

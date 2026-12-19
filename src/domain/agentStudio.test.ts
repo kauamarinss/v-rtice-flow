@@ -92,23 +92,6 @@ function makeAgent(overrides: Partial<AgentEntity> = {}): AgentEntity {
     },
     shared_with: "organization",
     revision: 2,
-    versions: [
-      {
-        version: 1,
-        created_at: "2026-01-01T10:00:00Z",
-        summary: "Versão inicial",
-        instructions: "Inicial",
-        model_id: "org_default",
-      },
-      {
-        version: 2,
-        created_at: "2026-01-02T10:00:00Z",
-        summary: "Ajuste fiscal",
-        instructions: "Validar divergências em centavos inteiros.",
-        model_id: "org_default",
-      },
-    ],
-    used_in_workflow_ids: ["wf_01"],
     linked_workflows: [
       { id: "wf_01", code: "AUTO-01", name: "Auditoria 3-Way Match", status: "published" },
     ],
@@ -264,7 +247,6 @@ describe("domain/agentStudio", () => {
       linkedWorkflows: [
         { id: "wf_01", code: "AUTO-01", name: "Auditoria 3-Way Match", status: "published" },
       ],
-      usedInWorkflowIds: ["wf_01", "wf_ignored_when_linked_present"],
       serverBlocking: [
         { id: "wf_01", label: "AUTO-01 · Auditoria 3-Way Match", type: "workflow" },
         { id: "wf_99", label: "AUTO-99 · Concorrente", type: "workflow" },
@@ -273,30 +255,31 @@ describe("domain/agentStudio", () => {
     expect(depsWithLinked).toHaveLength(2);
     expect(depsWithLinked.map((d) => d.id)).toEqual(["wf_01", "wf_99"]);
 
-    // Fallback para used_in_workflow_ids quando linked_workflows vier vazio
-    const depsFallback = computeAgentDeleteBlockingDependencies({
+    // Apenas serverBlocking quando linked_workflows vier vazio
+    const depsServerOnly = computeAgentDeleteBlockingDependencies({
       linkedWorkflows: [],
-      usedInWorkflowIds: ["wf_legacy"],
-      serverBlocking: [],
+      serverBlocking: [{ id: "wf_server", label: "AUTO-88 · Servidor", type: "workflow" }],
     });
-    expect(depsFallback).toEqual([{ id: "wf_legacy", label: "wf_legacy", type: "workflow" }]);
+    expect(depsServerOnly).toEqual([
+      { id: "wf_server", label: "AUTO-88 · Servidor", type: "workflow" },
+    ]);
 
-    // Soft delete vs hard delete
+    // Soft delete vs hard delete (baseado em revision > 1 ou status !== "draft")
     expect(shouldArchiveAgentOnDelete(null)).toBe(false);
     expect(
       shouldArchiveAgentOnDelete(
         makeAgent({
           status: "draft",
-          versions: [makeAgent().versions[0]!],
+          revision: 1,
         }),
       ),
     ).toBe(false);
-    expect(shouldArchiveAgentOnDelete(makeAgent({ status: "draft" }))).toBe(true);
+    expect(shouldArchiveAgentOnDelete(makeAgent({ status: "draft", revision: 2 }))).toBe(true);
     expect(
       shouldArchiveAgentOnDelete(
         makeAgent({
           status: "active",
-          versions: [makeAgent().versions[0]!],
+          revision: 1,
         }),
       ),
     ).toBe(true);

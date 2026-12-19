@@ -1,6 +1,7 @@
 import type {
   AdminAuditLogEntry,
   AgentEntity,
+  AgentVersionSnapshot,
   AiApiKeyStatus,
   AiFallbackPolicy,
   AiProviderConfig,
@@ -29,6 +30,7 @@ import type {
   TeamEntity,
   UserProfile,
   WorkflowDetail,
+  WorkflowVersionRecord,
 } from "@/types/verticeApi";
 import { computeSessionExpiresAt } from "@/domain/session";
 import { LEGACY_MOCK_STORE_KEY, MOCK_STORE_KEY } from "@/lib/storage";
@@ -88,6 +90,8 @@ export interface MockStore {
   organizations: OrganizationSummary[];
   session: StoredSession;
   workflows: WorkflowDetail[];
+  /** Histórico de revisões por `workflow.id` (recurso separado — LV-61). */
+  workflow_versions: Record<string, WorkflowVersionRecord[]>;
   runs: RunDetail[];
   approvals: Approval[];
   quarantine: QuarantineRecord[];
@@ -101,7 +105,13 @@ export interface MockStore {
   ai_providers: AiProviderConfig[];
   ai_fallback_policies: Record<string, AiFallbackPolicy>;
   environment_variables: EnvironmentVariable[];
+  /** Vínculos seedados/derivados de `variable.id -> workflow_id[]` para computar `used_in_workflows` (LV-61). */
+  variable_workflow_ids: Record<string, string[]>;
   agents: AgentEntity[];
+  /** Histórico de snapshots por `agent.id` (recurso separado — LV-61). */
+  agent_versions: Record<string, AgentVersionSnapshot[]>;
+  /** Vínculos seedados/derivados de `agent.id -> workflow_id[]` para computar `linked_workflows` (LV-61). */
+  agent_workflow_ids: Record<string, string[]>;
   departments: DepartmentEntity[];
   teams: TeamEntity[];
   roles: CustomRoleEntity[];
@@ -558,6 +568,51 @@ function normalizeStoreLegacyValues(store: MockStore): { store: MockStore; chang
       wf.published_by_user_id = null;
       changed = true;
     }
+    const wfRecord = wf as unknown as Record<string, unknown>;
+    if ("versions" in wfRecord) {
+      if (Array.isArray(wfRecord["versions"]) && !store.workflow_versions[wf.id]) {
+        store.workflow_versions[wf.id] = wfRecord["versions"] as WorkflowVersionRecord[];
+      }
+      delete wfRecord["versions"];
+      changed = true;
+    }
+  }
+
+  for (const agent of store.agents) {
+    if (!agent || typeof agent !== "object") continue;
+    const agentRecord = agent as unknown as Record<string, unknown>;
+    if ("versions" in agentRecord) {
+      if (Array.isArray(agentRecord["versions"]) && !store.agent_versions[agent.id]) {
+        store.agent_versions[agent.id] = agentRecord["versions"] as AgentVersionSnapshot[];
+      }
+      delete agentRecord["versions"];
+      changed = true;
+    }
+    if ("used_in_workflow_ids" in agentRecord) {
+      if (
+        Array.isArray(agentRecord["used_in_workflow_ids"]) &&
+        !store.agent_workflow_ids[agent.id]
+      ) {
+        store.agent_workflow_ids[agent.id] = agentRecord["used_in_workflow_ids"] as string[];
+      }
+      delete agentRecord["used_in_workflow_ids"];
+      changed = true;
+    }
+  }
+
+  for (const variable of store.environment_variables) {
+    if (!variable || typeof variable !== "object") continue;
+    const varRecord = variable as unknown as Record<string, unknown>;
+    if ("used_in_workflow_ids" in varRecord) {
+      if (
+        Array.isArray(varRecord["used_in_workflow_ids"]) &&
+        !store.variable_workflow_ids[variable.id]
+      ) {
+        store.variable_workflow_ids[variable.id] = varRecord["used_in_workflow_ids"] as string[];
+      }
+      delete varRecord["used_in_workflow_ids"];
+      changed = true;
+    }
   }
 
   for (const run of store.runs) {
@@ -632,7 +687,15 @@ export class MockStoreRepository {
             !parsed.mfa_enrolled_by_email ||
             typeof parsed.mfa_enrolled_by_email !== "object" ||
             !parsed.mfa_recovery_codes_by_email ||
-            typeof parsed.mfa_recovery_codes_by_email !== "object";
+            typeof parsed.mfa_recovery_codes_by_email !== "object" ||
+            !parsed.workflow_versions ||
+            typeof parsed.workflow_versions !== "object" ||
+            !parsed.agent_versions ||
+            typeof parsed.agent_versions !== "object" ||
+            !parsed.agent_workflow_ids ||
+            typeof parsed.agent_workflow_ids !== "object" ||
+            !parsed.variable_workflow_ids ||
+            typeof parsed.variable_workflow_ids !== "object";
 
           let hydrated: MockStore;
           if (needsHydration) {
@@ -659,7 +722,23 @@ export class MockStoreRepository {
               environment_variables: Array.isArray(parsed.environment_variables)
                 ? parsed.environment_variables
                 : fresh.environment_variables,
+              variable_workflow_ids:
+                parsed.variable_workflow_ids && typeof parsed.variable_workflow_ids === "object"
+                  ? parsed.variable_workflow_ids
+                  : fresh.variable_workflow_ids,
               agents: Array.isArray(parsed.agents) ? parsed.agents : fresh.agents,
+              agent_versions:
+                parsed.agent_versions && typeof parsed.agent_versions === "object"
+                  ? parsed.agent_versions
+                  : fresh.agent_versions,
+              agent_workflow_ids:
+                parsed.agent_workflow_ids && typeof parsed.agent_workflow_ids === "object"
+                  ? parsed.agent_workflow_ids
+                  : fresh.agent_workflow_ids,
+              workflow_versions:
+                parsed.workflow_versions && typeof parsed.workflow_versions === "object"
+                  ? parsed.workflow_versions
+                  : fresh.workflow_versions,
               departments: Array.isArray(parsed.departments)
                 ? parsed.departments
                 : fresh.departments,

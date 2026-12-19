@@ -145,6 +145,7 @@ import type {
   AgentRoleKind,
   AgentShareScope,
   AgentStatus,
+  AgentSummary,
   AgentTone,
   AgentToolBinding,
   AgentToolPermissionMode,
@@ -182,6 +183,7 @@ export type {
   AgentRoleKind,
   AgentShareScope,
   AgentStatus,
+  AgentSummary,
   AgentTone,
   AgentToolBinding,
   AgentToolPermissionMode,
@@ -404,11 +406,14 @@ export interface WorkflowGraph {
   edges: GraphEdge[];
 }
 
-export interface WorkflowVersionRecord {
+export interface WorkflowVersionSummary {
   revision: number;
   saved_at: IsoDateTime;
   summary: string;
   status: WorkflowStatus;
+}
+
+export interface WorkflowVersionRecord extends WorkflowVersionSummary {
   graph: WorkflowGraph;
 }
 
@@ -463,8 +468,6 @@ export interface WorkflowDetail extends WorkflowSummary {
   currency: "BRL";
   created_from?: WorkflowCreationOrigin;
   assistant_starter_prompt?: string;
-  /** Histórico de revisões salvas para linha do tempo e restauração (LV-12). */
-  versions?: WorkflowVersionRecord[];
   /** Identificador do último usuário que editou o rascunho (usado pela trava SoD — LV-59). */
   last_edited_by_user_id: string | null;
   /** Identificador do usuário que publicou a versão em produção (LV-59). */
@@ -874,6 +877,27 @@ export interface RunFilter extends PageRequest {
   to?: string;
 }
 
+export type QuarantineStatus = "open" | "released" | "discarded";
+
+export interface ApprovalFilter extends PageRequest {
+  status?: ApprovalStatus;
+  run_id?: string;
+  workflow_id?: string;
+  /** Data inicial inclusiva (YYYY-MM-DD ou ISO-8601). */
+  from?: string;
+  /** Data final inclusiva (YYYY-MM-DD ou ISO-8601). */
+  to?: string;
+}
+
+export interface QuarantineFilter extends PageRequest {
+  status?: QuarantineStatus;
+  run_id?: string;
+}
+
+export interface AgentFilter extends PageRequest {
+  status?: AgentStatus;
+}
+
 export type OverviewPeriod = "today" | "7d" | "30d";
 
 export interface OverviewFilter {
@@ -926,7 +950,7 @@ export interface QuarantineRecord {
   rows: QuarantineRow[];
   amount_decimal: string | null;
   detected_at: IsoDateTime;
-  status: "open" | "released" | "discarded";
+  status: QuarantineStatus;
   revision: number;
   discard_justification?: string;
   resolution_justification?: string;
@@ -1073,6 +1097,11 @@ export interface IVerticeApiClient {
     req: TransitionWorkflowStatusRequest,
   ): Promise<WorkflowDetail>;
   validateWorkflow(id: string, draftGraph?: WorkflowGraph): Promise<ValidationReport>;
+  listWorkflowVersions(
+    id: string,
+    page?: PageRequest,
+  ): Promise<PaginatedResponse<WorkflowVersionSummary>>;
+  getWorkflowVersion(id: string, revision: number): Promise<WorkflowVersionRecord>;
   restoreWorkflowVersion(
     id: string,
     revision: number,
@@ -1092,11 +1121,11 @@ export interface IVerticeApiClient {
   reconcileRun(id: string, req: ReconcileRequest): Promise<RunDetail>;
   getExternalOp(idOrRunId: string): Promise<ExternalOp>;
   reconcileExternalOp(idOrRunId: string, req: ReconcileExternalOpRequest): Promise<ExternalOp>;
-  listApprovals(status?: ApprovalStatus): Promise<Approval[]>;
+  listApprovals(filter?: ApprovalFilter): Promise<PaginatedResponse<Approval>>;
   getApproval(id: string): Promise<Approval>;
   decideApproval(id: string, req: DecideApprovalRequest): Promise<Approval>;
   escalateApproval(id: string, req?: EscalateApprovalRequest): Promise<Approval>;
-  listQuarantines(runId?: string): Promise<QuarantineRecord[]>;
+  listQuarantines(filter?: QuarantineFilter): Promise<PaginatedResponse<QuarantineRecord>>;
   getQuarantine(id: string): Promise<QuarantineRecord>;
   resolveQuarantine(id: string, req: ResolveQuarantineRequest): Promise<QuarantineRecord>;
   getOperationsOverview(filter: OverviewFilter): Promise<OperationsOverview>;
@@ -1155,8 +1184,12 @@ export interface IVerticeApiClient {
   getAiFallbackPolicy(): Promise<AiFallbackPolicy>;
   saveAiFallbackPolicy(policy: SaveAiFallbackPolicyRequest): Promise<AiFallbackPolicy>;
   deleteAiProvider(providerId: string): Promise<DeletionResult>;
-  listAgents(): Promise<AgentEntity[]>;
+  listAgents(filter?: AgentFilter): Promise<PaginatedResponse<AgentSummary>>;
   getAgent(id: string): Promise<AgentEntity>;
+  listAgentVersions(
+    id: string,
+    page?: PageRequest,
+  ): Promise<PaginatedResponse<AgentVersionSnapshot>>;
   createAgent(req: CreateAgentRequest): Promise<AgentEntity>;
   updateAgent(id: string, req: UpdateAgentRequest): Promise<AgentEntity>;
   duplicateAgent(id: string): Promise<AgentEntity>;

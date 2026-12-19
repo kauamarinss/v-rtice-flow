@@ -266,10 +266,10 @@ describe("Caracterização — Estúdio do Agente (src/routes/agents.$id.tsx)", 
     });
     expect(screen.queryByTestId("agent-unsaved-badge")).not.toBeInTheDocument();
 
-    // 2e. Aba Histórico & Versões — exibe histórico + linked_workflows (LV-33)
+    // 2e. Aba Histórico & Versões — exibe histórico (sob demanda via listAgentVersions) + linked_workflows (LV-33/LV-61)
     fireEvent.click(screen.getByTestId("studio-tab-versions"));
     const versionsPanel = await screen.findByTestId("studio-panel-versions");
-    expect(within(versionsPanel).getByTestId("agent-version-v3")).toHaveTextContent(
+    expect(await within(versionsPanel).findByTestId("agent-version-v3")).toHaveTextContent(
       /Ajuste completo de instruções e governança/i,
     );
     expect(

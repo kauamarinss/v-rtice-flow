@@ -6,6 +6,8 @@ import {
   VerticeApiError,
   type AgentEntity,
   type AgentPlaygroundMessage,
+  type AgentSummary,
+  type AgentVersionSnapshot,
   type AiFallbackPolicy,
   type AiKeyFormatValidationResult,
   type AiProviderConfig,
@@ -53,6 +55,8 @@ import {
   type WorkflowDetail,
   type WorkflowGraph,
   type WorkflowSummary,
+  type WorkflowVersionRecord,
+  type WorkflowVersionSummary,
 } from "@/types/verticeApi";
 
 function jsonResponse(
@@ -205,6 +209,24 @@ const VALID_WORKFLOW_PAGE: PaginatedResponse<WorkflowSummary> = {
   next_cursor: null,
   total: 1,
   status_counts: { all: 1, shadow: 1, published: 0, draft_only: 0 },
+};
+
+const VALID_WORKFLOW_VERSION_SUMMARY: WorkflowVersionSummary = {
+  revision: 4,
+  saved_at: "2026-11-28T10:00:00Z",
+  summary: "Revisão de tolerância fiscal",
+  status: "shadow",
+};
+
+const VALID_WORKFLOW_VERSION_RECORD: WorkflowVersionRecord = {
+  ...VALID_WORKFLOW_VERSION_SUMMARY,
+  graph: EMPTY_GRAPH,
+};
+
+const VALID_WORKFLOW_VERSIONS_PAGE: PaginatedResponse<WorkflowVersionSummary> = {
+  items: [VALID_WORKFLOW_VERSION_SUMMARY],
+  next_cursor: null,
+  total: 1,
 };
 
 const VALID_VALIDATION_REPORT: ValidationReport = {
@@ -380,6 +402,20 @@ const VALID_QUARANTINE: QuarantineRecord = {
   detected_at: "2026-11-29T11:00:00Z",
   status: "open",
   revision: 1,
+};
+
+const VALID_APPROVAL_PAGE: PaginatedResponse<Approval> = {
+  items: [VALID_APPROVAL],
+  next_cursor: null,
+  total: 1,
+  status_counts: { all: 1, pending: 1, approved: 0, rejected: 0, expired: 0, cancelled: 0 },
+};
+
+const VALID_QUARANTINE_PAGE: PaginatedResponse<QuarantineRecord> = {
+  items: [VALID_QUARANTINE],
+  next_cursor: null,
+  total: 1,
+  status_counts: { all: 1, open: 1, released: 0, discarded: 0, retried: 0 },
 };
 
 const VALID_OVERVIEW: OperationsOverview = {
@@ -626,7 +662,6 @@ const VALID_VARIABLE: EnvironmentVariable = {
   environment: "production",
   description: "Endpoint SAP",
   updated_at: "2026-11-29T12:00:00Z",
-  used_in_workflow_ids: ["wf_auto_01"],
   used_in_workflows: [{ id: "wf_auto_01", code: "AUTO-01", name: "Auditoria 3-Way Match" }],
   used_in_connection_ids: ["conn_1"],
 };
@@ -687,7 +722,7 @@ const VALID_AI_FALLBACK: AiFallbackPolicy = {
   ordered_chain: [{ provider_id: "aip_1", model_id: "gpt-4.1" }],
 };
 
-const VALID_AGENT: AgentEntity = {
+const VALID_AGENT_SUMMARY: AgentSummary = {
   id: "agt_01",
   organization_id: ORG_ID,
   code: "AGT-01",
@@ -697,39 +732,12 @@ const VALID_AGENT: AgentEntity = {
   status: "active",
   department_label: "Financeiro/Fiscal",
   tone: "formal_audit",
-  instructions: "Auditar NFe contra PO e recebimento.",
   provider_id: "aip_1",
   model_id: "gpt-4.1",
   temperature_tenths: 2,
-  tool_bindings: [
-    {
-      connection_id: "conn_1",
-      connector_slug: "sap-s4hana",
-      capability_key: "get_order",
-      permission_mode: "read_only",
-    },
-  ],
   delegated_agent_ids: [],
-  memory_config: {
-    short_term_window_messages: 10,
-    persist_entity_context: true,
-    context_sources: ["erp_po"],
-    max_tokens_per_run: 8_000,
-    max_cost_per_run_cents: 150,
-    require_human_approval_for_writes: true,
-  },
   shared_with: "organization",
   revision: 3,
-  versions: [
-    {
-      version: 2,
-      created_at: "2026-11-28T12:00:00Z",
-      summary: "Ajuste fiscal",
-      instructions: "Auditar NFe.",
-      model_id: "gpt-4.1",
-    },
-  ],
-  used_in_workflow_ids: ["wf_auto_01"],
   linked_workflows: [
     {
       id: "wf_auto_01",
@@ -739,6 +747,48 @@ const VALID_AGENT: AgentEntity = {
     },
   ],
   updated_at: "2026-11-29T12:00:00Z",
+};
+
+const VALID_AGENT: AgentEntity = {
+  ...VALID_AGENT_SUMMARY,
+  instructions: "Auditar NFe contra PO e recebimento.",
+  tool_bindings: [
+    {
+      connection_id: "conn_1",
+      connector_slug: "sap-s4hana",
+      capability_key: "get_order",
+      permission_mode: "read_only",
+    },
+  ],
+  memory_config: {
+    short_term_window_messages: 10,
+    persist_entity_context: true,
+    context_sources: ["erp_po"],
+    max_tokens_per_run: 8_000,
+    max_cost_per_run_cents: 150,
+    require_human_approval_for_writes: true,
+  },
+};
+
+const VALID_AGENT_PAGE: PaginatedResponse<AgentSummary> = {
+  items: [VALID_AGENT_SUMMARY],
+  next_cursor: null,
+  total: 1,
+  status_counts: { all: 1, active: 1, shadow: 0, draft: 0 },
+};
+
+const VALID_AGENT_VERSION: AgentVersionSnapshot = {
+  version: 2,
+  created_at: "2026-11-28T12:00:00Z",
+  summary: "Ajuste fiscal",
+  instructions: "Auditar NFe.",
+  model_id: "gpt-4.1",
+};
+
+const VALID_AGENT_VERSIONS_PAGE: PaginatedResponse<AgentVersionSnapshot> = {
+  items: [VALID_AGENT_VERSION],
+  next_cursor: null,
+  total: 1,
 };
 
 const VALID_PLAYGROUND_MESSAGE: AgentPlaygroundMessage = {
@@ -1147,6 +1197,17 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
     mockResponse: () => jsonResponse(VALID_VALIDATION_REPORT),
     expectedBody: { draft_graph: EMPTY_GRAPH },
   },
+  listWorkflowVersions: {
+    invoke: (c) => c.listWorkflowVersions("wf_auto_01", { cursor: "v2", limit: 25 }),
+    pathParams: { id: "wf_auto_01" },
+    mockResponse: () => jsonResponse(VALID_WORKFLOW_VERSIONS_PAGE),
+    expectedQuery: { cursor: "v2", limit: "25" },
+  },
+  getWorkflowVersion: {
+    invoke: (c) => c.getWorkflowVersion("wf_auto_01", 4),
+    pathParams: { id: "wf_auto_01", revision: "4" },
+    mockResponse: () => jsonResponse(VALID_WORKFLOW_VERSION_RECORD),
+  },
   restoreWorkflowVersion: {
     invoke: (c) => c.restoreWorkflowVersion("wf_auto_01", 4, 7),
     pathParams: { id: "wf_auto_01", revision: "4" },
@@ -1257,9 +1318,26 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
     },
   },
   listApprovals: {
-    invoke: (c) => c.listApprovals("pending"),
-    mockResponse: () => jsonResponse([VALID_APPROVAL]),
-    expectedQuery: { status: "pending" },
+    invoke: (c) =>
+      c.listApprovals({
+        cursor: "a1",
+        limit: 25,
+        status: "pending",
+        run_id: "run_1042",
+        workflow_id: "wf_auto_01",
+        from: "2026-11-01",
+        to: "2026-11-30",
+      }),
+    mockResponse: () => jsonResponse(VALID_APPROVAL_PAGE),
+    expectedQuery: {
+      cursor: "a1",
+      limit: "25",
+      status: "pending",
+      run_id: "run_1042",
+      workflow_id: "wf_auto_01",
+      from: "2026-11-01",
+      to: "2026-11-30",
+    },
   },
   getApproval: {
     invoke: (c) => c.getApproval("apr_501"),
@@ -1294,9 +1372,10 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
     expectedBody: { reason: "Acima da alçada", expected_revision: 3 },
   },
   listQuarantines: {
-    invoke: (c) => c.listQuarantines("run_1041"),
-    mockResponse: () => jsonResponse([VALID_QUARANTINE]),
-    expectedQuery: { run_id: "run_1041" },
+    invoke: (c) =>
+      c.listQuarantines({ cursor: "q1", limit: 25, status: "open", run_id: "run_1041" }),
+    mockResponse: () => jsonResponse(VALID_QUARANTINE_PAGE),
+    expectedQuery: { cursor: "q1", limit: "25", status: "open", run_id: "run_1041" },
   },
   getQuarantine: {
     invoke: (c) => c.getQuarantine("qtn_301"),
@@ -1555,8 +1634,9 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
     expectedResponse: VALID_HARD_DELETE("aip_1"),
   },
   listAgents: {
-    invoke: (c) => c.listAgents(),
-    mockResponse: () => jsonResponse([VALID_AGENT]),
+    invoke: (c) => c.listAgents({ cursor: "ag1", limit: 25, search: "fiscal", status: "active" }),
+    mockResponse: () => jsonResponse(VALID_AGENT_PAGE),
+    expectedQuery: { cursor: "ag1", limit: "25", search: "fiscal", status: "active" },
   },
   getAgent: {
     invoke: (c) => c.getAgent("agt_01"),
@@ -1584,6 +1664,12 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
     invoke: (c) => c.duplicateAgent("agt_01"),
     pathParams: { id: "agt_01" },
     mockResponse: () => jsonResponse(VALID_AGENT),
+  },
+  listAgentVersions: {
+    invoke: (c) => c.listAgentVersions("agt_01", { cursor: "av1", limit: 25 }),
+    pathParams: { id: "agt_01" },
+    mockResponse: () => jsonResponse(VALID_AGENT_VERSIONS_PAGE),
+    expectedQuery: { cursor: "av1", limit: "25" },
   },
   restoreAgentVersion: {
     invoke: (c) => c.restoreAgentVersion("agt_01", 2),
@@ -2027,7 +2113,7 @@ describe("LV-55 (B10) — Paridade 100% do HttpVerticeApiClient dirigida por CON
     vi.restoreAllMocks();
   });
 
-  it("cobre exatamente 100% dos 125 métodos de CONTRACT_ROUTES e todas as suas variantes", () => {
+  it("cobre exatamente 100% dos 128 métodos de CONTRACT_ROUTES e todas as suas variantes", () => {
     const nonApiMethods = new Set([
       "constructor",
       "setActiveOrganizationId",
@@ -2048,8 +2134,8 @@ describe("LV-55 (B10) — Paridade 100% do HttpVerticeApiClient dirigida por CON
     const coveredMethods = [...new Set(CONTRACT_PARITY_CASES.map((c) => c.methodName))].sort();
 
     expect(coveredMethods).toEqual(adapterMethods);
-    expect(coveredMethods).toHaveLength(125);
-    expect(CONTRACT_PARITY_CASES).toHaveLength(133);
+    expect(coveredMethods).toHaveLength(128);
+    expect(CONTRACT_PARITY_CASES).toHaveLength(136);
   });
 
   it.each(CONTRACT_PARITY_CASES)(

@@ -563,7 +563,6 @@ export const environmentVariableSchema = z
     environment: variableEnvironmentSchema,
     description: z.string(),
     updated_at: z.string(),
-    used_in_workflow_ids: z.array(z.string()),
     used_in_workflows: z.array(environmentVariableWorkflowRefSchema).exactOptional(),
     used_in_connection_ids: z.array(z.string()).exactOptional(),
   })

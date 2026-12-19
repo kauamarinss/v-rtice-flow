@@ -15,7 +15,6 @@ import {
   Share2,
   Trash2,
   Workflow,
-  Wrench,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -24,6 +23,7 @@ import { CreateAgentModal } from "@/components/vt/agents/CreateAgentModal";
 import { ConfirmDeleteModal } from "@/components/vt/ConfirmDeleteModal";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { PageHeader } from "@/components/vt/PageHeader";
+import { CursorPaginationBar } from "@/components/vt/PaginationBar";
 import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { usePermissions } from "@/components/vt/permissions";
 import { ProviderLogo } from "@/components/vt/ProviderLogo";
@@ -31,6 +31,7 @@ import { useActiveOrgId } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { VtCardsSkeleton } from "@/components/vt/Skeletons";
 import { GlassPopover, OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
   AGENT_ROLE_KIND_LABELS,
   AGENT_SHARE_SCOPE_LABELS,
@@ -42,7 +43,8 @@ import { getApiClient, isMockMode } from "@/services/apiClient";
 import { queryKeys } from "@/services/queryKeys";
 import {
   VerticeApiError,
-  type AgentEntity,
+  type AgentFilter as ApiAgentFilter,
+  type AgentSummary,
   type AiProviderConfig,
   type BlockingDependency,
 } from "@/types/verticeApi";
@@ -73,23 +75,11 @@ function AgentsRoute() {
   return <AgentsPage />;
 }
 
-type AgentFilter = "all" | "specialist" | "coordinator" | "active" | "draft";
+type AgentViewFilter = "all" | "specialist" | "coordinator" | "active" | "draft";
 type ViewMode = "grid" | "list";
 
-function matchesAgentSearch(agent: AgentEntity, rawQuery: string): boolean {
-  const q = rawQuery.trim().toLowerCase();
-  if (!q) return true;
-  return (
-    agent.code.toLowerCase().includes(q) ||
-    agent.name.toLowerCase().includes(q) ||
-    agent.description.toLowerCase().includes(q) ||
-    agent.department_label.toLowerCase().includes(q) ||
-    agent.instructions.toLowerCase().includes(q)
-  );
-}
-
 function resolveAgentProvider(
-  agent: AgentEntity,
+  agent: AgentSummary,
   providers: readonly AiProviderConfig[],
 ): AiProviderConfig | null {
   if (agent.provider_id) {
@@ -99,7 +89,7 @@ function resolveAgentProvider(
 }
 
 function resolveAgentModelLabel(
-  agent: AgentEntity,
+  agent: AgentSummary,
   providers: readonly AiProviderConfig[],
 ): string {
   if (!agent.provider_id && !agent.model_id) {
@@ -124,25 +114,49 @@ export function AgentsPage() {
   const activeOrgId = useActiveOrgId();
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [filter, setFilter] = useState<AgentFilter>("all");
+  const debouncedSearch = useDebouncedValue(searchQuery, 300).trim();
+  const [filter, setFilter] = useState<AgentViewFilter>("all");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<AgentEntity | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AgentSummary | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteServerBlocking, setDeleteServerBlocking] = useState<BlockingDependency[]>([]);
 
+  const apiStatusFilter = filter === "active" || filter === "draft" ? filter : undefined;
+  const filterSignature = `${activeOrgId ?? ""}|${debouncedSearch}|${apiStatusFilter ?? "all"}`;
+  const [paginationState, setPaginationState] = useState<{
+    signature: string;
+    history: Array<string | undefined>;
+  }>({ signature: filterSignature, history: [undefined] });
+  const cursorHistory =
+    paginationState.signature === filterSignature ? paginationState.history : [undefined];
+  const currentCursor = cursorHistory[cursorHistory.length - 1];
+
+  const apiFilter = useMemo<ApiAgentFilter>(
+    () => ({
+      limit: 25,
+      ...(currentCursor ? { cursor: currentCursor } : {}),
+      ...(debouncedSearch ? { search: debouncedSearch } : {}),
+      ...(apiStatusFilter ? { status: apiStatusFilter } : {}),
+    }),
+    [currentCursor, debouncedSearch, apiStatusFilter],
+  );
+
   const {
-    data: agents = [],
+    data: agentsPage,
     isLoading,
     isError,
     error,
     refetch,
   } = useQuery({
-    queryKey: queryKeys.agents.list(activeOrgId),
-    queryFn: () => getApiClient().listAgents(),
+    queryKey: queryKeys.agents.list(activeOrgId, apiFilter),
+    queryFn: () => getApiClient().listAgents(apiFilter),
     enabled: activeOrgId !== null,
     placeholderData: (prev) => prev,
   });
+  const agents = useMemo(() => agentsPage?.items ?? [], [agentsPage?.items]);
+  const totalAgents = agentsPage?.total ?? agents.length;
+  const nextAgentsCursor = agentsPage?.next_cursor ?? null;
 
   const { data: aiProviders = [] } = useQuery({
     queryKey: queryKeys.aiProviders.list(activeOrgId),
@@ -192,7 +206,7 @@ export function AgentsPage() {
     },
   });
 
-  const openDeleteModal = (agent: AgentEntity) => {
+  const openDeleteModal = (agent: AgentSummary) => {
     setDeleteError(null);
     setDeleteServerBlocking([]);
     setDeleteTarget(agent);
@@ -202,24 +216,13 @@ export function AgentsPage() {
     const map = new Map<string, BlockingDependency>();
     if (deleteTarget) {
       const linked = deleteTarget.linked_workflows ?? [];
-      if (linked.length > 0) {
-        for (const wf of linked) {
-          const dep: BlockingDependency = {
-            id: wf.id,
-            label: `${wf.code} · ${wf.name}`,
-            type: "workflow",
-          };
-          map.set(`${dep.type}:${dep.id}`, dep);
-        }
-      } else if (deleteTarget.used_in_workflow_ids.length > 0) {
-        for (const wfId of deleteTarget.used_in_workflow_ids) {
-          const dep: BlockingDependency = {
-            id: wfId,
-            label: wfId,
-            type: "workflow",
-          };
-          map.set(`${dep.type}:${dep.id}`, dep);
-        }
+      for (const wf of linked) {
+        const dep: BlockingDependency = {
+          id: wf.id,
+          label: `${wf.code} · ${wf.name}`,
+          type: "workflow",
+        };
+        map.set(`${dep.type}:${dep.id}`, dep);
       }
     }
     for (const dep of deleteServerBlocking) {
@@ -229,33 +232,37 @@ export function AgentsPage() {
   }, [deleteTarget, deleteServerBlocking]);
 
   const deleteTargetUsesArchive = Boolean(
-    deleteTarget && (deleteTarget.versions.length > 1 || deleteTarget.status !== "draft"),
+    deleteTarget && (deleteTarget.revision > 1 || deleteTarget.status !== "draft"),
   );
 
   const visibleAgents = useMemo(() => agents.filter((a) => a.status !== "archived"), [agents]);
 
+  const apiStatusCounts = agentsPage?.status_counts;
   const filterCounts = useMemo(() => {
-    const base = visibleAgents.filter((a) => matchesAgentSearch(a, searchQuery));
+    const nonArchivedTotal =
+      apiStatusCounts !== undefined
+        ? Math.max(0, (apiStatusCounts["all"] ?? 0) - (apiStatusCounts["archived"] ?? 0))
+        : visibleAgents.length;
     return {
-      all: base.length,
-      specialist: base.filter((a) => a.role_kind === "specialist").length,
-      coordinator: base.filter((a) => a.role_kind === "coordinator").length,
-      active: base.filter((a) => a.status === "active").length,
-      draft: base.filter((a) => a.status === "draft").length,
+      all: nonArchivedTotal,
+      specialist: visibleAgents.filter((a) => a.role_kind === "specialist").length,
+      coordinator: visibleAgents.filter((a) => a.role_kind === "coordinator").length,
+      active:
+        apiStatusCounts?.["active"] ?? visibleAgents.filter((a) => a.status === "active").length,
+      draft: apiStatusCounts?.["draft"] ?? visibleAgents.filter((a) => a.status === "draft").length,
     };
-  }, [visibleAgents, searchQuery]);
+  }, [apiStatusCounts, visibleAgents]);
 
   const filteredAgents = useMemo(
     () =>
       visibleAgents.filter((a) => {
-        if (!matchesAgentSearch(a, searchQuery)) return false;
         if (filter === "specialist") return a.role_kind === "specialist";
         if (filter === "coordinator") return a.role_kind === "coordinator";
         if (filter === "active") return a.status === "active";
         if (filter === "draft") return a.status === "draft";
         return true;
       }),
-    [visibleAgents, searchQuery, filter],
+    [visibleAgents, filter],
   );
 
   const hasActiveFilters = searchQuery.trim() !== "" || filter !== "all";
@@ -392,24 +399,54 @@ export function AgentsPage() {
           />
         </OpaqueSurface>
       ) : viewMode === "grid" ? (
-        <div
-          data-testid="agents-grid-view"
-          className="grid grid-cols-1 gap-[18px] md:grid-cols-2 xl:grid-cols-3"
-        >
-          {filteredAgents.map((agent) => (
-            <AgentCard
-              key={agent.id}
-              agent={agent}
-              provider={resolveAgentProvider(agent, aiProviders)}
-              modelLabel={resolveAgentModelLabel(agent, aiProviders)}
-              isDuplicating={
-                duplicateMutation.isPending && duplicateMutation.variables === agent.id
+        <div className="space-y-4">
+          <div
+            data-testid="agents-grid-view"
+            className="grid grid-cols-1 gap-[18px] md:grid-cols-2 xl:grid-cols-3"
+          >
+            {filteredAgents.map((agent) => (
+              <AgentCard
+                key={agent.id}
+                agent={agent}
+                provider={resolveAgentProvider(agent, aiProviders)}
+                modelLabel={resolveAgentModelLabel(agent, aiProviders)}
+                isDuplicating={
+                  duplicateMutation.isPending && duplicateMutation.variables === agent.id
+                }
+                onOpenStudio={() => openStudio(agent.id)}
+                onDuplicate={() => duplicateMutation.mutate(agent.id)}
+                onRequestDelete={() => openDeleteModal(agent)}
+              />
+            ))}
+          </div>
+
+          <OpaqueSurface variant="table">
+            <CursorPaginationBar
+              shownCount={filteredAgents.length}
+              totalCount={
+                filter === "specialist" || filter === "coordinator"
+                  ? filteredAgents.length
+                  : totalAgents
               }
-              onOpenStudio={() => openStudio(agent.id)}
-              onDuplicate={() => duplicateMutation.mutate(agent.id)}
-              onRequestDelete={() => openDeleteModal(agent)}
+              hasPrev={cursorHistory.length > 1}
+              hasNext={Boolean(nextAgentsCursor)}
+              onPrev={() =>
+                setPaginationState({
+                  signature: filterSignature,
+                  history: cursorHistory.slice(0, -1),
+                })
+              }
+              onNext={() => {
+                if (!nextAgentsCursor) return;
+                setPaginationState({
+                  signature: filterSignature,
+                  history: [...cursorHistory, nextAgentsCursor],
+                });
+              }}
+              itemLabel="agentes"
+              testId="agents-pagination"
             />
-          ))}
+          </OpaqueSurface>
         </div>
       ) : (
         <OpaqueSurface variant="table" data-testid="agents-list-view">
@@ -421,7 +458,7 @@ export function AgentsPage() {
                   <th className="px-4 py-3 font-semibold">Papel</th>
                   <th className="px-4 py-3 font-semibold">Status &amp; Rev.</th>
                   <th className="px-4 py-3 font-semibold">Provedor / Modelo</th>
-                  <th className="px-4 py-3 font-semibold">Capacidades</th>
+                  <th className="px-4 py-3 font-semibold">Vínculos</th>
                   <th className="px-6 py-3 text-right font-semibold">Ações</th>
                 </tr>
               </thead>
@@ -443,6 +480,31 @@ export function AgentsPage() {
               </tbody>
             </table>
           </div>
+          <CursorPaginationBar
+            shownCount={filteredAgents.length}
+            totalCount={
+              filter === "specialist" || filter === "coordinator"
+                ? filteredAgents.length
+                : totalAgents
+            }
+            hasPrev={cursorHistory.length > 1}
+            hasNext={Boolean(nextAgentsCursor)}
+            onPrev={() =>
+              setPaginationState({
+                signature: filterSignature,
+                history: cursorHistory.slice(0, -1),
+              })
+            }
+            onNext={() => {
+              if (!nextAgentsCursor) return;
+              setPaginationState({
+                signature: filterSignature,
+                history: [...cursorHistory, nextAgentsCursor],
+              });
+            }}
+            itemLabel="agentes"
+            testId="agents-pagination"
+          />
         </OpaqueSurface>
       )}
 
@@ -483,7 +545,7 @@ export function AgentsPage() {
   );
 }
 
-function AgentRoleBadge({ roleKind }: { roleKind: AgentEntity["role_kind"] }) {
+function AgentRoleBadge({ roleKind }: { roleKind: AgentSummary["role_kind"] }) {
   const Icon = roleKind === "coordinator" ? Network : Bot;
   return (
     <span className="inline-flex items-center gap-1 rounded-pill bg-vt-ai-bg px-2.5 py-0.5 text-xs font-semibold text-vt-ai">
@@ -497,7 +559,7 @@ function AgentActionsMenu({
   agent,
   onRequestDelete,
 }: {
-  agent: AgentEntity;
+  agent: AgentSummary;
   onRequestDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -548,7 +610,7 @@ function AgentCard({
   onDuplicate,
   onRequestDelete,
 }: {
-  agent: AgentEntity;
+  agent: AgentSummary;
   provider: AiProviderConfig | null;
   modelLabel: string;
   isDuplicating: boolean;
@@ -556,9 +618,7 @@ function AgentCard({
   onDuplicate: () => void;
   onRequestDelete: () => void;
 }) {
-  const uniqueToolSlugs = Array.from(
-    new Set(agent.tool_bindings.map((b) => b.connector_slug)),
-  ).slice(0, 3);
+  const linkedCount = agent.linked_workflows?.length ?? 0;
 
   return (
     <OpaqueSurface
@@ -597,7 +657,7 @@ function AgentCard({
           </p>
         </div>
 
-        {/* Bloco interno concêntrico (14px): provedor/modelo + ferramentas + sub-agentes */}
+        {/* Bloco interno concêntrico (14px): provedor/modelo + vínculos + sub-agentes */}
         <div className="space-y-2.5 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-3">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="inline-flex shrink-0 items-center gap-1.5 text-vt-muted-text">
@@ -614,20 +674,6 @@ function AgentCard({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="vt-num inline-flex items-center gap-1.5 rounded-pill border border-vt-border-subtle bg-vt-surface px-2.5 py-0.5 text-[11px] font-semibold text-vt-graphite">
-              {uniqueToolSlugs.length > 0 ? (
-                <span className="inline-flex items-center -space-x-1">
-                  {uniqueToolSlugs.map((slug) => (
-                    <ProviderLogo key={slug} brandKey={slug} name={slug} size="xs" />
-                  ))}
-                </span>
-              ) : (
-                <Wrench aria-hidden className="size-3 text-vt-muted-text" />
-              )}
-              {agent.tool_bindings.length}{" "}
-              {agent.tool_bindings.length === 1 ? "ferramenta" : "ferramentas"}
-            </span>
-
             {agent.role_kind === "coordinator" && (
               <span className="vt-num inline-flex items-center gap-1 rounded-pill bg-vt-ai-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-ai">
                 <Network aria-hidden className="size-3" />
@@ -636,13 +682,10 @@ function AgentCard({
               </span>
             )}
 
-            {agent.used_in_workflow_ids.length > 0 && (
-              <span className="vt-num inline-flex items-center gap-1 rounded-pill border border-vt-border-subtle bg-vt-surface px-2 py-0.5 text-[11px] font-medium text-vt-muted-text">
-                <Workflow aria-hidden className="size-3" />
-                {agent.used_in_workflow_ids.length}{" "}
-                {agent.used_in_workflow_ids.length === 1 ? "fluxo" : "fluxos"}
-              </span>
-            )}
+            <span className="vt-num inline-flex items-center gap-1 rounded-pill border border-vt-border-subtle bg-vt-surface px-2.5 py-0.5 text-[11px] font-medium text-vt-muted-text">
+              <Workflow aria-hidden className="size-3" />
+              {linkedCount} {linkedCount === 1 ? "fluxo" : "fluxos"}
+            </span>
           </div>
         </div>
       </div>
@@ -686,7 +729,7 @@ function AgentListRow({
   onDuplicate,
   onRequestDelete,
 }: {
-  agent: AgentEntity;
+  agent: AgentSummary;
   provider: AiProviderConfig | null;
   modelLabel: string;
   isDuplicating: boolean;
@@ -694,6 +737,8 @@ function AgentListRow({
   onDuplicate: () => void;
   onRequestDelete: () => void;
 }) {
+  const linkedCount = agent.linked_workflows?.length ?? 0;
+
   return (
     <tr className="transition-colors hover:bg-vt-surface-subtle/70">
       <td className="px-6 py-4">
@@ -718,9 +763,7 @@ function AgentListRow({
       <td className="px-4 py-4">
         <div className="flex flex-col items-start gap-1">
           <StatusBadge kind="agent_status" value={agent.status} />
-          <span className="vt-num font-mono text-[11px] text-vt-muted-text">
-            r{agent.revision} · {agent.versions.length} ver.
-          </span>
+          <span className="vt-num font-mono text-[11px] text-vt-muted-text">r{agent.revision}</span>
         </div>
       </td>
       <td className="px-4 py-4 text-xs text-vt-graphite">
@@ -739,8 +782,8 @@ function AgentListRow({
       <td className="px-4 py-4">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="vt-num inline-flex items-center gap-1 rounded-pill border border-vt-border-subtle bg-vt-surface px-2.5 py-0.5 text-[11px] font-semibold text-vt-graphite">
-            <Wrench aria-hidden className="size-3 text-vt-muted-text" />
-            {agent.tool_bindings.length}
+            <Workflow aria-hidden className="size-3 text-vt-muted-text" />
+            {linkedCount} {linkedCount === 1 ? "fluxo" : "fluxos"}
           </span>
           {agent.role_kind === "coordinator" && (
             <span className="vt-num inline-flex items-center gap-1 rounded-pill bg-vt-ai-bg px-2.5 py-0.5 text-[11px] font-semibold text-vt-ai">

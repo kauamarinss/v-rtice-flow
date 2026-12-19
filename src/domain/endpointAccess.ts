@@ -53,7 +53,7 @@ export const ENDPOINT_ACCESS = {
   updateNotificationPreferences: "authenticated",
   listOrganizations: "authenticated",
 
-  /* ── 5.2 Automações / Workflows (10) ───────────────────────────────────── */
+  /* ── 5.2 Automações / Workflows (12) ───────────────────────────────────── */
   listWorkflows: "workflows.view",
   getWorkflow: "workflows.view",
   createWorkflow: "workflows.edit",
@@ -61,6 +61,8 @@ export const ENDPOINT_ACCESS = {
   patchWorkflowDraft: "workflows.edit",
   transitionWorkflowStatus: "workflows.view",
   validateWorkflow: "workflows.view",
+  listWorkflowVersions: "workflows.view",
+  getWorkflowVersion: "workflows.view",
   restoreWorkflowVersion: "workflows.edit",
   testWorkflowNode: "workflows.view",
   deleteWorkflow: "workflows.edit",
@@ -101,7 +103,7 @@ export const ENDPOINT_ACCESS = {
   upsertVariable: "integrations.manage",
   deleteVariable: "integrations.manage",
 
-  /* ── 5.5 Provedores de IA (BYOK) & Estúdio de Agentes (17) ─────────────── */
+  /* ── 5.5 Provedores de IA (BYOK) & Estúdio de Agentes (18) ─────────────── */
   listAiProviders: "authenticated",
   upsertAiProvider: "ai_providers.manage",
   addAiProviderKey: "ai_providers.manage",
@@ -113,6 +115,7 @@ export const ENDPOINT_ACCESS = {
   deleteAiProvider: "ai_providers.manage",
   listAgents: "authenticated",
   getAgent: "authenticated",
+  listAgentVersions: "authenticated",
   createAgent: "agents.manage",
   updateAgent: "agents.manage",
   duplicateAgent: "agents.manage",

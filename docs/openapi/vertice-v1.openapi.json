@@ -1208,6 +1208,40 @@
         ],
         "parameters": [
           {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AgentStatus"
+            }
+          },
+          {
             "name": "X-Organization-Id",
             "in": "header",
             "required": true,
@@ -1223,10 +1257,43 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AgentEntity"
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/AgentSummary"
+                      },
+                      "type": "array"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status_counts": {
+                      "additionalProperties": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
                   },
-                  "type": "array"
+                  "required": [
+                    "items",
+                    "next_cursor",
+                    "total"
+                  ],
+                  "type": "object"
                 }
               }
             }
@@ -1243,6 +1310,16 @@
           },
           "403": {
             "description": "Permissão insuficiente ou token CSRF inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação de entrada.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2049,6 +2126,157 @@
           }
         },
         "x-vertice-access": "agents.manage",
+        "x-vertice-org-header": true,
+        "x-vertice-idempotent": false,
+        "x-vertice-if-match": false,
+        "x-vertice-doc-section": "5.5"
+      }
+    },
+    "/agents/{id}/versions": {
+      "get": {
+        "operationId": "listAgentVersions",
+        "tags": [
+          "5.5 Provedores de IA & Agentes"
+        ],
+        "security": [
+          {
+            "vt_session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": true,
+            "description": "Identificador da organização ativa nas rotas multi-tenant.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/AgentVersionSnapshot"
+                      },
+                      "type": "array"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status_counts": {
+                      "additionalProperties": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permissão insuficiente ou token CSRF inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação de entrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro padronizado da API.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-vertice-access": "authenticated",
         "x-vertice-org-header": true,
         "x-vertice-idempotent": false,
         "x-vertice-if-match": false,
@@ -3148,11 +3376,69 @@
         ],
         "parameters": [
           {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "run_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "status",
             "in": "query",
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/ApprovalStatus"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "workflow_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -3171,10 +3457,43 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Approval"
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/Approval"
+                      },
+                      "type": "array"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status_counts": {
+                      "additionalProperties": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
                   },
-                  "type": "array"
+                  "required": [
+                    "items",
+                    "next_cursor",
+                    "total"
+                  ],
+                  "type": "object"
                 }
               }
             }
@@ -10021,11 +10340,45 @@
         ],
         "parameters": [
           {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          {
             "name": "run_id",
             "in": "query",
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/QuarantineStatus"
             }
           },
           {
@@ -10044,10 +10397,43 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/QuarantineRecord"
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/QuarantineRecord"
+                      },
+                      "type": "array"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status_counts": {
+                      "additionalProperties": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
                   },
-                  "type": "array"
+                  "required": [
+                    "items",
+                    "next_cursor",
+                    "total"
+                  ],
+                  "type": "object"
                 }
               }
             }
@@ -13163,6 +13549,254 @@
         "x-vertice-doc-section": "5.2"
       }
     },
+    "/workflows/{id}/versions": {
+      "get": {
+        "operationId": "listWorkflowVersions",
+        "tags": [
+          "5.2 Automações / Workflows"
+        ],
+        "security": [
+          {
+            "vt_session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": true,
+            "description": "Identificador da organização ativa nas rotas multi-tenant.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/WorkflowVersionSummary"
+                      },
+                      "type": "array"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status_counts": {
+                      "additionalProperties": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permissão insuficiente ou token CSRF inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação de entrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro padronizado da API.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-vertice-access": "workflows.view",
+        "x-vertice-org-header": true,
+        "x-vertice-idempotent": false,
+        "x-vertice-if-match": false,
+        "x-vertice-doc-section": "5.2"
+      }
+    },
+    "/workflows/{id}/versions/{revision}": {
+      "get": {
+        "operationId": "getWorkflowVersion",
+        "tags": [
+          "5.2 Automações / Workflows"
+        ],
+        "security": [
+          {
+            "vt_session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": true,
+            "description": "Identificador da organização ativa nas rotas multi-tenant.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowVersionRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permissão insuficiente ou token CSRF inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação de entrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro padronizado da API.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-vertice-access": "workflows.view",
+        "x-vertice-org-header": true,
+        "x-vertice-idempotent": false,
+        "x-vertice-if-match": false,
+        "x-vertice-doc-section": "5.2"
+      }
+    },
     "/workflows/{id}/versions/{revision}/restore": {
       "post": {
         "operationId": "restoreWorkflowVersion",
@@ -13678,18 +14312,6 @@
           },
           "updated_at": {
             "type": "string"
-          },
-          "used_in_workflow_ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "versions": {
-            "items": {
-              "$ref": "#/components/schemas/AgentVersionSnapshot"
-            },
-            "type": "array"
           }
         },
         "required": [
@@ -13702,18 +14324,16 @@
           "status",
           "department_label",
           "tone",
-          "instructions",
           "provider_id",
           "model_id",
           "temperature_tenths",
-          "tool_bindings",
           "delegated_agent_ids",
-          "memory_config",
           "shared_with",
           "revision",
-          "versions",
-          "used_in_workflow_ids",
-          "updated_at"
+          "updated_at",
+          "instructions",
+          "tool_bindings",
+          "memory_config"
         ],
         "type": "object"
       },
@@ -13880,6 +14500,106 @@
           "archived"
         ],
         "type": "string"
+      },
+      "AgentSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "delegated_agent_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "deleted_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "department_label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "linked_workflows": {
+            "items": {
+              "$ref": "#/components/schemas/AgentLinkedWorkflow"
+            },
+            "type": "array"
+          },
+          "model_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "provider_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "role_kind": {
+            "$ref": "#/components/schemas/AgentRoleKind"
+          },
+          "shared_with": {
+            "$ref": "#/components/schemas/AgentShareScope"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AgentStatus"
+          },
+          "structured_output_rules": {
+            "type": "string"
+          },
+          "temperature_tenths": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "tone": {
+            "$ref": "#/components/schemas/AgentTone"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "code",
+          "name",
+          "description",
+          "role_kind",
+          "status",
+          "department_label",
+          "tone",
+          "provider_id",
+          "model_id",
+          "temperature_tenths",
+          "delegated_agent_ids",
+          "shared_with",
+          "revision",
+          "updated_at"
+        ],
+        "type": "object"
       },
       "AgentTone": {
         "enum": [
@@ -15478,12 +16198,6 @@
             },
             "type": "array"
           },
-          "used_in_workflow_ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "used_in_workflows": {
             "items": {
               "$ref": "#/components/schemas/EnvironmentVariableWorkflowRef"
@@ -15502,8 +16216,7 @@
           "is_secret",
           "environment",
           "description",
-          "updated_at",
-          "used_in_workflow_ids"
+          "updated_at"
         ],
         "type": "object"
       },
@@ -18149,12 +18862,7 @@
             "type": "string"
           },
           "status": {
-            "enum": [
-              "open",
-              "released",
-              "discarded"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/QuarantineStatus"
           },
           "target_system": {
             "type": "string"
@@ -18245,6 +18953,14 @@
           "amount_cents"
         ],
         "type": "object"
+      },
+      "QuarantineStatus": {
+        "enum": [
+          "open",
+          "released",
+          "discarded"
+        ],
+        "type": "string"
       },
       "QueueKind": {
         "enum": [
@@ -19641,12 +20357,6 @@
           },
           "updated_at": {
             "type": "string"
-          },
-          "versions": {
-            "items": {
-              "$ref": "#/components/schemas/WorkflowVersionRecord"
-            },
-            "type": "array"
           }
         },
         "required": [
@@ -19847,6 +20557,32 @@
           "summary",
           "status",
           "graph"
+        ],
+        "type": "object"
+      },
+      "WorkflowVersionSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "saved_at": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkflowStatus"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "saved_at",
+          "summary",
+          "status"
         ],
         "type": "object"
       }

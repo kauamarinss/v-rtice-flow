@@ -2,6 +2,7 @@ import {
   VerticeApiError,
   type AddAiProviderKeyRequest,
   type AgentEntity,
+  type AgentFilter,
   type AgentLinkedWorkflow,
   type AgentMemoryConfig,
   type AgentPlaygroundMessage,
@@ -9,6 +10,7 @@ import {
   type AgentRoleKind,
   type AgentShareScope,
   type AgentStatus,
+  type AgentSummary,
   type AgentTone,
   type AgentToolBinding,
   type AgentToolPermissionMode,
@@ -23,12 +25,16 @@ import {
   type BlockingDependency,
   type CreateAgentRequest,
   type DeletionResult,
+  type PageRequest,
+  type PaginatedResponse,
   type SaveAiFallbackPolicyRequest,
   type UpdateAgentRequest,
   type UpsertAiProviderRequest,
 } from "@/types/verticeApi";
+import { computeAgentStatusCounts, filterAgents, sortAgentsStable } from "@/domain/agentStudio";
 import { AGENT_TONE_LABELS, AGENT_TOOL_PERMISSION_LABELS, AI_PROVIDER_KIND_LABELS } from "@/lib/ai";
 import { CONNECTOR_CATALOG } from "./connectorsCatalog";
+import { paginateItems } from "./pagination";
 import { clone, getActiveOrgId, type MockStore } from "./store";
 import { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID } from "./tenants";
 
@@ -1354,8 +1360,114 @@ const DEFAULT_MEMORY_CONFIG: AgentMemoryConfig = {
   require_human_approval_for_writes: true,
 };
 
-export function buildSeedAgents(): AgentEntity[] {
-  return [
+export interface SeededAgentsBundle {
+  agents: AgentEntity[];
+  agentVersions: Record<string, AgentVersionSnapshot[]>;
+  agentWorkflowIds: Record<string, string[]>;
+}
+
+export function buildSeedAgents(): SeededAgentsBundle {
+  const agentVersions: Record<string, AgentVersionSnapshot[]> = {
+    agt_atlas_01: [
+      {
+        version: 1,
+        created_at: "2026-11-12T10:15:00Z",
+        summary: "Versão inicial para triagem de divergências de NFe × Pedido.",
+        instructions:
+          "Compare XML da NFe e Pedido de Compra no SAP S/4HANA, destacando diferenças de preço acima de 0,5% para revisão da controladoria.",
+        model_id: "gpt-4.1-mini",
+      },
+      {
+        version: 2,
+        created_at: "2026-11-27T16:40:00Z",
+        summary:
+          "Inclusão obrigatória da conferência física WMS (3-Way Match completo) e upgrade para GPT-4.1.",
+        instructions:
+          "1. Cruze obrigatoriamente os três documentos de origem (parse_nfe, fetch_po e fetch_receipt) antes de emitir qualquer parecer.\n2. Classifique desvios de preço acima de ±0,5% ou quantidade acima de ±1 un indicando SKU, NCM e diferença em centavos exatos.\n3. Nunca autorize lançamento direto no SAP MIRO quando houver divergência — proponha liberação parcial ou glosa formal para aprovação humana.",
+        model_id: "gpt-4.1",
+      },
+    ],
+    agt_atlas_02: [
+      {
+        version: 1,
+        created_at: "2026-11-18T11:20:00Z",
+        summary: "Configuração inicial de projeção de cobertura Curva A em Modo sombra.",
+        instructions:
+          "Analise estoque livre no WMS e identifique SKUs Curva A com menos de 7 dias de cobertura.",
+        model_id: "claude-3-7-sonnet",
+      },
+      {
+        version: 2,
+        created_at: "2026-11-28T10:05:00Z",
+        summary: "Adicionada verificação de teto orçamentário e migração para Claude Sonnet 4.",
+        instructions:
+          "1. Avalie saldo livre, estoque em trânsito e estoque de segurança no WMS para todos os SKUs classificados como Curva A.\n2. Estime cobertura em dias exatos (string decimal) considerando lead time e lote mínimo do fornecedor.\n3. Ao propor pedido de compra (ME21N), sinalize explicitamente se o lote excede o teto orçamentário de R$ 250.000,00.",
+        model_id: "claude-sonnet-4",
+      },
+    ],
+    agt_atlas_03: [
+      {
+        version: 1,
+        created_at: "2026-11-29T09:00:00Z",
+        summary: "Orquestrador inicial vinculando AGT-01 e AGT-02 herdando modelo padrão da org.",
+        instructions:
+          "1. Classifique a solicitação recebida entre risco fiscal/recebimento (delegar ao AGT-01) e risco de ruptura/estoque (delegar ao AGT-02).\n2. Quando houver impacto cruzado entre atraso de NFe na doca e ruptura Curva A, acione ambos os especialistas e consolide um plano executivo único.\n3. Publique resumo estruturado no Slack da controladoria e registre trilha na planilha de auditoria mediante aprovação humana.",
+        model_id: "org_default",
+      },
+    ],
+    agt_prisma_01: [
+      {
+        version: 1,
+        created_at: "2026-11-24T14:30:00Z",
+        summary: "Versão inicial para triagem de XMLs e SPED Fiscal.",
+        instructions:
+          "1. Valide integridade de CNPJ emitente/destinatário, CFOP e CST nos XMLs recebidos na caixa fiscal.\n2. Aponte inconsistências de escrituração SPED indicando a linha exata e o código de rejeição.\n3. Arquive apenas documentos sem erro bloqueante na pasta auditada do cliente no Google Drive.",
+        model_id: "claude-sonnet-4",
+      },
+    ],
+    agt_prisma_02: [
+      {
+        version: 1,
+        created_at: "2026-11-26T17:15:00Z",
+        summary: "Rascunho inicial de classificação contábil assistida.",
+        instructions:
+          "1. Consulte histórico de classificações anteriores no PostgreSQL fiscal para manter consistência por fornecedor.\n2. Proponha conta contábil e histórico padrão para lançamentos OFX não conciliados automaticamente.\n3. Exija confirmação do contador responsável antes de gravar qualquer lançamento definitivo.",
+        model_id: "org_default",
+      },
+    ],
+    agt_vanguarda_01: [
+      {
+        version: 1,
+        created_at: "2026-11-25T11:00:00Z",
+        summary: "Versão inicial para qualificação de oportunidades HubSpot B2B.",
+        instructions:
+          "1. Avalie porte da conta, vertical B2B, margem estimada e prazo de implantação antes de atribuir pontuação de qualificação.\n2. Sinalize descontos acima de 12% para revisão da diretoria comercial.\n3. Nunca dispare template de WhatsApp sem revisão prévia quando o valor anual exceder R$ 100.000,00.",
+        model_id: "gemini-2.5-flash",
+      },
+    ],
+    agt_vanguarda_02: [
+      {
+        version: 1,
+        created_at: "2026-11-27T15:20:00Z",
+        summary: "Coordenador comercial vinculado ao AGT-01 e alertas Slack.",
+        instructions:
+          "1. Delegue triagem inicial e enriquecimento de contas ao Qualificador de Leads B2B (AGT-01).\n2. Consolide descontos solicitados, prazo de renovação e risco de churn preventivo em um briefing executivo.\n3. Envie alertas estruturados no canal #mesa-comercial do Slack quando houver oportunidade prioritária ou pedido de exceção.",
+        model_id: "gpt-4.1",
+      },
+    ],
+  };
+
+  const agentWorkflowIds: Record<string, string[]> = {
+    agt_atlas_01: ["wf_auto_01"],
+    agt_atlas_02: ["wf_auto_02"],
+    agt_atlas_03: ["wf_auto_01", "wf_auto_02"],
+    agt_prisma_01: ["wf_prisma_01"],
+    agt_prisma_02: ["wf_prisma_02"],
+    agt_vanguarda_01: ["wf_vanguarda_01"],
+    agt_vanguarda_02: ["wf_vanguarda_01", "wf_vanguarda_02"],
+  };
+
+  const agents: AgentEntity[] = [
     /* ── Grupo Atlas Varejo (3 agentes: 2 especialistas + 1 coordenador) ───── */
     {
       id: "agt_atlas_01",
@@ -1416,26 +1528,6 @@ export function buildSeedAgents(): AgentEntity[] {
       },
       shared_with: "organization",
       revision: 2,
-      versions: [
-        {
-          version: 1,
-          created_at: "2026-11-12T10:15:00Z",
-          summary: "Versão inicial para triagem de divergências de NFe × Pedido.",
-          instructions:
-            "Compare XML da NFe e Pedido de Compra no SAP S/4HANA, destacando diferenças de preço acima de 0,5% para revisão da controladoria.",
-          model_id: "gpt-4.1-mini",
-        },
-        {
-          version: 2,
-          created_at: "2026-11-27T16:40:00Z",
-          summary:
-            "Inclusão obrigatória da conferência física WMS (3-Way Match completo) e upgrade para GPT-4.1.",
-          instructions:
-            "1. Cruze obrigatoriamente os três documentos de origem (parse_nfe, fetch_po e fetch_receipt) antes de emitir qualquer parecer.\n2. Classifique desvios de preço acima de ±0,5% ou quantidade acima de ±1 un indicando SKU, NCM e diferença em centavos exatos.\n3. Nunca autorize lançamento direto no SAP MIRO quando houver divergência — proponha liberação parcial ou glosa formal para aprovação humana.",
-          model_id: "gpt-4.1",
-        },
-      ],
-      used_in_workflow_ids: ["wf_auto_01"],
       updated_at: "2026-11-27T16:40:00Z",
     },
     {
@@ -1490,25 +1582,6 @@ export function buildSeedAgents(): AgentEntity[] {
       },
       shared_with: "department_only",
       revision: 2,
-      versions: [
-        {
-          version: 1,
-          created_at: "2026-11-18T11:20:00Z",
-          summary: "Configuração inicial de projeção de cobertura Curva A em Modo sombra.",
-          instructions:
-            "Analise estoque livre no WMS e identifique SKUs Curva A com menos de 7 dias de cobertura.",
-          model_id: "claude-3-7-sonnet",
-        },
-        {
-          version: 2,
-          created_at: "2026-11-28T10:05:00Z",
-          summary: "Adicionada verificação de teto orçamentário e migração para Claude Sonnet 4.",
-          instructions:
-            "1. Avalie saldo livre, estoque em trânsito e estoque de segurança no WMS para todos os SKUs classificados como Curva A.\n2. Estime cobertura em dias exatos (string decimal) considerando lead time e lote mínimo do fornecedor.\n3. Ao propor pedido de compra (ME21N), sinalize explicitamente se o lote excede o teto orçamentário de R$ 250.000,00.",
-          model_id: "claude-sonnet-4",
-        },
-      ],
-      used_in_workflow_ids: ["wf_auto_02"],
       updated_at: "2026-11-28T10:05:00Z",
     },
     {
@@ -1558,17 +1631,6 @@ export function buildSeedAgents(): AgentEntity[] {
       },
       shared_with: "organization",
       revision: 1,
-      versions: [
-        {
-          version: 1,
-          created_at: "2026-11-29T09:00:00Z",
-          summary: "Orquestrador inicial vinculando AGT-01 e AGT-02 herdando modelo padrão da org.",
-          instructions:
-            "1. Classifique a solicitação recebida entre risco fiscal/recebimento (delegar ao AGT-01) e risco de ruptura/estoque (delegar ao AGT-02).\n2. Quando houver impacto cruzado entre atraso de NFe na doca e ruptura Curva A, acione ambos os especialistas e consolide um plano executivo único.\n3. Publique resumo estruturado no Slack da controladoria e registre trilha na planilha de auditoria mediante aprovação humana.",
-          model_id: "org_default",
-        },
-      ],
-      used_in_workflow_ids: ["wf_auto_01", "wf_auto_02"],
       updated_at: "2026-11-29T09:00:00Z",
     },
 
@@ -1619,17 +1681,6 @@ export function buildSeedAgents(): AgentEntity[] {
       },
       shared_with: "organization",
       revision: 1,
-      versions: [
-        {
-          version: 1,
-          created_at: "2026-11-24T14:30:00Z",
-          summary: "Versão inicial para triagem de XMLs e SPED Fiscal.",
-          instructions:
-            "1. Valide integridade de CNPJ emitente/destinatário, CFOP e CST nos XMLs recebidos na caixa fiscal.\n2. Aponte inconsistências de escrituração SPED indicando a linha exata e o código de rejeição.\n3. Arquive apenas documentos sem erro bloqueante na pasta auditada do cliente no Google Drive.",
-          model_id: "claude-sonnet-4",
-        },
-      ],
-      used_in_workflow_ids: ["wf_prisma_01"],
       updated_at: "2026-11-24T14:30:00Z",
     },
     {
@@ -1675,17 +1726,6 @@ export function buildSeedAgents(): AgentEntity[] {
       },
       shared_with: "department_only",
       revision: 1,
-      versions: [
-        {
-          version: 1,
-          created_at: "2026-11-26T17:15:00Z",
-          summary: "Rascunho inicial de classificação contábil assistida.",
-          instructions:
-            "1. Consulte histórico de classificações anteriores no PostgreSQL fiscal para manter consistência por fornecedor.\n2. Proponha conta contábil e histórico padrão para lançamentos OFX não conciliados automaticamente.\n3. Exija confirmação do contador responsável antes de gravar qualquer lançamento definitivo.",
-          model_id: "org_default",
-        },
-      ],
-      used_in_workflow_ids: ["wf_prisma_02"],
       updated_at: "2026-11-26T17:15:00Z",
     },
 
@@ -1733,17 +1773,6 @@ export function buildSeedAgents(): AgentEntity[] {
       },
       shared_with: "organization",
       revision: 1,
-      versions: [
-        {
-          version: 1,
-          created_at: "2026-11-25T11:00:00Z",
-          summary: "Versão inicial para qualificação de oportunidades HubSpot B2B.",
-          instructions:
-            "1. Avalie porte da conta, vertical B2B, margem estimada e prazo de implantação antes de atribuir pontuação de qualificação.\n2. Sinalize descontos acima de 12% para revisão da diretoria comercial.\n3. Nunca dispare template de WhatsApp sem revisão prévia quando o valor anual exceder R$ 100.000,00.",
-          model_id: "gemini-2.5-flash",
-        },
-      ],
-      used_in_workflow_ids: ["wf_vanguarda_01"],
       updated_at: "2026-11-25T11:00:00Z",
     },
     {
@@ -1783,20 +1812,11 @@ export function buildSeedAgents(): AgentEntity[] {
       },
       shared_with: "organization",
       revision: 1,
-      versions: [
-        {
-          version: 1,
-          created_at: "2026-11-27T15:20:00Z",
-          summary: "Coordenador comercial vinculado ao AGT-01 e alertas Slack.",
-          instructions:
-            "1. Delegue triagem inicial e enriquecimento de contas ao Qualificador de Leads B2B (AGT-01).\n2. Consolide descontos solicitados, prazo de renovação e risco de churn preventivo em um briefing executivo.\n3. Envie alertas estruturados no canal #mesa-comercial do Slack quando houver oportunidade prioritária ou pedido de exceção.",
-          model_id: "gpt-4.1",
-        },
-      ],
-      used_in_workflow_ids: ["wf_vanguarda_01", "wf_vanguarda_02"],
       updated_at: "2026-11-27T15:20:00Z",
     },
   ];
+
+  return { agents, agentVersions, agentWorkflowIds };
 }
 
 function findOrgAgentOrThrow(store: MockStore, agentId: string): AgentEntity {
@@ -2173,8 +2193,26 @@ function synthesizeAgentFromNaturalLanguage(
   };
 }
 
+function ensureAgentVersions(store: MockStore, agent: AgentEntity): AgentVersionSnapshot[] {
+  const existing = store.agent_versions[agent.id];
+  if (Array.isArray(existing) && existing.length > 0) {
+    return existing;
+  }
+  const initial: AgentVersionSnapshot[] = [
+    {
+      version: agent.revision,
+      created_at: agent.updated_at,
+      summary: `Versão v${agent.revision} do agente ${agent.code}.`,
+      instructions: agent.instructions,
+      model_id: agent.model_id ?? "org_default",
+    },
+  ];
+  store.agent_versions[agent.id] = initial;
+  return initial;
+}
+
 function resolveAgentLinkedWorkflows(store: MockStore, agent: AgentEntity): AgentLinkedWorkflow[] {
-  const idSet = new Set(agent.used_in_workflow_ids);
+  const idSet = new Set(store.agent_workflow_ids[agent.id] ?? []);
   return store.workflows
     .filter(
       (w) =>
@@ -2197,17 +2235,80 @@ function withLinkedWorkflows(store: MockStore, agent: AgentEntity): AgentEntity 
   };
 }
 
-export function listAgentsOp(store: MockStore): AgentEntity[] {
+function toAgentSummary(store: MockStore, agent: AgentEntity): AgentSummary {
+  const enriched = withLinkedWorkflows(store, agent);
+  const {
+    instructions: _instructions,
+    tool_bindings: _toolBindings,
+    memory_config: _memoryConfig,
+    ...summary
+  } = enriched;
+  return summary;
+}
+
+export function listAgentsOp(
+  store: MockStore,
+  filter?: AgentFilter,
+): PaginatedResponse<AgentSummary> {
   const activeOrgId = getActiveOrgId(store);
-  const scoped = store.agents.filter(
-    (a) => a.organization_id === activeOrgId && a.deleted_at == null,
+  const scoped = sortAgentsStable(
+    store.agents
+      .filter((a) => a.organization_id === activeOrgId && a.deleted_at == null)
+      .map((agent) => toAgentSummary(store, agent)),
   );
-  scoped.sort((a, b) => a.code.localeCompare(b.code, "pt-BR"));
-  return scoped.map((agent) => withLinkedWorkflows(store, agent));
+
+  // Calcula status_counts sobre o conjunto filtrado por busca ANTES do filtro `status` e paginação
+  const baseForCounts = filterAgents(scoped, {
+    ...(filter?.search !== undefined ? { search: filter.search } : {}),
+  });
+  const status_counts = computeAgentStatusCounts(baseForCounts);
+
+  const matched = filter?.status
+    ? filterAgents(baseForCounts, { status: filter.status })
+    : baseForCounts;
+
+  const page = paginateItems(
+    matched,
+    {
+      ...(filter?.cursor !== undefined ? { cursor: filter.cursor } : {}),
+      ...(filter?.limit !== undefined ? { limit: filter.limit } : {}),
+    },
+    { defaultLimit: 25, maxLimit: 100 },
+  );
+
+  return {
+    ...page,
+    status_counts,
+  };
 }
 
 export function getAgentOp(store: MockStore, id: string): AgentEntity {
-  return withLinkedWorkflows(store, findOrgAgentOrThrow(store, id));
+  const agent = findOrgAgentOrThrow(store, id);
+  ensureAgentVersions(store, agent);
+  return withLinkedWorkflows(store, agent);
+}
+
+export function listAgentVersionsOp(
+  store: MockStore,
+  id: string,
+  page?: PageRequest,
+): PaginatedResponse<AgentVersionSnapshot> {
+  const agent = findOrgAgentOrThrow(store, id);
+  const versions = ensureAgentVersions(store, agent);
+  const sorted = [...versions].sort((a, b) => {
+    const aMs = Date.parse(a.created_at);
+    const bMs = Date.parse(b.created_at);
+    if (!Number.isNaN(aMs) && !Number.isNaN(bMs) && bMs !== aMs) {
+      return bMs - aMs;
+    }
+    return b.version - a.version;
+  });
+  return paginateItems(clone(sorted), page, {
+    defaultLimit: 25,
+    maxLimit: 100,
+    searchMatcher: (snap, q) =>
+      `v${snap.version} ${snap.summary} ${snap.model_id}`.toLowerCase().includes(q),
+  });
 }
 
 export function createAgentOp(store: MockStore, req: CreateAgentRequest): AgentEntity {
@@ -2320,12 +2421,12 @@ export function createAgentOp(store: MockStore, req: CreateAgentRequest): AgentE
     memory_config: memoryConfig,
     shared_with: sharedWith,
     revision: 1,
-    versions: [initialSnapshot],
-    used_in_workflow_ids: [],
     updated_at: now,
   };
 
   store.agents.push(created);
+  store.agent_versions[created.id] = [initialSnapshot];
+  store.agent_workflow_ids[created.id] = [];
   return withLinkedWorkflows(store, created);
 }
 
@@ -2429,7 +2530,8 @@ export function updateAgentOp(store: MockStore, id: string, req: UpdateAgentRequ
   existing.revision += 1;
   existing.updated_at = now;
 
-  existing.versions.push({
+  const versions = ensureAgentVersions(store, existing);
+  versions.push({
     version: existing.revision,
     created_at: now,
     summary:
@@ -2456,27 +2558,28 @@ export function duplicateAgentOp(store: MockStore, id: string): AgentEntity {
     name: `${source.name} (cópia)`,
     status: "draft",
     revision: 1,
-    used_in_workflow_ids: [],
     updated_at: now,
-    versions: [
-      {
-        version: 1,
-        created_at: now,
-        summary: `Duplicado a partir de ${source.code} (${source.name}).`,
-        instructions: source.instructions,
-        model_id: source.model_id ?? "org_default",
-      },
-    ],
   };
 
   store.agents.push(duplicated);
+  store.agent_versions[duplicated.id] = [
+    {
+      version: 1,
+      created_at: now,
+      summary: `Duplicado a partir de ${source.code} (${source.name}).`,
+      instructions: source.instructions,
+      model_id: source.model_id ?? "org_default",
+    },
+  ];
+  store.agent_workflow_ids[duplicated.id] = [];
   return withLinkedWorkflows(store, duplicated);
 }
 
 export function restoreAgentVersionOp(store: MockStore, id: string, version: number): AgentEntity {
   const activeOrgId = getActiveOrgId(store);
   const existing = findOrgAgentOrThrow(store, id);
-  const target = existing.versions.find((v) => v.version === version);
+  const versions = ensureAgentVersions(store, existing);
+  const target = versions.find((v) => v.version === version);
   if (!target) {
     throw new VerticeApiError(
       "NOT_FOUND",
@@ -2509,7 +2612,7 @@ export function restoreAgentVersionOp(store: MockStore, id: string, version: num
 
   existing.revision += 1;
   existing.updated_at = now;
-  existing.versions.push({
+  versions.push({
     version: existing.revision,
     created_at: now,
     summary: `Restaurada versão v${target.version}`,
@@ -2714,7 +2817,7 @@ export function deleteAgentOp(store: MockStore, agentId: string): DeletionResult
 
   const blockingWorkflows: BlockingDependency[] = [];
   const seenWfIds = new Set<string>();
-  const usedWorkflowIdSet = new Set(agent.used_in_workflow_ids);
+  const usedWorkflowIdSet = new Set(store.agent_workflow_ids[agent.id] ?? []);
 
   for (const wf of store.workflows) {
     if (wf.organization_id !== activeOrgId || wf.deleted_at != null) continue;
@@ -2745,7 +2848,7 @@ export function deleteAgentOp(store: MockStore, agentId: string): DeletionResult
   }
 
   // Verifica histórico operacional: versões adicionais, estágio diferente de rascunho ou execuções em workflows históricos
-  const workflowsWithAgent = new Set<string>(agent.used_in_workflow_ids);
+  const workflowsWithAgent = new Set<string>(store.agent_workflow_ids[agent.id] ?? []);
   for (const wf of store.workflows) {
     if (wf.organization_id !== activeOrgId) continue;
     if (wf.graph.nodes.some((node) => node.agent_id === agent.id)) {
@@ -2755,7 +2858,8 @@ export function deleteAgentOp(store: MockStore, agentId: string): DeletionResult
   const hasHistoricalRuns = store.runs.some(
     (r) => r.organization_id === activeOrgId && workflowsWithAgent.has(r.workflow_id),
   );
-  const hasHistory = agent.versions.length > 1 || agent.status !== "draft" || hasHistoricalRuns;
+  const versionsCount = store.agent_versions[agent.id]?.length ?? agent.revision;
+  const hasHistory = versionsCount > 1 || agent.status !== "draft" || hasHistoricalRuns;
 
   // Limpa referências em coordenadores da organização
   for (const other of store.agents) {
@@ -2779,6 +2883,8 @@ export function deleteAgentOp(store: MockStore, agentId: string): DeletionResult
   if (idx !== -1) {
     store.agents.splice(idx, 1);
   }
+  delete store.agent_versions[agent.id];
+  delete store.agent_workflow_ids[agent.id];
 
   return {
     id: agent.id,

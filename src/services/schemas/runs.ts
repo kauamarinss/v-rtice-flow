@@ -2,6 +2,7 @@ import * as z from "zod";
 import type {
   Approval,
   ApprovalBatchItem,
+  ApprovalFilter,
   ApprovalItemEvidence,
   ApprovalStatus,
   DecideApprovalRequest,
@@ -13,8 +14,10 @@ import type {
   OverviewFilter,
   OverviewPeriod,
   PaginatedResponse,
+  QuarantineFilter,
   QuarantineRecord,
   QuarantineRow,
+  QuarantineStatus,
   QueueKind,
   ReconcileAction,
   ReconcileAuditEntry,
@@ -238,9 +241,16 @@ export const approvalStatusSchema = z
   .enum(["pending", "approved", "rejected", "expired", "cancelled"])
   .meta({ id: "ApprovalStatus" }) satisfies z.ZodType<ApprovalStatus>;
 
-export const listApprovalsQuerySchema = z.object({
+export const approvalFilterSchema = z.object({
+  cursor: z.string().exactOptional(),
+  limit: z.number().int().exactOptional(),
+  search: z.string().exactOptional(),
   status: approvalStatusSchema.exactOptional(),
-}) satisfies z.ZodType<{ status?: ApprovalStatus }>;
+  run_id: z.string().exactOptional(),
+  workflow_id: z.string().exactOptional(),
+  from: z.string().exactOptional(),
+  to: z.string().exactOptional(),
+}) satisfies z.ZodType<ApprovalFilter>;
 
 export const threeWayMatchEvidenceSchema = z
   .object({
@@ -350,7 +360,9 @@ export const approvalSchema = z
   })
   .meta({ id: "Approval" }) satisfies z.ZodType<Approval>;
 
-export const approvalListSchema = z.array(approvalSchema) satisfies z.ZodType<Approval[]>;
+export const paginatedApprovalsSchema = paginatedResponseSchema(approvalSchema) satisfies z.ZodType<
+  PaginatedResponse<Approval>
+>;
 
 export const decideApprovalRequestSchema = z.object({
   idempotency_key: z.string(),
@@ -366,6 +378,10 @@ export const escalateApprovalRequestSchema = z.object({
   reason: z.string().exactOptional(),
   expected_revision: z.number().int().exactOptional(),
 }) satisfies z.ZodType<EscalateApprovalRequest>;
+
+export const quarantineStatusSchema = z
+  .enum(["open", "released", "discarded"])
+  .meta({ id: "QuarantineStatus" }) satisfies z.ZodType<QuarantineStatus>;
 
 export const quarantineRowSchema = z
   .object({
@@ -396,7 +412,7 @@ export const quarantineRecordSchema = z
     rows: z.array(quarantineRowSchema),
     amount_decimal: z.string().nullable(),
     detected_at: z.string(),
-    status: z.enum(["open", "released", "discarded"]),
+    status: quarantineStatusSchema,
     revision: z.number().int(),
     discard_justification: z.string().exactOptional(),
     resolution_justification: z.string().exactOptional(),
@@ -404,13 +420,17 @@ export const quarantineRecordSchema = z
   })
   .meta({ id: "QuarantineRecord" }) satisfies z.ZodType<QuarantineRecord>;
 
-export const quarantineRecordListSchema = z.array(quarantineRecordSchema) satisfies z.ZodType<
-  QuarantineRecord[]
->;
+export const paginatedQuarantinesSchema = paginatedResponseSchema(
+  quarantineRecordSchema,
+) satisfies z.ZodType<PaginatedResponse<QuarantineRecord>>;
 
-export const listQuarantinesQuerySchema = z.object({
+export const quarantineFilterSchema = z.object({
+  cursor: z.string().exactOptional(),
+  limit: z.number().int().exactOptional(),
+  search: z.string().exactOptional(),
+  status: quarantineStatusSchema.exactOptional(),
   run_id: z.string().exactOptional(),
-}) satisfies z.ZodType<{ run_id?: string }>;
+}) satisfies z.ZodType<QuarantineFilter>;
 
 export const resolveQuarantineRequestSchema = z.object({
   idempotency_key: z.string(),

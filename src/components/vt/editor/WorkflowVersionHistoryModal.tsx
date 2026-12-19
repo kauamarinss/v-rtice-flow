@@ -1,12 +1,26 @@
+import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Check, Copy, Download, FileText, FlaskConical, History, RotateCcw } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Download,
+  FileText,
+  FlaskConical,
+  History,
+  RotateCcw,
+} from "lucide-react";
 import { toast } from "sonner";
+import { CursorPaginationBar } from "@/components/vt/PaginationBar";
+import { useActiveOrgId } from "@/components/vt/session";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { VtModal } from "@/components/vt/VtModal";
-import { isMockMode } from "@/services/apiClient";
+import { getApiClient, isMockMode } from "@/services/apiClient";
+import { queryKeys } from "@/services/queryKeys";
 import type {
-  AgentEntity,
+  AgentSummary,
   ConnectorConnection,
   ConnectorDefinition,
   WorkflowDetail,
@@ -26,7 +40,7 @@ export interface WorkflowVersionHistoryModalProps {
   isRestoring: boolean;
   connections: readonly ConnectorConnection[];
   connectors: readonly ConnectorDefinition[];
-  agents: readonly AgentEntity[];
+  agents: readonly AgentSummary[];
   onRestoreVersion: (revision: number) => void;
 }
 
@@ -57,13 +71,47 @@ export function WorkflowVersionHistoryModal({
   agents,
   onRestoreVersion,
 }: WorkflowVersionHistoryModalProps) {
+  const activeOrgId = useActiveOrgId();
   const [tab, setTab] = useState<"history" | "sop">("history");
   const [copied, setCopied] = useState(false);
+  const [expandedRevision, setExpandedRevision] = useState<number | null>(null);
+  const [paginationState, setPaginationState] = useState<{
+    workflowId: string;
+    history: Array<string | undefined>;
+  }>({ workflowId: workflow.id, history: [undefined] });
 
-  const versions = useMemo(() => {
-    const list = workflow.versions ?? [];
-    return [...list].sort((a, b) => b.revision - a.revision);
-  }, [workflow.versions]);
+  const cursorHistory =
+    paginationState.workflowId === workflow.id ? paginationState.history : [undefined];
+  const currentCursor = cursorHistory[cursorHistory.length - 1];
+
+  const pageParams = useMemo(
+    () => ({
+      limit: 25,
+      ...(currentCursor ? { cursor: currentCursor } : {}),
+    }),
+    [currentCursor],
+  );
+
+  const {
+    data: versionsPage,
+    isLoading: isLoadingVersions,
+    isError: isVersionsError,
+  } = useQuery({
+    queryKey: queryKeys.workflows.versions(activeOrgId, workflow.id, pageParams),
+    queryFn: () => getApiClient().listWorkflowVersions(workflow.id, pageParams),
+    enabled: open && tab === "history" && activeOrgId !== null,
+    placeholderData: (prev) => prev,
+  });
+
+  const { data: expandedVersionDetail, isLoading: isLoadingExpandedVersion } = useQuery({
+    queryKey: queryKeys.workflows.version(activeOrgId, workflow.id, expandedRevision),
+    queryFn: () => getApiClient().getWorkflowVersion(workflow.id, expandedRevision!),
+    enabled: open && tab === "history" && activeOrgId !== null && expandedRevision !== null,
+  });
+
+  const versions = useMemo(() => versionsPage?.items ?? [], [versionsPage?.items]);
+  const totalVersions = versionsPage?.total ?? versions.length;
+  const nextCursor = versionsPage?.next_cursor ?? null;
 
   const sopMarkdown = useMemo(
     () =>
@@ -141,7 +189,7 @@ export function WorkflowVersionHistoryModal({
               {
                 value: "history",
                 label: "Histórico de Revisões",
-                badge: versions.length,
+                ...(totalVersions > 0 ? { badge: totalVersions } : {}),
                 icon: History,
               },
               {
@@ -173,65 +221,136 @@ export function WorkflowVersionHistoryModal({
             </p>
           )}
 
-          {versions.length === 0 ? (
+          {isLoadingVersions && versions.length === 0 ? (
+            <p className="text-sm text-vt-muted-text">Carregando histórico de revisões…</p>
+          ) : isVersionsError ? (
+            <p className="text-sm text-vt-danger">
+              Não foi possível carregar o histórico de revisões desta automação.
+            </p>
+          ) : versions.length === 0 ? (
             <p className="text-sm text-vt-muted-text">
               Nenhuma revisão registrada para esta automação.
             </p>
           ) : (
-            <ol className="space-y-2.5">
-              {versions.map((ver, idx) => {
-                const prev = versions[idx + 1];
-                const nodeDelta = prev ? ver.graph.nodes.length - prev.graph.nodes.length : null;
-                const edgeDelta = prev ? ver.graph.edges.length - prev.graph.edges.length : null;
-                const isLatest = ver.revision === baseRevision;
+            <>
+              <ol className="space-y-2.5">
+                {versions.map((ver) => {
+                  const isLatest = ver.revision === baseRevision;
+                  const isExpanded = expandedRevision === ver.revision;
 
-                return (
-                  <li
-                    key={ver.revision}
-                    data-testid={`version-record-r${ver.revision}`}
-                    className="flex flex-wrap items-start justify-between gap-3 rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4"
-                  >
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="vt-num rounded-pill bg-vt-surface px-2 py-0.5 font-mono text-xs font-bold text-vt-graphite">
-                          r{ver.revision}
-                        </span>
-                        <StatusBadge kind="workflow" value={ver.status} />
-                        {isLatest && (
-                          <span className="rounded-pill bg-vt-orange-mist px-2 py-0.5 text-[11px] font-semibold text-vt-orange-deep">
-                            Revisão atual
-                          </span>
-                        )}
-                        <span className="vt-num text-[11px] text-vt-muted-text">
-                          {formatDateTimePtBr(ver.saved_at)}
-                        </span>
-                      </div>
-                      <p className="text-sm font-semibold text-vt-graphite">{ver.summary}</p>
-                      <p className="vt-num text-xs text-vt-muted-text">
-                        {ver.graph.nodes.length} etapa(s) · {ver.graph.edges.length} conexão(ões)
-                        {nodeDelta !== null && (
-                          <span className="ml-2 font-mono text-[11px]">
-                            (Δ etapas: {nodeDelta >= 0 ? `+${nodeDelta}` : nodeDelta} · Δ conexões:{" "}
-                            {edgeDelta !== null && edgeDelta >= 0 ? `+${edgeDelta}` : edgeDelta})
-                          </span>
-                        )}
-                      </p>
-                    </div>
-
-                    <VtButton
-                      size="sm"
-                      variant="secondary"
-                      disabled={isRestoring || (isLatest && !hasUnsavedChanges)}
-                      data-testid={`restore-version-r${ver.revision}`}
-                      onClick={() => onRestoreVersion(ver.revision)}
+                  return (
+                    <li
+                      key={ver.revision}
+                      data-testid={`version-record-r${ver.revision}`}
+                      className="rounded-inner-card border border-vt-border-subtle bg-vt-surface-subtle p-4"
                     >
-                      <RotateCcw aria-hidden className="size-3.5" />
-                      Restaurar como novo rascunho
-                    </VtButton>
-                  </li>
-                );
-              })}
-            </ol>
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="vt-num rounded-pill bg-vt-surface px-2 py-0.5 font-mono text-xs font-bold text-vt-graphite">
+                              r{ver.revision}
+                            </span>
+                            <StatusBadge kind="workflow" value={ver.status} />
+                            {isLatest && (
+                              <span className="rounded-pill bg-vt-orange-mist px-2 py-0.5 text-[11px] font-semibold text-vt-orange-deep">
+                                Revisão atual
+                              </span>
+                            )}
+                            <span className="vt-num text-[11px] text-vt-muted-text">
+                              {formatDateTimePtBr(ver.saved_at)}
+                            </span>
+                          </div>
+                          <p className="text-sm font-semibold text-vt-graphite">{ver.summary}</p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <VtButton
+                            size="sm"
+                            variant="ghost"
+                            data-testid={`inspect-version-r${ver.revision}`}
+                            onClick={() =>
+                              setExpandedRevision((prev) =>
+                                prev === ver.revision ? null : ver.revision,
+                              )
+                            }
+                          >
+                            {isExpanded ? (
+                              <ChevronUp aria-hidden className="size-3.5" />
+                            ) : (
+                              <ChevronDown aria-hidden className="size-3.5" />
+                            )}
+                            {isExpanded ? "Ocultar grafo" : "Ver etapas"}
+                          </VtButton>
+
+                          <VtButton
+                            size="sm"
+                            variant="secondary"
+                            disabled={isRestoring || (isLatest && !hasUnsavedChanges)}
+                            data-testid={`restore-version-r${ver.revision}`}
+                            onClick={() => onRestoreVersion(ver.revision)}
+                          >
+                            <RotateCcw aria-hidden className="size-3.5" />
+                            Restaurar como novo rascunho
+                          </VtButton>
+                        </div>
+                      </div>
+
+                      {isExpanded && (
+                        <div
+                          data-testid={`version-detail-r${ver.revision}`}
+                          className="mt-3 rounded-[10px] border border-vt-border-subtle bg-vt-surface px-3.5 py-2.5 text-xs"
+                        >
+                          {isLoadingExpandedVersion || !expandedVersionDetail ? (
+                            <p className="text-vt-muted-text">Carregando etapas da revisão…</p>
+                          ) : (
+                            <div className="space-y-1.5">
+                              <p className="vt-num font-semibold text-vt-graphite">
+                                {expandedVersionDetail.graph.nodes.length} etapa(s) ·{" "}
+                                {expandedVersionDetail.graph.edges.length} conexão(ões)
+                              </p>
+                              <ul className="flex flex-wrap gap-1.5">
+                                {expandedVersionDetail.graph.nodes.map((node) => (
+                                  <li
+                                    key={node.id}
+                                    className="rounded-md border border-vt-border-subtle bg-vt-surface-subtle px-2 py-0.5 text-[11px] text-vt-graphite"
+                                  >
+                                    {node.label}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+
+              {(cursorHistory.length > 1 || Boolean(nextCursor)) && (
+                <CursorPaginationBar
+                  shownCount={versions.length}
+                  totalCount={totalVersions}
+                  hasPrev={cursorHistory.length > 1}
+                  hasNext={Boolean(nextCursor)}
+                  onPrev={() =>
+                    setPaginationState({
+                      workflowId: workflow.id,
+                      history: cursorHistory.slice(0, -1),
+                    })
+                  }
+                  onNext={() => {
+                    if (!nextCursor) return;
+                    setPaginationState({
+                      workflowId: workflow.id,
+                      history: [...cursorHistory, nextCursor],
+                    });
+                  }}
+                  itemLabel="revisões"
+                  testId="workflow-versions-pagination"
+                />
+              )}
+            </>
           )}
         </div>
       ) : (

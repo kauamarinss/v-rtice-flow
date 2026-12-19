@@ -586,9 +586,9 @@ describe("Execuções /runs e /runs/:id (Etapa 6): trilha auditável, quarentena
     expect(r1041?.has_open_quarantine).toBe(true);
     expect(r1040?.has_uncertain_external_op).toBe(true);
 
-    const quarantines1041 = await api.listQuarantines("run_1041");
-    expect(quarantines1041).toHaveLength(1);
-    expect(quarantines1041[0]?.id).toBe("qtn_301");
+    const quarantines1041 = await api.listQuarantines({ run_id: "run_1041" });
+    expect(quarantines1041.items).toHaveLength(1);
+    expect(quarantines1041.items[0]?.id).toBe("qtn_301");
 
     // Resolve quarantine on run_1041 and verify step audit note persists across reload
     await api.resolveQuarantine("qtn_301", {
@@ -710,8 +710,8 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
     expect(initialSession.active_organization.id).toBe("org_atlas_varejo");
     expect((await api.listWorkflows()).items).toHaveLength(4);
     expect((await api.listRuns()).items).toHaveLength(7);
-    expect(await api.listApprovals("pending")).toHaveLength(2);
-    expect(await api.listQuarantines()).toHaveLength(1);
+    expect((await api.listApprovals({ status: "pending" })).items).toHaveLength(2);
+    expect((await api.listQuarantines()).items).toHaveLength(1);
     await expect(api.getWorkflow("wf_prisma_01")).rejects.toMatchObject({
       code: "NOT_FOUND",
       status: 404,
@@ -725,8 +725,8 @@ describe("Fundação Multi-Tenant e Sessão Visual (Etapa 8 / PROMPT-LV-08)", ()
     expect(prismaWorkflows).toHaveLength(2);
     expect(prismaWorkflows.map((w) => w.code).sort()).toEqual(["CONT-01", "CONT-02"]);
     expect((await api.listRuns()).items).toHaveLength(2);
-    expect(await api.listApprovals("pending")).toHaveLength(1);
-    expect(await api.listQuarantines()).toHaveLength(0);
+    expect((await api.listApprovals({ status: "pending" })).items).toHaveLength(1);
+    expect((await api.listQuarantines()).items).toHaveLength(0);
     const prismaOverview = await api.getOperationsOverview({ period: "7d" });
     expect(prismaOverview.human_pending.value).toBe(1);
     await expect(api.getWorkflow("wf_auto_01")).rejects.toMatchObject({
@@ -1247,8 +1247,9 @@ describe("Estúdio de Agentes de IA, Ferramentas, Orquestração Multi-Agente e 
 
   it("seeds realistic agents per organization and enforces strict multi-tenant isolation", async () => {
     // Atlas Varejo: AGT-01 (specialist), AGT-02 (specialist), AGT-03 (coordinator delegating to AGT-01 & AGT-02)
-    const atlasAgents = await api.listAgents();
-    expect(atlasAgents.map((a) => a.code)).toEqual(["AGT-01", "AGT-02", "AGT-03"]);
+    const atlasAgentsPage = await api.listAgents();
+    const atlasAgents = atlasAgentsPage.items;
+    expect(atlasAgents.map((a) => a.code).sort()).toEqual(["AGT-01", "AGT-02", "AGT-03"]);
     const coordAtlas = atlasAgents.find((a) => a.code === "AGT-03")!;
     expect(coordAtlas.role_kind).toBe("coordinator");
     expect(coordAtlas.delegated_agent_ids).toEqual(["agt_atlas_01", "agt_atlas_02"]);
@@ -1256,16 +1257,17 @@ describe("Estúdio de Agentes de IA, Ferramentas, Orquestração Multi-Agente e 
     expect(coordAtlas.model_id).toBeNull();
 
     // All numeric budgets and temperatures must be exact integers (zero float)
-    for (const agt of atlasAgents) {
-      expect(Number.isInteger(agt.temperature_tenths)).toBe(true);
-      expect(Number.isInteger(agt.memory_config.max_cost_per_run_cents)).toBe(true);
-      expect(Number.isInteger(agt.memory_config.max_tokens_per_run)).toBe(true);
+    for (const agtSummary of atlasAgents) {
+      expect(Number.isInteger(agtSummary.temperature_tenths)).toBe(true);
+      const agtDetail = await api.getAgent(agtSummary.id);
+      expect(Number.isInteger(agtDetail.memory_config.max_cost_per_run_cents)).toBe(true);
+      expect(Number.isInteger(agtDetail.memory_config.max_tokens_per_run)).toBe(true);
     }
 
     // Switch to Contabilidade Prisma Ltda. -> sees AGT-01 Auditor & AGT-02 Classificador
     await api.switchOrganization("org_prisma_contabil");
-    const prismaAgents = await api.listAgents();
-    expect(prismaAgents.map((a) => a.name)).toEqual([
+    const prismaAgents = (await api.listAgents()).items;
+    expect(prismaAgents.map((a) => a.name).sort()).toEqual([
       "Auditor de Documentos Fiscais",
       "Classificador Contábil",
     ]);
@@ -1288,10 +1290,10 @@ describe("Estúdio de Agentes de IA, Ferramentas, Orquestração Multi-Agente e 
 
     // Switch to Vanguarda Comercial B2B -> sees Qualificador B2B + Coordenador Comercial
     await api.switchOrganization("org_vanguarda_comercial");
-    const vanguardaAgents = await api.listAgents();
-    expect(vanguardaAgents.map((a) => a.name)).toEqual([
-      "Qualificador de Leads B2B",
+    const vanguardaAgents = (await api.listAgents()).items;
+    expect(vanguardaAgents.map((a) => a.name).sort()).toEqual([
       "Coordenador Comercial",
+      "Qualificador de Leads B2B",
     ]);
     expect(vanguardaAgents.find((a) => a.role_kind === "coordinator")?.delegated_agent_ids).toEqual(
       ["agt_vanguarda_01"],
@@ -1307,7 +1309,7 @@ describe("Estúdio de Agentes de IA, Ferramentas, Orquestração Multi-Agente e 
     expect(createdNl.code).toBe("AGT-04");
     expect(createdNl.status).toBe("draft");
     expect(createdNl.revision).toBe(1);
-    expect(createdNl.versions).toHaveLength(1);
+    expect((await api.listAgentVersions(createdNl.id)).items).toHaveLength(1);
     expect(createdNl.instructions).toContain("Auditar divergências de NFe");
     expect(createdNl.tool_bindings.length).toBeGreaterThanOrEqual(1);
 
@@ -1342,9 +1344,10 @@ describe("Estúdio de Agentes de IA, Ferramentas, Orquestração Multi-Agente e 
     expect(v2.revision).toBe(2);
     expect(v2.status).toBe("shadow");
     expect(v2.model_id).toBe("claude-sonnet-4");
-    expect(v2.versions).toHaveLength(2);
-    expect(v2.versions[1]?.version).toBe(2);
-    expect(v2.versions[1]?.model_id).toBe("claude-sonnet-4");
+    const v2Versions = await api.listAgentVersions(createdNl.id);
+    expect(v2Versions.items).toHaveLength(2);
+    expect(v2Versions.items[0]?.version).toBe(2);
+    expect(v2Versions.items[0]?.model_id).toBe("claude-sonnet-4");
 
     // 3. Optimistic concurrency: stale expected_revision must fail with 409 REVISION_CONFLICT
     await expect(
@@ -1360,8 +1363,9 @@ describe("Estúdio de Agentes de IA, Ferramentas, Orquestração Multi-Agente e 
     expect(restored.instructions).toBe(createdNl.instructions);
     expect(restored.provider_id).toBeNull();
     expect(restored.model_id).toBeNull();
-    expect(restored.versions).toHaveLength(3);
-    expect(restored.versions[2]?.summary).toContain("Restaurada versão v1");
+    const restoredVersions = await api.listAgentVersions(createdNl.id);
+    expect(restoredVersions.items).toHaveLength(3);
+    expect(restoredVersions.items[0]?.summary).toContain("Restaurada versão v1");
 
     // 5. Duplicate agent -> creates AGT-05 in draft r1 with clean workflow usage
     const duplicated = await api.duplicateAgent("agt_atlas_01");
@@ -1369,7 +1373,7 @@ describe("Estúdio de Agentes de IA, Ferramentas, Orquestração Multi-Agente e 
     expect(duplicated.name).toBe("Analista Fiscal 3-Way Match (cópia)");
     expect(duplicated.status).toBe("draft");
     expect(duplicated.revision).toBe(1);
-    expect(duplicated.used_in_workflow_ids).toEqual([]);
+    expect(duplicated.linked_workflows).toEqual([]);
 
     // 6. Playground simulation on coordinator returns simulated delegation + tool calls + integer metrics
     const coordPlayground = await api.runAgentPlayground(
@@ -1388,8 +1392,8 @@ describe("Estúdio de Agentes de IA, Ferramentas, Orquestração Multi-Agente e 
     const reloaded = new MockVerticeApiClient(0);
     const reloadedAgent = await reloaded.getAgent(createdNl.id);
     expect(reloadedAgent.revision).toBe(3);
-    expect(reloadedAgent.versions).toHaveLength(3);
-    const allAfterReload = await reloaded.listAgents();
+    expect((await reloaded.listAgentVersions(createdNl.id)).items).toHaveLength(3);
+    const allAfterReload = (await reloaded.listAgents()).items;
     expect(allAfterReload.some((a) => a.id === duplicated.id)).toBe(true);
   });
 });
@@ -1630,7 +1634,7 @@ describe("Templates Multi-Segmento, Central de Notificações e Consumo/Plano (E
     // Reload persistence (F5)
     const reloaded = new MockVerticeApiClient(0);
     const workflowsAfter = (await reloaded.listWorkflows()).items;
-    const agentsAfter = await reloaded.listAgents();
+    const agentsAfter = (await reloaded.listAgents()).items;
     expect(workflowsAfter.some((w) => w.id === wfResult.created_id)).toBe(true);
     expect(agentsAfter.some((a) => a.id === agtResult.created_id)).toBe(true);
 
@@ -1639,7 +1643,9 @@ describe("Templates Multi-Segmento, Central de Notificações e Consumo/Plano (E
     expect((await reloaded.listWorkflows()).items.some((w) => w.id === wfResult.created_id)).toBe(
       false,
     );
-    expect((await reloaded.listAgents()).some((a) => a.id === agtResult.created_id)).toBe(false);
+    expect((await reloaded.listAgents()).items.some((a) => a.id === agtResult.created_id)).toBe(
+      false,
+    );
 
     // Unknown template throws 404
     await expect(api.installTemplate("tpl_inexistente")).rejects.toMatchObject({
@@ -2286,7 +2292,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
       window.localStorage.clear();
       const client = getApiClient();
 
-      const [session, connectors, connections, workflowsPage, agents, runsPage, overview] =
+      const [session, connectors, connections, workflowsPage, agentsPage, runsPage, overview] =
         await Promise.all([
           client.getSession(),
           client.listConnectors(),
@@ -2303,7 +2309,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
       expect(connectors.length).toBeGreaterThanOrEqual(36);
       expect(connections.length).toBeGreaterThan(0);
       expect(workflowsPage.items.length).toBeGreaterThan(0);
-      expect(agents.length).toBeGreaterThan(0);
+      expect(agentsPage.items.length).toBeGreaterThan(0);
       expect(runsPage.items.length).toBeGreaterThan(0);
       expect(overview.active_automations.value).toBeGreaterThan(0);
       expect(overview.queue.length).toBeGreaterThan(0);
@@ -2348,6 +2354,299 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
       expect(usage.entitlements!.monthly_run_limit).toBeGreaterThan(0);
       expect(connectors.length).toBeGreaterThanOrEqual(36);
       expect(overview.queue.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe("LV-61 — Paginação de aprovações, quarentenas e agentes + versões como recurso", () => {
+    let api: MockVerticeApiClient;
+
+    beforeEach(() => {
+      api = new MockVerticeApiClient(0);
+      api.resetStore();
+    });
+
+    it("pagina listApprovals com ordenação estável (data DESC, id DESC) e status_counts sobre o total filtrado", async () => {
+      // Força inicialização do store em localStorage e injeta aprovações extras com datas variadas e empates
+      await api.listApprovals();
+      const raw = window.localStorage.getItem(MOCK_STORE_KEY);
+      expect(raw).toBeTruthy();
+      const parsed = JSON.parse(raw!) as { approvals: Array<Record<string, unknown>> };
+      const baseApproval = parsed.approvals.find(
+        (a) => a["organization_id"] === "org_atlas_varejo",
+      )!;
+      expect(baseApproval).toBeDefined();
+
+      const extraApprovals = [
+        {
+          ...baseApproval,
+          id: "apr_pg_01",
+          run_id: "run_1042",
+          workflow_code: "AUTO-01",
+          status: "pending",
+          requested_at: "2026-12-01T10:00:00Z",
+        },
+        {
+          ...baseApproval,
+          id: "apr_pg_02",
+          run_id: "run_1042",
+          workflow_code: "AUTO-01",
+          status: "pending",
+          requested_at: "2026-12-01T10:00:00Z", // empate de timestamp -> apr_pg_02 vem antes de apr_pg_01
+        },
+        {
+          ...baseApproval,
+          id: "apr_pg_03",
+          run_id: "run_1042",
+          workflow_code: "AUTO-01",
+          status: "approved",
+          requested_at: "2026-12-02T10:00:00Z",
+        },
+        {
+          ...baseApproval,
+          id: "apr_pg_04",
+          run_id: "run_1043",
+          workflow_code: "AUTO-02",
+          status: "rejected",
+          requested_at: "2026-12-03T10:00:00Z",
+        },
+        {
+          ...baseApproval,
+          id: "apr_pg_05",
+          run_id: "run_1042",
+          workflow_code: "AUTO-01",
+          status: "pending",
+          requested_at: "2026-12-04T10:00:00Z",
+        },
+      ];
+      parsed.approvals.push(...extraApprovals);
+      window.localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(parsed));
+
+      const client = new MockVerticeApiClient(0);
+      const page1 = await client.listApprovals({ limit: 2 });
+      expect(page1.items).toHaveLength(2);
+      expect(page1.next_cursor).toBeTruthy();
+      expect(page1.items[0]?.id).toBe("apr_pg_05");
+      expect(page1.items[1]?.id).toBe("apr_pg_04");
+
+      const page2 = await client.listApprovals({ limit: 2, cursor: page1.next_cursor! });
+      expect(page2.items).toHaveLength(2);
+      // Página 2 traz itens que a página 1 não trouxe e respeita desempate por id DESC
+      const page1Ids = new Set(page1.items.map((a) => a.id));
+      expect(page2.items.every((a) => !page1Ids.has(a.id))).toBe(true);
+      expect(page2.items[0]?.id).toBe("apr_pg_03");
+      expect(page2.items[1]?.id).toBe("apr_pg_02");
+
+      // status_counts calculado sobre o total filtrado por workflow_id ANTES do filtro de status e paginação
+      const filteredPending = await client.listApprovals({
+        workflow_id: "wf_auto_01",
+        status: "pending",
+        limit: 2,
+      });
+      expect(filteredPending.items).toHaveLength(2);
+      expect(filteredPending.items.every((a) => a.status === "pending")).toBe(true);
+      expect(filteredPending.status_counts?.["approved"]).toBe(1);
+      expect(filteredPending.status_counts?.["rejected"]).toBe(0);
+      expect(filteredPending.status_counts?.["pending"]).toBeGreaterThanOrEqual(3);
+      expect(filteredPending.status_counts?.["all"]).toBe(
+        (filteredPending.status_counts?.["pending"] ?? 0) +
+          (filteredPending.status_counts?.["approved"] ?? 0) +
+          (filteredPending.status_counts?.["rejected"] ?? 0) +
+          (filteredPending.status_counts?.["expired"] ?? 0) +
+          (filteredPending.status_counts?.["cancelled"] ?? 0),
+      );
+    });
+
+    it("pagina listQuarantines com ordenação estável (data DESC, id DESC) e status_counts correto", async () => {
+      await api.listQuarantines();
+      const raw = window.localStorage.getItem(MOCK_STORE_KEY);
+      expect(raw).toBeTruthy();
+      const parsed = JSON.parse(raw!) as { quarantine: Array<Record<string, unknown>> };
+      const baseQuarantine = parsed.quarantine.find(
+        (q) => q["organization_id"] === "org_atlas_varejo",
+      )!;
+      expect(baseQuarantine).toBeDefined();
+
+      parsed.quarantine.push(
+        {
+          ...baseQuarantine,
+          id: "qtn_pg_01",
+          run_id: "run_1041",
+          status: "open",
+          detected_at: "2026-12-01T08:00:00Z",
+        },
+        {
+          ...baseQuarantine,
+          id: "qtn_pg_02",
+          run_id: "run_1041",
+          status: "open",
+          detected_at: "2026-12-01T08:00:00Z", // empate -> qtn_pg_02 antes de qtn_pg_01
+        },
+        {
+          ...baseQuarantine,
+          id: "qtn_pg_03",
+          run_id: "run_1041",
+          status: "released",
+          detected_at: "2026-12-02T08:00:00Z",
+        },
+        {
+          ...baseQuarantine,
+          id: "qtn_pg_04",
+          run_id: "run_1042",
+          status: "discarded",
+          detected_at: "2026-12-03T08:00:00Z",
+        },
+      );
+      window.localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(parsed));
+
+      const client = new MockVerticeApiClient(0);
+      const page1 = await client.listQuarantines({ limit: 2 });
+      expect(page1.items).toHaveLength(2);
+      expect(page1.next_cursor).toBeTruthy();
+      expect(page1.items[0]?.id).toBe("qtn_pg_04");
+      expect(page1.items[1]?.id).toBe("qtn_pg_03");
+
+      const page2 = await client.listQuarantines({ limit: 2, cursor: page1.next_cursor! });
+      expect(page2.items).toHaveLength(2);
+      const page1Ids = new Set(page1.items.map((q) => q.id));
+      expect(page2.items.every((q) => !page1Ids.has(q.id))).toBe(true);
+      expect(page2.items[0]?.id).toBe("qtn_pg_02");
+      expect(page2.items[1]?.id).toBe("qtn_pg_01");
+
+      // status_counts filtrado por run_id antes do filtro de status e paginação
+      const openFor1041 = await client.listQuarantines({
+        run_id: "run_1041",
+        status: "open",
+        limit: 1,
+      });
+      expect(openFor1041.items).toHaveLength(1);
+      expect(openFor1041.items[0]?.status).toBe("open");
+      expect(openFor1041.status_counts?.["open"]).toBe(3); // seed qtn_301 + qtn_pg_01 + qtn_pg_02
+      expect(openFor1041.status_counts?.["released"]).toBe(1);
+      expect(openFor1041.status_counts?.["discarded"]).toBe(0);
+      expect(openFor1041.status_counts?.["all"]).toBe(4);
+    });
+
+    it("pagina listAgents retornando AgentSummary sem campos pesados e com status_counts correto", async () => {
+      for (let i = 1; i <= 4; i += 1) {
+        const created = await api.createAgent({
+          name: `Agente Paginado ${i}`,
+          role_kind: "specialist",
+          department_label: "Operações",
+          description: `Descrição paginada ${i}`,
+        });
+        if (i === 1) {
+          await api.updateAgent(created.id, {
+            expected_revision: created.revision,
+            status: "shadow",
+          });
+        }
+      }
+
+      const page1 = await api.listAgents({ limit: 3 });
+      expect(page1.items).toHaveLength(3);
+      expect(page1.next_cursor).toBeTruthy();
+
+      const page2 = await api.listAgents({ limit: 3, cursor: page1.next_cursor! });
+      expect(page2.items.length).toBeGreaterThanOrEqual(3);
+      const page1Ids = new Set(page1.items.map((a) => a.id));
+      expect(page2.items.every((a) => !page1Ids.has(a.id))).toBe(true);
+
+      // AgentSummary não embute instructions, tool_bindings, memory_config, versions nem used_in_workflow_ids
+      for (const summary of [...page1.items, ...page2.items]) {
+        const record = summary as unknown as Record<string, unknown>;
+        expect("instructions" in record).toBe(false);
+        expect("tool_bindings" in record).toBe(false);
+        expect("memory_config" in record).toBe(false);
+        expect("versions" in record).toBe(false);
+        expect("used_in_workflow_ids" in record).toBe(false);
+      }
+
+      // status_counts sobre a busca "Agente Paginado" antes do filtro de status
+      const draftOnly = await api.listAgents({
+        search: "Agente Paginado",
+        status: "draft",
+        limit: 2,
+      });
+      expect(draftOnly.items).toHaveLength(2);
+      expect(draftOnly.items.every((a) => a.status === "draft")).toBe(true);
+      expect(draftOnly.total).toBe(3);
+      expect(draftOnly.status_counts).toEqual({
+        all: 4,
+        active: 0,
+        shadow: 1,
+        draft: 3,
+        archived: 0,
+      });
+    });
+
+    it("expõe versões de automação e agente como recursos próprios paginados (sem graph embutido na listagem)", async () => {
+      const wfDetail = await api.getWorkflow("wf_auto_01");
+      expect("versions" in (wfDetail as unknown as Record<string, unknown>)).toBe(false);
+
+      // Cria uma 3ª revisão (r8) para garantir ao menos 2 páginas com limit: 2
+      await api.patchWorkflowDraft("wf_auto_01", {
+        expected_revision: wfDetail.revision,
+        ops: [{ op: "update_metadata", changes: { name: "Auditoria 3-Way Match · r8" } }],
+      });
+
+      const wfVersionsP1 = await api.listWorkflowVersions("wf_auto_01", { limit: 2 });
+      expect(wfVersionsP1.items).toHaveLength(2);
+      expect(wfVersionsP1.next_cursor).toBeTruthy();
+      expect("graph" in (wfVersionsP1.items[0] as unknown as Record<string, unknown>)).toBe(false);
+
+      const wfVersionsP2 = await api.listWorkflowVersions("wf_auto_01", {
+        limit: 2,
+        cursor: wfVersionsP1.next_cursor!,
+      });
+      expect(wfVersionsP2.items.length).toBeGreaterThanOrEqual(1);
+      const p1Revs = new Set(wfVersionsP1.items.map((v) => v.revision));
+      expect(wfVersionsP2.items.every((v) => !p1Revs.has(v.revision))).toBe(true);
+
+      const targetRev = wfVersionsP1.items[0]!.revision;
+      const versionRecord = await api.getWorkflowVersion("wf_auto_01", targetRev);
+      expect(versionRecord.revision).toBe(targetRev);
+      expect(versionRecord.graph.nodes.length).toBeGreaterThan(0);
+
+      await expect(api.getWorkflowVersion("wf_auto_01", 9999)).rejects.toMatchObject({
+        code: "NOT_FOUND",
+        status: 404,
+      });
+
+      // Versões de agente paginadas
+      const agt = await api.createAgent({
+        name: "Agente Histórico Paginado",
+        role_kind: "specialist",
+        department_label: "Fiscal",
+        description: "Testa paginação de versões",
+      });
+      const r2 = await api.updateAgent(agt.id, {
+        expected_revision: agt.revision,
+        version_summary: "Revisão 2",
+      });
+      await api.updateAgent(agt.id, {
+        expected_revision: r2.revision,
+        version_summary: "Revisão 3",
+      });
+
+      const agtDetail = await api.getAgent(agt.id);
+      expect("versions" in (agtDetail as unknown as Record<string, unknown>)).toBe(false);
+      expect("used_in_workflow_ids" in (agtDetail as unknown as Record<string, unknown>)).toBe(
+        false,
+      );
+
+      const agtVersP1 = await api.listAgentVersions(agt.id, { limit: 2 });
+      expect(agtVersP1.items).toHaveLength(2);
+      expect(agtVersP1.items[0]?.version).toBe(3);
+      expect(agtVersP1.items[1]?.version).toBe(2);
+      expect(agtVersP1.next_cursor).toBeTruthy();
+
+      const agtVersP2 = await api.listAgentVersions(agt.id, {
+        limit: 2,
+        cursor: agtVersP1.next_cursor!,
+      });
+      expect(agtVersP2.items).toHaveLength(1);
+      expect(agtVersP2.items[0]?.version).toBe(1);
+      expect(agtVersP2.next_cursor).toBeNull();
     });
   });
 });

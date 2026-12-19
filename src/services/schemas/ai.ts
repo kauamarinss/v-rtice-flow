@@ -2,6 +2,7 @@ import * as z from "zod";
 import type {
   AddAiProviderKeyRequest,
   AgentEntity,
+  AgentFilter,
   AgentLinkedWorkflow,
   AgentMemoryConfig,
   AgentPlaygroundMessage,
@@ -9,6 +10,7 @@ import type {
   AgentRoleKind,
   AgentShareScope,
   AgentStatus,
+  AgentSummary,
   AgentTone,
   AgentToolBinding,
   AgentToolPermissionMode,
@@ -26,6 +28,7 @@ import type {
   AiProviderStatus,
   CreateAgentRequest,
   InstalledTemplateResult,
+  PaginatedResponse,
   SaveAiFallbackPolicyRequest,
   TemplateItem,
   TemplateKind,
@@ -33,7 +36,7 @@ import type {
   UpdateAgentRequest,
   UpsertAiProviderRequest,
 } from "@/types/verticeApi";
-import { intCentsSchema } from "./common";
+import { intCentsSchema, paginatedResponseSchema } from "./common";
 import { workflowDetailSchema, workflowStatusSchema } from "./workflows";
 
 /* ── Provedores de IA (BYOK) ──────────────────────────────────────────────── */
@@ -232,6 +235,10 @@ export const agentVersionSnapshotSchema = z
   })
   .meta({ id: "AgentVersionSnapshot" }) satisfies z.ZodType<AgentVersionSnapshot>;
 
+export const paginatedAgentVersionsSchema = paginatedResponseSchema(
+  agentVersionSnapshotSchema,
+) satisfies z.ZodType<PaginatedResponse<AgentVersionSnapshot>>;
+
 export const agentLinkedWorkflowSchema = z
   .object({
     id: z.string(),
@@ -241,7 +248,7 @@ export const agentLinkedWorkflowSchema = z
   })
   .meta({ id: "AgentLinkedWorkflow" }) satisfies z.ZodType<AgentLinkedWorkflow>;
 
-export const agentEntitySchema = z
+export const agentSummarySchema = z
   .object({
     id: z.string(),
     organization_id: z.string(),
@@ -252,25 +259,37 @@ export const agentEntitySchema = z
     status: agentStatusSchema,
     department_label: z.string(),
     tone: agentToneSchema,
-    instructions: z.string(),
     structured_output_rules: z.string().exactOptional(),
     provider_id: z.string().nullable(),
     model_id: z.string().nullable(),
     temperature_tenths: z.number().int(),
-    tool_bindings: z.array(agentToolBindingSchema),
     delegated_agent_ids: z.array(z.string()),
-    memory_config: agentMemoryConfigSchema,
     shared_with: agentShareScopeSchema,
     revision: z.number().int(),
-    versions: z.array(agentVersionSnapshotSchema),
-    used_in_workflow_ids: z.array(z.string()),
     linked_workflows: z.array(agentLinkedWorkflowSchema).exactOptional(),
     updated_at: z.string(),
     deleted_at: z.string().nullable().exactOptional(),
   })
+  .meta({ id: "AgentSummary" }) satisfies z.ZodType<AgentSummary>;
+
+export const agentEntitySchema = agentSummarySchema
+  .extend({
+    instructions: z.string(),
+    tool_bindings: z.array(agentToolBindingSchema),
+    memory_config: agentMemoryConfigSchema,
+  })
   .meta({ id: "AgentEntity" }) satisfies z.ZodType<AgentEntity>;
 
-export const agentEntityListSchema = z.array(agentEntitySchema) satisfies z.ZodType<AgentEntity[]>;
+export const paginatedAgentsSchema = paginatedResponseSchema(
+  agentSummarySchema,
+) satisfies z.ZodType<PaginatedResponse<AgentSummary>>;
+
+export const agentFilterSchema = z.object({
+  cursor: z.string().exactOptional(),
+  limit: z.number().int().exactOptional(),
+  search: z.string().exactOptional(),
+  status: agentStatusSchema.exactOptional(),
+}) satisfies z.ZodType<AgentFilter>;
 
 export const createAgentRequestSchema = z.object({
   natural_language_prompt: z.string().exactOptional(),

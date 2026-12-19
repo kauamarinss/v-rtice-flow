@@ -17,7 +17,6 @@ import {
   Scale,
   Search,
   ShieldAlert,
-  Workflow,
   X,
 } from "lucide-react";
 import { getApiClient } from "@/services/apiClient";
@@ -26,13 +25,7 @@ import { AccessDeniedView } from "@/components/vt/AccessDeniedView";
 import { PageHeader } from "@/components/vt/PageHeader";
 import { QueryErrorState } from "@/components/vt/QueryErrorState";
 import { VtTableSkeleton } from "@/components/vt/Skeletons";
-import {
-  GlassPopover,
-  OpaqueSurface,
-  SegmentedControl,
-  VtButton,
-  VtSelect,
-} from "@/components/vt/surfaces";
+import { GlassPopover, OpaqueSurface, SegmentedControl, VtButton } from "@/components/vt/surfaces";
 import { StatusBadge } from "@/components/vt/StatusBadge";
 import { EmptyState } from "@/components/vt/EmptyState";
 import { CursorPaginationBar } from "@/components/vt/PaginationBar";
@@ -55,6 +48,10 @@ import {
   type RunModeFilter,
   type RunStatusFilter,
 } from "@/components/vt/runs/runUtils";
+import {
+  WorkflowFilterCombobox,
+  type SelectedWorkflowOption,
+} from "@/components/vt/runs/WorkflowFilterCombobox";
 import type { RunFilter, RunMode, RunSummary } from "@/types/verticeApi";
 
 export const Route = createFileRoute("/runs/")({
@@ -96,6 +93,8 @@ export function RunsPage() {
   const [statusFilter, setStatusFilter] = useState<RunStatusFilter>("all");
   const [modeFilter, setModeFilter] = useState<RunModeFilter>("all");
   const [workflowFilter, setWorkflowFilter] = useState<string>("all");
+  const [selectedWorkflowOption, setSelectedWorkflowOption] =
+    useState<SelectedWorkflowOption | null>(null);
   const [dateRange, setDateRange] = useState<VtDateRangeValue>(() => createPresetDateRange("all"));
   const [modePopoverOpen, setModePopoverOpen] = useState(false);
 
@@ -142,13 +141,6 @@ export function RunsPage() {
   const totalRuns = runsPage?.total ?? runs.length;
   const nextCursor = runsPage?.next_cursor ?? null;
 
-  const { data: workflowsCatalogPage } = useQuery({
-    queryKey: queryKeys.workflows.list(activeOrgId, { limit: 100 }),
-    queryFn: () => getApiClient().listWorkflows({ limit: 100 }),
-    enabled: activeOrgId !== null && canViewRuns && canViewWorkflows,
-    placeholderData: (prev) => prev,
-  });
-
   const referenceDate = useMemo(() => {
     let latest = 0;
     for (const r of runs) {
@@ -157,23 +149,6 @@ export function RunsPage() {
     }
     return new Date(latest > 0 ? latest : Date.now());
   }, [runs]);
-
-  const workflowOptions = useMemo(() => {
-    const map = new Map<string, { id: string; code: string; name: string }>();
-    for (const wf of workflowsCatalogPage?.items ?? []) {
-      map.set(wf.id, { id: wf.id, code: wf.code, name: wf.name });
-    }
-    for (const r of runs) {
-      if (!map.has(r.workflow_id)) {
-        map.set(r.workflow_id, {
-          id: r.workflow_id,
-          code: r.workflow_code,
-          name: r.workflow_name,
-        });
-      }
-    }
-    return [...map.values()].sort((a, b) => a.code.localeCompare(b.code));
-  }, [workflowsCatalogPage?.items, runs]);
 
   const apiStatusCounts = runsPage?.status_counts;
   const statusCounts = {
@@ -204,6 +179,7 @@ export function RunsPage() {
     setStatusFilter("all");
     setModeFilter("all");
     setWorkflowFilter("all");
+    setSelectedWorkflowOption(null);
     setDateRange(createPresetDateRange("all"));
   };
 
@@ -411,24 +387,17 @@ export function RunsPage() {
             </div>
           </GlassPopover>
 
-          {/* Filtro por automação */}
-          <div className="flex h-10 items-center gap-1.5">
-            <Workflow aria-hidden className="size-4 shrink-0 text-vt-muted-text" />
-            <VtSelect
-              aria-label="Filtrar por automação"
-              data-testid="runs-workflow-filter"
-              value={workflowFilter}
-              onChange={(ev) => setWorkflowFilter(ev.target.value)}
-              containerClassName="w-auto max-w-[220px]"
-            >
-              <option value="all">Todas as automações</option>
-              {workflowOptions.map((wf) => (
-                <option key={wf.id} value={wf.id}>
-                  {wf.code} — {wf.name}
-                </option>
-              ))}
-            </VtSelect>
-          </div>
+          {/* Filtro por automação (combobox com busca remota, limite 20 e debounce 300ms) */}
+          <WorkflowFilterCombobox
+            activeOrgId={activeOrgId}
+            enabled={canViewRuns && canViewWorkflows}
+            value={workflowFilter}
+            selectedOption={selectedWorkflowOption}
+            onSelect={(opt) => {
+              setWorkflowFilter(opt ? opt.id : "all");
+              setSelectedWorkflowOption(opt);
+            }}
+          />
 
           {/* Filtro por período padronizado com VtDateRangePicker */}
           <div data-testid="runs-period-filter" className="max-w-full shrink-0 lg:ml-auto">

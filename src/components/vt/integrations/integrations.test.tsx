@@ -7,10 +7,11 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { IntegrationsPage } from "@/routes/integrations.index";
 import { IntegrationDetailPage } from "@/routes/integrations.$slug";
 import { IntegrationsOAuthCallbackPage } from "@/routes/integrations.oauth.callback";
+import { getApiClient } from "@/services/apiClient";
 import { MOCK_STORE_KEY } from "@/services/mockVerticeApiClient";
 import { renderWithSession } from "@/test/renderWithSession";
 
@@ -221,5 +222,31 @@ describe("Central de Integrações (/integrations e /integrations/$slug — PROM
       "Conector planejado para integração futura",
     );
     expect(screen.getByTestId("connect-new-account-btn")).toBeDisabled();
+  });
+
+  it("LV-61: não dispara N+1 em listConnectionUsage e consulta uso apenas da conexão selecionada sob demanda", async () => {
+    const api = getApiClient();
+    // Cria segunda conexão de Google Sheets para garantir múltiplas conexões no mesmo conector
+    await api.createConnection({
+      connector_slug: "google-sheets",
+      account_label: "Google Sheets · Filial Sul",
+      environment: "production",
+    });
+
+    const usageSpy = vi.spyOn(api, "listConnectionUsage");
+    renderIntegrationsRoute("/integrations/google-sheets");
+
+    expect(await screen.findByText("Google Sheets · Auditoria Fiscal")).toBeInTheDocument();
+    expect(screen.getByText("Google Sheets · Filial Sul")).toBeInTheDocument();
+
+    // Na aba Contas conectadas, listConnectionUsage não deve ser chamado
+    expect(usageSpy).not.toHaveBeenCalled();
+
+    // Ao abrir a aba Histórico de utilização, chama apenas 1 vez (para a conexão selecionada), sem N+1
+    fireEvent.click(screen.getByRole("tab", { name: /Histórico de utilização/i }));
+    await screen.findByTestId("connection-usage-table");
+    expect(usageSpy).toHaveBeenCalledTimes(1);
+
+    usageSpy.mockRestore();
   });
 });

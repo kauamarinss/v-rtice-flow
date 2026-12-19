@@ -306,8 +306,6 @@ const FIXTURE_AGENTS: AgentEntity[] = [
     },
     shared_with: "organization",
     revision: 2,
-    versions: [],
-    used_in_workflow_ids: [],
     updated_at: "2026-01-02T00:00:00Z",
   },
   {
@@ -336,8 +334,6 @@ const FIXTURE_AGENTS: AgentEntity[] = [
     },
     shared_with: "organization",
     revision: 1,
-    versions: [],
-    used_in_workflow_ids: [],
     updated_at: "2026-01-02T00:00:00Z",
   },
 ];
@@ -415,7 +411,7 @@ const FIXTURE_VARIABLES: EnvironmentVariable[] = [
     environment: "all",
     is_secret: false,
     value_preview: "controladoria@atlasvarejo.com.br",
-    used_in_workflow_ids: [],
+    used_in_workflows: [],
     updated_at: "2026-01-01T00:00:00Z",
   },
   {
@@ -426,7 +422,7 @@ const FIXTURE_VARIABLES: EnvironmentVariable[] = [
     environment: "production",
     is_secret: true,
     value_preview: "••••••••",
-    used_in_workflow_ids: [],
+    used_in_workflows: [],
     updated_at: "2026-01-01T00:00:00Z",
   },
 ];

@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { formatCentsForInput, parseBrlInputToCents } from "@/domain/nodeInspector";
 import type {
-  AgentEntity,
+  AgentSummary,
   AiProviderConfig,
   ConnectorConnection,
   ConnectorDefinition,
@@ -279,7 +279,7 @@ export interface AssistantProposal {
 export interface AssistantContext {
   connectors?: readonly ConnectorDefinition[];
   connections?: readonly ConnectorConnection[];
-  agents?: readonly AgentEntity[];
+  agents?: readonly AgentSummary[];
   providers?: readonly AiProviderConfig[];
 }
 

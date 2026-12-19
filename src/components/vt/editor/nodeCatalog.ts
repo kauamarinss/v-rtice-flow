@@ -35,7 +35,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type {
-  AgentEntity,
+  AgentSummary,
   ConnectorConnection,
   ConnectorDefinition,
   EnvironmentVariable,
@@ -1219,7 +1219,7 @@ export function generateFlowSopMarkdown(params: {
   revision: number;
   connections: readonly ConnectorConnection[];
   connectors: readonly ConnectorDefinition[];
-  agents: readonly AgentEntity[];
+  agents: readonly AgentSummary[];
 }): string {
   const {
     workflow,
