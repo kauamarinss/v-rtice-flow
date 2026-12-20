@@ -157,6 +157,8 @@ describe("LV-26A — Exclusão Governada, DEPENDENCY_CONFLICT, DeletionResult e 
       reference: "LOTE-ANTIGO-2025",
       triggered_by_user_id: null,
       trigger_kind: "schedule",
+      retry_of_run_id: null,
+      cancel_reason: null,
       idempotency_key: "idem_legacy_2025",
       steps: [],
     });

@@ -1,0 +1,5390 @@
+{
+  "schema_version": "1.0.0",
+  "connectors": [
+    {
+      "slug": "google-sheets",
+      "name": "Google Sheets",
+      "short_description": "Lê, valida e atualiza planilhas corporativas em tempo real para conciliações e relatórios operacionais.",
+      "category": "google_workspace",
+      "availability": "available",
+      "auth_type": "oauth2",
+      "scopes": [
+        "spreadsheets.readonly",
+        "spreadsheets.write",
+        "drive.metadata.readonly"
+      ],
+      "config_fields": [
+        {
+          "key": "workspace_domain",
+          "label": "Domínio Google Workspace",
+          "type": "text",
+          "required": false,
+          "placeholder": "ex.: atlasvarejo.com.br"
+        },
+        {
+          "key": "default_spreadsheet_id",
+          "label": "ID da planilha padrão (opcional)",
+          "type": "text",
+          "required": false,
+          "placeholder": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "sheets_row_added",
+          "kind": "trigger",
+          "label": "Nova linha adicionada",
+          "description": "Dispara o fluxo quando uma nova linha válida é inserida na aba monitorada.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "spreadsheet_id": {
+                "type": "string",
+                "title": "ID da planilha",
+                "description": "Exemplo: 1BxiMVs0XRA5..."
+              },
+              "sheet_name": {
+                "type": "string",
+                "title": "Nome da aba",
+                "description": "Exemplo: Auditoria_NFe"
+              },
+              "row_number": {
+                "type": "number",
+                "title": "Número da linha",
+                "description": "Exemplo: 142"
+              },
+              "values": {
+                "type": "array",
+                "title": "Valores da linha",
+                "description": "Exemplo: [\"NFe-080412\", \"48230.75\"]"
+              }
+            },
+            "required": [
+              "spreadsheet_id",
+              "sheet_name",
+              "row_number",
+              "values"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_46803068",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "spreadsheet_id",
+              "label": "ID da planilha",
+              "type": "string",
+              "example": "1BxiMVs0XRA5..."
+            },
+            {
+              "key": "sheet_name",
+              "label": "Nome da aba",
+              "type": "string",
+              "example": "Auditoria_NFe"
+            },
+            {
+              "key": "row_number",
+              "label": "Número da linha",
+              "type": "number",
+              "example": "142"
+            },
+            {
+              "key": "values",
+              "label": "Valores da linha",
+              "type": "array",
+              "example": "[\"NFe-080412\", \"48230.75\"]"
+            }
+          ]
+        },
+        {
+          "key": "sheets_append_row",
+          "kind": "action",
+          "label": "Adicionar linha de auditoria",
+          "description": "Grava uma linha estruturada com chave de execução e valores decimais exatos.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "spreadsheet_id": {
+                "type": "string",
+                "title": "ID da planilha",
+                "placeholder": "1AtL4sAud1t0r1aF1sc4l2026"
+              },
+              "sheet_name": {
+                "type": "string",
+                "title": "Nome da aba",
+                "default": "Auditoria"
+              },
+              "row_values": {
+                "type": "array",
+                "title": "Valores das colunas (JSON array)",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "spreadsheet_id",
+              "sheet_name"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "updated_range": {
+                "type": "string",
+                "title": "Intervalo atualizado",
+                "description": "Exemplo: Auditoria!A143:G143"
+              },
+              "updated_rows": {
+                "type": "number",
+                "title": "Linhas afetadas",
+                "description": "Exemplo: 1"
+              }
+            },
+            "required": [
+              "updated_range",
+              "updated_rows"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_3a8d66eb",
+          "sample_output_fields": [
+            {
+              "key": "updated_range",
+              "label": "Intervalo atualizado",
+              "type": "string",
+              "example": "Auditoria!A143:G143"
+            },
+            {
+              "key": "updated_rows",
+              "label": "Linhas afetadas",
+              "type": "number",
+              "example": "1"
+            }
+          ]
+        },
+        {
+          "key": "sheets_lookup_rows",
+          "kind": "action",
+          "label": "Consultar linhas por chave",
+          "description": "Busca registros correspondentes por SKU, CNPJ ou número de pedido.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "spreadsheet_id": {
+                "type": "string",
+                "title": "ID da planilha",
+                "placeholder": "1AtL4sAud1t0r1aF1sc4l2026"
+              },
+              "sheet_name": {
+                "type": "string",
+                "title": "Nome da aba",
+                "default": "Base"
+              },
+              "lookup_column": {
+                "type": "string",
+                "title": "Coluna de busca",
+                "placeholder": "SKU"
+              },
+              "lookup_value": {
+                "type": "string",
+                "title": "Valor procurado",
+                "placeholder": "{{etapa.sku}}"
+              }
+            },
+            "required": [
+              "spreadsheet_id",
+              "lookup_column",
+              "lookup_value"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "matched_count": {
+                "type": "number",
+                "title": "Total encontrado",
+                "description": "Exemplo: 3"
+              },
+              "rows": {
+                "type": "array",
+                "title": "Registros retornados",
+                "description": "Exemplo: [{\"sku\":\"SKU-8801\"}]"
+              }
+            },
+            "required": [
+              "matched_count",
+              "rows"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_2b20c400",
+          "sample_output_fields": [
+            {
+              "key": "matched_count",
+              "label": "Total encontrado",
+              "type": "number",
+              "example": "3"
+            },
+            {
+              "key": "rows",
+              "label": "Registros retornados",
+              "type": "array",
+              "example": "[{\"sku\":\"SKU-8801\"}]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "google-drive",
+      "name": "Google Drive",
+      "short_description": "Monitora pastas compartilhadas de clientes e organiza XMLs, PDFs fiscais e comprovantes auditáveis.",
+      "category": "google_workspace",
+      "availability": "available",
+      "auth_type": "oauth2",
+      "scopes": [
+        "drive.readonly",
+        "drive.file",
+        "drive.metadata.readonly"
+      ],
+      "config_fields": [
+        {
+          "key": "root_folder_id",
+          "label": "ID da pasta raiz compartilhada",
+          "type": "text",
+          "required": true,
+          "placeholder": "0AE_PrismaClientesFiscal2026"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "drive_file_created",
+          "kind": "trigger",
+          "label": "Novo arquivo na pasta",
+          "description": "Inicia a automação ao receber XML, PDF ou planilha em uma pasta monitorada.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "file_id": {
+                "type": "string",
+                "title": "ID do arquivo",
+                "description": "Exemplo: 1k9xP2mQ..."
+              },
+              "file_name": {
+                "type": "string",
+                "title": "Nome do arquivo",
+                "description": "Exemplo: NFe_080412.xml"
+              },
+              "mime_type": {
+                "type": "string",
+                "title": "Tipo MIME",
+                "description": "Exemplo: application/xml"
+              }
+            },
+            "required": [
+              "file_id",
+              "file_name",
+              "mime_type"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_92b087a5",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "file_id",
+              "label": "ID do arquivo",
+              "type": "string",
+              "example": "1k9xP2mQ..."
+            },
+            {
+              "key": "file_name",
+              "label": "Nome do arquivo",
+              "type": "string",
+              "example": "NFe_080412.xml"
+            },
+            {
+              "key": "mime_type",
+              "label": "Tipo MIME",
+              "type": "string",
+              "example": "application/xml"
+            }
+          ]
+        },
+        {
+          "key": "drive_upload_file",
+          "kind": "action",
+          "label": "Arquivar documento auditado",
+          "description": "Salva relatórios e comprovantes na estrutura de pastas da organização.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "file_id": {
+                "type": "string",
+                "title": "ID gerado",
+                "description": "Exemplo: 1zA7qW9..."
+              },
+              "web_view_link": {
+                "type": "string",
+                "title": "Link interno",
+                "description": "Exemplo: https://drive.google.com/file/d/..."
+              }
+            },
+            "required": [
+              "file_id",
+              "web_view_link"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_6b82f64d",
+          "sample_output_fields": [
+            {
+              "key": "file_id",
+              "label": "ID gerado",
+              "type": "string",
+              "example": "1zA7qW9..."
+            },
+            {
+              "key": "web_view_link",
+              "label": "Link interno",
+              "type": "string",
+              "example": "https://drive.google.com/file/d/..."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "gmail",
+      "name": "Gmail",
+      "short_description": "Captura anexos fiscais recebidos por e-mail e envia notificações formais de glosa ou aprovação.",
+      "category": "google_workspace",
+      "availability": "available",
+      "auth_type": "oauth2",
+      "scopes": [
+        "gmail.readonly",
+        "gmail.send",
+        "gmail.labels"
+      ],
+      "config_fields": [
+        {
+          "key": "mailbox_address",
+          "label": "Caixa postal monitorada",
+          "type": "text",
+          "required": true,
+          "placeholder": "fiscal@empresa.com.br"
+        },
+        {
+          "key": "watch_label",
+          "label": "Marcador padrão",
+          "type": "text",
+          "required": false,
+          "placeholder": "INBOX/NFe"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "gmail_message_received",
+          "kind": "trigger",
+          "label": "E-mail recebido com anexo",
+          "description": "Dispara ao detectar mensagens com anexos XML/PDF na caixa monitorada.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "message_id": {
+                "type": "string",
+                "title": "ID da mensagem",
+                "description": "Exemplo: 194a8f2c..."
+              },
+              "from_email": {
+                "type": "string",
+                "title": "Remetente",
+                "description": "Exemplo: faturamento@fornecedor.com.br"
+              },
+              "subject": {
+                "type": "string",
+                "title": "Assunto",
+                "description": "Exemplo: Envio NFe 080.412"
+              },
+              "attachments": {
+                "type": "array",
+                "title": "Anexos",
+                "description": "Exemplo: [{\"name\":\"nfe.xml\"}]"
+              }
+            },
+            "required": [
+              "message_id",
+              "from_email",
+              "subject",
+              "attachments"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_f8cd4736",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "message_id",
+              "label": "ID da mensagem",
+              "type": "string",
+              "example": "194a8f2c..."
+            },
+            {
+              "key": "from_email",
+              "label": "Remetente",
+              "type": "string",
+              "example": "faturamento@fornecedor.com.br"
+            },
+            {
+              "key": "subject",
+              "label": "Assunto",
+              "type": "string",
+              "example": "Envio NFe 080.412"
+            },
+            {
+              "key": "attachments",
+              "label": "Anexos",
+              "type": "array",
+              "example": "[{\"name\":\"nfe.xml\"}]"
+            }
+          ]
+        },
+        {
+          "key": "gmail_send_message",
+          "kind": "action",
+          "label": "Enviar e-mail corporativo",
+          "description": "Dispara comunicação estruturada com trilha de auditoria e referência do lote.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "to_email": {
+                "type": "string",
+                "title": "Destinatário",
+                "format": "email",
+                "placeholder": "{{env.EMAIL_CONTROLADORIA}}"
+              },
+              "subject": {
+                "type": "string",
+                "title": "Assunto",
+                "placeholder": "Parecer de auditoria · {{parse_nfe.invoice_number}}"
+              },
+              "body": {
+                "type": "string",
+                "title": "Corpo do e-mail",
+                "format": "multiline"
+              }
+            },
+            "required": [
+              "to_email",
+              "subject",
+              "body"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "message_id": {
+                "type": "string",
+                "title": "ID enviado",
+                "description": "Exemplo: 194a901b..."
+              },
+              "thread_id": {
+                "type": "string",
+                "title": "ID da conversa",
+                "description": "Exemplo: 194a8f2c..."
+              }
+            },
+            "required": [
+              "message_id",
+              "thread_id"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_726525d9",
+          "sample_output_fields": [
+            {
+              "key": "message_id",
+              "label": "ID enviado",
+              "type": "string",
+              "example": "194a901b..."
+            },
+            {
+              "key": "thread_id",
+              "label": "ID da conversa",
+              "type": "string",
+              "example": "194a8f2c..."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "google-calendar",
+      "name": "Google Calendar",
+      "short_description": "Agenda janelas de fechamento fiscal, alertas de SLA e reuniões de comitê de crédito.",
+      "category": "google_workspace",
+      "availability": "beta_preview",
+      "auth_type": "oauth2",
+      "scopes": [
+        "calendar.events.readonly",
+        "calendar.events.write"
+      ],
+      "config_fields": [
+        {
+          "key": "calendar_id",
+          "label": "ID da agenda corporativa",
+          "type": "text",
+          "required": true,
+          "placeholder": "primary"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "calendar_event_upcoming",
+          "kind": "trigger",
+          "label": "Janela de evento próxima",
+          "description": "Dispara antes do início de marcos recorrentes de fechamento ou auditoria.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "event_id": {
+                "type": "string",
+                "title": "ID do evento",
+                "description": "Exemplo: evt_fechamento_11"
+              },
+              "summary": {
+                "type": "string",
+                "title": "Título",
+                "description": "Exemplo: Fechamento Fiscal Mensal"
+              },
+              "start_at": {
+                "type": "string",
+                "title": "Início (ISO)",
+                "description": "Exemplo: 2026-12-02T09:00:00Z"
+              }
+            },
+            "required": [
+              "event_id",
+              "summary",
+              "start_at"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_d2da966e",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "event_id",
+              "label": "ID do evento",
+              "type": "string",
+              "example": "evt_fechamento_11"
+            },
+            {
+              "key": "summary",
+              "label": "Título",
+              "type": "string",
+              "example": "Fechamento Fiscal Mensal"
+            },
+            {
+              "key": "start_at",
+              "label": "Início (ISO)",
+              "type": "string",
+              "example": "2026-12-02T09:00:00Z"
+            }
+          ]
+        },
+        {
+          "key": "calendar_create_event",
+          "kind": "action",
+          "label": "Criar evento de escalonamento",
+          "description": "Reserva horário automático quando um SLA crítico está próximo do vencimento.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "event_id": {
+                "type": "string",
+                "title": "ID criado",
+                "description": "Exemplo: evt_sla_901"
+              },
+              "html_link": {
+                "type": "string",
+                "title": "URL do evento",
+                "description": "Exemplo: https://calendar.google.com/event?..."
+              }
+            },
+            "required": [
+              "event_id",
+              "html_link"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_b3e0dda2",
+          "sample_output_fields": [
+            {
+              "key": "event_id",
+              "label": "ID criado",
+              "type": "string",
+              "example": "evt_sla_901"
+            },
+            {
+              "key": "html_link",
+              "label": "URL do evento",
+              "type": "string",
+              "example": "https://calendar.google.com/event?..."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "slack",
+      "name": "Slack",
+      "short_description": "Envia alertas operacionais de aprovação, quarentena e reconciliação para canais dedicados.",
+      "category": "communication",
+      "availability": "available",
+      "auth_type": "oauth2",
+      "scopes": [
+        "chat:write",
+        "channels:read",
+        "commands"
+      ],
+      "config_fields": [
+        {
+          "key": "workspace_name",
+          "label": "Workspace Slack",
+          "type": "text",
+          "required": true,
+          "placeholder": "atlas-operacoes.slack.com"
+        },
+        {
+          "key": "default_channel",
+          "label": "Canal padrão de alertas",
+          "type": "text",
+          "required": true,
+          "placeholder": "#alertas-controladoria"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "slack_command_received",
+          "kind": "trigger",
+          "label": "Comando slash recebido",
+          "description": "Aciona uma consulta ou simulação controlada a partir de um comando no canal.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "channel_id": {
+                "type": "string",
+                "title": "ID do canal",
+                "description": "Exemplo: C04CONTROL01"
+              },
+              "user_id": {
+                "type": "string",
+                "title": "Usuário Slack",
+                "description": "Exemplo: U01MARIANA"
+              },
+              "command_text": {
+                "type": "string",
+                "title": "Texto do comando",
+                "description": "Exemplo: status run_1040"
+              }
+            },
+            "required": [
+              "channel_id",
+              "user_id",
+              "command_text"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_eca1cf62",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "channel_id",
+              "label": "ID do canal",
+              "type": "string",
+              "example": "C04CONTROL01"
+            },
+            {
+              "key": "user_id",
+              "label": "Usuário Slack",
+              "type": "string",
+              "example": "U01MARIANA"
+            },
+            {
+              "key": "command_text",
+              "label": "Texto do comando",
+              "type": "string",
+              "example": "status run_1040"
+            }
+          ]
+        },
+        {
+          "key": "slack_post_message",
+          "kind": "action",
+          "label": "Publicar alerta operacional",
+          "description": "Publica mensagem formatada com status, valor envolvido e link direto da execução.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "channel": {
+                "type": "string",
+                "title": "Canal Slack",
+                "placeholder": "#alertas-controladoria"
+              },
+              "message": {
+                "type": "string",
+                "title": "Mensagem operacional",
+                "format": "multiline",
+                "placeholder": "Divergência detectada na NFe {{parse_nfe.invoice_number}}"
+              },
+              "severity": {
+                "type": "string",
+                "title": "Severidade",
+                "enum": [
+                  "info",
+                  "warning",
+                  "critical"
+                ],
+                "default": "info"
+              }
+            },
+            "required": [
+              "channel",
+              "message"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "ts": {
+                "type": "string",
+                "title": "Timestamp da mensagem",
+                "description": "Exemplo: 1732894200.001200"
+              },
+              "channel_id": {
+                "type": "string",
+                "title": "Canal destino",
+                "description": "Exemplo: C04CONTROL01"
+              }
+            },
+            "required": [
+              "ts",
+              "channel_id"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_e0066423",
+          "sample_output_fields": [
+            {
+              "key": "ts",
+              "label": "Timestamp da mensagem",
+              "type": "string",
+              "example": "1732894200.001200"
+            },
+            {
+              "key": "channel_id",
+              "label": "Canal destino",
+              "type": "string",
+              "example": "C04CONTROL01"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "microsoft-teams",
+      "name": "Microsoft Teams",
+      "short_description": "Publica cartões adaptativos de governança e notificações de alçada em equipes corporativas.",
+      "category": "communication",
+      "availability": "beta_preview",
+      "auth_type": "oauth2",
+      "scopes": [
+        "ChannelMessage.Send",
+        "Team.ReadBasic.All"
+      ],
+      "config_fields": [
+        {
+          "key": "tenant_id",
+          "label": "Azure AD Tenant ID",
+          "type": "text",
+          "required": true,
+          "placeholder": "00000000-0000-0000-0000-000000000000"
+        },
+        {
+          "key": "team_channel",
+          "label": "Equipe / Canal",
+          "type": "text",
+          "required": true,
+          "placeholder": "Controladoria · Aprovações"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "teams_send_card",
+          "kind": "action",
+          "label": "Enviar Adaptive Card",
+          "description": "Entrega resumo de aprovação pendente com prazo de SLA no canal selecionado.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "target": {
+                "type": "string",
+                "title": "Destino / canal / destinatário",
+                "placeholder": "Destino da notificação"
+              },
+              "message": {
+                "type": "string",
+                "title": "Conteúdo da mensagem",
+                "format": "multiline"
+              }
+            },
+            "required": [
+              "target",
+              "message"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "activity_id": {
+                "type": "string",
+                "title": "ID da atividade",
+                "description": "Exemplo: 1732894200991"
+              },
+              "delivered": {
+                "type": "boolean",
+                "title": "Entregue",
+                "description": "Exemplo: true"
+              }
+            },
+            "required": [
+              "activity_id",
+              "delivered"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_e9847c89",
+          "sample_output_fields": [
+            {
+              "key": "activity_id",
+              "label": "ID da atividade",
+              "type": "string",
+              "example": "1732894200991"
+            },
+            {
+              "key": "delivered",
+              "label": "Entregue",
+              "type": "boolean",
+              "example": "true"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "discord",
+      "name": "Discord",
+      "short_description": "Dispara alertas técnicos de execução e monitoramento de filas para servidores de engenharia.",
+      "category": "communication",
+      "availability": "beta_preview",
+      "auth_type": "webhook_secret",
+      "scopes": [
+        "webhook.incoming"
+      ],
+      "config_fields": [
+        {
+          "key": "webhook_url",
+          "label": "URL do Webhook do canal",
+          "type": "url",
+          "required": true,
+          "placeholder": "https://discord.com/api/webhooks/..."
+        },
+        {
+          "key": "signing_secret",
+          "label": "Segredo de verificação (opcional)",
+          "type": "secret",
+          "required": false,
+          "placeholder": "whsec_..."
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "discord_send_embed",
+          "kind": "action",
+          "label": "Enviar alerta técnico (Embed)",
+          "description": "Publica resumo de incidentes ou execuções em modo sombra.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "target": {
+                "type": "string",
+                "title": "Destino / canal / destinatário",
+                "placeholder": "Destino da notificação"
+              },
+              "message": {
+                "type": "string",
+                "title": "Conteúdo da mensagem",
+                "format": "multiline"
+              }
+            },
+            "required": [
+              "target",
+              "message"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "message_id": {
+                "type": "string",
+                "title": "ID da mensagem",
+                "description": "Exemplo: 1312098412004"
+              },
+              "status_code": {
+                "type": "number",
+                "title": "Código HTTP",
+                "description": "Exemplo: 204"
+              }
+            },
+            "required": [
+              "message_id",
+              "status_code"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_4cd7d3f3",
+          "sample_output_fields": [
+            {
+              "key": "message_id",
+              "label": "ID da mensagem",
+              "type": "string",
+              "example": "1312098412004"
+            },
+            {
+              "key": "status_code",
+              "label": "Código HTTP",
+              "type": "number",
+              "example": "204"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "telegram",
+      "name": "Telegram",
+      "short_description": "Envia alertas críticos imediatos e recebe confirmações rápidas via Bot API.",
+      "category": "communication",
+      "availability": "available",
+      "auth_type": "api_key",
+      "scopes": [
+        "bot.send_message",
+        "bot.read_updates"
+      ],
+      "config_fields": [
+        {
+          "key": "bot_token",
+          "label": "Token do Bot Telegram",
+          "type": "secret",
+          "required": true,
+          "placeholder": "123456789:AAH..."
+        },
+        {
+          "key": "chat_id",
+          "label": "ID do grupo ou chat",
+          "type": "text",
+          "required": true,
+          "placeholder": "-100192837465"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "telegram_message_received",
+          "kind": "trigger",
+          "label": "Mensagem recebida pelo bot",
+          "description": "Captura comandos autorizados enviados ao bot da operação.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "update_id": {
+                "type": "number",
+                "title": "ID do evento",
+                "description": "Exemplo: 9941201"
+              },
+              "text": {
+                "type": "string",
+                "title": "Mensagem",
+                "description": "Exemplo: /pendencias"
+              }
+            },
+            "required": [
+              "update_id",
+              "text"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_468ac6f7",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "update_id",
+              "label": "ID do evento",
+              "type": "number",
+              "example": "9941201"
+            },
+            {
+              "key": "text",
+              "label": "Mensagem",
+              "type": "string",
+              "example": "/pendencias"
+            }
+          ]
+        },
+        {
+          "key": "telegram_send_alert",
+          "kind": "action",
+          "label": "Enviar notificação de plantão",
+          "description": "Notifica responsáveis sobre SLA iminente ou falha crítica.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "target": {
+                "type": "string",
+                "title": "Destino / canal / destinatário",
+                "placeholder": "Destino da notificação"
+              },
+              "message": {
+                "type": "string",
+                "title": "Conteúdo da mensagem",
+                "format": "multiline"
+              }
+            },
+            "required": [
+              "target",
+              "message"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "message_id": {
+                "type": "number",
+                "title": "ID enviado",
+                "description": "Exemplo: 8421"
+              },
+              "ok": {
+                "type": "boolean",
+                "title": "Confirmado",
+                "description": "Exemplo: true"
+              }
+            },
+            "required": [
+              "message_id",
+              "ok"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_3cf02b0b",
+          "sample_output_fields": [
+            {
+              "key": "message_id",
+              "label": "ID enviado",
+              "type": "number",
+              "example": "8421"
+            },
+            {
+              "key": "ok",
+              "label": "Confirmado",
+              "type": "boolean",
+              "example": "true"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "whatsapp-business",
+      "name": "WhatsApp Business",
+      "short_description": "Comunicação oficial via Cloud API para avisos de pedidos, cobrança e atendimento B2B.",
+      "category": "communication",
+      "availability": "available",
+      "auth_type": "api_key",
+      "scopes": [
+        "whatsapp_business_messaging",
+        "whatsapp_business_management"
+      ],
+      "config_fields": [
+        {
+          "key": "phone_number_id",
+          "label": "Phone Number ID (Meta Cloud API)",
+          "type": "text",
+          "required": true,
+          "placeholder": "109283746510293"
+        },
+        {
+          "key": "access_token",
+          "label": "Token permanente de acesso",
+          "type": "secret",
+          "required": true,
+          "placeholder": "EAAG..."
+        },
+        {
+          "key": "default_template",
+          "label": "Template homologado padrão",
+          "type": "text",
+          "required": false,
+          "placeholder": "aviso_proposta_b2b_v2"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "whatsapp_inbound_message",
+          "kind": "trigger",
+          "label": "Mensagem recebida de cliente",
+          "description": "Dispara triagem assistida quando um contato responde no canal oficial.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "wa_id": {
+                "type": "string",
+                "title": "Número WhatsApp",
+                "description": "Exemplo: 5511999990001"
+              },
+              "message_body": {
+                "type": "string",
+                "title": "Conteúdo",
+                "description": "Exemplo: Confirmamos o pedido #8841"
+              }
+            },
+            "required": [
+              "wa_id",
+              "message_body"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_2004d102",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "wa_id",
+              "label": "Número WhatsApp",
+              "type": "string",
+              "example": "5511999990001"
+            },
+            {
+              "key": "message_body",
+              "label": "Conteúdo",
+              "type": "string",
+              "example": "Confirmamos o pedido #8841"
+            }
+          ]
+        },
+        {
+          "key": "whatsapp_send_template",
+          "kind": "action",
+          "label": "Enviar mensagem via template",
+          "description": "Dispara notificação usando template aprovado com variáveis auditadas.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "recipient_phone": {
+                "type": "string",
+                "title": "Telefone destino (DDI+DDD+Número)",
+                "placeholder": "5511999990001"
+              },
+              "template_name": {
+                "type": "string",
+                "title": "Nome do template homologado",
+                "placeholder": "aviso_proposta_b2b_v2"
+              },
+              "variables_json": {
+                "type": "array",
+                "title": "Parâmetros do template (JSON array)",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "recipient_phone",
+              "template_name"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "wamid": {
+                "type": "string",
+                "title": "ID da mensagem",
+                "description": "Exemplo: wamid.HBgNNTUx..."
+              },
+              "accepted": {
+                "type": "boolean",
+                "title": "Aceita na fila",
+                "description": "Exemplo: true"
+              }
+            },
+            "required": [
+              "wamid",
+              "accepted"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_eb25945e",
+          "sample_output_fields": [
+            {
+              "key": "wamid",
+              "label": "ID da mensagem",
+              "type": "string",
+              "example": "wamid.HBgNNTUx..."
+            },
+            {
+              "key": "accepted",
+              "label": "Aceita na fila",
+              "type": "boolean",
+              "example": "true"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "hubspot",
+      "name": "HubSpot",
+      "short_description": "Sincroniza negócios, propostas B2B, empresas e tarefas de retenção no pipeline comercial.",
+      "category": "crm",
+      "availability": "available",
+      "auth_type": "oauth2",
+      "scopes": [
+        "crm.objects.deals.read",
+        "crm.objects.deals.write",
+        "crm.objects.companies.read"
+      ],
+      "config_fields": [
+        {
+          "key": "portal_id",
+          "label": "HubSpot Portal ID",
+          "type": "text",
+          "required": true,
+          "placeholder": "44192830"
+        },
+        {
+          "key": "pipeline_name",
+          "label": "Pipeline padrão",
+          "type": "text",
+          "required": false,
+          "placeholder": "Vendas B2B Enterprise"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "hubspot_deal_stage_changed",
+          "kind": "trigger",
+          "label": "Negócio mudou de etapa",
+          "description": "Aciona análise de margem ou crédito quando o deal entra em proposta/fechamento.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "deal_id": {
+                "type": "string",
+                "title": "ID do negócio",
+                "description": "Exemplo: 19842031"
+              },
+              "stage": {
+                "type": "string",
+                "title": "Etapa atual",
+                "description": "Exemplo: proposta_enviada"
+              },
+              "amount_decimal": {
+                "type": "string",
+                "title": "Valor do negócio",
+                "description": "Exemplo: 62800.00"
+              }
+            },
+            "required": [
+              "deal_id",
+              "stage",
+              "amount_decimal"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_730a6388",
+          "trigger_delivery": "webhook",
+          "monetary_amount_field": "amount_decimal",
+          "sample_output_fields": [
+            {
+              "key": "deal_id",
+              "label": "ID do negócio",
+              "type": "string",
+              "example": "19842031"
+            },
+            {
+              "key": "stage",
+              "label": "Etapa atual",
+              "type": "string",
+              "example": "proposta_enviada"
+            },
+            {
+              "key": "amount_decimal",
+              "label": "Valor do negócio",
+              "type": "string",
+              "example": "62800.00"
+            }
+          ]
+        },
+        {
+          "key": "hubspot_update_deal",
+          "kind": "action",
+          "label": "Atualizar negócio e registrar tarefa",
+          "description": "Grava status de aprovação comercial e cria atividade para o executivo.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "deal_id": {
+                "type": "string",
+                "title": "ID do negócio HubSpot",
+                "placeholder": "{{trigger.deal_id}}"
+              },
+              "deal_stage": {
+                "type": "string",
+                "title": "Nova etapa do pipeline",
+                "enum": [
+                  "qualificacao",
+                  "proposta_enviada",
+                  "aprovado_comercial",
+                  "fechado_ganho"
+                ]
+              },
+              "amount_decimal": {
+                "type": "string",
+                "title": "Valor da proposta (decimal)",
+                "format": "decimal"
+              },
+              "note": {
+                "type": "string",
+                "title": "Nota de governança",
+                "format": "multiline"
+              }
+            },
+            "required": [
+              "deal_id",
+              "deal_stage"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "deal_id": {
+                "type": "string",
+                "title": "ID atualizado",
+                "description": "Exemplo: 19842031"
+              },
+              "updated_at": {
+                "type": "string",
+                "title": "Atualizado em",
+                "description": "Exemplo: 2026-11-29T14:15:00Z"
+              }
+            },
+            "required": [
+              "deal_id",
+              "updated_at"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_e2da1312",
+          "monetary_amount_field": "amount_decimal",
+          "sample_output_fields": [
+            {
+              "key": "deal_id",
+              "label": "ID atualizado",
+              "type": "string",
+              "example": "19842031"
+            },
+            {
+              "key": "updated_at",
+              "label": "Atualizado em",
+              "type": "string",
+              "example": "2026-11-29T14:15:00Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "salesforce",
+      "name": "Salesforce",
+      "short_description": "Consulta oportunidades, contas corporativas e aprovações de desconto no Salesforce CRM.",
+      "category": "crm",
+      "availability": "beta_preview",
+      "auth_type": "oauth2",
+      "scopes": [
+        "api",
+        "refresh_token",
+        "full"
+      ],
+      "config_fields": [
+        {
+          "key": "instance_url",
+          "label": "URL da instância Salesforce",
+          "type": "url",
+          "required": true,
+          "placeholder": "https://suaempresa.my.salesforce.com"
+        },
+        {
+          "key": "environment_type",
+          "label": "Tipo de org Salesforce",
+          "type": "select",
+          "required": true,
+          "options": [
+            "Produção",
+            "Sandbox"
+          ]
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "sf_opportunity_updated",
+          "kind": "trigger",
+          "label": "Oportunidade atualizada",
+          "description": "Detecta alterações em oportunidades sujeitas a política de alçada.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "opportunity_id": {
+                "type": "string",
+                "title": "ID da oportunidade",
+                "description": "Exemplo: 006Dn000008xK1A"
+              },
+              "account_name": {
+                "type": "string",
+                "title": "Conta",
+                "description": "Exemplo: Rede Mercantil Centro"
+              }
+            },
+            "required": [
+              "opportunity_id",
+              "account_name"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_885e4570",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "opportunity_id",
+              "label": "ID da oportunidade",
+              "type": "string",
+              "example": "006Dn000008xK1A"
+            },
+            {
+              "key": "account_name",
+              "label": "Conta",
+              "type": "string",
+              "example": "Rede Mercantil Centro"
+            }
+          ]
+        },
+        {
+          "key": "sf_upsert_record",
+          "kind": "action",
+          "label": "Atualizar objeto Salesforce",
+          "description": "Atualiza campos auditados de aprovação comercial com idempotência.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "record_id": {
+                "type": "string",
+                "title": "ID do registro",
+                "description": "Exemplo: 006Dn000008xK1A"
+              },
+              "success": {
+                "type": "boolean",
+                "title": "Sucesso",
+                "description": "Exemplo: true"
+              }
+            },
+            "required": [
+              "record_id",
+              "success"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_a3798ff1",
+          "sample_output_fields": [
+            {
+              "key": "record_id",
+              "label": "ID do registro",
+              "type": "string",
+              "example": "006Dn000008xK1A"
+            },
+            {
+              "key": "success",
+              "label": "Sucesso",
+              "type": "boolean",
+              "example": "true"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "pipedrive",
+      "name": "Pipedrive",
+      "short_description": "Automatiza qualificação de leads, movimentação de funil e notas de acompanhamento comercial.",
+      "category": "crm",
+      "availability": "available",
+      "auth_type": "api_key",
+      "scopes": [
+        "deals:full",
+        "organizations:read",
+        "activities:write"
+      ],
+      "config_fields": [
+        {
+          "key": "company_domain",
+          "label": "Subdomínio Pipedrive",
+          "type": "text",
+          "required": true,
+          "placeholder": "vanguarda-b2b"
+        },
+        {
+          "key": "api_token",
+          "label": "API Token",
+          "type": "secret",
+          "required": true,
+          "placeholder": "pd_live_..."
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "pipedrive_deal_created",
+          "kind": "trigger",
+          "label": "Novo negócio criado",
+          "description": "Dispara enriquecimento de CNPJ e validação cadastral automática.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "deal_id": {
+                "type": "number",
+                "title": "ID do deal",
+                "description": "Exemplo: 5412"
+              },
+              "title": {
+                "type": "string",
+                "title": "Título",
+                "description": "Exemplo: Contrato Anual · Loja Sul"
+              }
+            },
+            "required": [
+              "deal_id",
+              "title"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_b94ec612",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "deal_id",
+              "label": "ID do deal",
+              "type": "number",
+              "example": "5412"
+            },
+            {
+              "key": "title",
+              "label": "Título",
+              "type": "string",
+              "example": "Contrato Anual · Loja Sul"
+            }
+          ]
+        },
+        {
+          "key": "pipedrive_add_note",
+          "kind": "action",
+          "label": "Adicionar parecer ao negócio",
+          "description": "Registra resumo do parecer de crédito ou margem diretamente no card do negócio.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "note_id": {
+                "type": "number",
+                "title": "ID da nota",
+                "description": "Exemplo: 89012"
+              }
+            },
+            "required": [
+              "note_id"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_2dd9270e",
+          "sample_output_fields": [
+            {
+              "key": "note_id",
+              "label": "ID da nota",
+              "type": "number",
+              "example": "89012"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "rd-station",
+      "name": "RD Station",
+      "short_description": "Integra conversões de marketing, qualificação de leads e sincronização de funil B2B.",
+      "category": "crm",
+      "availability": "beta_preview",
+      "auth_type": "oauth2",
+      "scopes": [
+        "contacts.read",
+        "contacts.write",
+        "events.write"
+      ],
+      "config_fields": [
+        {
+          "key": "account_name",
+          "label": "Conta RD Station",
+          "type": "text",
+          "required": true,
+          "placeholder": "Vanguarda Marketing B2B"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "rd_conversion_created",
+          "kind": "trigger",
+          "label": "Nova conversão de lead",
+          "description": "Inicia roteamento comercial quando um lead qualificado converte.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "lead_email": {
+                "type": "string",
+                "title": "E-mail do lead",
+                "description": "Exemplo: compras@cliente.com.br"
+              },
+              "conversion_identifier": {
+                "type": "string",
+                "title": "Identificador",
+                "description": "Exemplo: solicitacao-orcamento-b2b"
+              }
+            },
+            "required": [
+              "lead_email",
+              "conversion_identifier"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_440adb5d",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "lead_email",
+              "label": "E-mail do lead",
+              "type": "string",
+              "example": "compras@cliente.com.br"
+            },
+            {
+              "key": "conversion_identifier",
+              "label": "Identificador",
+              "type": "string",
+              "example": "solicitacao-orcamento-b2b"
+            }
+          ]
+        },
+        {
+          "key": "rd_mark_opportunity",
+          "kind": "action",
+          "label": "Marcar oportunidade qualificada",
+          "description": "Atualiza estágio no funil e atribui responsável comercial.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "contact_uuid": {
+                "type": "string",
+                "title": "UUID do contato",
+                "description": "Exemplo: c2f891a0-..."
+              }
+            },
+            "required": [
+              "contact_uuid"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_495c3eb2",
+          "sample_output_fields": [
+            {
+              "key": "contact_uuid",
+              "label": "UUID do contato",
+              "type": "string",
+              "example": "c2f891a0-..."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "zoho-crm",
+      "name": "Zoho CRM",
+      "short_description": "Sincronização bidirecional de contas, cotações e pedidos comerciais no Zoho CRM.",
+      "category": "crm",
+      "availability": "planned",
+      "auth_type": "oauth2",
+      "scopes": [
+        "ZohoCRM.modules.ALL"
+      ],
+      "config_fields": [
+        {
+          "key": "region_dc",
+          "label": "Data center Zoho",
+          "type": "select",
+          "required": true,
+          "options": [
+            "US (.com)",
+            "EU (.eu)",
+            "IN (.in)"
+          ]
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "zoho_quote_created",
+          "kind": "trigger",
+          "label": "Cotação criada",
+          "description": "Aciona fluxo de verificação de margem em novas cotações.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "quote_id": {
+                "type": "string",
+                "title": "ID da cotação",
+                "description": "Exemplo: 491029300001"
+              }
+            },
+            "required": [
+              "quote_id"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_67f3b0d1",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "quote_id",
+              "label": "ID da cotação",
+              "type": "string",
+              "example": "491029300001"
+            }
+          ]
+        },
+        {
+          "key": "zoho_update_module",
+          "kind": "action",
+          "label": "Atualizar registro de módulo",
+          "description": "Grava retorno da aprovação de alçada no Zoho CRM.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "record_id": {
+                "type": "string",
+                "title": "ID do registro",
+                "description": "Exemplo: 491029300001"
+              }
+            },
+            "required": [
+              "record_id"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_d2716d58",
+          "sample_output_fields": [
+            {
+              "key": "record_id",
+              "label": "ID do registro",
+              "type": "string",
+              "example": "491029300001"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "notion",
+      "name": "Notion",
+      "short_description": "Registra base de conhecimento, atas de governança e itens de acompanhamento em databases.",
+      "category": "productivity",
+      "availability": "available",
+      "auth_type": "oauth2",
+      "scopes": [
+        "databases:read",
+        "pages:write"
+      ],
+      "config_fields": [
+        {
+          "key": "workspace_name",
+          "label": "Workspace Notion",
+          "type": "text",
+          "required": true,
+          "placeholder": "Operações & Controladoria"
+        },
+        {
+          "key": "database_id",
+          "label": "ID do Database padrão (opcional)",
+          "type": "text",
+          "required": false,
+          "placeholder": "a1b2c3d4e5f6..."
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "notion_page_created",
+          "kind": "trigger",
+          "label": "Nova página em database",
+          "description": "Inicia validação ou triagem quando um novo item operacional é aberto.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "page_id": {
+                "type": "string",
+                "title": "ID da página",
+                "description": "Exemplo: 9f10b2c4..."
+              },
+              "title": {
+                "type": "string",
+                "title": "Título",
+                "description": "Exemplo: Revisão Política de Crédito"
+              }
+            },
+            "required": [
+              "page_id",
+              "title"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_c8790b94",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "page_id",
+              "label": "ID da página",
+              "type": "string",
+              "example": "9f10b2c4..."
+            },
+            {
+              "key": "title",
+              "label": "Título",
+              "type": "string",
+              "example": "Revisão Política de Crédito"
+            }
+          ]
+        },
+        {
+          "key": "notion_create_entry",
+          "kind": "action",
+          "label": "Criar registro em database",
+          "description": "Documenta decisões de alçada e pareceres de IA em repositório estruturado.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "page_id": {
+                "type": "string",
+                "title": "ID criado",
+                "description": "Exemplo: 9f10b2c5..."
+              },
+              "url": {
+                "type": "string",
+                "title": "Link interno",
+                "description": "Exemplo: https://notion.so/..."
+              }
+            },
+            "required": [
+              "page_id",
+              "url"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_e2c23344",
+          "sample_output_fields": [
+            {
+              "key": "page_id",
+              "label": "ID criado",
+              "type": "string",
+              "example": "9f10b2c5..."
+            },
+            {
+              "key": "url",
+              "label": "Link interno",
+              "type": "string",
+              "example": "https://notion.so/..."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "trello",
+      "name": "Trello",
+      "short_description": "Cria e move cartões operacionais para tratamento de exceções, quarentenas e cobranças.",
+      "category": "productivity",
+      "availability": "available",
+      "auth_type": "api_key",
+      "scopes": [
+        "read",
+        "write"
+      ],
+      "config_fields": [
+        {
+          "key": "api_key",
+          "label": "Trello API Key",
+          "type": "secret",
+          "required": true,
+          "placeholder": "tr_key_..."
+        },
+        {
+          "key": "api_token",
+          "label": "Trello Token",
+          "type": "secret",
+          "required": true,
+          "placeholder": "ATTA..."
+        },
+        {
+          "key": "default_board_id",
+          "label": "ID do quadro padrão",
+          "type": "text",
+          "required": false,
+          "placeholder": "65f1a2b3c4d5..."
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "trello_card_moved",
+          "kind": "trigger",
+          "label": "Cartão movido de lista",
+          "description": "Dispara continuação do fluxo quando um cartão entra em lista de aprovação.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "card_id": {
+                "type": "string",
+                "title": "ID do cartão",
+                "description": "Exemplo: 66a1b2c3"
+              },
+              "list_name": {
+                "type": "string",
+                "title": "Lista destino",
+                "description": "Exemplo: Pronto para faturar"
+              }
+            },
+            "required": [
+              "card_id",
+              "list_name"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_869c33f6",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "card_id",
+              "label": "ID do cartão",
+              "type": "string",
+              "example": "66a1b2c3"
+            },
+            {
+              "key": "list_name",
+              "label": "Lista destino",
+              "type": "string",
+              "example": "Pronto para faturar"
+            }
+          ]
+        },
+        {
+          "key": "trello_create_card",
+          "kind": "action",
+          "label": "Criar cartão de exceção",
+          "description": "Abre cartão estruturado com checklist para resolução de divergência.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "card_id": {
+                "type": "string",
+                "title": "ID criado",
+                "description": "Exemplo: 66a1b2c9"
+              },
+              "short_url": {
+                "type": "string",
+                "title": "URL curta",
+                "description": "Exemplo: https://trello.com/c/abc123"
+              }
+            },
+            "required": [
+              "card_id",
+              "short_url"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_ed2160b2",
+          "sample_output_fields": [
+            {
+              "key": "card_id",
+              "label": "ID criado",
+              "type": "string",
+              "example": "66a1b2c9"
+            },
+            {
+              "key": "short_url",
+              "label": "URL curta",
+              "type": "string",
+              "example": "https://trello.com/c/abc123"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "asana",
+      "name": "Asana",
+      "short_description": "Orquestra tarefas multifuncionais de fechamento contábil, compras e onboarding de clientes.",
+      "category": "productivity",
+      "availability": "beta_preview",
+      "auth_type": "oauth2",
+      "scopes": [
+        "default"
+      ],
+      "config_fields": [
+        {
+          "key": "workspace_gid",
+          "label": "Workspace GID",
+          "type": "text",
+          "required": true,
+          "placeholder": "120495817263"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "asana_create_task",
+          "kind": "action",
+          "label": "Criar tarefa com prazo SLA",
+          "description": "Atribui responsável e data limite vinculados ao fluxo em execução.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "task_gid": {
+                "type": "string",
+                "title": "GID da tarefa",
+                "description": "Exemplo: 120881920441"
+              },
+              "permalink_url": {
+                "type": "string",
+                "title": "Link",
+                "description": "Exemplo: https://app.asana.com/0/..."
+              }
+            },
+            "required": [
+              "task_gid",
+              "permalink_url"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_c514e80a",
+          "sample_output_fields": [
+            {
+              "key": "task_gid",
+              "label": "GID da tarefa",
+              "type": "string",
+              "example": "120881920441"
+            },
+            {
+              "key": "permalink_url",
+              "label": "Link",
+              "type": "string",
+              "example": "https://app.asana.com/0/..."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "monday",
+      "name": "Monday.com",
+      "short_description": "Atualiza quadros operacionais, status de projetos e colunas financeiras no Monday.com.",
+      "category": "productivity",
+      "availability": "planned",
+      "auth_type": "api_key",
+      "scopes": [
+        "boards:read",
+        "boards:write"
+      ],
+      "config_fields": [
+        {
+          "key": "api_token",
+          "label": "Personal / App API Token",
+          "type": "secret",
+          "required": true,
+          "placeholder": "eyJhbGciOi..."
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "monday_item_created",
+          "kind": "trigger",
+          "label": "Novo item no quadro",
+          "description": "Dispara automação ao criar novo item em quadro monitorado.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "item_id": {
+                "type": "string",
+                "title": "ID do item",
+                "description": "Exemplo: 789123456"
+              }
+            },
+            "required": [
+              "item_id"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_e6bcbd2d",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "item_id",
+              "label": "ID do item",
+              "type": "string",
+              "example": "789123456"
+            }
+          ]
+        },
+        {
+          "key": "monday_update_column",
+          "kind": "action",
+          "label": "Atualizar coluna de status",
+          "description": "Sincroniza o desfecho da execução no quadro da equipe.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "item_id": {
+                "type": "string",
+                "title": "ID atualizado",
+                "description": "Exemplo: 789123456"
+              }
+            },
+            "required": [
+              "item_id"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_07dbf1d4",
+          "sample_output_fields": [
+            {
+              "key": "item_id",
+              "label": "ID atualizado",
+              "type": "string",
+              "example": "789123456"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "zendesk",
+      "name": "Zendesk",
+      "short_description": "Recebe tickets de fornecedores/clientes, enriquece com dados do ERP e registra respostas assistidas.",
+      "category": "support",
+      "availability": "available",
+      "auth_type": "api_key",
+      "scopes": [
+        "tickets:read",
+        "tickets:write"
+      ],
+      "config_fields": [
+        {
+          "key": "subdomain",
+          "label": "Subdomínio Zendesk",
+          "type": "text",
+          "required": true,
+          "placeholder": "atlasvarejo"
+        },
+        {
+          "key": "agent_email",
+          "label": "E-mail do agente técnico",
+          "type": "text",
+          "required": true,
+          "placeholder": "integracoes@atlasvarejo.com.br"
+        },
+        {
+          "key": "api_token",
+          "label": "API Token Zendesk",
+          "type": "secret",
+          "required": true,
+          "placeholder": "zd_token_..."
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "zendesk_ticket_created",
+          "kind": "trigger",
+          "label": "Novo ticket aberto",
+          "description": "Dispara classificação de assunto e busca de pedido/NFe vinculada.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "ticket_id": {
+                "type": "number",
+                "title": "ID do ticket",
+                "description": "Exemplo: 49102"
+              },
+              "subject": {
+                "type": "string",
+                "title": "Assunto",
+                "description": "Exemplo: Divergência na NFe 080.412"
+              },
+              "priority": {
+                "type": "string",
+                "title": "Prioridade",
+                "description": "Exemplo: high"
+              }
+            },
+            "required": [
+              "ticket_id",
+              "subject",
+              "priority"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_1461c09d",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "ticket_id",
+              "label": "ID do ticket",
+              "type": "number",
+              "example": "49102"
+            },
+            {
+              "key": "subject",
+              "label": "Assunto",
+              "type": "string",
+              "example": "Divergência na NFe 080.412"
+            },
+            {
+              "key": "priority",
+              "label": "Prioridade",
+              "type": "string",
+              "example": "high"
+            }
+          ]
+        },
+        {
+          "key": "zendesk_add_internal_note",
+          "kind": "action",
+          "label": "Adicionar nota interna auditada",
+          "description": "Anexa evidências de 3-Way Match ou posição de entrega para o atendente.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "audit_id": {
+                "type": "number",
+                "title": "ID da auditoria",
+                "description": "Exemplo: 908172635"
+              }
+            },
+            "required": [
+              "audit_id"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_9945ba23",
+          "sample_output_fields": [
+            {
+              "key": "audit_id",
+              "label": "ID da auditoria",
+              "type": "number",
+              "example": "908172635"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "intercom",
+      "name": "Intercom",
+      "short_description": "Triagem de conversas de clientes SaaS/B2B e abertura de fluxos de retenção e suporte.",
+      "category": "support",
+      "availability": "planned",
+      "auth_type": "oauth2",
+      "scopes": [
+        "conversations:read",
+        "conversations:write"
+      ],
+      "config_fields": [
+        {
+          "key": "workspace_id",
+          "label": "Workspace ID Intercom",
+          "type": "text",
+          "required": true,
+          "placeholder": "ic_ws_..."
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "intercom_conversation_opened",
+          "kind": "trigger",
+          "label": "Conversa iniciada",
+          "description": "Detecta nova conversa de conta estratégica para triagem.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "title": "ID da conversa",
+                "description": "Exemplo: 21549012"
+              }
+            },
+            "required": [
+              "conversation_id"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_62b655a8",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "conversation_id",
+              "label": "ID da conversa",
+              "type": "string",
+              "example": "21549012"
+            }
+          ]
+        },
+        {
+          "key": "intercom_reply_note",
+          "kind": "action",
+          "label": "Registrar nota na conversa",
+          "description": "Insere contexto financeiro ou operacional para o time de suporte.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "title": "ID da conversa",
+                "description": "Exemplo: 21549012"
+              }
+            },
+            "required": [
+              "conversation_id"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_8427e99b",
+          "sample_output_fields": [
+            {
+              "key": "conversation_id",
+              "label": "ID da conversa",
+              "type": "string",
+              "example": "21549012"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "sap-s4hana",
+      "name": "SAP S/4HANA",
+      "short_description": "Consulta pedidos MM (ME23N), contas a receber SD/FI e lança faturas MIRO com chave de idempotência.",
+      "category": "erp_business",
+      "availability": "available",
+      "auth_type": "basic",
+      "scopes": [
+        "MM_PUR_PO_READ",
+        "API_SUPPLIERINVOICE_PROCESS",
+        "SD_ORDER_RELEASE"
+      ],
+      "config_fields": [
+        {
+          "key": "base_url",
+          "label": "URL do gateway OData / RFC",
+          "type": "url",
+          "required": true,
+          "placeholder": "https://sap-gw.empresa.com.br/sap/opu/odata"
+        },
+        {
+          "key": "sap_client",
+          "label": "Mandante (SAP Client)",
+          "type": "text",
+          "required": true,
+          "placeholder": "400"
+        },
+        {
+          "key": "service_user",
+          "label": "Usuário técnico de integração",
+          "type": "text",
+          "required": true,
+          "placeholder": "SVC_VERTICE_MM"
+        },
+        {
+          "key": "service_password",
+          "label": "Senha / Segredo do serviço",
+          "type": "secret",
+          "required": true,
+          "placeholder": "••••••••••••"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "fetch_po",
+          "kind": "action",
+          "label": "Consultar Pedido de Compra (MM)",
+          "description": "Obtém itens, quantidades contratadas, preços unitários e tolerâncias do pedido.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "po_number": {
+                "type": "string",
+                "title": "Número do Pedido (PO)",
+                "description": "Identificador do pedido de compra no SAP S/4HANA.",
+                "placeholder": "{{parse_nfe.po_number}}"
+              },
+              "company_code": {
+                "type": "string",
+                "title": "Empresa (BUKRS)",
+                "default": "1000",
+                "placeholder": "1000"
+              },
+              "include_history": {
+                "type": "boolean",
+                "title": "Incluir histórico de recebimentos",
+                "default": true
+              }
+            },
+            "required": [
+              "po_number"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "po_number": {
+                "type": "string",
+                "title": "Número do pedido",
+                "description": "Exemplo: PO-4500198420"
+              },
+              "buyer": {
+                "type": "string",
+                "title": "Comprador",
+                "description": "Exemplo: Mariana Costa"
+              },
+              "contracted_total_cents": {
+                "type": "number",
+                "title": "Total contratado (centavos)",
+                "description": "Exemplo: 4735250"
+              }
+            },
+            "required": [
+              "po_number",
+              "buyer",
+              "contracted_total_cents"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_2f98f115",
+          "monetary_amount_field": "contracted_total_cents",
+          "sample_output_fields": [
+            {
+              "key": "po_number",
+              "label": "Número do pedido",
+              "type": "string",
+              "example": "PO-4500198420"
+            },
+            {
+              "key": "buyer",
+              "label": "Comprador",
+              "type": "string",
+              "example": "Mariana Costa"
+            },
+            {
+              "key": "contracted_total_cents",
+              "label": "Total contratado (centavos)",
+              "type": "number",
+              "example": "4735250"
+            }
+          ]
+        },
+        {
+          "key": "post_miro_invoice",
+          "kind": "action",
+          "label": "Lançar fatura / liberação (MIRO)",
+          "description": "Executa lançamento governado com idempotency_key e reconciliação em caso de timeout.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "nfe_access_key": {
+                "type": "string",
+                "title": "Chave de acesso NF-e (44 dígitos)",
+                "placeholder": "{{parse_nfe.access_key}}"
+              },
+              "po_number": {
+                "type": "string",
+                "title": "Pedido de compra vinculado",
+                "placeholder": "{{fetch_po.po_number}}"
+              },
+              "amount_decimal": {
+                "type": "string",
+                "title": "Valor líquido exato (decimal)",
+                "format": "decimal",
+                "placeholder": "{{parse_nfe.amount_decimal}}"
+              },
+              "cost_center": {
+                "type": "string",
+                "title": "Centro de custo",
+                "placeholder": "CC-4100"
+              },
+              "dry_run": {
+                "type": "boolean",
+                "title": "Simular lançamento sem contabilizar",
+                "default": false
+              }
+            },
+            "required": [
+              "nfe_access_key",
+              "po_number",
+              "amount_decimal"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "belnr": {
+                "type": "string",
+                "title": "Documento SAP (BELNR)",
+                "description": "Exemplo: 5105609921"
+              },
+              "fiscal_year": {
+                "type": "string",
+                "title": "Exercício",
+                "description": "Exemplo: 2026"
+              }
+            },
+            "required": [
+              "belnr",
+              "fiscal_year"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_be0c7578",
+          "monetary_amount_field": "amount_decimal",
+          "sample_output_fields": [
+            {
+              "key": "belnr",
+              "label": "Documento SAP (BELNR)",
+              "type": "string",
+              "example": "5105609921"
+            },
+            {
+              "key": "fiscal_year",
+              "label": "Exercício",
+              "type": "string",
+              "example": "2026"
+            }
+          ]
+        },
+        {
+          "key": "create_purchase_order",
+          "kind": "action",
+          "label": "Emitir pedido de compra (ME21N)",
+          "description": "Cria ordem de reposição após trava de orçamento e aprovação da alçada.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "supplier_code": {
+                "type": "string",
+                "title": "Código do fornecedor",
+                "placeholder": "FORN-00412"
+              },
+              "sku": {
+                "type": "string",
+                "title": "SKU / Material",
+                "placeholder": "{{fetch_stock.sku}}"
+              },
+              "quantity": {
+                "type": "integer",
+                "title": "Quantidade de reposição",
+                "placeholder": "120"
+              },
+              "total_amount_decimal": {
+                "type": "string",
+                "title": "Valor total estimado (decimal)",
+                "format": "decimal",
+                "placeholder": "48230.75"
+              }
+            },
+            "required": [
+              "supplier_code",
+              "sku",
+              "quantity"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "po_number": {
+                "type": "string",
+                "title": "Pedido gerado",
+                "description": "Exemplo: PO-4500201188"
+              },
+              "status": {
+                "type": "string",
+                "title": "Status",
+                "description": "Exemplo: released"
+              }
+            },
+            "required": [
+              "po_number",
+              "status"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_09ad3c8a",
+          "monetary_amount_field": "total_amount_decimal",
+          "sample_output_fields": [
+            {
+              "key": "po_number",
+              "label": "Pedido gerado",
+              "type": "string",
+              "example": "PO-4500201188"
+            },
+            {
+              "key": "status",
+              "label": "Status",
+              "type": "string",
+              "example": "released"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "totvs-protheus",
+      "name": "TOTVS Protheus",
+      "short_description": "Integra módulos Compras, Estoque/Custos e Financeiro via APIs REST do TOTVS Protheus.",
+      "category": "erp_business",
+      "availability": "beta_preview",
+      "auth_type": "basic",
+      "scopes": [
+        "protheus.compras.read",
+        "protheus.financeiro.write"
+      ],
+      "config_fields": [
+        {
+          "key": "rest_endpoint",
+          "label": "Endpoint REST Protheus",
+          "type": "url",
+          "required": true,
+          "placeholder": "https://protheus.empresa.com.br:8084/rest"
+        },
+        {
+          "key": "tenant_company_branch",
+          "label": "Empresa / Filial (TenantId)",
+          "type": "text",
+          "required": true,
+          "placeholder": "01,0101"
+        },
+        {
+          "key": "username",
+          "label": "Usuário REST",
+          "type": "text",
+          "required": true,
+          "placeholder": "vertice_api"
+        },
+        {
+          "key": "password",
+          "label": "Senha",
+          "type": "secret",
+          "required": true,
+          "placeholder": "••••••••"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "protheus_fetch_sc7",
+          "kind": "action",
+          "label": "Consultar pedidos de compra (SC7)",
+          "description": "Recupera pedidos aprovados por filial e fornecedor.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "c7_num": {
+                "type": "string",
+                "title": "Número SC7",
+                "description": "Exemplo: 004821"
+              },
+              "total_cents": {
+                "type": "number",
+                "title": "Valor total (centavos)",
+                "description": "Exemplo: 1845000"
+              }
+            },
+            "required": [
+              "c7_num",
+              "total_cents"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_01c2e91a",
+          "monetary_amount_field": "total_cents",
+          "sample_output_fields": [
+            {
+              "key": "c7_num",
+              "label": "Número SC7",
+              "type": "string",
+              "example": "004821"
+            },
+            {
+              "key": "total_cents",
+              "label": "Valor total (centavos)",
+              "type": "number",
+              "example": "1845000"
+            }
+          ]
+        },
+        {
+          "key": "protheus_post_se2",
+          "kind": "action",
+          "label": "Incluir título a pagar (SE2)",
+          "description": "Registra título financeiro com controle de duplicidade.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "e2_num": {
+                "type": "string",
+                "title": "Número do título",
+                "description": "Exemplo: 000080412"
+              }
+            },
+            "required": [
+              "e2_num"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_c2f7bbc3",
+          "sample_output_fields": [
+            {
+              "key": "e2_num",
+              "label": "Número do título",
+              "type": "string",
+              "example": "000080412"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "bling-erp",
+      "name": "Bling ERP",
+      "short_description": "Sincroniza pedidos de venda, notas fiscais e saldos de estoque para varejo e e-commerce.",
+      "category": "erp_business",
+      "availability": "available",
+      "auth_type": "oauth2",
+      "scopes": [
+        "pedidos:read",
+        "pedidos:write",
+        "nfe:read",
+        "estoques:read"
+      ],
+      "config_fields": [
+        {
+          "key": "company_cnpj",
+          "label": "CNPJ da unidade Bling",
+          "type": "text",
+          "required": true,
+          "placeholder": "08.441.200/0001-76"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "bling_order_created",
+          "kind": "trigger",
+          "label": "Pedido de venda criado",
+          "description": "Dispara conferência de estoque e liberação fiscal no recebimento do pedido.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "order_id": {
+                "type": "number",
+                "title": "ID do pedido",
+                "description": "Exemplo: 19482011"
+              },
+              "total_decimal": {
+                "type": "string",
+                "title": "Total do pedido",
+                "description": "Exemplo: 1289.90"
+              }
+            },
+            "required": [
+              "order_id",
+              "total_decimal"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_6ddb9bf7",
+          "trigger_delivery": "webhook",
+          "monetary_amount_field": "total_decimal",
+          "sample_output_fields": [
+            {
+              "key": "order_id",
+              "label": "ID do pedido",
+              "type": "number",
+              "example": "19482011"
+            },
+            {
+              "key": "total_decimal",
+              "label": "Total do pedido",
+              "type": "string",
+              "example": "1289.90"
+            }
+          ]
+        },
+        {
+          "key": "bling_fetch_stock",
+          "kind": "action",
+          "label": "Consultar saldo de estoque",
+          "description": "Retorna posição livre e reservada por depósito.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "sku": {
+                "type": "string",
+                "title": "SKU",
+                "description": "Exemplo: SKU-RES-8801"
+              },
+              "virtual_balance": {
+                "type": "number",
+                "title": "Saldo disponível",
+                "description": "Exemplo: 240"
+              }
+            },
+            "required": [
+              "sku",
+              "virtual_balance"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_b1b8e297",
+          "sample_output_fields": [
+            {
+              "key": "sku",
+              "label": "SKU",
+              "type": "string",
+              "example": "SKU-RES-8801"
+            },
+            {
+              "key": "virtual_balance",
+              "label": "Saldo disponível",
+              "type": "number",
+              "example": "240"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "erp-wms-generico",
+      "name": "ERP Genérico / WMS",
+      "short_description": "Conector padronizado para conferência física de docas, posição de estoque e ordens de separação.",
+      "category": "erp_business",
+      "availability": "available",
+      "auth_type": "api_key",
+      "scopes": [
+        "wms.receipts.read",
+        "wms.inventory.read",
+        "wms.picking.write"
+      ],
+      "config_fields": [
+        {
+          "key": "base_url",
+          "label": "URL base da API WMS / ERP",
+          "type": "url",
+          "required": true,
+          "placeholder": "https://wms.cd-jundiai.interno/api/v2"
+        },
+        {
+          "key": "warehouse_code",
+          "label": "Código do CD / Armazém",
+          "type": "text",
+          "required": true,
+          "placeholder": "CD-01-JUNDIAI"
+        },
+        {
+          "key": "api_key",
+          "label": "Chave de API (X-API-Key)",
+          "type": "secret",
+          "required": true,
+          "placeholder": "wms_live_..."
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "fetch_receipt",
+          "kind": "action",
+          "label": "Consultar conferência física na doca",
+          "description": "Retorna quantidades recebidas, avarias e responsável pela conferência.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "nfe_access_key": {
+                "type": "string",
+                "title": "Chave NF-e ou romaneio",
+                "placeholder": "{{parse_nfe.access_key}}"
+              },
+              "warehouse_code": {
+                "type": "string",
+                "title": "Código do CD / Armazém",
+                "placeholder": "CD-01-JUNDIAI"
+              }
+            },
+            "required": [
+              "nfe_access_key"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "receipt_id": {
+                "type": "string",
+                "title": "ID do recebimento",
+                "description": "Exemplo: WMS-REC-99214"
+              },
+              "received_qty": {
+                "type": "number",
+                "title": "Quantidade recebida",
+                "description": "Exemplo: 120"
+              },
+              "damaged_qty": {
+                "type": "number",
+                "title": "Quantidade avariada",
+                "description": "Exemplo: 0"
+              }
+            },
+            "required": [
+              "receipt_id",
+              "received_qty",
+              "damaged_qty"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_6e45613f",
+          "sample_output_fields": [
+            {
+              "key": "receipt_id",
+              "label": "ID do recebimento",
+              "type": "string",
+              "example": "WMS-REC-99214"
+            },
+            {
+              "key": "received_qty",
+              "label": "Quantidade recebida",
+              "type": "number",
+              "example": "120"
+            },
+            {
+              "key": "damaged_qty",
+              "label": "Quantidade avariada",
+              "type": "number",
+              "example": "0"
+            }
+          ]
+        },
+        {
+          "key": "fetch_stock_position",
+          "kind": "action",
+          "label": "Consultar posição de estoque (Curva A)",
+          "description": "Obtém saldo livre, trânsito e estoque de segurança por SKU.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "warehouse_code": {
+                "type": "string",
+                "title": "Armazém WMS",
+                "placeholder": "CD-01-JUNDIAI"
+              },
+              "abc_class": {
+                "type": "string",
+                "title": "Curva ABC",
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "ALL"
+                ],
+                "default": "A"
+              },
+              "min_coverage_days": {
+                "type": "integer",
+                "title": "Cobertura mínima (dias)",
+                "default": 7
+              }
+            },
+            "required": [
+              "warehouse_code"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "warehouse": {
+                "type": "string",
+                "title": "Armazém",
+                "description": "Exemplo: CD-01"
+              },
+              "free_stock_qty": {
+                "type": "number",
+                "title": "Saldo livre",
+                "description": "Exemplo: 380"
+              }
+            },
+            "required": [
+              "warehouse",
+              "free_stock_qty"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_f444916c",
+          "sample_output_fields": [
+            {
+              "key": "warehouse",
+              "label": "Armazém",
+              "type": "string",
+              "example": "CD-01"
+            },
+            {
+              "key": "free_stock_qty",
+              "label": "Saldo livre",
+              "type": "number",
+              "example": "380"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "postgresql",
+      "name": "PostgreSQL",
+      "short_description": "Executa consultas parametrizadas somente-leitura ou gravações auditadas em bancos PostgreSQL.",
+      "category": "data",
+      "availability": "available",
+      "auth_type": "basic",
+      "scopes": [
+        "sql.read_only",
+        "sql.write_governed"
+      ],
+      "config_fields": [
+        {
+          "key": "host",
+          "label": "Host do servidor",
+          "type": "text",
+          "required": true,
+          "placeholder": "db-fiscal.empresa.interno"
+        },
+        {
+          "key": "database_name",
+          "label": "Nome do banco (database)",
+          "type": "text",
+          "required": true,
+          "placeholder": "prisma_fiscal_prod"
+        },
+        {
+          "key": "db_user",
+          "label": "Usuário",
+          "type": "text",
+          "required": true,
+          "placeholder": "vertice_ro"
+        },
+        {
+          "key": "db_password",
+          "label": "Senha",
+          "type": "secret",
+          "required": true,
+          "placeholder": "••••••••••••"
+        },
+        {
+          "key": "ssl_mode",
+          "label": "Modo SSL",
+          "type": "select",
+          "required": true,
+          "options": [
+            "require",
+            "verify-full",
+            "prefer"
+          ]
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "pg_query_rows",
+          "kind": "action",
+          "label": "Executar consulta parametrizada",
+          "description": "Retorna linhas tipadas com limite de linhas e proteção contra SQL injection.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "sql_query": {
+                "type": "string",
+                "title": "Consulta SQL parametrizada (SELECT)",
+                "format": "multiline",
+                "placeholder": "SELECT * FROM fiscal_lotes WHERE competencia = $1 LIMIT 100"
+              },
+              "max_rows": {
+                "type": "integer",
+                "title": "Limite máximo de linhas",
+                "default": 500
+              }
+            },
+            "required": [
+              "sql_query"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "row_count": {
+                "type": "number",
+                "title": "Total de linhas",
+                "description": "Exemplo: 48"
+              },
+              "rows": {
+                "type": "array",
+                "title": "Registros",
+                "description": "Exemplo: [{\"cnpj\":\"27915480000132\"}]"
+              }
+            },
+            "required": [
+              "row_count",
+              "rows"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_137d95b3",
+          "sample_output_fields": [
+            {
+              "key": "row_count",
+              "label": "Total de linhas",
+              "type": "number",
+              "example": "48"
+            },
+            {
+              "key": "rows",
+              "label": "Registros",
+              "type": "array",
+              "example": "[{\"cnpj\":\"27915480000132\"}]"
+            }
+          ]
+        },
+        {
+          "key": "pg_upsert_audit",
+          "kind": "action",
+          "label": "Gravar registro de conciliação",
+          "description": "Persiste resultado reconciliado com chave única de idempotência.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "affected_rows": {
+                "type": "number",
+                "title": "Linhas gravadas",
+                "description": "Exemplo: 1"
+              }
+            },
+            "required": [
+              "affected_rows"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_de4a6f1f",
+          "sample_output_fields": [
+            {
+              "key": "affected_rows",
+              "label": "Linhas gravadas",
+              "type": "number",
+              "example": "1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "mysql",
+      "name": "MySQL",
+      "short_description": "Consulta bases transacionais MySQL de sistemas legados, portais e ERPs satélites.",
+      "category": "data",
+      "availability": "available",
+      "auth_type": "basic",
+      "scopes": [
+        "sql.read_only",
+        "sql.write_governed"
+      ],
+      "config_fields": [
+        {
+          "key": "host",
+          "label": "Host MySQL",
+          "type": "text",
+          "required": true,
+          "placeholder": "mysql.legado.empresa.com.br"
+        },
+        {
+          "key": "schema_name",
+          "label": "Schema",
+          "type": "text",
+          "required": true,
+          "placeholder": "faturamento"
+        },
+        {
+          "key": "db_user",
+          "label": "Usuário",
+          "type": "text",
+          "required": true,
+          "placeholder": "vertice_reader"
+        },
+        {
+          "key": "db_password",
+          "label": "Senha",
+          "type": "secret",
+          "required": true,
+          "placeholder": "••••••••"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "mysql_select",
+          "kind": "action",
+          "label": "Consultar tabela transacional",
+          "description": "Executa consulta parametrizada com timeout controlado.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "row_count": {
+                "type": "number",
+                "title": "Linhas retornadas",
+                "description": "Exemplo: 15"
+              },
+              "rows": {
+                "type": "array",
+                "title": "Dados",
+                "description": "Exemplo: [{\"pedido_id\":8841}]"
+              }
+            },
+            "required": [
+              "row_count",
+              "rows"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_8bfc4822",
+          "sample_output_fields": [
+            {
+              "key": "row_count",
+              "label": "Linhas retornadas",
+              "type": "number",
+              "example": "15"
+            },
+            {
+              "key": "rows",
+              "label": "Dados",
+              "type": "array",
+              "example": "[{\"pedido_id\":8841}]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "supabase",
+      "name": "Supabase",
+      "short_description": "Conecta tabelas PostgREST, Edge Functions e eventos de banco de dados de projetos Supabase.",
+      "category": "data",
+      "availability": "beta_preview",
+      "auth_type": "api_key",
+      "scopes": [
+        "rest.read",
+        "rest.write"
+      ],
+      "config_fields": [
+        {
+          "key": "project_url",
+          "label": "URL do projeto Supabase",
+          "type": "url",
+          "required": true,
+          "placeholder": "https://xyzcompany.supabase.co"
+        },
+        {
+          "key": "service_key",
+          "label": "Chave de API (anon ou service role)",
+          "type": "secret",
+          "required": true,
+          "placeholder": "eyJhbGciOi..."
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "supabase_row_inserted",
+          "kind": "trigger",
+          "label": "Registro inserido via webhook",
+          "description": "Dispara fluxo quando um novo registro entra na tabela monitorada.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "table": {
+                "type": "string",
+                "title": "Tabela",
+                "description": "Exemplo: orders"
+              },
+              "record": {
+                "type": "object",
+                "title": "Registro",
+                "description": "Exemplo: {\"id\":\"ord_12\"}"
+              }
+            },
+            "required": [
+              "table",
+              "record"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_88cdd7c2",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "table",
+              "label": "Tabela",
+              "type": "string",
+              "example": "orders"
+            },
+            {
+              "key": "record",
+              "label": "Registro",
+              "type": "object",
+              "example": "{\"id\":\"ord_12\"}"
+            }
+          ]
+        },
+        {
+          "key": "supabase_select_rows",
+          "kind": "action",
+          "label": "Consultar tabela PostgREST",
+          "description": "Busca registros filtrados com paginação determinística.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "rows": {
+                "type": "array",
+                "title": "Registros",
+                "description": "Exemplo: [{\"id\":\"ord_12\"}]"
+              }
+            },
+            "required": [
+              "rows"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_a1bdc342",
+          "sample_output_fields": [
+            {
+              "key": "rows",
+              "label": "Registros",
+              "type": "array",
+              "example": "[{\"id\":\"ord_12\"}]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "bigquery",
+      "name": "BigQuery",
+      "short_description": "Consulta datasets analíticos de alto volume para projeção de demanda e auditoria histórica.",
+      "category": "data",
+      "availability": "planned",
+      "auth_type": "oauth2",
+      "scopes": [
+        "bigquery.readonly"
+      ],
+      "config_fields": [
+        {
+          "key": "gcp_project_id",
+          "label": "GCP Project ID",
+          "type": "text",
+          "required": true,
+          "placeholder": "atlas-analytics-prod"
+        },
+        {
+          "key": "dataset_id",
+          "label": "Dataset padrão",
+          "type": "text",
+          "required": true,
+          "placeholder": "supply_chain_dw"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "bq_run_query",
+          "kind": "action",
+          "label": "Executar query analítica",
+          "description": "Extrai agregados históricos de giro de estoque ou faturamento.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "title": "ID do job",
+                "description": "Exemplo: bqjob_r9021"
+              },
+              "total_rows": {
+                "type": "number",
+                "title": "Total de linhas",
+                "description": "Exemplo: 320"
+              }
+            },
+            "required": [
+              "job_id",
+              "total_rows"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_5f7d833f",
+          "monetary_amount_field": "total_rows",
+          "sample_output_fields": [
+            {
+              "key": "job_id",
+              "label": "ID do job",
+              "type": "string",
+              "example": "bqjob_r9021"
+            },
+            {
+              "key": "total_rows",
+              "label": "Total de linhas",
+              "type": "number",
+              "example": "320"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "shopify",
+      "name": "Shopify",
+      "short_description": "Recebe pedidos pagos, devoluções e sincroniza inventário e faturamento da loja online.",
+      "category": "marketing_ecommerce",
+      "availability": "available",
+      "auth_type": "api_key",
+      "scopes": [
+        "read_orders",
+        "write_orders",
+        "read_inventory"
+      ],
+      "config_fields": [
+        {
+          "key": "shop_domain",
+          "label": "Domínio da loja Shopify",
+          "type": "text",
+          "required": true,
+          "placeholder": "atlas-varejo.myshopify.com"
+        },
+        {
+          "key": "admin_api_token",
+          "label": "Admin API Access Token",
+          "type": "secret",
+          "required": true,
+          "placeholder": "shpat_..."
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "shopify_order_paid",
+          "kind": "trigger",
+          "label": "Pedido pago na loja",
+          "description": "Dispara faturamento, conferência de estoque e expedição no WMS.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "order_number": {
+                "type": "string",
+                "title": "Número do pedido",
+                "description": "Exemplo: #48291"
+              },
+              "total_price_decimal": {
+                "type": "string",
+                "title": "Valor total",
+                "description": "Exemplo: 849.90"
+              }
+            },
+            "required": [
+              "order_number",
+              "total_price_decimal"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_38484061",
+          "trigger_delivery": "webhook",
+          "monetary_amount_field": "total_price_decimal",
+          "sample_output_fields": [
+            {
+              "key": "order_number",
+              "label": "Número do pedido",
+              "type": "string",
+              "example": "#48291"
+            },
+            {
+              "key": "total_price_decimal",
+              "label": "Valor total",
+              "type": "string",
+              "example": "849.90"
+            }
+          ]
+        },
+        {
+          "key": "shopify_fulfill_order",
+          "kind": "action",
+          "label": "Atualizar rastreio de entrega",
+          "description": "Grava código de rastreio e nota fiscal no pedido do cliente.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "fulfillment_id": {
+                "type": "string",
+                "title": "ID do fulfillment",
+                "description": "Exemplo: ful_98123"
+              }
+            },
+            "required": [
+              "fulfillment_id"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_19638780",
+          "sample_output_fields": [
+            {
+              "key": "fulfillment_id",
+              "label": "ID do fulfillment",
+              "type": "string",
+              "example": "ful_98123"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "woocommerce",
+      "name": "WooCommerce",
+      "short_description": "Integra pedidos, cupons e posição de estoque de lojas WooCommerce ao ERP e financeiro.",
+      "category": "marketing_ecommerce",
+      "availability": "available",
+      "auth_type": "api_key",
+      "scopes": [
+        "orders:read",
+        "orders:write",
+        "products:read"
+      ],
+      "config_fields": [
+        {
+          "key": "store_url",
+          "label": "URL da loja WooCommerce",
+          "type": "url",
+          "required": true,
+          "placeholder": "https://loja.empresa.com.br"
+        },
+        {
+          "key": "consumer_key",
+          "label": "Consumer Key",
+          "type": "text",
+          "required": true,
+          "placeholder": "ck_..."
+        },
+        {
+          "key": "consumer_secret",
+          "label": "Consumer Secret",
+          "type": "secret",
+          "required": true,
+          "placeholder": "cs_..."
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "woo_order_completed",
+          "kind": "trigger",
+          "label": "Pedido concluído",
+          "description": "Inicia conciliação de gateway de pagamento e emissão fiscal.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "order_id": {
+                "type": "number",
+                "title": "ID do pedido",
+                "description": "Exemplo: 11092"
+              },
+              "total_decimal": {
+                "type": "string",
+                "title": "Valor",
+                "description": "Exemplo: 420.50"
+              }
+            },
+            "required": [
+              "order_id",
+              "total_decimal"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_7ad03134",
+          "trigger_delivery": "webhook",
+          "monetary_amount_field": "total_decimal",
+          "sample_output_fields": [
+            {
+              "key": "order_id",
+              "label": "ID do pedido",
+              "type": "number",
+              "example": "11092"
+            },
+            {
+              "key": "total_decimal",
+              "label": "Valor",
+              "type": "string",
+              "example": "420.50"
+            }
+          ]
+        },
+        {
+          "key": "woo_update_stock",
+          "kind": "action",
+          "label": "Sincronizar estoque de SKU",
+          "description": "Atualiza quantidade disponível conforme saldo consolidado do WMS.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "product_id": {
+                "type": "number",
+                "title": "ID do produto",
+                "description": "Exemplo: 3391"
+              },
+              "stock_quantity": {
+                "type": "number",
+                "title": "Saldo atualizado",
+                "description": "Exemplo: 180"
+              }
+            },
+            "required": [
+              "product_id",
+              "stock_quantity"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_d4f5ec45",
+          "sample_output_fields": [
+            {
+              "key": "product_id",
+              "label": "ID do produto",
+              "type": "number",
+              "example": "3391"
+            },
+            {
+              "key": "stock_quantity",
+              "label": "Saldo atualizado",
+              "type": "number",
+              "example": "180"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "meta-ads",
+      "name": "Meta Ads",
+      "short_description": "Monitora investimento diário, ROAS e alertas de teto orçamentário em campanhas Meta.",
+      "category": "marketing_ecommerce",
+      "availability": "beta_preview",
+      "auth_type": "oauth2",
+      "scopes": [
+        "ads_read",
+        "ads_management"
+      ],
+      "config_fields": [
+        {
+          "key": "ad_account_id",
+          "label": "ID da conta de anúncios",
+          "type": "text",
+          "required": true,
+          "placeholder": "act_1928374650"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "meta_fetch_spend",
+          "kind": "action",
+          "label": "Consultar gasto diário por campanha",
+          "description": "Retorna desembolso acumulado para conciliação financeira e alertas de teto.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "campaign_name": {
+                "type": "string",
+                "title": "Campanha",
+                "description": "Exemplo: B2B_Q4_Leads"
+              },
+              "spend_decimal": {
+                "type": "string",
+                "title": "Investimento",
+                "description": "Exemplo: 3420.00"
+              }
+            },
+            "required": [
+              "campaign_name",
+              "spend_decimal"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_ee9c9146",
+          "monetary_amount_field": "spend_decimal",
+          "sample_output_fields": [
+            {
+              "key": "campaign_name",
+              "label": "Campanha",
+              "type": "string",
+              "example": "B2B_Q4_Leads"
+            },
+            {
+              "key": "spend_decimal",
+              "label": "Investimento",
+              "type": "string",
+              "example": "3420.00"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "google-ads",
+      "name": "Google Ads",
+      "short_description": "Extrai custos de campanha, conversões e alertas de orçamento para auditoria de marketing.",
+      "category": "marketing_ecommerce",
+      "availability": "planned",
+      "auth_type": "oauth2",
+      "scopes": [
+        "https://www.googleapis.com/auth/adwords"
+      ],
+      "config_fields": [
+        {
+          "key": "customer_id",
+          "label": "Google Ads Customer ID",
+          "type": "text",
+          "required": true,
+          "placeholder": "123-456-7890"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "gads_fetch_report",
+          "kind": "action",
+          "label": "Extrair relatório de investimento",
+          "description": "Consolida investimento e custo por aquisição por conta.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "cost_decimal": {
+                "type": "string",
+                "title": "Custo total",
+                "description": "Exemplo: 5180.00"
+              }
+            },
+            "required": [
+              "cost_decimal"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_5817eec8",
+          "sample_output_fields": [
+            {
+              "key": "cost_decimal",
+              "label": "Custo total",
+              "type": "string",
+              "example": "5180.00"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "mailchimp",
+      "name": "Mailchimp",
+      "short_description": "Sincroniza audiências segmentadas e dispara campanhas transacionais de retenção.",
+      "category": "marketing_ecommerce",
+      "availability": "planned",
+      "auth_type": "api_key",
+      "scopes": [
+        "audiences:write",
+        "campaigns:read"
+      ],
+      "config_fields": [
+        {
+          "key": "server_prefix",
+          "label": "Prefixo do datacenter",
+          "type": "text",
+          "required": true,
+          "placeholder": "us21"
+        },
+        {
+          "key": "api_key",
+          "label": "Mailchimp API Key",
+          "type": "secret",
+          "required": true,
+          "placeholder": "mc_..."
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "mailchimp_upsert_member",
+          "kind": "action",
+          "label": "Atualizar contato em audiência",
+          "description": "Adiciona ou atualiza tags de segmentação do cliente.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "member_id": {
+                "type": "string",
+                "title": "ID do contato",
+                "description": "Exemplo: a4b8c9d0"
+              }
+            },
+            "required": [
+              "member_id"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_75b05caf",
+          "sample_output_fields": [
+            {
+              "key": "member_id",
+              "label": "ID do contato",
+              "type": "string",
+              "example": "a4b8c9d0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "custom-rest-api",
+      "name": "API REST Personalizada",
+      "short_description": "Conecta qualquer serviço HTTP/JSON interno ou parceiro (SEFAZ, TMS, portais, ERPs próprios).",
+      "category": "generic_api",
+      "availability": "available",
+      "auth_type": "custom_http",
+      "scopes": [
+        "http.get",
+        "http.post",
+        "http.put"
+      ],
+      "config_fields": [
+        {
+          "key": "base_url",
+          "label": "URL base da API",
+          "type": "url",
+          "required": true,
+          "placeholder": "https://api.sefaz-gateway.empresa.com.br/v1"
+        },
+        {
+          "key": "auth_header_name",
+          "label": "Cabeçalho de autenticação",
+          "type": "select",
+          "required": true,
+          "options": [
+            "Authorization (Bearer)",
+            "X-API-Key",
+            "Basic Auth",
+            "mTLS / Certificado (servidor)"
+          ]
+        },
+        {
+          "key": "credential_secret",
+          "label": "Token ou chave secreta",
+          "type": "secret",
+          "required": false,
+          "placeholder": "sk_live_..."
+        },
+        {
+          "key": "credential_secret_ref",
+          "label": "Segredo vinculado no cofre (/variables)",
+          "type": "secret_ref",
+          "required": false,
+          "placeholder": "Selecione uma variável/segredo do cofre",
+          "helper_text": "Opcional: referencia um segredo gerenciado em /variables sem duplicar a chave."
+        },
+        {
+          "key": "client_certificate_a1",
+          "label": "Certificado Digital A1 / mTLS (opcional)",
+          "type": "certificate",
+          "required": false,
+          "placeholder": "CN=ATLAS VAREJO:08441200000176 · A1",
+          "helper_text": "Utilizado para SEFAZ DistDFe e APIs fiscais com autenticação mútua."
+        },
+        {
+          "key": "timeout_ms",
+          "label": "Timeout máximo (ms)",
+          "type": "number",
+          "required": false,
+          "placeholder": "15000"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "parse_nfe",
+          "kind": "action",
+          "label": "Executar requisição GET (Leitura / DistDFe)",
+          "description": "Consulta endpoints REST externos ou gateways fiscais com validação de schema.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "endpoint_path": {
+                "type": "string",
+                "title": "Caminho do endpoint (path)",
+                "placeholder": "/distdfe/nfe/{{env.CNPJ_MATRIZ}}"
+              },
+              "access_key": {
+                "type": "string",
+                "title": "Chave de acesso NF-e (opcional)",
+                "placeholder": "35261108441200000176550010000804121000804121"
+              },
+              "include_xml_raw": {
+                "type": "boolean",
+                "title": "Retornar XML completo",
+                "default": false
+              }
+            },
+            "required": [
+              "endpoint_path"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "status_code": {
+                "type": "number",
+                "title": "Código HTTP",
+                "description": "Exemplo: 200"
+              },
+              "body": {
+                "type": "object",
+                "title": "Payload JSON",
+                "description": "Exemplo: {\"invoice_number\":\"080.412\"}"
+              }
+            },
+            "required": [
+              "status_code",
+              "body"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_eff55c37",
+          "sample_output_fields": [
+            {
+              "key": "status_code",
+              "label": "Código HTTP",
+              "type": "number",
+              "example": "200"
+            },
+            {
+              "key": "body",
+              "label": "Payload JSON",
+              "type": "object",
+              "example": "{\"invoice_number\":\"080.412\"}"
+            }
+          ]
+        },
+        {
+          "key": "http_request_write",
+          "kind": "action",
+          "label": "Executar requisição POST/PUT com idempotência",
+          "description": "Envia mutação HTTP acompanhada de cabeçalho Idempotency-Key (bloqueado em Modo Sombra).",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "endpoint_path": {
+                "type": "string",
+                "title": "Caminho do endpoint (path)",
+                "placeholder": "/v1/invoices/commit"
+              },
+              "method": {
+                "type": "string",
+                "title": "Método HTTP",
+                "enum": [
+                  "POST",
+                  "PUT",
+                  "PATCH"
+                ],
+                "default": "POST"
+              },
+              "idempotency_key": {
+                "type": "string",
+                "title": "Chave de idempotência",
+                "placeholder": "{{run.idempotency_key}}"
+              },
+              "payload_json": {
+                "type": "object",
+                "title": "Corpo JSON da requisição",
+                "format": "json"
+              }
+            },
+            "required": [
+              "endpoint_path",
+              "method"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "status_code": {
+                "type": "number",
+                "title": "Código HTTP",
+                "description": "Exemplo: 201"
+              },
+              "remote_ref": {
+                "type": "string",
+                "title": "Referência remota",
+                "description": "Exemplo: REF-2026-901"
+              }
+            },
+            "required": [
+              "status_code",
+              "remote_ref"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_aae9dd55",
+          "sample_output_fields": [
+            {
+              "key": "status_code",
+              "label": "Código HTTP",
+              "type": "number",
+              "example": "201"
+            },
+            {
+              "key": "remote_ref",
+              "label": "Referência remota",
+              "type": "string",
+              "example": "REF-2026-901"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "webhooks",
+      "name": "Webhooks (Entrada/Saída)",
+      "short_description": "Recebe eventos assinados (HMAC) para disparar automações e entrega callbacks para sistemas externos.",
+      "category": "generic_api",
+      "availability": "available",
+      "auth_type": "webhook_secret",
+      "scopes": [
+        "webhook.inbound",
+        "webhook.outbound"
+      ],
+      "config_fields": [
+        {
+          "key": "target_url",
+          "label": "URL de destino (para webhooks de saída)",
+          "type": "url",
+          "required": true,
+          "placeholder": "https://hooks.empresa.com.br/vertice/eventos"
+        },
+        {
+          "key": "signing_secret",
+          "label": "Segredo de assinatura HMAC-SHA256",
+          "type": "secret",
+          "required": true,
+          "placeholder": "whsec_..."
+        },
+        {
+          "key": "signature_header",
+          "label": "Cabeçalho de assinatura",
+          "type": "text",
+          "required": false,
+          "placeholder": "X-Vertice-Signature-256"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "webhook_inbound_received",
+          "kind": "trigger",
+          "label": "Evento de entrada recebido",
+          "description": "Inicia o workflow ao receber payload JSON com assinatura validada.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "filter_expression": {
+                "type": "string",
+                "title": "Filtro opcional do evento",
+                "placeholder": "Ex.: status == 'novo'"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "event_id": {
+                "type": "string",
+                "title": "ID do evento",
+                "description": "Exemplo: evt_wh_9921"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Corpo JSON",
+                "description": "Exemplo: {\"nfe_key\":\"3526...\"}"
+              }
+            },
+            "required": [
+              "event_id",
+              "payload"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": false,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_27dcc088",
+          "trigger_delivery": "webhook",
+          "sample_output_fields": [
+            {
+              "key": "event_id",
+              "label": "ID do evento",
+              "type": "string",
+              "example": "evt_wh_9921"
+            },
+            {
+              "key": "payload",
+              "label": "Corpo JSON",
+              "type": "object",
+              "example": "{\"nfe_key\":\"3526...\"}"
+            }
+          ]
+        },
+        {
+          "key": "webhook_outbound_dispatch",
+          "kind": "action",
+          "label": "Disparar webhook assinado",
+          "description": "Entrega notificação assinada em HMAC-SHA256 com controle de idempotência.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "delivery_id": {
+                "type": "string",
+                "title": "ID da entrega",
+                "description": "Exemplo: del_84102"
+              },
+              "http_status": {
+                "type": "number",
+                "title": "Status HTTP",
+                "description": "Exemplo: 200"
+              }
+            },
+            "required": [
+              "delivery_id",
+              "http_status"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": true,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_9282d4f8",
+          "sample_output_fields": [
+            {
+              "key": "delivery_id",
+              "label": "ID da entrega",
+              "type": "string",
+              "example": "del_84102"
+            },
+            {
+              "key": "http_status",
+              "label": "Status HTTP",
+              "type": "number",
+              "example": "200"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "openapi-custom",
+      "name": "Conector OpenAPI / Custom",
+      "short_description": "Importa especificação OpenAPI 3.x (Swagger) para gerar ações tipadas automaticamente no editor.",
+      "category": "generic_api",
+      "availability": "beta_preview",
+      "auth_type": "custom_http",
+      "scopes": [
+        "openapi.discover",
+        "http.execute"
+      ],
+      "config_fields": [
+        {
+          "key": "openapi_spec_url",
+          "label": "URL da especificação OpenAPI 3.x (JSON/YAML)",
+          "type": "url",
+          "required": true,
+          "placeholder": "https://api.parceiro.com.br/openapi.json"
+        },
+        {
+          "key": "api_key",
+          "label": "Chave de API / Bearer Token",
+          "type": "secret",
+          "required": true,
+          "placeholder": "oa_live_..."
+        },
+        {
+          "key": "namespace",
+          "label": "Namespace interno das ações",
+          "type": "text",
+          "required": false,
+          "placeholder": "tms_parceiro"
+        }
+      ],
+      "capabilities": [
+        {
+          "key": "openapi_invoke_operation",
+          "kind": "action",
+          "label": "Invocar operação OpenAPI",
+          "description": "Executa operação catalogada pela especificação OpenAPI com validação de contrato.",
+          "source": "catalog",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "reference_id": {
+                "type": "string",
+                "title": "Identificador de referência",
+                "placeholder": "{{etapa.id}}"
+              },
+              "payload": {
+                "type": "object",
+                "title": "Parâmetros adicionais (JSON)",
+                "format": "json"
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "operation_id": {
+                "type": "string",
+                "title": "Operation ID",
+                "description": "Exemplo: listFreightInvoices"
+              },
+              "response": {
+                "type": "object",
+                "title": "Resposta tipada",
+                "description": "Exemplo: {\"items\":[]}"
+              }
+            },
+            "required": [
+              "operation_id",
+              "response"
+            ]
+          },
+          "risk_profile": {
+            "reads_external": true,
+            "writes_external": true,
+            "destructive": false,
+            "idempotent": false,
+            "declared_by": "vertice"
+          },
+          "schema_hash": "sch_5b631ec0",
+          "sample_output_fields": [
+            {
+              "key": "operation_id",
+              "label": "Operation ID",
+              "type": "string",
+              "example": "listFreightInvoices"
+            },
+            {
+              "key": "response",
+              "label": "Resposta tipada",
+              "type": "object",
+              "example": "{\"items\":[]}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "mcp-server",
+      "name": "Servidor MCP",
+      "short_description": "Conecta servidores Model Context Protocol (Streamable HTTP) com descoberta de ferramentas, governança por schema_hash e política fail-closed.",
+      "category": "mcp_servers",
+      "availability": "available",
+      "auth_type": "mcp",
+      "scopes": [
+        "mcp:discover",
+        "mcp:tools.read",
+        "mcp:tools.call"
+      ],
+      "config_fields": [
+        {
+          "key": "endpoint_url",
+          "label": "URL do servidor MCP (Streamable HTTP)",
+          "type": "url",
+          "required": true,
+          "placeholder": "https://mcp.crm.empresa.com.br/mcp"
+        },
+        {
+          "key": "auth_method",
+          "label": "Método de autenticação",
+          "type": "select",
+          "required": true,
+          "options": [
+            "oauth_2_1",
+            "static_header",
+            "secret_ref"
+          ]
+        },
+        {
+          "key": "auth_token",
+          "label": "Token / Cabeçalho estático (opcional)",
+          "type": "secret",
+          "required": false,
+          "placeholder": "mcp_tok_..."
+        },
+        {
+          "key": "secret_ref",
+          "label": "Segredo vinculado no cofre (/variables)",
+          "type": "secret_ref",
+          "required": false,
+          "placeholder": "Selecione uma variável/segredo do cofre"
+        }
+      ],
+      "capabilities": []
+    }
+  ]
+}

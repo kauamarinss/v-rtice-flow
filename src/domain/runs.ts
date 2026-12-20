@@ -430,3 +430,134 @@ export function computeQuarantineStatusCounts(
   }
   return counts;
 }
+
+/* ── Ciclo de vida de execuções & limites de upload (LV-63) ──────────────── */
+
+export const CANCELLABLE_RUN_STATUSES: readonly RunStatus[] = [
+  "queued",
+  "running",
+  "waiting_approval",
+  "requires_reconciliation",
+];
+
+const CANCELLABLE_RUN_STATUS_SET: ReadonlySet<RunStatus> = new Set(CANCELLABLE_RUN_STATUSES);
+
+export const RETRYABLE_RUN_STATUSES: readonly RunStatus[] = ["failed", "cancelled", "expired"];
+
+const RETRYABLE_RUN_STATUS_SET: ReadonlySet<RunStatus> = new Set(RETRYABLE_RUN_STATUSES);
+
+/**
+ * Indica se uma execução no `status` informado pode ser cancelada via `POST /runs/{id}/cancel`.
+ *
+ * @migrate-to-backend Mesma guarda de transição de estado no backend FastAPI (`409 INVALID_STATE` caso contrário).
+ */
+export function canCancelRunStatus(status: RunStatus): boolean {
+  return CANCELLABLE_RUN_STATUS_SET.has(status);
+}
+
+/**
+ * Indica se uma execução no `status` informado pode ser repetida via `POST /runs/{id}/retry`.
+ *
+ * @migrate-to-backend Mesma guarda de transição de estado no backend FastAPI (`409 INVALID_STATE` caso contrário).
+ */
+export function canRetryRunStatus(status: RunStatus): boolean {
+  return RETRYABLE_RUN_STATUS_SET.has(status);
+}
+
+/** Limite de 25 MB para arquivos individuais CSV, JSON e XML. */
+export const FILE_UPLOAD_MAX_STANDARD_BYTES = 25 * 1024 * 1024;
+
+/** Limite de 50 MB para arquivos compactados ZIP. */
+export const FILE_UPLOAD_MAX_ZIP_BYTES = 50 * 1024 * 1024;
+
+/** Limite máximo de arquivos internos em um pacote ZIP. */
+export const FILE_UPLOAD_MAX_ZIP_ENTRIES = 2_000;
+
+const ALLOWED_STANDARD_MIME_TYPES = new Set<string>([
+  "text/csv",
+  "application/csv",
+  "application/json",
+  "text/json",
+  "application/xml",
+  "text/xml",
+]);
+
+const ALLOWED_ZIP_MIME_TYPES = new Set<string>([
+  "application/zip",
+  "application/x-zip-compressed",
+  "multipart/x-zip",
+]);
+
+const ALLOWED_STANDARD_EXTENSIONS = new Set<string>([".csv", ".json", ".xml"]);
+
+export type UploadFileValidationResult =
+  | { valid: true; kind: "standard" | "zip"; normalizedContentType: string }
+  | {
+      valid: false;
+      code: "PAYLOAD_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE";
+      status: 413 | 415;
+      message: string;
+    };
+
+/**
+ * Valida tipo de mídia e tamanho de arquivo de entrada para `POST /api/v1/files`.
+ *
+ * @migrate-to-backend O backend FastAPI aplica estas mesmas regras além da inspeção real
+ * dos arquivos internos de pacotes ZIP (somente CSV/JSON/XML, até 2.000 arquivos).
+ */
+export function validateUploadFileMetadata(input: {
+  name: string;
+  contentType: string;
+  sizeBytes: number;
+}): UploadFileValidationResult {
+  const mime = input.contentType.split(";")[0]?.trim().toLowerCase() ?? "";
+  const lowerName = input.name.trim().toLowerCase();
+  const extMatch = /\.([a-z0-9]+)$/.exec(lowerName);
+  const ext = extMatch ? `.${extMatch[1]}` : "";
+
+  const isZip = ALLOWED_ZIP_MIME_TYPES.has(mime) || ext === ".zip";
+  const isStandard = ALLOWED_STANDARD_MIME_TYPES.has(mime) || ALLOWED_STANDARD_EXTENSIONS.has(ext);
+
+  if (!isZip && !isStandard) {
+    return {
+      valid: false,
+      code: "UNSUPPORTED_MEDIA_TYPE",
+      status: 415,
+      message:
+        "Tipo de arquivo não suportado. Envie arquivos CSV, JSON, XML ou um pacote ZIP contendo esses formatos.",
+    };
+  }
+
+  if (isZip) {
+    if (input.sizeBytes > FILE_UPLOAD_MAX_ZIP_BYTES) {
+      return {
+        valid: false,
+        code: "PAYLOAD_TOO_LARGE",
+        status: 413,
+        message: "Pacote ZIP excede o limite máximo de 50 MB.",
+      };
+    }
+    return {
+      valid: true,
+      kind: "zip",
+      normalizedContentType: mime || "application/zip",
+    };
+  }
+
+  if (input.sizeBytes > FILE_UPLOAD_MAX_STANDARD_BYTES) {
+    return {
+      valid: false,
+      code: "PAYLOAD_TOO_LARGE",
+      status: 413,
+      message: "O arquivo excede o limite máximo de 25 MB para CSV, JSON e XML.",
+    };
+  }
+
+  const fallbackMime =
+    ext === ".csv" ? "text/csv" : ext === ".xml" ? "application/xml" : "application/json";
+  return {
+    valid: true,
+    kind: "standard",
+    normalizedContentType: mime || fallbackMime,
+  };
+}

@@ -23,7 +23,10 @@ O frontend seleciona o adaptador em [`src/services/apiClient.ts`](../src/service
 - **Vetores compartilhados em `docs/contract-fixtures/`:** diretório de fixtures JSON determinísticas geradas por `bun run contract:fixtures` a partir das regras puras em `src/domain/*` (`@migrate-to-backend`), usadas tanto nos testes do frontend quanto na suíte de conformidade do backend FastAPI para garantir paridade exata sem divergência silenciosa:
   - `docs/contract-fixtures/permissions.json`: chaves de permissão, papéis de plataforma, matrizes padrão, tetos padrão de alçada e casos de resolução de `resolveEffectivePermissions`;
   - `docs/contract-fixtures/governance.json`: casos de resolução de teto de alçada, aprovação (SoD + teto financeiro) e transição de estágio de automações (SoD + janelas de congelamento UTC);
-  - `docs/contract-fixtures/errors.json`: catálogo canônico `ApiErrorCode → { status, default_message, scope }` (`"server"` vs `"client_only"`), consumido pelo backend na infraestrutura de erros (BE-03).
+  - `docs/contract-fixtures/errors.json`: catálogo canônico `ApiErrorCode → { status, default_message, scope }` (`"server"` vs `"client_only"`), consumido pelo backend na infraestrutura de erros (BE-03);
+  - `docs/contract-fixtures/quotas.json`: pontos de verificação de cotas, requisitos de módulos (`MODULE_REQUIREMENTS`), casos de contagem por mês civil/fuso e casos de bloqueio `QUOTA_EXCEEDED`;
+  - `docs/contract-fixtures/connectors.json`: catálogo completo de conectores (slug, nome, categoria, `auth_type`, campos de credencial/configuração e capacidades);
+  - `docs/contract-fixtures/templates.json`: catálogo completo de templates de automações (com grafos completos) e agentes.
 
 ---
 
@@ -32,11 +35,11 @@ O frontend seleciona o adaptador em [`src/services/apiClient.ts`](../src/service
 | Header | Direção | Obrigatório | Regra de Uso |
 | --- | --- | --- | --- |
 | `Accept` | Request | Sim | Sempre `application/json`. |
-| `Content-Type` | Request | Quando há body | Sempre `application/json` em requisições com payload. |
+| `Content-Type` | Request | Quando há body | `application/json` em requisições JSON; omitido manualmente no `FormData` para `POST /api/v1/files` (`multipart/form-data` com boundary automático do navegador). |
 | `Cookie` | Request | Rotas autenticadas | Enviado automaticamente via `credentials: "include"` (cookie de sessão `vt_session` com `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/` + cookie `vt_csrf` para proteção CSRF). |
 | `X-Organization-Id` | Request | Rotas de tenant | Enviado automaticamente com o `active_organization.id` da sessão ativa nas rotas multi-tenant. Omitido em rotas públicas de autenticação (`/auth/login`, `/auth/mfa/verify`, `/auth/password-reset`, `/auth/password-reset/confirm`, `/auth/invites/*`) e em **todas** as rotas de plataforma (`/admin/*`). O backend **deve** validar pertencimento do usuário (ou sessão de suporte do Fundador & CEO) à organização informada. |
-| `X-CSRF-Token` | Request | Métodos de escrita (`POST`, `PUT`, `PATCH`, `DELETE`) | Valor lido do cookie `vt_csrf` via *double-submit cookie* e enviado automaticamente pelo `HttpVerticeApiClient` em todo método de escrita, **inclusive** `POST /api/v1/auth/login`. Obrigatório na lista de headers liberados pelo CORS. |
-| `Idempotency-Key` | Request | Mutações críticas | Chave criada uma vez por intenção do usuário (16–128 caracteres em `^[A-Za-z0-9_\-:.]+$`, UUID v4 por padrão) espelhando obrigatoriamente `body.idempotency_key` em `startRun`, `reconcileRun`, `reconcileExternalOp`, `decideApproval`, `resolveQuarantine`, `createMcpConnection`, `approveMcpToolChange` e `createOrganization`. |
+| `X-CSRF-Token` | Request | Métodos de escrita (`POST`, `PUT`, `PATCH`, `DELETE`) | Valor lido do cookie `vt_csrf` via *double-submit cookie* e enviado automaticamente pelo `HttpVerticeApiClient` em todo método de escrita, **inclusive** `POST /api/v1/auth/login` e `POST /api/v1/files`. Obrigatório na lista de headers liberados pelo CORS. |
+| `Idempotency-Key` | Request | Mutações críticas | Chave criada uma vez por intenção do usuário (16–128 caracteres em `^[A-Za-z0-9_\-:.]+$`, UUID v4 por padrão) espelhando obrigatoriamente `body.idempotency_key` em `rotateWebhookSecret`, `startRun`, `cancelRun`, `retryRun`, `reconcileRun`, `reconcileExternalOp`, `decideApproval`, `resolveQuarantine`, `createMcpConnection`, `approveMcpToolChange` e `createOrganization`. |
 | `If-Match` | Request | Controle otimista | Enviado no formato `"<expected_revision>"` em conjunto com `body.expected_revision` nas mutações com controle otimista (`patchWorkflowDraft`, `transitionWorkflowStatus`, `restoreWorkflowVersion`, `updateAgent`, `resolveQuarantine`, `decideApproval`, `escalateApproval`, `reconcileExternalOp`). Divergência retorna `409 REVISION_CONFLICT`. |
 | `Idempotent-Replayed` | Response | Em replay idempotente | Valor `true` quando o servidor devolve a resposta originalmente gravada para a mesma `Idempotency-Key` e mesmo payload dentro da janela de 24 h. Obrigatório em `expose_headers` do CORS. |
 | `X-Request-Id` | Response | Recomendado (sempre) | ID de correlação propagado em `VerticeApiError.request_id` e exibido no componente `ApiErrorState` para suporte. |
@@ -55,7 +58,7 @@ O frontend seleciona o adaptador em [`src/services/apiClient.ts`](../src/service
 
 ### Idempotência
 
-- **Origem e espelhamento obrigatório:** nas 8 mutações críticas (`startRun`, `reconcileRun`, `reconcileExternalOp`, `decideApproval`, `resolveQuarantine`, `createMcpConnection`, `approveMcpToolChange` e `createOrganization`), a chave é criada **uma única vez por intenção do usuário** na UI, enviada no campo obrigatório `idempotency_key` do corpo JSON e espelhada no header HTTP `Idempotency-Key`. O cliente HTTP nunca gera chaves por chamada e rejeita chave ausente ou inválida (`422 VALIDATION_ERROR`) antes de abrir conexão.
+- **Origem e espelhamento obrigatório:** nas 11 mutações críticas (`rotateWebhookSecret`, `startRun`, `cancelRun`, `retryRun`, `reconcileRun`, `reconcileExternalOp`, `decideApproval`, `resolveQuarantine`, `createMcpConnection`, `approveMcpToolChange` e `createOrganization`), a chave é criada **uma única vez por intenção do usuário** na UI, enviada no campo obrigatório `idempotency_key` do corpo JSON e espelhada no header HTTP `Idempotency-Key`. O cliente HTTP nunca gera chaves por chamada e rejeita chave ausente ou inválida (`422 VALIDATION_ERROR`) antes de abrir conexão.
 - **Formato:** string de **16 a 128 caracteres** aderente à expressão regular `^[A-Za-z0-9_\-:.]+$` (UUID v4 por padrão via `crypto.randomUUID()`, compatível com chaves determinísticas como `idem_decide_<approval_id>_r<revision>_<decision>`).
 - **Escopo da chave:** composto por **organização + usuário + método HTTP + rota** (em rotas `/admin/*`, escopo de plataforma + usuário + método HTTP + rota).
 - **Retenção:** janela de **24 horas** a partir da execução bem-sucedida original (falhas anteriores à execução não gravam registro, permitindo nova tentativa com a mesma chave).
@@ -99,9 +102,15 @@ Todos os endpoints paginados aceitam os parâmetros de query abaixo:
 
 Endpoints paginados no contrato v2:
 - `GET /api/v1/workflows` (além de `status`, `department`)
+- `GET /api/v1/workflows/{id}/versions`
 - `GET /api/v1/runs` (além de `workflow_id`, `status`, `mode`, `from`, `to`)
+- `GET /api/v1/runs/{runId}/events` (ordenado por `seq ASC`)
+- `GET /api/v1/approvals` (além de `status`, `run_id`, `workflow_id`, `from`, `to`)
+- `GET /api/v1/quarantines` (além de `status`, `run_id`)
+- `GET /api/v1/agents` (além de `status`) e `GET /api/v1/agents/{id}/versions`
 - `GET /api/v1/connections/{id}/usage`
 - `GET /api/v1/members`
+- `GET /api/v1/audit-events` (além de `from`, `to`, `actor_user_id`, `entity_type`, `entity_id`, `action`)
 - `GET /api/v1/notifications`
 
 ---
@@ -174,16 +183,20 @@ O backend FastAPI deve retornar erros JSON no envelope canônico abaixo (o `Http
 | `401` | `MFA_CHALLENGE_EXPIRED` | Desafio de login MFA ou sessão de inscrição MFA expirada (validade de 5 minutos) ou inexistente. **Não** dispara fluxo de sessão expirada; a UI instrui o usuário a reiniciar o fluxo. |
 | `401` | `SSO_ASSERTION_INVALID` | Asserção SAML ou token/estado OIDC inválido, adulterado ou expirado no callback `GET /api/v1/auth/sso/callback` (redirecionado como `/login?sso_error=SSO_ASSERTION_INVALID`). **Não** dispara fluxo de sessão expirada; `login.tsx` exibe mensagem amigável. |
 | `403` | `FORBIDDEN` | Exibe toast claro de permissão negada (com `request_id` se presente) sem quebrar a tela atual nem encerrar a sessão. |
+| `403` | `MODULE_DISABLED` | Módulo contratado desabilitado para a organização ativa (`details: { module: EnabledPlatformModule }`), conforme `src/domain/modules.ts` (`x-vertice-module` no OpenAPI). Exibe toast claro sem encerrar sessão. |
 | `403` | `CSRF_TOKEN_INVALID` | **Não** tratado como `FORBIDDEN` genérico. O interceptador invalida a query de sessão (disparando `GET /api/v1/session` para reemitir `vt_csrf`) e exibe `"Sua sessão de segurança foi renovada. Tente a ação novamente."`. |
 | `403` | `SSO_DOMAIN_NOT_ALLOWED` | Domínio do e-mail não possui SSO habilitado ou não corresponde ao `sso_domain` da organização em `POST /api/v1/auth/sso/start` ou `GET /api/v1/auth/sso/callback` (`/login?sso_error=SSO_DOMAIN_NOT_ALLOWED`). |
 | `403` | `SSO_USER_NOT_PROVISIONED` | Usuário autenticado no IdP não está provisionado ou está desativado na organização (`/login?sso_error=SSO_USER_NOT_PROVISIONED`). |
 | `404` | `NOT_FOUND` | Propagado para o estado de recurso não encontrado da tela chamadora. |
 | `409` | `REVISION_CONFLICT` | Reservado exclusivamente para concorrência otimista (`expected_revision` / `If-Match`). `isRevisionConflictError` verifica **somente** `code === "REVISION_CONFLICT"`; preserva propagação para o banner de conflito otimista nos editores (`/flows/$id` e `/agents/$id`) sem toast duplicado. |
 | `409` | `DEPENDENCY_CONFLICT` | Reservado para bloqueios por vínculos/integridade referencial (exclusões governadas, variáveis vinculadas a conexões, departamentos com automações) com `details.blocking_dependencies: Array<{ id, label, type }>`. Não abre banner de revisão. |
-| `409` | `INVALID_STATE` | Transição ou operação não permitida no estado atual do recurso (ex.: status incompatível, aprovação já decidida, conector planejado). Sempre emitido com HTTP `409` (também é o fallback padrão do adaptador HTTP quando um `409` chega sem `code` conhecido). Não abre banner de revisão. |
+| `409` | `INVALID_STATE` | Transição ou operação não permitida no estado atual do recurso (ex.: status incompatível, aprovação já decidida, conector planejado, `cancelRun`/`retryRun` em status incompatível). Sempre emitido com HTTP `409` (também é o fallback padrão do adaptador HTTP quando um `409` chega sem `code` conhecido). Não abre banner de revisão. |
 | `409` | `DUPLICATE_RESOURCE` | Violação de unicidade (ex.: chave de variável duplicada, nome/slug de departamento duplicado) acompanhada de `field_errors` no campo correspondente; os formulários consomem via `extractFieldErrors`. Não abre banner de revisão. |
 | `409` | `IDEMPOTENCY_KEY_REUSED` | Mesma `Idempotency-Key` reutilizada com payload diferente em mutação idempotente (regras detalhadas na Etapa de Idempotência / `LV-51`). Não abre banner de revisão. |
 | `409` | `GOVERNANCE_BLOCKED` | Bloqueio por regra de governança (`details.rule`: `"approval_ceiling"`, `"sod"` ou `"freeze_window"`), acompanhado conforme a regra de `details.ceiling_cents`, `details.freeze_window_id` e `details.freeze_window_ends_at`. **Não** é conflito de revisão (`isRevisionConflictError` retorna `false` e não abre o banner de conflito). O interceptador global (`formatGovernanceBlockedMessage`) adapta a mensagem exibida conforme `details.rule`. |
+| `409` | `QUOTA_EXCEEDED` | Limite contratado da organização atingido (`details: { quota: "monthly_runs" \| "active_flows" \| "active_agents" \| "monthly_ai_budget", limit: int, used: int }`), conforme regras puras em `src/domain/quotas.ts` e `docs/contract-fixtures/quotas.json`. Não abre banner de revisão. |
+| `413` | `PAYLOAD_TOO_LARGE` | Arquivo ou payload acima do teto permitido (`POST /api/v1/files`: > 25 MB para CSV/JSON/XML, > 50 MB ou > 2.000 arquivos para ZIP; `POST /api/v1/hooks/{hook_id}`: > 1 MB). |
+| `415` | `UNSUPPORTED_MEDIA_TYPE` | Tipo de mídia ou extensão não suportada (`POST /api/v1/files`: fora de CSV/JSON/XML/ZIP ou ZIP contendo arquivo não suportado). |
 | `422` | `VALIDATION_ERROR` | Código único canônico para erros de validação de entrada/schema. Propagado com `field_errors` estruturados; formulários utilizam `extractFieldErrors(error)` para exibir erros por campo e focar automaticamente o primeiro campo inválido. |
 | `423` | `ACCOUNT_LOCKED` | Retornado em `POST /api/v1/auth/login` após 5 falhas consecutivas para o mesmo e-mail (bloqueio de 15 minutos), com header `Retry-After` normalizado em `details.retry_after_seconds`; `login.tsx` informa o tempo restante. |
 | `429` | `RATE_LIMITED` | Header `Retry-After` (segundos ou data HTTP) normalizado em `details.retry_after_seconds`; `retryDelay` do TanStack Query respeita o valor até o teto de 60 s; em mutações, dispara toast `"Muitas requisições. Tente novamente em N s."`. |
@@ -201,15 +214,16 @@ O backend FastAPI deve retornar erros JSON no envelope canônico abaixo (o `Http
 
 ## 5. Mapa Completo de Endpoints (`/api/v1/...`)
 
-Total mapeado: **128 métodos** de `IVerticeApiClient` (distribuídos em 8 domínios, incluindo renovação explícita de sessão `POST /auth/session/renew`, desafio e ciclo de vida de MFA `/auth/mfa/verify` e `/me/mfa/*`, descoberta e início de SSO `/auth/sso/discover` e `/auth/sso/start`, paginação por cursor opaco com `status_counts` em workflows, execuções, aprovações, quarentenas e agentes, versões de workflows e agentes como recursos dedicados `/workflows/{id}/versions*` e `/agents/{id}/versions`, variantes `POST`/`PUT` de upsert, `POST /connections/test` vs `POST /connections/{id}/test`, conclusão OAuth via `POST /connections/oauth/complete`, contagens agregadas de navegação `GET /navigation/counts`, fluxos de conta pessoal `/auth/password-reset*` e `/me/*`, governança de Servidores MCP e as 6 rotas governadas de exclusão com retorno `200 OK` + `DeletionResult`) + **1 endpoint de callback de servidor** (`GET /api/v1/auth/sso/callback`) + **1 endpoint interno** de sincronização de cotas CPQ.
+Total mapeado: **135 métodos** de `IVerticeApiClient` (distribuídos em 8 domínios, incluindo renovação explícita de sessão `POST /auth/session/renew`, desafio e ciclo de vida de MFA `/auth/mfa/verify` e `/me/mfa/*`, descoberta e início de SSO `/auth/sso/discover` e `/auth/sso/start`, paginação por cursor opaco com `status_counts` em workflows, execuções, aprovações, quarentenas e agentes, versões de workflows e agentes como recursos dedicados `/workflows/{id}/versions*` e `/agents/{id}/versions`, ciclo de vida operacional completo de execuções `cancelRun`/`retryRun`/`listRunEvents`, upload multipart `POST /files`, gatilhos `getWorkflowTriggers`/`rotateWebhookSecret`, trilha de auditoria consultável `GET /audit-events`, variantes `POST`/`PUT` de upsert, `POST /connections/test` vs `POST /connections/{id}/test`, conclusão OAuth via `POST /connections/oauth/complete`, contagens agregadas de navegação `GET /navigation/counts`, fluxos de conta pessoal `/auth/password-reset*` e `/me/*`, governança de Servidores MCP e as 6 rotas governadas de exclusão com retorno `200 OK` + `DeletionResult`) + **1 endpoint de callback de servidor** (`GET /api/v1/auth/sso/callback`) + **1 endpoint de entrada de webhooks** (`POST /api/v1/hooks/{hook_id}`) + **1 endpoint interno** de sincronização de cotas CPQ.
 
 > **Contrato comum de exclusões governadas (`DeletionResult` — `200 OK` JSON):**
 > `{ "id": "<id>", "deletion_mode": "hard" | "soft", "deleted_at": "<ISO-8601>" | null }` (`deleted_at` é obrigatoriamente `null` quando `deletion_mode === "hard"` e preenchido com timestamp ISO-8601 quando `deletion_mode === "soft"`). Listagens ativas filtram `deleted_at == null`, preservando `/runs` e trilhas de auditoria. As rotas `DELETE` legadas (`deleteVariable`, `deleteDepartment`, `deleteFreezeWindow`, `deleteMcpDomainRule`) permanecem retornando `204 No Content`.
 
-> **Matriz única de acesso (`src/domain/endpointAccess.ts`):** a coluna **Acesso** em todas as tabelas abaixo corresponde 1-para-1 a `ENDPOINT_ACCESS` (`public`, `authenticated`, `super_admin` ou `PermissionKey`), complementada pelos refinamentos obrigatórios em `ACCESS_REFINEMENTS` (exportados como `x-vertice-access-refinement` no OpenAPI 3.1) nos endpoints cuja permissão depende do payload (`transitionWorkflowStatus` e `startRun`). Toda mutação (`POST`, `PUT`, `PATCH`, `DELETE`) exige `X-CSRF-Token`.
+> **Matriz única de acesso (`src/domain/endpointAccess.ts`) e Módulos (`src/domain/modules.ts`):** a coluna **Acesso** em todas as tabelas abaixo corresponde 1-para-1 a `ENDPOINT_ACCESS` (`public`, `authenticated`, `super_admin` ou `PermissionKey`), complementada pelos refinamentos obrigatórios em `ACCESS_REFINEMENTS` (exportados como `x-vertice-access-refinement` no OpenAPI 3.1) nos endpoints cuja permissão depende do payload ou estado (`transitionWorkflowStatus`, `startRun` e `retryRun`), e pela matriz de módulos `MODULE_REQUIREMENTS` (`x-vertice-module` no OpenAPI 3.1; violação retorna `403 MODULE_DISABLED` com `details: { module }`). Toda mutação (`POST`, `PUT`, `PATCH`, `DELETE`) exige `X-CSRF-Token`.
 >
-> **Lista canônica de permissões (`PermissionKey` — 15 chaves):** `inbox.view`, `approvals.decide`, `quarantine.resolve`, `reconciliation.execute`, `workflows.view`, `workflows.edit`, `workflows.publish`, `runs.view`, `runs.execute`, `integrations.manage`, `ai_providers.manage`, `agents.manage`, `team.manage`, `billing.view`, `settings.manage`.
+> **Lista canônica de permissões (`PermissionKey` — 16 chaves):** `inbox.view`, `approvals.decide`, `quarantine.resolve`, `reconciliation.execute`, `workflows.view`, `workflows.edit`, `workflows.publish`, `runs.view`, `runs.execute`, `integrations.manage`, `ai_providers.manage`, `agents.manage`, `team.manage`, `audit.view`, `billing.view`, `settings.manage`.
 > - `runs.execute` (*Executar automações em sombra e produção*): concedida por padrão a `org_admin`, `manager` e `operator`; nunca concedida por padrão a papéis somente leitura.
+> - `audit.view` (*Consultar trilha de auditoria*): concedida por padrão a `super_admin`, `org_admin` e `manager`; não concedida por padrão a `operator`.
 
 ### 5.1 Sessão, Conta Pessoal, MFA, SSO & Multi-Tenant (22 métodos)
 
@@ -284,7 +298,7 @@ Total mapeado: **128 métodos** de `IVerticeApiClient` (distribuídos em 8 domí
     - `SSO_USER_NOT_PROVISIONED`: usuário autenticado no IdP não está provisionado ou está desativado na organização.
   - **Pendência de backend:** a integração criptográfica SAML 2.0 / OIDC (validação de certificados/JWKS do IdP, `RelayState`/PKCE e provisionamento JIT/SCIM) será implementada no servidor FastAPI.
 
-### 5.2 Automações / Workflows (12 métodos)
+### 5.2 Automações / Workflows (14 métodos)
 
 | # | Método `IVerticeApiClient` | HTTP & Path | Acesso | Headers | Query / Body / Retorno |
 | --- | --- | --- | --- | --- | --- |
@@ -293,13 +307,15 @@ Total mapeado: **128 métodos** de `IVerticeApiClient` (distribuídos em 8 domí
 | 25 | `createWorkflow(req)` | `POST /api/v1/workflows` | `workflows.edit` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `CreateWorkflowRequest`. Retorna `WorkflowDetail`. |
 | 26 | `duplicateWorkflow(id)` | `POST /api/v1/workflows/{id}/duplicate` | `workflows.edit` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Clona automação em `draft_only`. Retorna `WorkflowDetail`. |
 | 27 | `patchWorkflowDraft(id, req)` | `PATCH /api/v1/workflows/{id}/draft` | `workflows.edit` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`If-Match`** | Body `PatchDraftRequest` (`expected_revision`, `ops`). Retorna `WorkflowDetail` ou `409 REVISION_CONFLICT`. |
-| 28 | `transitionWorkflowStatus(id, req)` | `POST /api/v1/workflows/{id}/status` | `workflows.view` + refinamento por `target_status`: `shadow` \| `published` → `workflows.publish`; `draft_only` \| `archived` → `workflows.edit` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`If-Match`** | Body `TransitionWorkflowStatusRequest`. Promover não exige `workflows.edit` (base para SoD). Avalia `401/403 → 404 → 409 REVISION_CONFLICT → 409 GOVERNANCE_BLOCKED (SoD e Freeze Windows) → 409 INVALID_STATE / 422 VALIDATION_ERROR` (pré-condição do compilador estático definido em [`docs/30-MOTOR-DE-EXECUCAO.md`](./30-MOTOR-DE-EXECUCAO.md), com `field_errors[].code` em `ValidationIssueCode`, unificando `CONNECTION_DRAFT_IN_PRODUCTION`). Atualiza `published_by_user_id` ao publicar e retorna `WorkflowDetail`. |
+| 28 | `transitionWorkflowStatus(id, req)` | `POST /api/v1/workflows/{id}/status` | `workflows.view` + refinamento por `target_status`: `shadow` \| `published` → `workflows.publish`; `draft_only` \| `archived` → `workflows.edit` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`If-Match`** | Body `TransitionWorkflowStatusRequest`. Promover não exige `workflows.edit` (base para SoD). Avalia `401/403 → 404 → 409 REVISION_CONFLICT → 409 GOVERNANCE_BLOCKED (SoD e Freeze Windows) → 409 QUOTA_EXCEEDED (active_flows ao sair de draft_only/archived) → 409 INVALID_STATE / 422 VALIDATION_ERROR` (compilador estático de [`docs/30-MOTOR-DE-EXECUCAO.md`](./30-MOTOR-DE-EXECUCAO.md)). Atualiza `published_by_user_id` ao publicar e retorna `WorkflowDetail`. |
 | 29 | `validateWorkflow(id, draftGraph?)` | `POST /api/v1/workflows/{id}/validate` | `workflows.view` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `{ draft_graph? }`. Retorna `ValidationReport` (`validation_source: "server_compiler"`, `issues[].code: ValidationIssueCode`) conforme as regras do compilador em [`docs/30-MOTOR-DE-EXECUCAO.md`](./30-MOTOR-DE-EXECUCAO.md) e vetores em `docs/contract-fixtures/compiler.json`. |
 | 30 | `listWorkflowVersions(id, page?)` | `GET /api/v1/workflows/{id}/versions` | `workflows.view` | Cookie, `X-Organization-Id` | Query `cursor`, `limit` (padrão 25, máx. 100), `search` (`PageRequest`). Ordenação estável `saved_at DESC, revision DESC`. Retorna `PaginatedResponse<WorkflowVersionSummary>` (sem `graph`). |
 | 31 | `getWorkflowVersion(id, revision)` | `GET /api/v1/workflows/{id}/versions/{revision}` | `workflows.view` | Cookie, `X-Organization-Id` | Retorna `WorkflowVersionRecord` completo (com `graph`) da revisão solicitada, ou `404 NOT_FOUND`. |
 | 32 | `restoreWorkflowVersion(id, revision, expectedRevision)` | `POST /api/v1/workflows/{id}/versions/{revision}/restore` | `workflows.edit` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`If-Match`** | Body `{ expected_revision }`. Retorna `WorkflowDetail`. |
 | 33 | `testWorkflowNode(workflowId, nodeId, draftGraph)` | `POST /api/v1/workflows/{workflowId}/nodes/{nodeId}/test` | `workflows.view` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `{ draft_graph }`. Retorna `NodeTestResult`. |
-| 34 | `deleteWorkflow(workflowId)` | `DELETE /api/v1/workflows/{id}` | `workflows.edit` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Bloqueia `409 DEPENDENCY_CONFLICT` se `status` for `published` ou `shadow`. Em `draft_only`/`archived`: hard delete sem execuções ou soft delete (`deleted_at`) preservando `/runs` se houver histórico. Retorna `200 OK` com `DeletionResult`. |
+| 34 | `getWorkflowTriggers(id)` | `GET /api/v1/workflows/{id}/triggers` | `workflows.view` | Cookie, `X-Organization-Id` | Retorna `WorkflowTriggers` (`{ webhook: { url, auth_mode, secret_preview, enabled, last_received_at } \| null, schedule: { cron, timezone, enabled, next_run_at } \| null }`). A agenda deriva da config do nó `trigger_schedule` (cron de 5 campos + timezone IANA, padrão `America/Sao_Paulo`, validado pelo compilador da LV-62). |
+| 35 | `rotateWebhookSecret(id, req)` | `POST /api/v1/workflows/{id}/triggers/webhook/rotate-secret` | `workflows.publish` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`Idempotency-Key`** | Body `{ idempotency_key, auth_mode?: "hmac" \| "token" }`. Rotaciona o segredo do gatilho webhook e retorna `{ url, auth_mode, secret, secret_preview }` (campo `secret` exibido **uma única vez**). Retorna `409 INVALID_STATE` se a automação não possuir nó `trigger_webhook`. |
+| 36 | `deleteWorkflow(workflowId)` | `DELETE /api/v1/workflows/{id}` | `workflows.edit` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Bloqueia `409 DEPENDENCY_CONFLICT` se `status` for `published` ou `shadow`. Em `draft_only`/`archived`: hard delete sem execuções ou soft delete (`deleted_at`) preservando `/runs` se houver histórico. Retorna `200 OK` com `DeletionResult`. |
 
 #### Governança em `transitionWorkflowStatus` (vetores compartilhados em `docs/contract-fixtures/governance.json`)
 
@@ -309,36 +325,82 @@ Total mapeado: **128 métodos** de `IVerticeApiClient` (distribuídos em 8 domí
   1. **Segregação de Funções (`details.rule = "sod"`):** quando `sod_enforced === true` e `actorUserId === last_edited_by_user_id` (não nulo), bloqueia a promoção para `shadow` ou `published`.
   2. **Janela de Congelamento (`details.rule = "freeze_window"`):** quando existe janela com `active === true`, `starts_at <= now <= ends_at` em **UTC** (fronteiras inclusivas) e escopo aplicável ao departamento do fluxo (`all_production`, `financial_only` para departamentos financeiros/fiscais, ou `selected_departments` contendo `workflow.department`), bloqueia com `details.freeze_window_id` e `details.freeze_window_ends_at`.
 
-### 5.3 Execuções, Aprovações, Quarentena, Reconciliação & Visão Operacional (15 métodos)
+### 5.3 Execuções, Aprovações, Quarentena, Reconciliação & Visão Operacional (19 métodos)
 
 | # | Método `IVerticeApiClient` | HTTP & Path | Acesso | Headers | Query / Body / Retorno |
 | --- | --- | --- | --- | --- | --- |
-| 35 | `listRuns(filter?)` | `GET /api/v1/runs` | `runs.view` | Cookie, `X-Organization-Id` | Query `cursor`, `limit`, `search`, `workflow_id`, `status`, `mode`, `from`, `to` (`RunFilter`). Retorna `PaginatedResponse<RunSummary>` com `status_counts` (`all`, `waiting_action`, `reconciliation`, `succeeded`, `failed_other`, além de contagens por status canônico). |
-| 36 | `getRun(id)` | `GET /api/v1/runs/{id}` | `runs.view` | Cookie, `X-Organization-Id` | Retorna `RunDetail` com `steps: RunStep[]` (`status: StepStatus = RunStatus \| "skipped"`, `attempt?`, `error_code?`, `error_message?`, `subtype?`) conforme a semântica do motor em [`docs/30-MOTOR-DE-EXECUCAO.md`](./30-MOTOR-DE-EXECUCAO.md). |
-| 37 | `startRun(req)` | `POST /api/v1/runs` | `workflows.view` + refinamento por `mode`: `simulation` → `workflows.edit`; `shadow` \| `production` → `runs.execute` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`Idempotency-Key`** | Body `StartRunRequest`. Execução do DAG, modos (`simulation`, `shadow` com `would_execute`/`shadow_auto`, `production`), orçamento `budget_cap_cents` (`BUDGET_EXCEEDED`) e zero retry cego seguem a especificação executável em [`docs/30-MOTOR-DE-EXECUCAO.md`](./30-MOTOR-DE-EXECUCAO.md) (`docs/contract-fixtures/engine-scenarios.json`). Retorna `RunDetail`. |
-| 38 | `reconcileRun(id, req)` | `POST /api/v1/runs/{id}/reconcile` | `reconciliation.execute` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`Idempotency-Key`** | Body `ReconcileRequest`. Retorna `RunDetail`. |
-| 39 | `getExternalOp(idOrRunId)` | `GET /api/v1/external-ops/{idOrRunId}` | `runs.view` | Cookie, `X-Organization-Id` | Retorna `ExternalOp`. |
-| 40 | `reconcileExternalOp(idOrRunId, req)` | `POST /api/v1/external-ops/{idOrRunId}/reconcile` | `reconciliation.execute` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`Idempotency-Key`**, `If-Match` (se revisão enviada) | Body `ReconcileExternalOpRequest`. Zero retry cego; apenas em `production`. Retorna `ExternalOp`. |
-| 41 | `listApprovals(filter?)` | `GET /api/v1/approvals` | `inbox.view` | Cookie, `X-Organization-Id` | Query `cursor`, `limit` (padrão 25, máx. 100), `search`, `status`, `run_id`, `workflow_id`, `from`, `to` (`ApprovalFilter`). Ordenação estável `requested_at DESC, id DESC`. Retorna `PaginatedResponse<Approval>` com `status_counts` calculado sobre o total filtrado antes da paginação. |
-| 42 | `getApproval(id)` | `GET /api/v1/approvals/{id}` | `inbox.view` | Cookie, `X-Organization-Id` | Retorna `Approval`. |
-| 43 | `decideApproval(id, req)` | `POST /api/v1/approvals/{id}/decide` | `approvals.decide` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`Idempotency-Key`**, `If-Match` (se revisão enviada) | Body `DecideApprovalRequest` (`expected_preview_sha256`, `item_overrides` decimais). Avalia `401/403 → 404 → 409 REVISION_CONFLICT → 409 GOVERNANCE_BLOCKED (SoD e teto de alçada) → 409 INVALID_STATE / 422 VALIDATION_ERROR (incluindo regra +20%)`. Registra `decided_by_user_id` e retorna `Approval`. |
-| 44 | `escalateApproval(id, req?)` | `POST /api/v1/approvals/{id}/escalate` | `approvals.decide` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, `If-Match` (se revisão enviada) | Body `EscalateApprovalRequest`. Retorna `Approval`. |
-| 45 | `listQuarantines(filter?)` | `GET /api/v1/quarantines` | `inbox.view` | Cookie, `X-Organization-Id` | Query `cursor`, `limit` (padrão 25, máx. 100), `search`, `status`, `run_id` (`QuarantineFilter`). Ordenação estável `detected_at DESC, id DESC`. Retorna `PaginatedResponse<QuarantineRecord>` com `status_counts` calculado sobre o total filtrado antes da paginação. |
-| 46 | `getQuarantine(id)` | `GET /api/v1/quarantines/{id}` | `inbox.view` | Cookie, `X-Organization-Id` | Retorna `QuarantineRecord`. |
-| 47 | `resolveQuarantine(id, req)` | `POST /api/v1/quarantines/{id}/resolve` | `quarantine.resolve` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`Idempotency-Key`**, **`If-Match`** | Body `ResolveQuarantineRequest`. Retorna `QuarantineRecord`. |
-| 48 | `getOperationsOverview(filter)` | `GET /api/v1/operations/overview` | `inbox.view` | Cookie, `X-Organization-Id` | Query `period` (`today \| 7d \| 30d`), `from` (`YYYY-MM-DD`), `to` (`YYYY-MM-DD`), `tz` (IANA, ex.: `America/Sao_Paulo`) via `OverviewFilter`. Retorna `OperationsOverview`. |
-| 49 | `getNavigationCounts()` | `GET /api/v1/navigation/counts` | `authenticated` | Cookie, `X-Organization-Id` | Retorna `NavigationCounts` (`{ inbox_pending: int, runs_attention: int }`) calculado sobre todos os registros da organização ativa (sem truncamento por página) para os badges globais da sidebar. |
+| 37 | `listRuns(filter?)` | `GET /api/v1/runs` | `runs.view` | Cookie, `X-Organization-Id` | Query `cursor`, `limit`, `search`, `workflow_id`, `status`, `mode`, `from`, `to` (`RunFilter`). Retorna `PaginatedResponse<RunSummary>` (com `retry_of_run_id: string \| null` e `cancel_reason: string \| null`) e `status_counts` (`all`, `waiting_action`, `reconciliation`, `succeeded`, `failed_other`, além de contagens por status canônico). |
+| 38 | `getRun(id)` | `GET /api/v1/runs/{id}` | `runs.view` | Cookie, `X-Organization-Id` | Retorna `RunDetail` com `steps: RunStep[]` (`status: StepStatus = RunStatus \| "skipped"`, `attempt?`, `error_code?`, `error_message?`, `subtype?`) conforme a semântica do motor em [`docs/30-MOTOR-DE-EXECUCAO.md`](./30-MOTOR-DE-EXECUCAO.md). |
+| 39 | `startRun(req)` | `POST /api/v1/runs` | `workflows.view` + refinamento por `mode`: `simulation` → `workflows.edit`; `shadow` \| `production` → `runs.execute` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`Idempotency-Key`** | Body `StartRunRequest` (aceita `input?: Record<string, JsonValue>` e `input_file_ids?: string[]`). Verifica cota `monthly_runs` em `shadow` e `production` (`409 QUOTA_EXCEEDED`); `simulation` nunca consome nem bloqueia cota. Retorna `RunDetail`. |
+| 40 | `cancelRun(id, req)` | `POST /api/v1/runs/{id}/cancel` | `runs.execute` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`Idempotency-Key`** | Body `CancelRunRequest` (`{ idempotency_key, reason? }`). Permitido apenas para status `queued`, `running`, `waiting_approval` e `requires_reconciliation`; nos demais estados retorna `409 INVALID_STATE`. Grava `cancel_reason` e emite evento `run_cancelled`. Retorna `RunDetail`. |
+| 41 | `retryRun(id, req)` | `POST /api/v1/runs/{id}/retry` | `workflows.view` + refinamento de `startRun` pelo `mode` da execução original (`simulation` → `workflows.edit`; `shadow` \| `production` → `runs.execute`) | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`Idempotency-Key`** | Body `RetryRunRequest` (`{ idempotency_key, input?, input_file_ids? }`). Permitido apenas para `failed`, `cancelled` e `expired` (`409 INVALID_STATE` nos demais). Cria nova execução com `retry_of_run_id`, mesmo `mode`, `trigger_kind: "retry"` e mesma entrada (ou override informado). Verifica cota `monthly_runs` em `shadow`/`production`. Retorna `RunDetail`. |
+| 42 | `listRunEvents(runId, page?)` | `GET /api/v1/runs/{runId}/events` | `runs.view` | Cookie, `X-Organization-Id` | Query `PageRequest` (`cursor`, `limit`, `search`). Retorna `PaginatedResponse<RunEvent>` estritamente ordenado por `seq ASC` (18 tipos canônicos descritos em [`docs/30-MOTOR-DE-EXECUCAO.md`](./30-MOTOR-DE-EXECUCAO.md) §11). |
+| 43 | `uploadFile(file, req)` | `POST /api/v1/files` | `runs.execute` | Cookie, `X-Organization-Id`, `X-CSRF-Token` (**`multipart/form-data`** sem `Content-Type` manual) | Campos `file` (binário) e `purpose: "run_input"`. Limites: CSV, JSON e XML até **25 MB**; ZIP contendo exclusivamente CSV/JSON/XML até **50 MB** e até **2.000 arquivos**. Erros: `413 PAYLOAD_TOO_LARGE`, `415 UNSUPPORTED_MEDIA_TYPE`. Retorna `FileRef` (`{ id, organization_id, name, content_type, size_bytes, sha256, created_at, expires_at }`). |
+| 44 | `reconcileRun(id, req)` | `POST /api/v1/runs/{id}/reconcile` | `reconciliation.execute` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`Idempotency-Key`** | Body `ReconcileRequest`. Retorna `RunDetail`. |
+| 45 | `getExternalOp(idOrRunId)` | `GET /api/v1/external-ops/{idOrRunId}` | `runs.view` | Cookie, `X-Organization-Id` | Retorna `ExternalOp`. |
+| 46 | `reconcileExternalOp(idOrRunId, req)` | `POST /api/v1/external-ops/{idOrRunId}/reconcile` | `reconciliation.execute` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`Idempotency-Key`**, `If-Match` (se revisão enviada) | Body `ReconcileExternalOpRequest`. Zero retry cego; apenas em `production`. Retorna `ExternalOp`. |
+| 47 | `listApprovals(filter?)` | `GET /api/v1/approvals` | `inbox.view` | Cookie, `X-Organization-Id` | Query `cursor`, `limit` (padrão 25, máx. 100), `search`, `status`, `run_id`, `workflow_id`, `from`, `to` (`ApprovalFilter`). Ordenação estável `requested_at DESC, id DESC`. `ApprovalItemEvidence` aceita variantes `three_way_match`, `stock_turnover` e `generic` (`{ kind: "generic", divergence_summary?, fields: [{ label, value, format?: "text" \| "money_cents" \| "decimal" \| "date" \| "code" }], sources?: [{ label, ref? }] }`). Retorna `PaginatedResponse<Approval>` com `status_counts`. |
+| 48 | `getApproval(id)` | `GET /api/v1/approvals/{id}` | `inbox.view` | Cookie, `X-Organization-Id` | Retorna `Approval`. |
+| 49 | `decideApproval(id, req)` | `POST /api/v1/approvals/{id}/decide` | `approvals.decide` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`Idempotency-Key`**, `If-Match` (se revisão enviada) | Body `DecideApprovalRequest` (`expected_preview_sha256`, `item_overrides` decimais). Avalia `401/403 → 404 → 409 REVISION_CONFLICT → 409 GOVERNANCE_BLOCKED (SoD e teto de alçada) → 409 INVALID_STATE / 422 VALIDATION_ERROR (incluindo regra +20%)`. Registra `decided_by_user_id` e retorna `Approval`. |
+| 50 | `escalateApproval(id, req?)` | `POST /api/v1/approvals/{id}/escalate` | `approvals.decide` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, `If-Match` (se revisão enviada) | Body `EscalateApprovalRequest`. Retorna `Approval`. |
+| 51 | `listQuarantines(filter?)` | `GET /api/v1/quarantines` | `inbox.view` | Cookie, `X-Organization-Id` | Query `cursor`, `limit` (padrão 25, máx. 100), `search`, `status`, `run_id` (`QuarantineFilter`). Ordenação estável `detected_at DESC, id DESC`. Retorna `PaginatedResponse<QuarantineRecord>` com `status_counts` calculado sobre o total filtrado antes da paginação. |
+| 52 | `getQuarantine(id)` | `GET /api/v1/quarantines/{id}` | `inbox.view` | Cookie, `X-Organization-Id` | Retorna `QuarantineRecord`. |
+| 53 | `resolveQuarantine(id, req)` | `POST /api/v1/quarantines/{id}/resolve` | `quarantine.resolve` | Cookie, `X-Organization-Id`, `X-CSRF-Token`, **`Idempotency-Key`**, **`If-Match`** | Body `ResolveQuarantineRequest`. Retorna `QuarantineRecord`. |
+| 54 | `getOperationsOverview(filter)` | `GET /api/v1/operations/overview` | `inbox.view` | Cookie, `X-Organization-Id` | Query `period` (`today \| 7d \| 30d`), `from` (`YYYY-MM-DD`), `to` (`YYYY-MM-DD`), `tz` (IANA, padrão `America/Sao_Paulo`) via `OverviewFilter`. Retorna `OperationsOverview` conforme fórmulas normativas abaixo. |
+| 55 | `getNavigationCounts()` | `GET /api/v1/navigation/counts` | `authenticated` | Cookie, `X-Organization-Id` | Retorna `NavigationCounts` (`{ inbox_pending: int, runs_attention: int }`) calculado sobre todos os registros da organização ativa (sem truncamento por página) para os badges globais da sidebar. |
 
 #### Autoria em `RunSummary` / `Approval` e Governança em `decideApproval` (`docs/contract-fixtures/governance.json`)
 
-- **Campos de autoria:**
-  - `RunSummary`: `triggered_by_user_id: string | null` e `trigger_kind: "manual" | "schedule" | "webhook" | "retry" | "system"`.
+- **Campos de autoria e ciclo de vida:**
+  - `RunSummary`: `triggered_by_user_id: string | null`, `trigger_kind: "manual" | "schedule" | "webhook" | "retry" | "system"`, `retry_of_run_id: string | null` e `cancel_reason: string | null`.
   - `Approval`: `requested_by_user_id: string | null` (`null` quando o gatilho foi automático) e `decided_by_user_id?: string` (preenchido após a decisão).
 - **Resolução do teto de alçada (`resolveApprovalCeilingCents`):** `super_admin` sempre tem teto `null` (ilimitado); override individual do colaborador (`OrganizationMember.approval_ceiling_cents`) vence o padrão do papel (`CustomRoleEntity.default_approval_ceiling_cents`); `null` significa ilimitado; centavos sempre inteiros.
 - **Ordem obrigatória de avaliação em `decideApproval`:** `401/403` (`approvals.decide`) → `404 NOT_FOUND` → replay idempotente → `409 REVISION_CONFLICT` (`expected_revision` / `If-Match` / `expected_preview_sha256`) → `409 GOVERNANCE_BLOCKED` → estado da aprovação (`409 INVALID_STATE`) e validação de conteúdo (`422 VALIDATION_ERROR`, incluindo itens desconhecidos, regra `+20%` e justificativa obrigatória).
 - **Travas avaliadas em `409 GOVERNANCE_BLOCKED`:**
   1. **Segregação de Funções (`details.rule = "sod"`):** quando `sod_enforced === true`, `requested_by_user_id !== null` e `approverUserId === requested_by_user_id`, bloqueia tanto `"approved"` quanto `"rejected"`.
   2. **Teto de alçada financeira (`details.rule = "approval_ceiling"`):** quando `decision === "approved"`, o teto efetivo não é `null` e `approved_total_cents > approverCeilingCents`, bloqueia com `details.ceiling_cents`. Rejeições (`decision === "rejected"`), totais iguais ao teto e teto `null` (ilimitado) nunca são bloqueados pela alçada.
+
+#### Fórmulas Normativas de KPIs (`OperationsOverview` e `NavigationCounts` — `LV-63`)
+
+Todas as agregações são estritamente isoladas por `organization_id` da sessão ativa e utilizam exclusivamente inteiros exatos (zero `float`).
+
+1. **Janela temporal e fuso horário (`tz`):**
+   - `tz` padrão: `America/Sao_Paulo` (qualquer fuso IANA válido aceito).
+   - Sem `from`/`to`: `today` = últimas 24 horas encerrando em `reference_at` divididas em 24 buckets horários (`HHh` no fuso `tz`); `7d` = últimos 7 dias em 7 buckets diários (`DD/MM`); `30d` = últimos 30 dias em 30 buckets diários (`DD/MM`).
+   - Com `from` e `to` (`YYYY-MM-DD`, inclusivos no fuso `tz`, com `from <= to`): se `from === to`, gera 24 buckets horários daquele dia local; caso contrário gera `N = dias(from..to)` buckets diários.
+   - **Período anterior (`previous`):** intervalo imediatamente anterior com exatamente a mesma duração `span = displayEnd - displayStart` (`[displayStart - span, displayStart)`).
+   - **Execuções elegíveis (`R_elig`):** execuções da organização com `mode ∈ {"shadow", "production"}` (nunca inclui `mode === "simulation"`) cujo `started_at` pertence ao intervalo `[displayStart, displayEnd)`.
+   - **Intervenção humana:** uma execução em `R_elig` conta como intervenção humana se produziu ao menos um `RunEvent` com `type ∈ {"approval_requested", "quarantine_opened", "external_op_uncertain"}` (equivalente a ter exigido aprovação humana, aberto quarentena ou entrado em reconciliação externa).
+
+2. **Campos de `OperationsOverview`:**
+   - `active_automations`:
+     - `value`: contagem de workflows da organização com `deleted_at == null` e `status ∈ {"shadow", "published"}`.
+     - `total`: contagem de workflows da organização com `deleted_at == null` e `status !== "archived"`.
+   - `eligible_runs`:
+     - `value`: `|R_elig|` na janela atual.
+     - `previous`: `|R_elig|` na janela anterior contígua.
+     - `spark`: vetor de até 12 inteiros com as contagens de `R_elig` por bucket (agrupando buckets contíguos por soma exata quando `buckets > 12`).
+   - `simulated_hours`:
+     - `value_tenths`: tempo operacional estimado em décimos de hora inteiros (`floor((|R_elig| * minutes_per_run * 10 + 30) / 60)`, com premissa configurável padrão `minutes_per_run = 12`, ou soma dos minutos estimados por automação quando parametrizado).
+     - `ai_cost_cents`: soma inteira de `estimated_ai_cost_cents` de todas as execuções em `R_elig` na janela atual (em centavos inteiros).
+     - `spark`: distribuição por bucket (até 12 pontos inteiros).
+   - `human_pending`:
+     - `value`: `|queue|` (estado aberto atual, independente da janela temporal: aprovações `status === "pending"` + quarentenas `status === "open"` + execuções `status === "requires_reconciliation"`).
+     - `sla_near`: quantidade de aprovações pendentes cujo `sla_due_at - reference_at <= 24 horas` (incluindo já vencidas).
+     - `reconciliation`: quantidade de execuções da organização com `status === "requires_reconciliation"`.
+     - `spark`: contagem de intervenções humanas por bucket na janela (até 12 pontos inteiros).
+   - `series`: array de `buckets` entradas `{ label, current_runs, previous_runs, current_interventions, previous_interventions }` alinhadas índice-a-índice entre a janela atual e a janela anterior.
+   - `health`:
+     - `succeeded`: quantidade de execuções em `R_elig` com `status === "succeeded"`.
+     - `total`: `|R_elig|` (execuções elegíveis na janela).
+     - **Taxa de sucesso em décimos inteiros (e `WorkflowSummary.success_rate_7d_tenths`):** quando `total === 0`, retorna `null`; caso contrário `Math.floor((succeeded * 1000 + Math.floor(total / 2)) / total)` (ex.: `984` = `98,4%`, aritmética inteira exata sem `float`).
+   - `by_department`: contagem de execuções em `R_elig` agrupadas por `workflow.department` (rotuladas conforme `DepartmentEntity.name`).
+   - `heatmap`: matriz `7 × 4` de inteiros (`heatmap[weekday][band]`), convertendo `run.started_at` para o fuso `tz`, onde `weekday = (dayOfWeekISO - 1)` (`0 = Seg .. 6 = Dom`) e `band = floor(localHour / 6)` (`0 = 00h–05h`, `1 = 06h–11h`, `2 = 12h–17h`, `3 = 18h–23h`).
+   - `queue`: itens abertos da organização (aprovações `pending`, quarentenas `open`, execuções `requires_reconciliation`) ordenados por prioridade fixa `reconciliation → approval → quarantine`.
+
+3. **Campos de `NavigationCounts` (`GET /api/v1/navigation/counts`):**
+   - `inbox_pending`: total sem truncamento de itens abertos na fila humana = `count(approvals where status = 'pending') + count(quarantines where status = 'open') + count(runs where status = 'requires_reconciliation')`.
+   - `runs_attention`: total sem truncamento de execuções exigindo atenção operacional = `count(runs where status IN ('waiting_approval', 'requires_reconciliation'))` (mesma regra de `countPendingAttentionRuns` em `src/domain/runs.ts`).
 
 ### 5.4 Central de Integrações v2 & Cofre de Variáveis (17 métodos)
 
@@ -385,36 +447,60 @@ Total mapeado: **128 métodos** de `IVerticeApiClient` (distribuídos em 8 domí
 | 83 | `runAgentPlayground(id, prompt)` | `POST /api/v1/agents/{id}/playground` | `agents.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `{ prompt }`. Retorna `AgentPlaygroundMessage`. |
 | 84 | `deleteAgent(agentId)` | `DELETE /api/v1/agents/{id}` | `agents.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Bloqueia `409 DEPENDENCY_CONFLICT` listando em `details.blocking_dependencies` todos os workflows ativos (`deleted_at == null`) que referenciam o agente. Hard delete sem histórico ou soft delete (`deleted_at`) com histórico. Retorna `200 OK` com `DeletionResult`. |
 
-### 5.6 Equipe, Governança, Templates, Notificações & Cotas/Telemetria (26 métodos)
+### 5.6 Equipe, Governança, Auditoria, Templates, Notificações & Cotas/Telemetria (27 métodos)
 
 | # | Método `IVerticeApiClient` | HTTP & Path | Acesso | Headers | Query / Body / Retorno |
 | --- | --- | --- | --- | --- | --- |
-| 85 | `listDepartments()` | `GET /api/v1/departments` | `authenticated` | Cookie, `X-Organization-Id` | Retorna `DepartmentEntity[]`. |
-| 86 | `upsertDepartment(req)` | `POST /api/v1/departments` *(novo)* ou `PUT /api/v1/departments/{id}` *(edição)* | `team.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `UpsertDepartmentRequest`. Nome/identificador duplicado retorna `409 DUPLICATE_RESOURCE` com `field_errors` em `name`. Retorna `DepartmentEntity`. |
-| 87 | `deleteDepartment(id)` | `DELETE /api/v1/departments/{id}` | `team.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Bloqueia `409 DEPENDENCY_CONFLICT` com `details.blocking_dependencies` listando automações vinculadas. Retorna `204 No Content`. |
-| 88 | `listTeams()` | `GET /api/v1/teams` | `authenticated` | Cookie, `X-Organization-Id` | Retorna `TeamEntity[]`. |
-| 89 | `upsertTeam(req)` | `POST /api/v1/teams` *(novo)* ou `PUT /api/v1/teams/{id}` *(edição)* | `team.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `UpsertTeamRequest`. Retorna `TeamEntity`. |
-| 90 | `listRoles()` | `GET /api/v1/roles` | `authenticated` | Cookie, `X-Organization-Id` | Retorna `CustomRoleEntity[]`. |
-| 91 | `upsertRole(req)` | `POST /api/v1/roles` *(novo)* ou `PUT /api/v1/roles/{id}` *(edição)* | `team.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `UpsertRoleRequest`. Retorna `CustomRoleEntity`. |
-| 92 | `listMembers(page?)` | `GET /api/v1/members` | `authenticated` | Cookie, `X-Organization-Id` | Query `cursor`, `limit`, `search`. Retorna `PaginatedResponse<OrganizationMember>` (`mfa_enabled`). |
-| 93 | `getMemberActivitySummary(memberId)` | `GET /api/v1/members/{memberId}/activity` | `team.manage` | Cookie, `X-Organization-Id` | Retorna `MemberActivitySummary`. |
-| 94 | `inviteMember(req)` | `POST /api/v1/members/invite` | `team.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `InviteMemberRequest`. Retorna `OrganizationMember`. |
-| 95 | `updateMember(id, req)` | `PATCH /api/v1/members/{id}` | `team.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `UpdateMemberRequest` (`mfa_enabled?`). Retorna `OrganizationMember`. |
-| 96 | `toggleMemberStatus(id)` | `POST /api/v1/members/{id}/toggle-status` | `team.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Alterna entre `active` e `disabled`. Retorna `OrganizationMember`. |
-| 97 | `removeTeamMember(memberId)` | `DELETE /api/v1/members/{id}` | `team.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Bloqueia `409 DEPENDENCY_CONFLICT` em auto-remoção ou remoção do último administrador ativo. Retorna `200 OK` com `DeletionResult`. |
-| 98 | `listFreezeWindows()` | `GET /api/v1/governance/freeze-windows` | `authenticated` | Cookie, `X-Organization-Id` | Retorna `FreezeWindowEntity[]`. |
-| 99 | `upsertFreezeWindow(req)` | `POST /api/v1/governance/freeze-windows` *(novo)* ou `PUT /api/v1/governance/freeze-windows/{id}` *(edição)* | `settings.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `UpsertFreezeWindowRequest`. Retorna `FreezeWindowEntity`. |
-| 100 | `deleteFreezeWindow(id)` | `DELETE /api/v1/governance/freeze-windows/{id}` | `settings.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Retorna `204 No Content`. |
-| 101 | `getOrgSecuritySettings()` | `GET /api/v1/governance/security-settings` | `authenticated` | Cookie, `X-Organization-Id` | Retorna `OrgSecuritySettings` (`sod_enforced`, `sso_enabled`, `mfa_policy`, `sso_provider`, `sso_domain`, `session_timeout_minutes`). |
-| 102 | `saveOrgSecuritySettings(req)` | `PUT /api/v1/governance/security-settings` | `settings.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `SaveOrgSecuritySettingsRequest` (`sod_enforced`, `sso_enabled`). Retorna `OrgSecuritySettings`. |
-| 103 | `listTemplates(kind?, segment?)` | `GET /api/v1/templates` | `authenticated` | Cookie, `X-Organization-Id` | Query `kind`, `segment`. Retorna `TemplateItem[]`. |
-| 104 | `installTemplate(templateId)` | `POST /api/v1/templates/{templateId}/install` | `workflows.edit` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Retorna `InstalledTemplateResult`. |
-| 105 | `listNotifications(page?)` | `GET /api/v1/notifications` | `authenticated` | Cookie, `X-Organization-Id` | Query `cursor`, `limit`, `search`. Retorna `PaginatedResponse<NotificationItem>`. |
-| 106 | `markNotificationRead(id)` | `POST /api/v1/notifications/{id}/read` | `authenticated` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Retorna `NotificationItem`. |
-| 107 | `markAllNotificationsRead()` | `POST /api/v1/notifications/read-all` | `authenticated` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Retorna `NotificationItem[]`. |
-| 108 | `getOrganizationUsage()` | `GET /api/v1/usage` | `billing.view` | Cookie, `X-Organization-Id` | Retorna `OrganizationUsageSummary` (telemetria exata + `entitlements` + `invoices`). |
-| 109 | `requestCapacityRevision(req)` | `POST /api/v1/capacity-revisions` | `billing.view` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `CreateCapacityRevisionRequest`. Retorna `CapacityRevisionRequest`. |
-| 110 | `listCapacityRevisionRequests(orgId?)` | `GET /api/v1/capacity-revisions` | `billing.view` | Cookie, `X-Organization-Id` | Query `organization_id` (opcional, CEO pode filtrar). Retorna `CapacityRevisionRequest[]`. |
+| 91 | `listDepartments()` | `GET /api/v1/departments` | `authenticated` | Cookie, `X-Organization-Id` | Retorna `DepartmentEntity[]`. |
+| 92 | `upsertDepartment(req)` | `POST /api/v1/departments` *(novo)* ou `PUT /api/v1/departments/{id}` *(edição)* | `team.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `UpsertDepartmentRequest`. Nome/identificador duplicado retorna `409 DUPLICATE_RESOURCE` com `field_errors` em `name`. Retorna `DepartmentEntity`. |
+| 93 | `deleteDepartment(id)` | `DELETE /api/v1/departments/{id}` | `team.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Bloqueia `409 DEPENDENCY_CONFLICT` com `details.blocking_dependencies` listando automações vinculadas. Retorna `204 No Content`. |
+| 94 | `listTeams()` | `GET /api/v1/teams` | `authenticated` | Cookie, `X-Organization-Id` | Retorna `TeamEntity[]`. |
+| 95 | `upsertTeam(req)` | `POST /api/v1/teams` *(novo)* ou `PUT /api/v1/teams/{id}` *(edição)* | `team.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `UpsertTeamRequest`. Retorna `TeamEntity`. |
+| 96 | `listRoles()` | `GET /api/v1/roles` | `authenticated` | Cookie, `X-Organization-Id` | Retorna `CustomRoleEntity[]`. |
+| 97 | `upsertRole(req)` | `POST /api/v1/roles` *(novo)* ou `PUT /api/v1/roles/{id}` *(edição)* | `team.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `UpsertRoleRequest`. Retorna `CustomRoleEntity`. |
+| 98 | `listMembers(page?)` | `GET /api/v1/members` | `authenticated` | Cookie, `X-Organization-Id` | Query `cursor`, `limit`, `search`. Retorna `PaginatedResponse<OrganizationMember>` (`mfa_enabled`). |
+| 99 | `getMemberActivitySummary(memberId)` | `GET /api/v1/members/{memberId}/activity` | `team.manage` | Cookie, `X-Organization-Id` | Retorna `MemberActivitySummary`. |
+| 100 | `inviteMember(req)` | `POST /api/v1/members/invite` | `team.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `InviteMemberRequest`. Retorna `OrganizationMember`. |
+| 101 | `updateMember(id, req)` | `PATCH /api/v1/members/{id}` | `team.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `UpdateMemberRequest` (`mfa_enabled?`). Retorna `OrganizationMember`. |
+| 102 | `toggleMemberStatus(id)` | `POST /api/v1/members/{id}/toggle-status` | `team.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Alterna entre `active` e `disabled`. Retorna `OrganizationMember`. |
+| 103 | `removeTeamMember(memberId)` | `DELETE /api/v1/members/{id}` | `team.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Bloqueia `409 DEPENDENCY_CONFLICT` em auto-remoção ou remoção do último administrador ativo. Retorna `200 OK` com `DeletionResult`. |
+| 104 | `listFreezeWindows()` | `GET /api/v1/governance/freeze-windows` | `authenticated` (`x-vertice-module: freeze_windows_sod`) | Cookie, `X-Organization-Id` | Exige módulo `freeze_windows_sod` (`403 MODULE_DISABLED`). Retorna `FreezeWindowEntity[]`. |
+| 105 | `upsertFreezeWindow(req)` | `POST /api/v1/governance/freeze-windows` *(novo)* ou `PUT /api/v1/governance/freeze-windows/{id}` *(edição)* | `settings.manage` (`x-vertice-module: freeze_windows_sod`) | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Exige módulo `freeze_windows_sod` (`403 MODULE_DISABLED`). Body `UpsertFreezeWindowRequest`. Retorna `FreezeWindowEntity`. |
+| 106 | `deleteFreezeWindow(id)` | `DELETE /api/v1/governance/freeze-windows/{id}` | `settings.manage` (`x-vertice-module: freeze_windows_sod`) | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Exige módulo `freeze_windows_sod` (`403 MODULE_DISABLED`). Retorna `204 No Content`. |
+| 107 | `getOrgSecuritySettings()` | `GET /api/v1/governance/security-settings` | `authenticated` | Cookie, `X-Organization-Id` | Retorna `OrgSecuritySettings` (`sod_enforced`, `sso_enabled`, `mfa_policy`, `sso_provider`, `sso_domain`, `session_timeout_minutes`). |
+| 108 | `saveOrgSecuritySettings(req)` | `PUT /api/v1/governance/security-settings` | `settings.manage` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `SaveOrgSecuritySettingsRequest`. Alterar/ativar `sod_enforced` exige módulo `freeze_windows_sod`; alterar/ativar campos `sso_*` exige módulo `enterprise_security_sso` (`403 MODULE_DISABLED`). Retorna `OrgSecuritySettings`. |
+| 109 | `listAuditEvents(filter?)` | `GET /api/v1/audit-events` | `audit.view` | Cookie, `X-Organization-Id` | Query `AuditEventFilter` (`cursor`, `limit`, `search`, `from`, `to`, `actor_user_id`, `entity_type`, `entity_id`, `action`). Retorna `PaginatedResponse<AuditEvent>` ordenado por `at DESC, id DESC`. **Valores secretos nunca aparecem em `changes`.** |
+| 110 | `listTemplates(kind?, segment?)` | `GET /api/v1/templates` | `authenticated` | Cookie, `X-Organization-Id` | Query `kind`, `segment`. Retorna `TemplateItem[]`. |
+| 111 | `installTemplate(templateId)` | `POST /api/v1/templates/{templateId}/install` | `workflows.edit` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Retorna `InstalledTemplateResult`. |
+| 112 | `listNotifications(page?)` | `GET /api/v1/notifications` | `authenticated` | Cookie, `X-Organization-Id` | Query `cursor`, `limit`, `search`. Retorna `PaginatedResponse<NotificationItem>`. |
+| 113 | `markNotificationRead(id)` | `POST /api/v1/notifications/{id}/read` | `authenticated` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Retorna `NotificationItem`. |
+| 114 | `markAllNotificationsRead()` | `POST /api/v1/notifications/read-all` | `authenticated` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Retorna `NotificationItem[]`. |
+| 115 | `getOrganizationUsage()` | `GET /api/v1/usage` | `billing.view` | Cookie, `X-Organization-Id` | Retorna `OrganizationUsageSummary` com `runs_month`/`runs_limit`, `active_flows`/`flows_limit`, `active_agents`/`agents_limit`, `ai_cost_cents_month`/`ai_budget_cents`, `entitlements` e `invoices`. |
+| 116 | `requestCapacityRevision(req)` | `POST /api/v1/capacity-revisions` | `billing.view` | Cookie, `X-Organization-Id`, `X-CSRF-Token` | Body `CreateCapacityRevisionRequest`. Retorna `CapacityRevisionRequest`. |
+| 117 | `listCapacityRevisionRequests(orgId?)` | `GET /api/v1/capacity-revisions` | `billing.view` | Cookie, `X-Organization-Id` | Query `organization_id` (opcional, CEO pode filtrar). Retorna `CapacityRevisionRequest[]`. |
+
+#### Trilha de Auditoria (`AuditEvent`) — Catálogo Mínimo de Ações (`LV-63`)
+
+- **Política estrita de sigilo:** senhas, chaves de API (`raw_key`), segredos de webhook (`secret`), variáveis com `is_secret: true`, tokens OAuth e códigos de recuperação MFA **nunca** podem aparecer em `changes[].from`, `changes[].to` ou `summary` (devem ser omitidos ou mascarados como `"••••"`).
+- **Catálogo mínimo obrigatório de ações (`AuditEvent.action`):**
+  - **Autenticação & Segurança:** `auth.login`, `auth.logout`, `auth.login_failed`, `auth.mfa_enrolled`, `auth.mfa_disabled`, `security.settings_updated`, `freeze_window.created`, `freeze_window.updated`, `freeze_window.deleted`, `support_mode.entered`, `support_mode.exited`.
+  - **Equipe & RBAC:** `member.invited`, `member.updated`, `member.status_toggled`, `member.removed`, `role.created`, `role.updated`.
+  - **Integrações, Variáveis, IA & Agentes:** `variable.created`, `variable.updated`, `variable.deleted`, `connection.created`, `connection.updated`, `connection.disconnected`, `ai_provider.upserted`, `ai_provider.key_added`, `ai_provider.key_revoked`, `ai_provider.deleted`, `agent.created`, `agent.updated`, `agent.deleted`.
+  - **Automações:** `workflow.created`, `workflow.updated`, `workflow.published`, `workflow.archived`, `workflow.deleted`, `workflow.webhook_secret_rotated`.
+  - **Operação & Governança:** `run.started`, `run.cancelled`, `approval.decided`, `approval.escalated`, `quarantine.resolved`, `external_op.reconciled`.
+
+#### Aplicação de Cotas e Módulos (`src/domain/quotas.ts` · `src/domain/modules.ts` · `docs/contract-fixtures/quotas.json`)
+
+- **Cotas (`409 QUOTA_EXCEEDED` com `details: { quota, limit, used }`):**
+  - `active_flows`: verificada ao publicar ou ativar automação (`transitionWorkflowStatus` entrando em `shadow` ou `published`).
+  - `active_agents`: verificada ao criar, duplicar ou reativar agente (`createAgent`, `duplicateAgent`, `updateAgent` saindo de `archived`).
+  - `monthly_runs`: verificada em `startRun`, `retryRun`, `POST /api/v1/hooks/{hook_id}` e disparos agendados (`shadow` e `production`); contada no **mês civil no fuso da organização** (padrão `America/Sao_Paulo`), **sem contar `simulation`**.
+  - `monthly_ai_budget`: verificada antes de cada chamada de IA sobre o gasto mensal acumulado em centavos inteiros no mês civil da organização.
+- **Módulos (`403 MODULE_DISABLED` com `details: { module }`):**
+  - `core_governance`: sempre ativo.
+  - `mcp_connectors`: exigido nas 6 rotas multi-tenant `/mcp/*` (`x-vertice-module: mcp_connectors`).
+  - `freeze_windows_sod`: exigido nas rotas `/governance/freeze-windows*` (`x-vertice-module: freeze_windows_sod`) e ao ativar/alterar `sod_enforced` em `saveOrgSecuritySettings`.
+  - `enterprise_security_sso`: exigido ao ativar/alterar campos `sso_*` em `saveOrgSecuritySettings`.
 
 ### 5.7 Painel Executivo Vértice — Fundador & CEO (9 métodos)
 
@@ -434,7 +520,7 @@ Todos os endpoints `/api/v1/admin/*` são de plataforma (sem header `X-Organizat
 
 ### 5.8 Servidores MCP Governados & Allowlist Global (9 métodos — Etapa 22)
 
-A comunicação real Streamable HTTP / OAuth 2.1 com servidores MCP ocorre exclusivamente no backend FastAPI (nunca no navegador). Todas as políticas de ferramentas aplicam regra *fail-closed* para escrita externa e rastreamento de `schema_hash` / descrição (proteção contra *tool poisoning*).
+A comunicação real Streamable HTTP / OAuth 2.1 com servidores MCP ocorre exclusivamente no backend FastAPI (nunca no navegador). Todas as políticas de ferramentas aplicam regra *fail-closed* para escrita externa e rastreamento de `schema_hash` / descrição (proteção contra *tool poisoning*). As 6 rotas multi-tenant `/mcp/*` exigem o módulo `mcp_connectors` (`x-vertice-module: mcp_connectors` → `403 MODULE_DISABLED` quando ausente).
 
 | # | Método `IVerticeApiClient` | HTTP & Path | Acesso | Headers | Query / Body / Retorno |
 | --- | --- | --- | --- | --- | --- |
@@ -450,7 +536,38 @@ A comunicação real Streamable HTTP / OAuth 2.1 com servidores MCP ocorre exclu
 
 ---
 
-## 6. Endpoint Interno de Sincronização de Cotas (CPQ / Sistema Comercial Externo)
+## 6. Entrada de Webhooks (Rota Externa de Disparo — fora de `IVerticeApiClient`)
+
+Assim como o endpoint M2M do CPQ, a entrada de webhooks externos é invocada diretamente por sistemas de terceiros (ERPs, gateways, CRMs) e não faz parte de `IVerticeApiClient`.
+
+### `POST /api/v1/hooks/{hook_id}`
+
+- **Finalidade:** disparar uma nova execução (em modo `shadow` ou `published`, conforme o estágio atual da automação vinculada ao `hook_id`), entregando o corpo recebido sob `trigger` no contexto do motor.
+- **Autenticação por `auth_mode` (configurado na automação e rotacionado via `rotateWebhookSecret`):**
+  - **`auth_mode: "hmac"` (padrão):**
+    - `X-Vertice-Timestamp: <unix_epoch_seconds>` — janela anti-replay obrigatória de **±300 s** em relação ao relógio UTC do servidor;
+    - `X-Vertice-Signature: sha256=<hex>` — `hex(HMAC-SHA256(secret, timestamp + "." + raw_body))` comparado em tempo constante (`hmac.compare_digest`).
+  - **`auth_mode: "token"`:**
+    - `X-Vertice-Webhook-Token: <secret>` comparado em tempo constante.
+- **Deduplicação opcional:** header `X-Vertice-Event-Id` (string até 128 caracteres). Quando informado e já recebido para o mesmo `hook_id` nos últimos **24 horas**, o servidor não cria nova execução e responde `202 Accepted` com `{ "run_id": "<run_id_original>", "deduplicated": true }`.
+- **Corpo aceito e tamanho máximo:** `application/json` ou `application/x-www-form-urlencoded`, limitado a **1 MB** (`1_048_576` bytes).
+- **Pré-condição de estágio:** apenas automações em `shadow` ou `published` aceitam chamadas. Automações em `draft_only`, `archived` ou excluídas retornam `409 INVALID_STATE`.
+- **Cota:** aplica verificação de `monthly_runs` antes de enfileirar (`409 QUOTA_EXCEEDED` se o teto mensal da organização foi atingido).
+- **Resposta de sucesso (`202 Accepted`):**
+  - Novo disparo: `{ "run_id": "run_1099" }`
+  - Evento deduplicado: `{ "run_id": "run_1099", "deduplicated": true }`
+- **Códigos de erro:**
+  - `401 UNAUTHORIZED`: assinatura HMAC inválida, timestamp fora da janela de ±300 s ou token inválido/ausente;
+  - `404 NOT_FOUND`: `hook_id` inexistente;
+  - `409 INVALID_STATE`: automação inativa (`draft_only` ou `archived`);
+  - `409 QUOTA_EXCEEDED`: limite mensal de execuções atingido;
+  - `413 PAYLOAD_TOO_LARGE`: corpo excede 1 MB;
+  - `429 RATE_LIMITED`: excesso de requisições por `hook_id`/organização, acompanhado do header `Retry-After`.
+- **Gatilhos agendados (`trigger_schedule`):** a agenda é derivada diretamente da configuração do nó `trigger_schedule` (`cron_expression` de 5 campos + `timezone` IANA com padrão `America/Sao_Paulo`), validada pelo compilador estático da LV-62, e também aplica a verificação de cota `monthly_runs` em `shadow` e `production`.
+
+---
+
+## 7. Endpoint Interno de Sincronização de Cotas (CPQ / Sistema Comercial Externo)
 
 Conforme a arquitetura desacoplada da Vértice Flow (**zero regras de precificação comercial, cálculo de propostas ou faturamento dentro do produto**), o futuro site comercial/CPQ externo sincroniza os limites técnicos contratados para cada empresa cliente através de um endpoint interno dedicado de serviço-para-serviço (M2M):
 
@@ -514,7 +631,7 @@ Conforme a arquitetura desacoplada da Vértice Flow (**zero regras de precifica�
 
 ---
 
-## 7. Exclusões Explícitas (`IPrototypeTools`)
+## 8. Exclusões Explícitas (`IPrototypeTools`)
 
 Os métodos abaixo pertencem exclusivamente a `IPrototypeTools` ([`src/types/verticeApi.ts`](../src/types/verticeApi.ts) / [`src/services/apiClient.ts`](../src/services/apiClient.ts)) para demonstração local com `VITE_USE_MOCK_API=true` e **NÃO existem nem devem ser implementados** no backend FastAPI:
 

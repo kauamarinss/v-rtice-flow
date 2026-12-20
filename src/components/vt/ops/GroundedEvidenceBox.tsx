@@ -2,6 +2,8 @@ import {
   Bot,
   FileCheck2,
   FileCode2,
+  FileText,
+  Link2,
   PackageCheck,
   ShieldCheck,
   TrendingUp,
@@ -11,9 +13,46 @@ import {
 import { VtButton } from "@/components/vt/surfaces";
 import { formatCentsBRL, formatDateTime, formatDecimalPtBr } from "@/lib/format";
 import { isMockMode } from "@/services/apiClient";
-import type { ApprovalBatchItem } from "@/types/verticeApi";
+import type { ApprovalBatchItem, GenericEvidenceField } from "@/types/verticeApi";
 
 const nf = new Intl.NumberFormat("pt-BR");
+
+function formatGenericFieldValue(field: GenericEvidenceField): {
+  text: string;
+  className: string;
+} {
+  switch (field.format) {
+    case "money_cents": {
+      const trimmed = field.value.trim();
+      if (/^-?\d+$/.test(trimmed)) {
+        return {
+          text: formatCentsBRL(Number.parseInt(trimmed, 10)),
+          className: "vt-num font-semibold text-vt-graphite",
+        };
+      }
+      return { text: field.value, className: "vt-num font-semibold text-vt-graphite" };
+    }
+    case "decimal":
+      return {
+        text: formatDecimalPtBr(field.value),
+        className: "vt-num font-semibold text-vt-graphite",
+      };
+    case "date":
+      return {
+        text: Number.isNaN(Date.parse(field.value)) ? field.value : formatDateTime(field.value),
+        className: "vt-num text-vt-muted-text",
+      };
+    case "code":
+      return {
+        text: field.value,
+        className:
+          "break-all rounded-sm bg-vt-surface-subtle px-2 py-0.5 font-mono text-[11px] text-vt-graphite",
+      };
+    case "text":
+    default:
+      return { text: field.value, className: "text-right font-medium text-vt-graphite" };
+  }
+}
 
 export interface GroundedEvidenceBoxProps {
   item: ApprovalBatchItem;
@@ -34,7 +73,11 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
             <span className="inline-flex items-center gap-1.5 rounded-pill bg-vt-ai-bg px-2.5 py-0.5 text-xs font-semibold text-vt-ai">
               <Bot aria-hidden className="size-3.5" />
               Evidência ancorada ·{" "}
-              {evidence.kind === "three_way_match" ? "3-Way Match" : "Giro & Cobertura"}
+              {evidence.kind === "three_way_match"
+                ? "3-Way Match"
+                : evidence.kind === "stock_turnover"
+                  ? "Giro & Cobertura"
+                  : "Evidência estruturada"}
             </span>
             <span className="font-mono text-xs font-semibold text-vt-graphite">{item.sku}</span>
             {isMockMode && (
@@ -43,7 +86,9 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
               </span>
             )}
           </div>
-          <p className="mt-2 text-sm text-vt-graphite">{evidence.divergence_summary}</p>
+          {evidence.divergence_summary && (
+            <p className="mt-2 text-sm text-vt-graphite">{evidence.divergence_summary}</p>
+          )}
         </div>
         {onClose && (
           <VtButton
@@ -181,7 +226,7 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
             </dl>
           </div>
         </div>
-      ) : (
+      ) : evidence.kind === "stock_turnover" ? (
         <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3">
           <div className="rounded-[12px] border border-vt-border-subtle bg-vt-surface p-3.5">
             <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
@@ -294,6 +339,62 @@ export function GroundedEvidenceBox({ item, onClose }: GroundedEvidenceBoxProps)
               </div>
             </dl>
           </div>
+        </div>
+      ) : (
+        <div
+          data-testid="generic-evidence-box"
+          className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3"
+        >
+          <div
+            className={
+              evidence.sources && evidence.sources.length > 0
+                ? "rounded-[12px] border border-vt-border-subtle bg-vt-surface p-3.5 lg:col-span-2"
+                : "rounded-[12px] border border-vt-border-subtle bg-vt-surface p-3.5 lg:col-span-3"
+            }
+          >
+            <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
+              <FileText aria-hidden className="size-4 text-vt-info" />
+              Dados da evidência
+            </div>
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-xs sm:grid-cols-2">
+              {evidence.fields.map((field, idx) => {
+                const formatted = formatGenericFieldValue(field);
+                return (
+                  <div
+                    key={`${field.label}-${idx}`}
+                    className="flex items-start justify-between gap-2 border-b border-vt-border-subtle/60 pb-1.5 last:border-b-0"
+                  >
+                    <dt className="text-vt-muted-text">{field.label}</dt>
+                    <dd className={formatted.className}>{formatted.text}</dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </div>
+
+          {evidence.sources && evidence.sources.length > 0 && (
+            <div className="rounded-[12px] border border-vt-border-subtle bg-vt-surface p-3.5">
+              <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-caps text-vt-muted-text">
+                <Link2 aria-hidden className="size-4 text-vt-graphite" />
+                Fontes auditáveis
+              </div>
+              <ul className="space-y-2 text-xs">
+                {evidence.sources.map((src, idx) => (
+                  <li
+                    key={`${src.label}-${idx}`}
+                    className="rounded-sm bg-vt-surface-subtle px-2.5 py-1.5"
+                  >
+                    <p className="font-semibold text-vt-graphite">{src.label}</p>
+                    {src.ref && (
+                      <p className="mt-0.5 break-all font-mono text-[11px] text-vt-muted-text">
+                        {src.ref}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
     </section>

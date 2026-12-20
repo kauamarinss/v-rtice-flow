@@ -11,6 +11,7 @@ import {
   type PaginatedResponse,
 } from "@/types/verticeApi";
 import { computeUsagePercentInt } from "@/lib/ai";
+import { countActiveAgents, countActiveFlows } from "@/domain/quotas";
 import { PLAN_TIER_SPECS } from "@/lib/billing";
 import { formatCentsBRL } from "@/lib/format";
 import { buildQueue } from "../mockOverview";
@@ -99,9 +100,7 @@ export function getOrganizationUsageOp(store: MockStore): OrganizationUsageSumma
 
   const orgMembers = store.members.filter((m) => m.organization_id === activeOrgId);
   const activeMembers = orgMembers.filter((m) => m.status === "active").length;
-  const activeWorkflows = scoped.workflows.filter(
-    (w) => w.status === "shadow" || w.status === "published",
-  ).length;
+  const activeFlows = countActiveFlows(scoped.workflows);
 
   // Quebra por departamento (100% inteiros, somando exatamente runsUsed e aiSpendCents)
   const orgDepartments = store.departments.filter((d) => d.organization_id === activeOrgId);
@@ -181,9 +180,9 @@ export function getOrganizationUsageOp(store: MockStore): OrganizationUsageSumma
   ];
 
   const entitlements = org.entitlements ?? buildDefaultEntitlementsForOrg(org);
-  const activeAgents = store.agents.filter(
-    (a) => a.organization_id === activeOrgId && a.deleted_at == null && a.status !== "archived",
-  ).length;
+  const activeAgents = countActiveAgents(
+    store.agents.filter((a) => a.organization_id === activeOrgId),
+  );
   const capacityRequests = store.capacity_revision_requests
     .filter((r) => r.organization_id === activeOrgId)
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
@@ -192,15 +191,15 @@ export function getOrganizationUsageOp(store: MockStore): OrganizationUsageSumma
     organization_id: activeOrgId,
     plan: org.plan,
     billing_cycle_label: "01/11/2026 – 30/11/2026",
-    runs_used: runsUsed,
+    runs_month: runsUsed,
     runs_limit: entitlements.monthly_run_limit,
     ai_tokens_used: aiTokensUsed,
-    ai_spend_cents: aiSpendCents,
+    ai_cost_cents_month: aiSpendCents,
     ai_budget_cents: entitlements.monthly_ai_budget_cents,
     active_members: activeMembers,
     members_limit: planSpec.membersLimit,
-    active_workflows: activeWorkflows,
-    workflows_limit: entitlements.max_active_flows,
+    active_flows: activeFlows,
+    flows_limit: entitlements.max_active_flows,
     active_agents: activeAgents,
     agents_limit: entitlements.max_active_agents,
     entitlements: clone(entitlements),

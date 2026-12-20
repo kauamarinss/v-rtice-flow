@@ -1,17 +1,28 @@
 import * as z from "zod";
 import type {
+  AuditEvent,
+  AuditEventActor,
+  AuditEventActorKind,
+  AuditEventChange,
+  AuditEventFilter,
   CustomRoleEntity,
   FreezeWindowEntity,
   FreezeWindowScope,
   MfaPolicy,
   OrgSecuritySettings,
+  PaginatedResponse,
   PermissionKey,
   SaveOrgSecuritySettingsRequest,
   SsoProvider,
   UpsertFreezeWindowRequest,
   UpsertRoleRequest,
 } from "@/types/verticeApi";
-import { intCentsSchema, platformRoleSchema } from "./common";
+import {
+  intCentsSchema,
+  jsonValueSchema,
+  paginatedResponseSchema,
+  platformRoleSchema,
+} from "./common";
 
 const permissionKeySchema = z
   .enum([
@@ -28,6 +39,7 @@ const permissionKeySchema = z
     "ai_providers.manage",
     "agents.manage",
     "team.manage",
+    "audit.view",
     "billing.view",
     "settings.manage",
   ])
@@ -118,3 +130,56 @@ export const saveOrgSecuritySettingsRequestSchema = z.object({
   sso_domain: z.string(),
   session_timeout_minutes: z.number().int(),
 }) satisfies z.ZodType<SaveOrgSecuritySettingsRequest>;
+
+export const auditEventActorKindSchema = z
+  .enum(["user", "system", "platform_support"])
+  .meta({ id: "AuditEventActorKind" }) satisfies z.ZodType<AuditEventActorKind>;
+
+export const auditEventActorSchema = z
+  .object({
+    kind: auditEventActorKindSchema,
+    user_id: z.string().exactOptional(),
+    name: z.string().exactOptional(),
+    ip: z.string().exactOptional(),
+  })
+  .meta({ id: "AuditEventActor" }) satisfies z.ZodType<AuditEventActor>;
+
+export const auditEventChangeSchema = z
+  .object({
+    field: z.string(),
+    from: jsonValueSchema.exactOptional(),
+    to: jsonValueSchema.exactOptional(),
+  })
+  .meta({ id: "AuditEventChange" }) satisfies z.ZodType<AuditEventChange>;
+
+export const auditEventSchema = z
+  .object({
+    id: z.string(),
+    organization_id: z.string(),
+    at: z.string(),
+    actor: auditEventActorSchema,
+    action: z.string(),
+    entity_type: z.string(),
+    entity_id: z.string(),
+    entity_label: z.string().exactOptional(),
+    request_id: z.string().exactOptional(),
+    summary: z.string(),
+    changes: z.array(auditEventChangeSchema).exactOptional(),
+  })
+  .meta({ id: "AuditEvent" }) satisfies z.ZodType<AuditEvent>;
+
+export const paginatedAuditEventsSchema = paginatedResponseSchema(
+  auditEventSchema,
+) satisfies z.ZodType<PaginatedResponse<AuditEvent>>;
+
+export const auditEventFilterSchema = z.object({
+  cursor: z.string().exactOptional(),
+  limit: z.number().int().exactOptional(),
+  search: z.string().exactOptional(),
+  from: z.string().exactOptional(),
+  to: z.string().exactOptional(),
+  actor_user_id: z.string().exactOptional(),
+  entity_type: z.string().exactOptional(),
+  entity_id: z.string().exactOptional(),
+  action: z.string().exactOptional(),
+}) satisfies z.ZodType<AuditEventFilter>;

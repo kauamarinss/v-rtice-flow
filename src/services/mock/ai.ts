@@ -32,11 +32,18 @@ import {
   type UpsertAiProviderRequest,
 } from "@/types/verticeApi";
 import { computeAgentStatusCounts, filterAgents, sortAgentsStable } from "@/domain/agentStudio";
+import { countActiveAgents, evaluateActiveAgentsQuota } from "@/domain/quotas";
 import { AGENT_TONE_LABELS, AGENT_TOOL_PERMISSION_LABELS, AI_PROVIDER_KIND_LABELS } from "@/lib/ai";
+import { recordAuditEvent } from "./audit";
 import { CONNECTOR_CATALOG } from "./connectorsCatalog";
 import { paginateItems } from "./pagination";
 import { clone, getActiveOrgId, type MockStore } from "./store";
-import { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID } from "./tenants";
+import {
+  DEFAULT_ORG_ID,
+  PRISMA_ORG_ID,
+  VANGUARDA_ORG_ID,
+  buildDefaultEntitlementsForOrg,
+} from "./tenants";
 
 /** Catálogo demonstrativo de modelos por provedor com custos em centavos inteiros por 1M tokens. */
 const AI_PROVIDER_MODEL_CATALOG: Record<AiProviderKind, readonly AiModelOption[]> = {
@@ -2313,6 +2320,29 @@ export function listAgentVersionsOp(
 
 export function createAgentOp(store: MockStore, req: CreateAgentRequest): AgentEntity {
   const activeOrgId = getActiveOrgId(store);
+  const org = store.organizations.find((o) => o.id === activeOrgId && o.deleted_at == null);
+  const entitlements = org ? (org.entitlements ?? buildDefaultEntitlementsForOrg(org)) : null;
+  if (entitlements) {
+    const usedAgents = countActiveAgents(
+      store.agents.filter((a) => a.organization_id === activeOrgId),
+    );
+    const quotaDecision = evaluateActiveAgentsQuota({
+      used: usedAgents,
+      limit: entitlements.max_active_agents,
+      currentStatus: null,
+      targetStatus: "draft",
+    });
+    if (!quotaDecision.allowed) {
+      throw new VerticeApiError(
+        quotaDecision.code,
+        quotaDecision.status,
+        quotaDecision.message,
+        [],
+        undefined,
+        quotaDecision.details,
+      );
+    }
+  }
   const now = new Date().toISOString();
   const prompt = req.natural_language_prompt?.trim() ?? "";
 
@@ -2427,6 +2457,13 @@ export function createAgentOp(store: MockStore, req: CreateAgentRequest): AgentE
   store.agents.push(created);
   store.agent_versions[created.id] = [initialSnapshot];
   store.agent_workflow_ids[created.id] = [];
+  recordAuditEvent(store, {
+    action: "agent.created",
+    entity_type: "agent",
+    entity_id: created.id,
+    entity_label: `${created.code} · ${created.name}`,
+    summary: `Agente ${created.code} criado em rascunho.`,
+  });
   return withLinkedWorkflows(store, created);
 }
 
@@ -2455,6 +2492,30 @@ export function updateAgentOp(store: MockStore, id: string, req: UpdateAgentRequ
   const nextStatus = req.status ?? existing.status;
   if (!VALID_AGENT_STATUSES.has(nextStatus)) {
     throw new VerticeApiError("VALIDATION_ERROR", 422, `Status de agente inválido.`);
+  }
+
+  const org = store.organizations.find((o) => o.id === activeOrgId && o.deleted_at == null);
+  const entitlements = org ? (org.entitlements ?? buildDefaultEntitlementsForOrg(org)) : null;
+  if (entitlements) {
+    const usedAgents = countActiveAgents(
+      store.agents.filter((a) => a.organization_id === activeOrgId),
+    );
+    const quotaDecision = evaluateActiveAgentsQuota({
+      used: usedAgents,
+      limit: entitlements.max_active_agents,
+      currentStatus: existing.status,
+      targetStatus: nextStatus,
+    });
+    if (!quotaDecision.allowed) {
+      throw new VerticeApiError(
+        quotaDecision.code,
+        quotaDecision.status,
+        quotaDecision.message,
+        [],
+        undefined,
+        quotaDecision.details,
+      );
+    }
   }
 
   const nextTone = req.tone ?? existing.tone;
@@ -2547,6 +2608,29 @@ export function updateAgentOp(store: MockStore, id: string, req: UpdateAgentRequ
 export function duplicateAgentOp(store: MockStore, id: string): AgentEntity {
   const activeOrgId = getActiveOrgId(store);
   const source = findOrgAgentOrThrow(store, id);
+  const org = store.organizations.find((o) => o.id === activeOrgId && o.deleted_at == null);
+  const entitlements = org ? (org.entitlements ?? buildDefaultEntitlementsForOrg(org)) : null;
+  if (entitlements) {
+    const usedAgents = countActiveAgents(
+      store.agents.filter((a) => a.organization_id === activeOrgId),
+    );
+    const quotaDecision = evaluateActiveAgentsQuota({
+      used: usedAgents,
+      limit: entitlements.max_active_agents,
+      currentStatus: null,
+      targetStatus: "draft",
+    });
+    if (!quotaDecision.allowed) {
+      throw new VerticeApiError(
+        quotaDecision.code,
+        quotaDecision.status,
+        quotaDecision.message,
+        [],
+        undefined,
+        quotaDecision.details,
+      );
+    }
+  }
   const now = new Date().toISOString();
   const nextCode = nextAgentCodeForOrg(store, activeOrgId);
   const copyId = `agt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;

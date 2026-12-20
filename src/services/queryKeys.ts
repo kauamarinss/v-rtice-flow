@@ -92,6 +92,24 @@ export interface MemberListParams {
   department?: string | undefined;
 }
 
+export interface AuditEventListParams {
+  limit?: number | undefined;
+  cursor?: string | undefined;
+  search?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  actor_user_id?: string | undefined;
+  entity_type?: string | undefined;
+  entity_id?: string | undefined;
+  action?: string | undefined;
+}
+
+export interface RunEventListParams {
+  limit?: number | undefined;
+  cursor?: string | undefined;
+  search?: string | undefined;
+}
+
 export interface TemplateListParams {
   search?: string | undefined;
   segment?: string | undefined;
@@ -143,6 +161,8 @@ export const queryKeys = {
         : (["workflows", orgId, "versions", id] as const),
     version: (orgId: string | null, id: string | null, revision: number | null) =>
       ["workflows", orgId, "version", id, revision] as const,
+    triggers: (orgId: string | null, id: string | null) =>
+      ["workflows", orgId, "triggers", id] as const,
   },
 
   runs: {
@@ -150,6 +170,10 @@ export const queryKeys = {
     list: (orgId: string | null, params?: RunListParams) =>
       ["runs", orgId, "list", normalizeParams(params)] as const,
     detail: (orgId: string | null, id: string | null) => ["runs", orgId, "detail", id] as const,
+    events: (orgId: string | null, runId: string | null, params?: RunEventListParams) =>
+      params !== undefined
+        ? (["runs", orgId, "events", runId, normalizeParams(params)] as const)
+        : (["runs", orgId, "events", runId] as const),
     externalOp: (orgId: string | null, id: string | null) =>
       ["runs", orgId, "external-op", id] as const,
     approvals: (orgId: string | null, params?: ApprovalListParams) =>
@@ -236,6 +260,12 @@ export const queryKeys = {
       orgId !== undefined
         ? (["settings", "notifications", orgId] as const)
         : (["settings", "notifications"] as const),
+  },
+
+  audit: {
+    all: (orgId: string | null) => ["audit", orgId] as const,
+    list: (orgId: string | null, params?: AuditEventListParams) =>
+      ["audit", orgId, "list", normalizeParams(params)] as const,
   },
 
   templates: {

@@ -20,6 +20,9 @@ import {
   buildPermissionsFixture,
   serializePermissionsFixture,
 } from "../src/domain/permissionsFixtures";
+import { buildQuotasFixture, serializeQuotasFixture } from "../src/domain/quotasFixtures";
+import { buildConnectorsCatalogFixture } from "../src/services/mock/connectorsCatalog";
+import { buildTemplatesCatalogFixture } from "../src/services/mock/templates";
 
 interface ContractFixtureExporter {
   filename: string;
@@ -63,6 +66,18 @@ const CONTRACT_FIXTURE_EXPORTERS: readonly ContractFixtureExporter[] = [
   {
     filename: "node-catalog.json",
     render: () => serializeJsonFixture(buildNodeCatalogFixture()),
+  },
+  {
+    filename: "connectors.json",
+    render: () => serializeJsonFixture(buildConnectorsCatalogFixture()),
+  },
+  {
+    filename: "templates.json",
+    render: () => serializeJsonFixture(buildTemplatesCatalogFixture()),
+  },
+  {
+    filename: "quotas.json",
+    render: () => serializeQuotasFixture(buildQuotasFixture()),
   },
 ];
 

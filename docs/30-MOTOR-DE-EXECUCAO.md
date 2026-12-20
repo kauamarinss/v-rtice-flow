@@ -305,7 +305,64 @@ Executado em `POST /api/v1/workflows/{id}/validate` e como pré-condição obrig
 
 ---
 
-## 11. Vetores de Conformidade Compartilhados (Frontend ↔ FastAPI)
+## 11. Linha do Tempo de Eventos da Execução (`RunEvent` — `LV-63`)
+
+Toda execução emite uma sequência append-only e estritamente ordenada de eventos consultáveis via `GET /api/v1/runs/{id}/events` (`listRunEvents`), ordenados em ordem crescente de `seq` (`1, 2, 3, ...`).
+
+### 11.1 Estrutura Canônica (`RunEvent`)
+
+```json
+{
+  "id": "revt_run_1042_0001",
+  "organization_id": "org_atlas_varejo",
+  "run_id": "run_1042",
+  "seq": 1,
+  "at": "2026-11-29T14:00:00Z",
+  "type": "run_started",
+  "node_id": null,
+  "actor": {
+    "kind": "trigger",
+    "name": "webhook"
+  },
+  "data": {
+    "mode": "shadow",
+    "trigger_kind": "webhook",
+    "reference": "NFe-080412"
+  }
+}
+```
+
+- **`seq`:** inteiro positivo monotonicamente crescente por `run_id` (iniciando em `1`). Paginação por cursor preserva sempre `ORDER BY seq ASC`.
+- **`actor`:** `{ kind: "user" | "system" | "trigger", user_id?: string, name?: string }`.
+- **`node_id`:** identificador do nó do grafo quando o evento refere-se a uma etapa, ou `null` para eventos globais de execução (`run_started`, `run_succeeded`, `run_failed`, `run_cancelled`).
+- **Redação de segredos:** o campo `data: Record<string, JsonValue>` passa obrigatoriamente por `redactSecretsInJson` (seção 3.2) antes da persistência; valores de variáveis secretas, senhas ou tokens jamais podem constar em `data`.
+
+### 11.2 Catálogo Canônico de Tipos de Evento (`RunEventType` — 18 tipos)
+
+| `type` | `node_id` | Quando é emitido | Campos recomendados em `data` |
+| --- | --- | --- | --- |
+| `run_started` | `null` | Início da execução (manual, agenda, webhook ou retry). | `mode`, `trigger_kind`, `reference`, `retry_of_run_id?` |
+| `step_started` | `<node_id>` | Início de tentativa de uma etapa. | `label`, `attempt` |
+| `step_succeeded` | `<node_id>` | Conclusão bem-sucedida da etapa. | `label`, `duration_ms` |
+| `step_failed` | `<node_id>` | Falha da etapa após esgotar retentativas (ou falha fatal). | `label`, `error_code`, `error_message` |
+| `step_skipped` | `<node_id>` | Etapa ignorada porque todas as arestas de entrada ficaram `inactive`. | `label` |
+| `step_retry_scheduled` | `<node_id>` | Nova tentativa agendada com backoff exponencial (apenas leituras/IA/idempotentes). | `attempt`, `next_attempt`, `backoff_seconds` |
+| `step_would_execute` | `<node_id>` | Escrita externa suprimida em modo `simulation` ou `shadow`. | `label`, `mode`, `target_system?` |
+| `approval_requested` | `<node_id>` | Execução pausada em `gov_approval` aguardando decisão humana. | `approval_id?`, `sla_due_at?`, `suggested_total_cents?` |
+| `approval_decided` | `<node_id>` | Decisão humana (`approved` ou `rejected`) registrada na aprovação. | `approval_id?`, `decision`, `summary` |
+| `approval_expired` | `<node_id>` | Prazo `sla_due_at` da aprovação expirou sem decisão. | `approval_id?` |
+| `quarantine_opened` | `<node_id>` | Linhas retidas na porta `quarantined` com criação de `QuarantineRecord`. | `quarantine_id?`, `quarantined_rows_count` |
+| `quarantine_resolved` | `<node_id>` | Operador liberou (`released`) ou descartou (`discarded`) o lote em quarentena. | `quarantine_id?`, `resolution`, `summary` |
+| `external_op_uncertain` | `<node_id>` | Efeito externo incerto registrado em `ExternalOp` (`requires_reconciliation`, zero retry cego). | `external_op_id?`, `idempotency_key`, `failure_reason?` |
+| `external_op_reconciled` | `<node_id>` | Ação auditada de reconciliação executada (`verify_remote`, `mark_already_committed`, `authorize_single_retry`, `abort`). | `action`, `remote_ref?`, `summary` |
+| `budget_exceeded` | `<node_id>` | Custo acumulado ultrapassaria `WorkflowDetail.budget_cap_cents` ou cota mensal de IA. | `budget_cap_cents?`, `accumulated_cost_cents?`, `message?` |
+| `run_succeeded` | `null` | Execução encerrada com sucesso (`RunStatus = "succeeded"`). | `duration_ms` |
+| `run_failed` | `null` | Execução encerrada por falha (`RunStatus = "failed"`). | `error_code?`, `error_message?` |
+| `run_cancelled` | `null` | Execução cancelada por operador (`POST /runs/{id}/cancel`) ou aborto em reconciliação. | `previous_status?`, `reason?` |
+
+---
+
+## 12. Vetores de Conformidade Compartilhados (Frontend ↔ FastAPI)
 
 | Arquivo em `docs/contract-fixtures/` | Escopo | Mínimo exigido | Gerado por |
 | --- | --- | --- | --- |

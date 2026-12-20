@@ -13,7 +13,7 @@ import {
   type ContractRouteVariant,
 } from "@/services/contractRoutes";
 import { errorEnvelopeSchema } from "@/services/schemas";
-import type { PermissionKey } from "@/types/verticeApi";
+import type { EnabledPlatformModule, PermissionKey } from "@/types/verticeApi";
 
 export type OpenApiJsonSchema = Record<string, unknown>;
 
@@ -32,7 +32,8 @@ export interface OpenApiMediaType {
 export interface OpenApiRequestBody {
   required: boolean;
   content: {
-    "application/json": OpenApiMediaType;
+    "application/json"?: OpenApiMediaType;
+    "multipart/form-data"?: OpenApiMediaType;
   };
 }
 
@@ -60,6 +61,7 @@ export interface OpenApiOperation {
   responses: Record<string, OpenApiResponse>;
   "x-vertice-access": EndpointAccess;
   "x-vertice-access-refinement"?: AccessRefinement;
+  "x-vertice-module"?: EnabledPlatformModule;
   "x-vertice-org-header": boolean;
   "x-vertice-idempotent": boolean;
   "x-vertice-if-match": boolean;
@@ -452,6 +454,17 @@ function buildResponses(
     };
   }
 
+  if (route.requestKind === "multipart") {
+    responses["413"] = {
+      description: "Arquivo ou pacote excede o tamanho máximo permitido.",
+      content: errorMedia,
+    };
+    responses["415"] = {
+      description: "Tipo de arquivo ou mídia não suportado.",
+      content: errorMedia,
+    };
+  }
+
   if (route.requestSchema !== null || route.querySchema !== null || route.path.includes("{")) {
     responses["422"] = {
       description: "Erro de validação de entrada.",
@@ -477,6 +490,55 @@ function mapVariants(variants: readonly ContractRouteVariant[]): OpenApiVariantE
   }));
 }
 
+function buildMultipartRequestBodySchema(
+  requestSchema: z.ZodType,
+  componentSchemas: Record<string, OpenApiJsonSchema>,
+): OpenApiJsonSchema {
+  const converted = convertOperationSchema(requestSchema, "input", componentSchemas);
+  const existingProps = isPlainObject(converted["properties"]) ? converted["properties"] : {};
+  const existingRequired = Array.isArray(converted["required"])
+    ? converted["required"].filter((item): item is string => typeof item === "string")
+    : [];
+
+  return canonicalizeJsonValue({
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      file: {
+        type: "string",
+        format: "binary",
+      },
+      ...existingProps,
+    },
+    required: ["file", ...existingRequired],
+  }) as OpenApiJsonSchema;
+}
+
+function buildRequestBody(
+  route: ContractRoute,
+  componentSchemas: Record<string, OpenApiJsonSchema>,
+): OpenApiRequestBody | undefined {
+  if (route.requestSchema === null) return undefined;
+  if (route.requestKind === "multipart") {
+    return {
+      required: true,
+      content: {
+        "multipart/form-data": {
+          schema: buildMultipartRequestBodySchema(route.requestSchema, componentSchemas),
+        },
+      },
+    };
+  }
+  return {
+    required: true,
+    content: {
+      "application/json": {
+        schema: convertOperationSchema(route.requestSchema, "input", componentSchemas),
+      },
+    },
+  };
+}
+
 /**
  * Constrói o documento OpenAPI 3.1.0 da Vértice Flow de forma pura e determinística,
  * a partir de `CONTRACT_ROUTES`, `ENDPOINT_ACCESS` e dos schemas Zod registrados.
@@ -497,23 +559,14 @@ export function buildOpenApiDocument(): OpenApiDocument {
       ...extractHeaderParameters(route),
     ];
 
+    const requestBody = buildRequestBody(route, componentSchemas);
+
     const operation: OpenApiOperation = {
       operationId: methodName,
       tags: [DOC_SECTION_TAGS[route.docSection] ?? route.docSection],
       security: access === "public" ? [] : [{ vt_session: [] }],
       ...(parameters.length > 0 ? { parameters } : {}),
-      ...(route.requestSchema !== null
-        ? {
-            requestBody: {
-              required: true,
-              content: {
-                "application/json": {
-                  schema: convertOperationSchema(route.requestSchema, "input", componentSchemas),
-                },
-              },
-            },
-          }
-        : {}),
+      ...(requestBody !== undefined ? { requestBody } : {}),
       responses: buildResponses(route, componentSchemas),
       "x-vertice-access": access,
       ...(route.accessRefinement
@@ -528,6 +581,7 @@ export function buildOpenApiDocument(): OpenApiDocument {
             },
           }
         : {}),
+      ...(route.module ? { "x-vertice-module": route.module } : {}),
       "x-vertice-org-header": route.orgHeader,
       "x-vertice-idempotent": route.idempotency,
       "x-vertice-if-match": route.ifMatch,

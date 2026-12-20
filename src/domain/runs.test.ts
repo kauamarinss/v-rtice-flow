@@ -32,6 +32,8 @@ function makeRun(overrides: Partial<RunSummary> = {}): RunSummary {
     has_uncertain_external_op: false,
     triggered_by_user_id: null,
     trigger_kind: "webhook",
+    retry_of_run_id: null,
+    cancel_reason: null,
     ...overrides,
   };
 }

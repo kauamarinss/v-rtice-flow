@@ -13,7 +13,10 @@ import {
   type Approval,
   type ApprovalFilter,
   type ApproveMcpToolChangeRequest,
+  type AuditEvent,
+  type AuditEventFilter,
   type AuthenticatedSession,
+  type CancelRunRequest,
   type CapacityRevisionRequest,
   type CompleteConnectionOAuthRequest,
   type ConfirmMfaEnrollmentRequest,
@@ -41,6 +44,7 @@ import {
   type EnvironmentVariable,
   type EscalateApprovalRequest,
   type ExternalOp,
+  type FileRef,
   type FreezeWindowEntity,
   type IPrototypeTools,
   type IVerticeApiClient,
@@ -80,7 +84,11 @@ import {
   type ReconcileExternalOpRequest,
   type ReconcileRequest,
   type ResolveQuarantineRequest,
+  type RetryRunRequest,
+  type RotateWebhookSecretRequest,
+  type RotatedWebhookSecret,
   type RunDetail,
+  type RunEvent,
   type RunFilter,
   type RunSummary,
   type SaveAiFallbackPolicyRequest,
@@ -104,6 +112,7 @@ import {
   type UpdateMyProfileRequest,
   type UpdateOrganizationAdminRequest,
   type UpdateOrganizationEntitlementsRequest,
+  type UploadFileRequest,
   type UpsertAiProviderRequest,
   type UpsertCustomHttpOperationRequest,
   type UpsertDepartmentRequest,
@@ -120,6 +129,7 @@ import {
   type WorkflowFilter,
   type WorkflowGraph,
   type WorkflowSummary,
+  type WorkflowTriggers,
   type WorkflowVersionRecord,
   type WorkflowVersionSummary,
 } from "@/types/verticeApi";
@@ -135,8 +145,11 @@ import {
   type AccessRefinementArgs,
   type ApiEndpointMethod,
 } from "@/domain/endpointAccess";
+import { evaluateMethodModuleAccess } from "@/domain/modules";
 import { resolveEffectivePermissions } from "@/domain/permissions";
+import { validateUploadFileMetadata } from "@/domain/runs";
 import { computeNavigationCounts, computeOverview } from "./mockOverview";
+import { listAuditEventsOp } from "./mock/audit";
 import { getDemoAccessHintsOp } from "./mock/demoCredentials";
 import {
   LEGACY_MOCK_STORE_KEY,
@@ -149,6 +162,7 @@ import {
 } from "./mock/store";
 import {
   acceptInviteDemoOp,
+  buildDefaultEntitlementsForOrg,
   clearExpiredSession,
   confirmMfaEnrollmentOp,
   confirmPasswordResetOp,
@@ -192,16 +206,19 @@ import {
   deleteWorkflowOp,
   duplicateWorkflowOp,
   getWorkflowOp,
+  getWorkflowTriggersOp,
   getWorkflowVersionOp,
   listWorkflowVersionsOp,
   listWorkflowsOp,
   patchWorkflowDraftOp,
   restoreWorkflowVersionOp,
+  rotateWebhookSecretOp,
   testWorkflowNodeDemoOp,
   transitionWorkflowStatusOp,
   validateWorkflowOp,
 } from "./mock/workflows";
 import {
+  cancelRunOp,
   decideApprovalOp,
   escalateApprovalOp,
   getApprovalOp,
@@ -210,10 +227,12 @@ import {
   getRunOp,
   listApprovalsOp,
   listQuarantinesOp,
+  listRunEventsOp,
   listRunsOp,
   reconcileExternalOpOp,
   reconcileRunOp,
   resolveQuarantineOp,
+  retryRunOp,
   startRunOp,
 } from "./mock/runs";
 import {
@@ -317,7 +336,52 @@ interface ExecuteApiOptions {
   /** Controle de idempotência na janela de 24 h (LV-51 / A02). */
   idempotency?: ExecuteApiIdempotency;
   /** Discriminador de payload para refinamentos de permissão em `ACCESS_REFINEMENTS` (LV-58). */
-  accessArgs?: AccessRefinementArgs;
+  accessArgs?: AccessRefinementArgs | ((store: MockStore) => AccessRefinementArgs | undefined);
+}
+
+async function readBlobBytes(file: Blob): Promise<Uint8Array<ArrayBuffer>> {
+  if (typeof file.arrayBuffer === "function") {
+    return new Uint8Array(await file.arrayBuffer());
+  }
+  if (typeof FileReader !== "undefined") {
+    const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (reader.result instanceof ArrayBuffer) {
+          resolve(reader.result);
+        } else {
+          resolve(new ArrayBuffer(0));
+        }
+      };
+      reader.onerror = () => reject(reader.error ?? new Error("Falha ao ler arquivo"));
+      reader.readAsArrayBuffer(file);
+    });
+    return new Uint8Array(buffer);
+  }
+  return new Uint8Array(await new Response(file).arrayBuffer());
+}
+
+async function computeBlobSha256Hex(file: Blob): Promise<string> {
+  const bytes = await readBlobBytes(file);
+  if (
+    typeof crypto !== "undefined" &&
+    crypto.subtle &&
+    typeof crypto.subtle.digest === "function"
+  ) {
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  }
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < bytes.length; i += 1) {
+    const ch = bytes[i]!;
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  const part = `${(h1 >>> 0).toString(16).padStart(8, "0")}${(h2 >>> 0).toString(16).padStart(8, "0")}`;
+  return part.repeat(4);
 }
 
 /**
@@ -328,12 +392,14 @@ interface ExecuteApiOptions {
 export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools {
   readonly isMockMode = true;
   private readonly repo = new MockStoreRepository();
+  private readonly uploadedFiles = new Map<string, FileRef>();
   private failureMode: MockFailureModeConfig | null = null;
 
   constructor(private readonly latencyMs = 120) {}
 
   resetStore() {
     this.failureMode = null;
+    this.uploadedFiles.clear();
     this.repo.reset();
   }
 
@@ -423,9 +489,32 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
       }
 
       if (method in ACCESS_REFINEMENTS) {
-        const refinedPermissions = requiredPermissionsFor(method, options?.accessArgs);
+        const resolvedAccessArgs =
+          typeof options?.accessArgs === "function"
+            ? options.accessArgs(store)
+            : options?.accessArgs;
+        const refinedPermissions = requiredPermissionsFor(method, resolvedAccessArgs);
         for (const perm of refinedPermissions) {
           this.assertPermission(store, perm);
+        }
+      }
+
+      const activeOrgId = getActiveOrgId(store);
+      const activeOrg = store.organizations.find(
+        (o) => o.id === activeOrgId && o.deleted_at == null,
+      );
+      if (activeOrg) {
+        const entitlements = activeOrg.entitlements ?? buildDefaultEntitlementsForOrg(activeOrg);
+        const moduleDecision = evaluateMethodModuleAccess(method, entitlements.enabled_modules);
+        if (!moduleDecision.allowed) {
+          throw new VerticeApiError(
+            moduleDecision.code,
+            moduleDecision.status,
+            moduleDecision.message,
+            [],
+            undefined,
+            { module: moduleDecision.module },
+          );
         }
       }
 
@@ -755,6 +844,21 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
     );
   }
 
+  getWorkflowTriggers(id: string): Promise<WorkflowTriggers> {
+    return this.executeApi("getWorkflowTriggers", (store) => getWorkflowTriggersOp(store, id));
+  }
+
+  rotateWebhookSecret(id: string, req: RotateWebhookSecretRequest): Promise<RotatedWebhookSecret> {
+    return this.executeApi(
+      "rotateWebhookSecret",
+      (store) => rotateWebhookSecretOp(store, id, req),
+      {
+        save: true,
+        idempotency: { key: req.idempotency_key, payload: { ...req, __target_id: id } },
+      },
+    );
+  }
+
   deleteWorkflow(workflowId: string): Promise<DeletionResult> {
     return this.executeApi("deleteWorkflow", (store) => deleteWorkflowOp(store, workflowId), {
       save: true,
@@ -776,6 +880,64 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
       save: true,
       idempotency: { key: req.idempotency_key, payload: req },
       accessArgs: { mode: req.mode },
+    });
+  }
+
+  cancelRun(id: string, req: CancelRunRequest): Promise<RunDetail> {
+    return this.executeApi("cancelRun", (store) => cancelRunOp(store, id, req), {
+      save: true,
+      idempotency: { key: req.idempotency_key, payload: { ...req, __target_id: id } },
+    });
+  }
+
+  retryRun(id: string, req: RetryRunRequest): Promise<RunDetail> {
+    return this.executeApi("retryRun", (store) => retryRunOp(store, id, req), {
+      save: true,
+      idempotency: { key: req.idempotency_key, payload: { ...req, __target_id: id } },
+      accessArgs: (store) => {
+        const orgId = getActiveOrgId(store);
+        const original = store.runs.find((r) => r.id === id && r.organization_id === orgId);
+        return original ? { mode: original.mode } : undefined;
+      },
+    });
+  }
+
+  listRunEvents(runId: string, page?: PageRequest): Promise<PaginatedResponse<RunEvent>> {
+    return this.executeApi("listRunEvents", (store) => listRunEventsOp(store, runId, page));
+  }
+
+  async uploadFile(file: Blob, req: UploadFileRequest): Promise<FileRef> {
+    const fileName =
+      typeof File !== "undefined" && file instanceof File && file.name ? file.name : "upload.json";
+    const sha256 = await computeBlobSha256Hex(file);
+    return this.executeApi("uploadFile", (store) => {
+      if (req.purpose !== "run_input") {
+        throw new VerticeApiError("VALIDATION_ERROR", 422, "Finalidade de upload inválida.");
+      }
+      const validation = validateUploadFileMetadata({
+        name: fileName,
+        contentType: file.type,
+        sizeBytes: file.size,
+      });
+      if (!validation.valid) {
+        throw new VerticeApiError(validation.code, validation.status, validation.message);
+      }
+      const orgId = getActiveOrgId(store);
+      const nowMs = Date.now();
+      const createdAt = new Date(nowMs).toISOString();
+      const expiresAt = new Date(nowMs + 24 * 60 * 60 * 1000).toISOString();
+      const ref: FileRef = {
+        id: `file_${nowMs.toString(36)}_${this.uploadedFiles.size + 1}`,
+        organization_id: orgId,
+        name: fileName,
+        content_type: validation.normalizedContentType,
+        size_bytes: file.size,
+        sha256,
+        created_at: createdAt,
+        expires_at: expiresAt,
+      };
+      this.uploadedFiles.set(ref.id, ref);
+      return clone(ref);
     });
   }
 
@@ -1254,6 +1416,10 @@ export class MockVerticeApiClient implements IVerticeApiClient, IPrototypeTools 
       (store) => saveOrgSecuritySettingsOp(store, req),
       { save: true },
     );
+  }
+
+  listAuditEvents(filter?: AuditEventFilter): Promise<PaginatedResponse<AuditEvent>> {
+    return this.executeApi("listAuditEvents", (store) => listAuditEventsOp(store, filter));
   }
 
   /* ── Templates Multi-Segmento, Notificações & Cotas/Telemetria ─────────── */

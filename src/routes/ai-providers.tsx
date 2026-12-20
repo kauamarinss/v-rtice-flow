@@ -229,7 +229,7 @@ export function AiProvidersPage() {
     }
 
     const totalSpendCents =
-      orgUsage !== undefined ? Math.trunc(orgUsage.ai_spend_cents) : providersSpendCents;
+      orgUsage !== undefined ? Math.trunc(orgUsage.ai_cost_cents_month) : providersSpendCents;
     const totalBudgetCents =
       orgUsage !== undefined
         ? Math.trunc(orgUsage.ai_budget_cents)

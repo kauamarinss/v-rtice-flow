@@ -1335,3 +1335,31 @@ export function installTemplateOp(store: MockStore, templateId: string): Install
     agent: createdAgent,
   };
 }
+
+export function buildTemplatesCatalogFixture() {
+  return {
+    schema_version: "1.0.0" as const,
+    templates: TEMPLATE_RECIPES.map((recipe) => {
+      if (recipe.kind === "workflow") {
+        return {
+          ...clone(recipe.item),
+          department: recipe.department,
+          budget_cap_cents: recipe.budgetCapCents,
+          graph: clone(recipe.buildGraph()),
+        };
+      }
+      return {
+        ...clone(recipe.item),
+        role_kind: recipe.roleKind,
+        department_label: recipe.departmentLabel,
+        tone: recipe.tone,
+        instructions: recipe.instructions,
+        structured_output_rules: recipe.structuredOutputRules,
+        temperature_tenths: recipe.temperatureTenths,
+        max_tokens_per_run: recipe.maxTokensPerRun,
+        max_cost_per_run_cents: recipe.maxCostPerRunCents,
+        context_sources: [...recipe.contextSources],
+      };
+    }),
+  };
+}

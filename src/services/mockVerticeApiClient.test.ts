@@ -1700,19 +1700,23 @@ describe("Templates Multi-Segmento, Central de Notificações e Consumo/Plano (E
     expect(usage.ai_budget_cents).toBe(1_500_000);
 
     // Exact integer checks (zero float)
-    expect(Number.isInteger(usage.runs_used)).toBe(true);
+    expect(Number.isInteger(usage.runs_month)).toBe(true);
     expect(Number.isInteger(usage.ai_tokens_used)).toBe(true);
-    expect(Number.isInteger(usage.ai_spend_cents)).toBe(true);
+    expect(Number.isInteger(usage.ai_cost_cents_month)).toBe(true);
     expect(Number.isInteger(usage.ai_budget_cents)).toBe(true);
+    expect(Number.isInteger(usage.active_flows)).toBe(true);
+    expect(Number.isInteger(usage.flows_limit)).toBe(true);
+    expect(Number.isInteger(usage.active_agents)).toBe(true);
+    expect(Number.isInteger(usage.agents_limit)).toBe(true);
 
     // Department & user sums reconcile exactly to org totals
     const deptRunsSum = usage.by_department.reduce((a, d) => a + d.runs, 0);
     const deptSpendSum = usage.by_department.reduce((a, d) => a + d.ai_spend_cents, 0);
-    expect(deptRunsSum).toBe(usage.runs_used);
-    expect(deptSpendSum).toBe(usage.ai_spend_cents);
+    expect(deptRunsSum).toBe(usage.runs_month);
+    expect(deptSpendSum).toBe(usage.ai_cost_cents_month);
 
     const userSpendSum = usage.by_user.reduce((a, u) => a + u.ai_spend_cents, 0);
-    expect(userSpendSum).toBe(usage.ai_spend_cents);
+    expect(userSpendSum).toBe(usage.ai_cost_cents_month);
     expect(usage.invoices.length).toBeGreaterThanOrEqual(3);
     expect(usage.invoices.every((inv) => Number.isInteger(inv.amount_cents))).toBe(true);
 
@@ -1728,7 +1732,7 @@ describe("Templates Multi-Segmento, Central de Notificações e Consumo/Plano (E
     expect(usageAfter.runs_limit).toBe(3_000);
     expect(usageAfter.ai_budget_cents).toBe(250_000);
     expect(usageAfter.members_limit).toBe(5);
-    expect(usageAfter.workflows_limit).toBe(5);
+    expect(usageAfter.flows_limit).toBe(5);
   });
 });
 
@@ -2281,7 +2285,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
       expect(usage.entitlements!.monthly_run_limit).toBe(150000);
       expect(usage.runs_limit).toBe(150000);
       expect(usage.agents_limit).toBe(25);
-      expect(usage.workflows_limit).toBe(80);
+      expect(usage.flows_limit).toBe(80);
       expect(usage.ai_budget_cents).toBe(800000);
       expect(usage.capacity_revision_requests?.find((r) => r.id === req.id)?.status).toBe(
         "applied",

@@ -9,7 +9,6 @@ import type {
   CreateOrganizationRequest,
   DisableMfaRequest,
   DiscoverSsoRequest,
-  EnabledPlatformModule,
   InviteTokenResolution,
   InviteTokenStatus,
   LoginResult,
@@ -33,18 +32,15 @@ import type {
   VerifyMfaChallengeRequest,
 } from "@/types/verticeApi";
 import { isRecoveryCode, isTotpCode, MFA_RECOVERY_CODES_COUNT } from "@/domain/mfa";
-import { intCentsSchema, isoDateTimeSchema, platformRoleSchema } from "./common";
+import {
+  enabledPlatformModuleSchema,
+  intCentsSchema,
+  isoDateTimeSchema,
+  platformRoleSchema,
+} from "./common";
 import { ssoProviderSchema } from "./permissions";
 
-export const enabledPlatformModuleSchema = z
-  .enum([
-    "core_governance",
-    "enterprise_security_sso",
-    "freeze_windows_sod",
-    "on_prem_gateway",
-    "mcp_connectors",
-  ])
-  .meta({ id: "EnabledPlatformModule" }) satisfies z.ZodType<EnabledPlatformModule>;
+export { enabledPlatformModuleSchema };
 
 export const aiBillingModeSchema = z
   .enum(["byok", "managed_quota"])

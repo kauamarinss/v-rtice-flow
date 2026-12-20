@@ -1,0 +1,415 @@
+{
+  "schema_version": "1.0.0",
+  "default_timezone": "America/Sao_Paulo",
+  "check_points": {
+    "monthly_runs": {
+      "quota": "monthly_runs",
+      "checked_at": [
+        "startRun",
+        "retryRun",
+        "trigger_webhook",
+        "trigger_schedule"
+      ],
+      "counting_rule": "Total de execuções com mode em {shadow, production} cujo started_at pertence ao mês civil atual no fuso horário IANA da organização (padrão America/Sao_Paulo). Execuções em mode=simulation nunca são contadas nem bloqueadas.",
+      "unit": "runs"
+    },
+    "active_flows": {
+      "quota": "active_flows",
+      "checked_at": [
+        "transitionWorkflowStatus(shadow|published)"
+      ],
+      "counting_rule": "Total de automações da organização com deleted_at == null e status em {shadow, published}. Promover uma automação já ativa de shadow para published não consome novo slot.",
+      "unit": "flows"
+    },
+    "active_agents": {
+      "quota": "active_agents",
+      "checked_at": [
+        "createAgent",
+        "duplicateAgent",
+        "updateAgent(status!=archived)"
+      ],
+      "counting_rule": "Total de agentes da organização com deleted_at == null e status != archived (inclui draft, shadow e active). Editar um agente já ativo sem mudar de archived não consome novo slot.",
+      "unit": "agents"
+    },
+    "monthly_ai_budget": {
+      "quota": "monthly_ai_budget",
+      "checked_at": [
+        "before_ai_call"
+      ],
+      "counting_rule": "Soma em centavos inteiros exatos do custo de IA das execuções elegíveis (excluindo simulation) no mês civil atual no fuso horário da organização. Bloqueado quando used + estimated_additional_cents > limit (ou used >= limit quando estimativa é 0).",
+      "unit": "cents"
+    }
+  },
+  "module_requirements": {
+    "always_enabled": [
+      "core_governance"
+    ],
+    "methods": {
+      "approveMcpToolChange": "mcp_connectors",
+      "checkMcpServerChanges": "mcp_connectors",
+      "createMcpConnection": "mcp_connectors",
+      "deleteFreezeWindow": "freeze_windows_sod",
+      "deleteMcpServer": "mcp_connectors",
+      "discoverMcpServer": "mcp_connectors",
+      "listFreezeWindows": "freeze_windows_sod",
+      "updateMcpToolPolicies": "mcp_connectors",
+      "upsertFreezeWindow": "freeze_windows_sod"
+    },
+    "security_settings_fields": {
+      "sod_enforced": "freeze_windows_sod",
+      "sso_enabled": "enterprise_security_sso",
+      "sso_provider": "enterprise_security_sso",
+      "sso_domain": "enterprise_security_sso"
+    }
+  },
+  "monthly_runs_count_cases": [
+    {
+      "id": "runs_exclude_simulation_and_other_month",
+      "description": "Exclui execuções simulation e execuções fora do mês civil atual em America/Sao_Paulo.",
+      "reference_at": "2026-11-29T15:00:00Z",
+      "timezone": "America/Sao_Paulo",
+      "runs": [
+        {
+          "mode": "production",
+          "started_at": "2026-11-01T03:00:00Z"
+        },
+        {
+          "mode": "shadow",
+          "started_at": "2026-11-15T12:00:00Z"
+        },
+        {
+          "mode": "simulation",
+          "started_at": "2026-11-20T12:00:00Z"
+        },
+        {
+          "mode": "production",
+          "started_at": "2026-10-31T20:00:00Z"
+        }
+      ],
+      "expected_used": 2
+    },
+    {
+      "id": "runs_timezone_boundary_sao_paulo_november",
+      "description": "2026-12-01T01:30:00Z é 2026-11-30 22:30 em America/Sao_Paulo (conta em novembro); 2026-11-01T02:59:59Z é 2026-10-31 23:59 em SP (fica em outubro).",
+      "reference_at": "2026-11-30T23:00:00Z",
+      "timezone": "America/Sao_Paulo",
+      "runs": [
+        {
+          "mode": "production",
+          "started_at": "2026-11-01T02:59:59Z"
+        },
+        {
+          "mode": "production",
+          "started_at": "2026-11-01T03:00:00Z"
+        },
+        {
+          "mode": "shadow",
+          "started_at": "2026-12-01T01:30:00Z"
+        },
+        {
+          "mode": "production",
+          "started_at": "2026-12-01T03:00:00Z"
+        }
+      ],
+      "expected_used": 2
+    },
+    {
+      "id": "runs_timezone_boundary_utc",
+      "description": "No fuso UTC, 2026-11-01T02:59:59Z já pertence a novembro e 2026-12-01T01:30:00Z a dezembro.",
+      "reference_at": "2026-11-15T10:00:00Z",
+      "timezone": "UTC",
+      "runs": [
+        {
+          "mode": "production",
+          "started_at": "2026-11-01T02:59:59Z"
+        },
+        {
+          "mode": "shadow",
+          "started_at": "2026-12-01T01:30:00Z"
+        }
+      ],
+      "expected_used": 1
+    }
+  ],
+  "active_flows_count_cases": [
+    {
+      "id": "flows_count_shadow_and_published_excluding_deleted",
+      "description": "Conta somente shadow e published com deleted_at == null.",
+      "workflows": [
+        {
+          "status": "published",
+          "deleted_at": null
+        },
+        {
+          "status": "shadow",
+          "deleted_at": null
+        },
+        {
+          "status": "draft_only",
+          "deleted_at": null
+        },
+        {
+          "status": "archived",
+          "deleted_at": null
+        },
+        {
+          "status": "published",
+          "deleted_at": "2026-11-20T00:00:00Z"
+        }
+      ],
+      "expected_used": 2
+    }
+  ],
+  "active_agents_count_cases": [
+    {
+      "id": "agents_count_non_archived_and_non_deleted",
+      "description": "Conta draft, shadow e active com deleted_at == null; exclui archived e soft-deleted.",
+      "agents": [
+        {
+          "status": "active",
+          "deleted_at": null
+        },
+        {
+          "status": "shadow",
+          "deleted_at": null
+        },
+        {
+          "status": "draft",
+          "deleted_at": null
+        },
+        {
+          "status": "archived",
+          "deleted_at": null
+        },
+        {
+          "status": "active",
+          "deleted_at": "2026-11-25T10:00:00Z"
+        }
+      ],
+      "expected_used": 3
+    }
+  ],
+  "monthly_ai_cost_count_cases": [
+    {
+      "id": "ai_cost_sums_integer_cents_in_civil_month_excluding_simulation",
+      "description": "Soma centavos inteiros no mês civil em America/Sao_Paulo, excluindo simulation.",
+      "reference_at": "2026-11-29T15:00:00Z",
+      "timezone": "America/Sao_Paulo",
+      "entries": [
+        {
+          "at": "2026-11-05T10:00:00Z",
+          "cost_cents": 12500,
+          "mode": "production"
+        },
+        {
+          "at": "2026-11-18T14:00:00Z",
+          "cost_cents": 3750,
+          "mode": "shadow"
+        },
+        {
+          "at": "2026-11-22T18:00:00Z",
+          "cost_cents": 9999,
+          "mode": "simulation"
+        },
+        {
+          "at": "2026-10-31T10:00:00Z",
+          "cost_cents": 50000,
+          "mode": "production"
+        },
+        {
+          "at": "2026-12-01T01:00:00Z",
+          "cost_cents": 1250,
+          "mode": "production"
+        }
+      ],
+      "expected_used_cents": 17500
+    }
+  ],
+  "enforcement_cases": [
+    {
+      "id": "monthly_runs_allowed_below_limit",
+      "kind": "monthly_runs",
+      "input": {
+        "used": 2999,
+        "limit": 3000,
+        "mode": "production"
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "monthly_runs_blocked_at_limit_in_production",
+      "kind": "monthly_runs",
+      "input": {
+        "used": 3000,
+        "limit": 3000,
+        "mode": "production"
+      },
+      "expected": {
+        "allowed": false,
+        "code": "QUOTA_EXCEEDED",
+        "status": 409,
+        "message": "Limite mensal de execuções atingido (3000/3000). Solicite ampliação de capacidade.",
+        "details": {
+          "quota": "monthly_runs",
+          "limit": 3000,
+          "used": 3000
+        }
+      }
+    },
+    {
+      "id": "monthly_runs_blocked_at_limit_in_shadow",
+      "kind": "monthly_runs",
+      "input": {
+        "used": 3000,
+        "limit": 3000,
+        "mode": "shadow"
+      },
+      "expected": {
+        "allowed": false,
+        "code": "QUOTA_EXCEEDED",
+        "status": 409,
+        "message": "Limite mensal de execuções atingido (3000/3000). Solicite ampliação de capacidade.",
+        "details": {
+          "quota": "monthly_runs",
+          "limit": 3000,
+          "used": 3000
+        }
+      }
+    },
+    {
+      "id": "monthly_runs_simulation_never_blocked",
+      "kind": "monthly_runs",
+      "input": {
+        "used": 99999,
+        "limit": 3000,
+        "mode": "simulation"
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "active_flows_blocked_activating_draft_at_limit",
+      "kind": "active_flows",
+      "input": {
+        "used": 8,
+        "limit": 8,
+        "currentStatus": "draft_only",
+        "targetStatus": "shadow"
+      },
+      "expected": {
+        "allowed": false,
+        "code": "QUOTA_EXCEEDED",
+        "status": 409,
+        "message": "Limite de automações ativas atingido (8/8). Arquive outra automação ou solicite ampliação.",
+        "details": {
+          "quota": "active_flows",
+          "limit": 8,
+          "used": 8
+        }
+      }
+    },
+    {
+      "id": "active_flows_allowed_promoting_shadow_to_published_at_limit",
+      "kind": "active_flows",
+      "input": {
+        "used": 8,
+        "limit": 8,
+        "currentStatus": "shadow",
+        "targetStatus": "published"
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "active_agents_blocked_creating_at_limit",
+      "kind": "active_agents",
+      "input": {
+        "used": 3,
+        "limit": 3,
+        "currentStatus": null,
+        "targetStatus": "draft"
+      },
+      "expected": {
+        "allowed": false,
+        "code": "QUOTA_EXCEEDED",
+        "status": 409,
+        "message": "Limite de agentes ativos atingido (3/3). Arquive outro agente ou solicite ampliação.",
+        "details": {
+          "quota": "active_agents",
+          "limit": 3,
+          "used": 3
+        }
+      }
+    },
+    {
+      "id": "active_agents_blocked_reactivating_archived_at_limit",
+      "kind": "active_agents",
+      "input": {
+        "used": 3,
+        "limit": 3,
+        "currentStatus": "archived",
+        "targetStatus": "active"
+      },
+      "expected": {
+        "allowed": false,
+        "code": "QUOTA_EXCEEDED",
+        "status": 409,
+        "message": "Limite de agentes ativos atingido (3/3). Arquive outro agente ou solicite ampliação.",
+        "details": {
+          "quota": "active_agents",
+          "limit": 3,
+          "used": 3
+        }
+      }
+    },
+    {
+      "id": "active_agents_allowed_updating_existing_active_at_limit",
+      "kind": "active_agents",
+      "input": {
+        "used": 3,
+        "limit": 3,
+        "currentStatus": "draft",
+        "targetStatus": "active"
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "monthly_ai_budget_allowed_exact_limit",
+      "kind": "monthly_ai_budget",
+      "input": {
+        "usedCents": 240000,
+        "limitCents": 250000,
+        "estimatedAdditionalCents": 10000
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "monthly_ai_budget_blocked_when_additional_exceeds_limit",
+      "kind": "monthly_ai_budget",
+      "input": {
+        "usedCents": 245000,
+        "limitCents": 250000,
+        "estimatedAdditionalCents": 10000
+      },
+      "expected": {
+        "allowed": false,
+        "code": "QUOTA_EXCEEDED",
+        "status": 409,
+        "message": "Orçamento técnico mensal de IA atingido. Ajuste o teto ou solicite ampliação de capacidade.",
+        "details": {
+          "quota": "monthly_ai_budget",
+          "limit": 250000,
+          "used": 245000
+        }
+      }
+    }
+  ]
+}

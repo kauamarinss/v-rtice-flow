@@ -107,6 +107,10 @@ function extractRequestBodyForMock(method: AsyncApiMethodKey, args: readonly unk
     case "acceptInvite":
     case "patchWorkflowDraft":
     case "transitionWorkflowStatus":
+    case "rotateWebhookSecret":
+    case "cancelRun":
+    case "retryRun":
+    case "uploadFile":
     case "reconcileRun":
     case "reconcileExternalOp":
     case "decideApproval":
@@ -140,6 +144,7 @@ function extractQueryParamsForMock(method: AsyncApiMethodKey, args: readonly unk
     case "listConnectionUsage":
     case "listWorkflowVersions":
     case "listAgentVersions":
+    case "listRunEvents":
       return stripUndefinedFields(args[1] ?? {});
     default:
       return stripUndefinedFields(args[0] ?? {});
@@ -265,10 +270,16 @@ function createLazyMockApiClient(): IVerticeApiClient {
     getWorkflowVersion: forwardApi("getWorkflowVersion"),
     restoreWorkflowVersion: forwardApi("restoreWorkflowVersion"),
     testWorkflowNode: forwardApi("testWorkflowNode"),
+    getWorkflowTriggers: forwardApi("getWorkflowTriggers"),
+    rotateWebhookSecret: forwardApi("rotateWebhookSecret"),
     deleteWorkflow: forwardApi("deleteWorkflow"),
     listRuns: forwardApi("listRuns"),
     getRun: forwardApi("getRun"),
     startRun: forwardApi("startRun"),
+    cancelRun: forwardApi("cancelRun"),
+    retryRun: forwardApi("retryRun"),
+    listRunEvents: forwardApi("listRunEvents"),
+    uploadFile: forwardApi("uploadFile"),
     reconcileRun: forwardApi("reconcileRun"),
     getExternalOp: forwardApi("getExternalOp"),
     reconcileExternalOp: forwardApi("reconcileExternalOp"),
@@ -343,6 +354,7 @@ function createLazyMockApiClient(): IVerticeApiClient {
     deleteFreezeWindow: forwardApi("deleteFreezeWindow"),
     getOrgSecuritySettings: forwardApi("getOrgSecuritySettings"),
     saveOrgSecuritySettings: forwardApi("saveOrgSecuritySettings"),
+    listAuditEvents: forwardApi("listAuditEvents"),
     listTemplates: forwardApi("listTemplates"),
     installTemplate: forwardApi("installTemplate"),
     listNotifications: forwardApi("listNotifications"),

@@ -14,6 +14,7 @@
     "ai_providers.manage",
     "agents.manage",
     "team.manage",
+    "audit.view",
     "billing.view",
     "settings.manage"
   ],
@@ -38,6 +39,7 @@
       "ai_providers.manage",
       "agents.manage",
       "team.manage",
+      "audit.view",
       "billing.view",
       "settings.manage"
     ],
@@ -55,6 +57,7 @@
       "ai_providers.manage",
       "agents.manage",
       "team.manage",
+      "audit.view",
       "billing.view",
       "settings.manage"
     ],
@@ -70,6 +73,7 @@
       "runs.execute",
       "integrations.manage",
       "agents.manage",
+      "audit.view",
       "billing.view"
     ],
     "operator": [
@@ -114,6 +118,7 @@
               "ai_providers.manage",
               "agents.manage",
               "team.manage",
+              "audit.view",
               "billing.view",
               "settings.manage"
             ],
@@ -137,6 +142,7 @@
               "runs.execute",
               "integrations.manage",
               "agents.manage",
+              "audit.view",
               "billing.view"
             ],
             "default_approval_ceiling_cents": 25000000
@@ -303,6 +309,7 @@
               "ai_providers.manage",
               "agents.manage",
               "team.manage",
+              "audit.view",
               "billing.view",
               "settings.manage"
             ],
@@ -326,6 +333,7 @@
               "runs.execute",
               "integrations.manage",
               "agents.manage",
+              "audit.view",
               "billing.view"
             ],
             "default_approval_ceiling_cents": 25000000
@@ -536,6 +544,7 @@
               "ai_providers.manage",
               "agents.manage",
               "team.manage",
+              "audit.view",
               "billing.view",
               "settings.manage"
             ],
@@ -559,6 +568,7 @@
               "runs.execute",
               "integrations.manage",
               "agents.manage",
+              "audit.view",
               "billing.view"
             ],
             "default_approval_ceiling_cents": 25000000
@@ -695,6 +705,7 @@
           "agents.manage",
           "ai_providers.manage",
           "approvals.decide",
+          "audit.view",
           "billing.view",
           "inbox.view",
           "integrations.manage",
@@ -796,6 +807,7 @@
               "ai_providers.manage",
               "agents.manage",
               "team.manage",
+              "audit.view",
               "billing.view",
               "settings.manage"
             ],
@@ -819,6 +831,7 @@
               "runs.execute",
               "integrations.manage",
               "agents.manage",
+              "audit.view",
               "billing.view"
             ],
             "default_approval_ceiling_cents": 25000000
@@ -892,6 +905,7 @@
           "agents.manage",
           "ai_providers.manage",
           "approvals.decide",
+          "audit.view",
           "billing.view",
           "inbox.view",
           "integrations.manage",
@@ -982,6 +996,7 @@
               "ai_providers.manage",
               "agents.manage",
               "team.manage",
+              "audit.view",
               "billing.view",
               "settings.manage"
             ],
@@ -1005,6 +1020,7 @@
               "runs.execute",
               "integrations.manage",
               "agents.manage",
+              "audit.view",
               "billing.view"
             ],
             "default_approval_ceiling_cents": 25000000
@@ -1086,6 +1102,7 @@
           "agents.manage",
           "ai_providers.manage",
           "approvals.decide",
+          "audit.view",
           "billing.view",
           "inbox.view",
           "integrations.manage",
@@ -1176,6 +1193,7 @@
               "ai_providers.manage",
               "agents.manage",
               "team.manage",
+              "audit.view",
               "billing.view",
               "settings.manage"
             ],
@@ -1199,6 +1217,7 @@
               "runs.execute",
               "integrations.manage",
               "agents.manage",
+              "audit.view",
               "billing.view"
             ],
             "default_approval_ceiling_cents": 25000000
@@ -1279,6 +1298,7 @@
         "permissions": [
           "agents.manage",
           "approvals.decide",
+          "audit.view",
           "billing.view",
           "inbox.view",
           "integrations.manage",
@@ -1367,6 +1387,7 @@
               "ai_providers.manage",
               "agents.manage",
               "team.manage",
+              "audit.view",
               "billing.view",
               "settings.manage"
             ],
@@ -1390,6 +1411,7 @@
               "runs.execute",
               "integrations.manage",
               "agents.manage",
+              "audit.view",
               "billing.view"
             ],
             "default_approval_ceiling_cents": 25000000
@@ -1550,6 +1572,7 @@
               "ai_providers.manage",
               "agents.manage",
               "team.manage",
+              "audit.view",
               "billing.view",
               "settings.manage"
             ],
@@ -1573,6 +1596,7 @@
               "runs.execute",
               "integrations.manage",
               "agents.manage",
+              "audit.view",
               "billing.view"
             ],
             "default_approval_ceiling_cents": 25000000
@@ -1735,6 +1759,7 @@
               "ai_providers.manage",
               "agents.manage",
               "team.manage",
+              "audit.view",
               "billing.view",
               "settings.manage"
             ],
@@ -1758,6 +1783,7 @@
               "runs.execute",
               "integrations.manage",
               "agents.manage",
+              "audit.view",
               "billing.view"
             ],
             "default_approval_ceiling_cents": 25000000
@@ -1917,6 +1943,7 @@
               "ai_providers.manage",
               "agents.manage",
               "team.manage",
+              "audit.view",
               "billing.view",
               "settings.manage"
             ],
@@ -1940,6 +1967,7 @@
               "runs.execute",
               "integrations.manage",
               "agents.manage",
+              "audit.view",
               "billing.view"
             ],
             "default_approval_ceiling_cents": 25000000
@@ -2100,6 +2128,7 @@
               "ai_providers.manage",
               "agents.manage",
               "team.manage",
+              "audit.view",
               "billing.view",
               "settings.manage"
             ],
@@ -2123,6 +2152,7 @@
               "runs.execute",
               "integrations.manage",
               "agents.manage",
+              "audit.view",
               "billing.view"
             ],
             "default_approval_ceiling_cents": 25000000
@@ -2203,6 +2233,7 @@
         "permissions": [
           "agents.manage",
           "approvals.decide",
+          "audit.view",
           "billing.view",
           "inbox.view",
           "integrations.manage",
@@ -2362,6 +2393,7 @@
           "agents.manage",
           "ai_providers.manage",
           "approvals.decide",
+          "audit.view",
           "billing.view",
           "inbox.view",
           "integrations.manage",
@@ -2452,6 +2484,7 @@
               "ai_providers.manage",
               "agents.manage",
               "team.manage",
+              "audit.view",
               "billing.view",
               "settings.manage"
             ],
@@ -2475,6 +2508,7 @@
               "runs.execute",
               "integrations.manage",
               "agents.manage",
+              "audit.view",
               "billing.view"
             ],
             "default_approval_ceiling_cents": 25000000
@@ -2611,6 +2645,7 @@
           "agents.manage",
           "ai_providers.manage",
           "approvals.decide",
+          "audit.view",
           "billing.view",
           "inbox.view",
           "integrations.manage",
@@ -2712,6 +2747,7 @@
               "ai_providers.manage",
               "agents.manage",
               "team.manage",
+              "audit.view",
               "billing.view",
               "settings.manage"
             ],
@@ -2735,6 +2771,7 @@
               "runs.execute",
               "integrations.manage",
               "agents.manage",
+              "audit.view",
               "billing.view"
             ],
             "default_approval_ceiling_cents": 25000000
@@ -2871,6 +2908,7 @@
           "agents.manage",
           "ai_providers.manage",
           "approvals.decide",
+          "audit.view",
           "billing.view",
           "inbox.view",
           "integrations.manage",
@@ -2986,6 +3024,7 @@
               "ai_providers.manage",
               "agents.manage",
               "team.manage",
+              "audit.view",
               "billing.view",
               "settings.manage"
             ],
@@ -3009,6 +3048,7 @@
               "runs.execute",
               "integrations.manage",
               "agents.manage",
+              "audit.view",
               "billing.view"
             ],
             "default_approval_ceiling_cents": 25000000
@@ -3145,6 +3185,7 @@
           "agents.manage",
           "ai_providers.manage",
           "approvals.decide",
+          "audit.view",
           "billing.view",
           "inbox.view",
           "integrations.manage",

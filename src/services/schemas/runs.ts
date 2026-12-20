@@ -5,9 +5,15 @@ import type {
   ApprovalFilter,
   ApprovalItemEvidence,
   ApprovalStatus,
+  CancelRunRequest,
   DecideApprovalRequest,
   EscalateApprovalRequest,
   ExternalOp,
+  FileRef,
+  GenericApprovalEvidence,
+  GenericEvidenceField,
+  GenericEvidenceFieldFormat,
+  GenericEvidenceSource,
   NavigationCounts,
   OperationalQueueItem,
   OperationsOverview,
@@ -25,7 +31,12 @@ import type {
   ReconcileRequest,
   RemoteVerificationResult,
   ResolveQuarantineRequest,
+  RetryRunRequest,
   RunDetail,
+  RunEvent,
+  RunEventActor,
+  RunEventActorKind,
+  RunEventType,
   RunFilter,
   RunMode,
   RunStatus,
@@ -41,6 +52,8 @@ import type {
   StepStatus,
   StockTurnoverEvidence,
   ThreeWayMatchEvidence,
+  UploadFilePurpose,
+  UploadFileRequest,
 } from "@/types/verticeApi";
 import {
   decimalStringSchema,
@@ -176,6 +189,8 @@ export const runSummarySchema = z
     has_uncertain_external_op: z.boolean().exactOptional(),
     triggered_by_user_id: z.string().nullable(),
     trigger_kind: runTriggerKindSchema,
+    retry_of_run_id: z.string().nullable(),
+    cancel_reason: z.string().nullable(),
   })
   .meta({ id: "RunSummary" }) satisfies z.ZodType<RunSummary>;
 
@@ -196,7 +211,94 @@ export const startRunRequestSchema = z.object({
   mode: runModeSchema,
   reference: z.string().exactOptional(),
   draft_graph: workflowGraphSchema.exactOptional(),
+  input: jsonRecordSchema.exactOptional(),
+  input_file_ids: z.array(z.string()).exactOptional(),
 }) satisfies z.ZodType<StartRunRequest>;
+
+export const cancelRunRequestSchema = z.object({
+  idempotency_key: z.string(),
+  reason: z.string().exactOptional(),
+}) satisfies z.ZodType<CancelRunRequest>;
+
+export const retryRunRequestSchema = z.object({
+  idempotency_key: z.string(),
+  input: jsonRecordSchema.exactOptional(),
+  input_file_ids: z.array(z.string()).exactOptional(),
+}) satisfies z.ZodType<RetryRunRequest>;
+
+export const runEventTypeSchema = z
+  .enum([
+    "run_started",
+    "step_started",
+    "step_succeeded",
+    "step_failed",
+    "step_skipped",
+    "step_retry_scheduled",
+    "step_would_execute",
+    "approval_requested",
+    "approval_decided",
+    "approval_expired",
+    "quarantine_opened",
+    "quarantine_resolved",
+    "external_op_uncertain",
+    "external_op_reconciled",
+    "budget_exceeded",
+    "run_succeeded",
+    "run_failed",
+    "run_cancelled",
+  ])
+  .meta({ id: "RunEventType" }) satisfies z.ZodType<RunEventType>;
+
+export const runEventActorKindSchema = z
+  .enum(["user", "system", "trigger"])
+  .meta({ id: "RunEventActorKind" }) satisfies z.ZodType<RunEventActorKind>;
+
+export const runEventActorSchema = z
+  .object({
+    kind: runEventActorKindSchema,
+    user_id: z.string().exactOptional(),
+    name: z.string().exactOptional(),
+  })
+  .meta({ id: "RunEventActor" }) satisfies z.ZodType<RunEventActor>;
+
+export const runEventSchema = z
+  .object({
+    id: z.string(),
+    organization_id: z.string(),
+    run_id: z.string(),
+    seq: z.number().int().min(1),
+    at: z.string(),
+    type: runEventTypeSchema,
+    node_id: z.string().nullable(),
+    actor: runEventActorSchema,
+    data: jsonRecordSchema,
+  })
+  .meta({ id: "RunEvent" }) satisfies z.ZodType<RunEvent>;
+
+export const paginatedRunEventsSchema = paginatedResponseSchema(runEventSchema) satisfies z.ZodType<
+  PaginatedResponse<RunEvent>
+>;
+
+export const uploadFilePurposeSchema = z
+  .enum(["run_input"])
+  .meta({ id: "UploadFilePurpose" }) satisfies z.ZodType<UploadFilePurpose>;
+
+export const uploadFileRequestSchema = z.object({
+  purpose: uploadFilePurposeSchema,
+}) satisfies z.ZodType<UploadFileRequest>;
+
+export const fileRefSchema = z
+  .object({
+    id: z.string(),
+    organization_id: z.string(),
+    name: z.string(),
+    content_type: z.string(),
+    size_bytes: z.number().int().nonnegative(),
+    sha256: z.string(),
+    created_at: z.string(),
+    expires_at: z.string(),
+  })
+  .meta({ id: "FileRef" }) satisfies z.ZodType<FileRef>;
 
 export const reconcileActionSchema = z
   .enum(["verify_remote", "mark_already_committed", "authorize_single_retry", "abort"])
@@ -328,8 +430,40 @@ export const stockTurnoverEvidenceSchema = z
   })
   .meta({ id: "StockTurnoverEvidence" }) satisfies z.ZodType<StockTurnoverEvidence>;
 
+export const genericEvidenceFieldFormatSchema = z
+  .enum(["text", "money_cents", "decimal", "date", "code"])
+  .meta({ id: "GenericEvidenceFieldFormat" }) satisfies z.ZodType<GenericEvidenceFieldFormat>;
+
+export const genericEvidenceFieldSchema = z
+  .object({
+    label: z.string(),
+    value: z.string(),
+    format: genericEvidenceFieldFormatSchema.exactOptional(),
+  })
+  .meta({ id: "GenericEvidenceField" }) satisfies z.ZodType<GenericEvidenceField>;
+
+export const genericEvidenceSourceSchema = z
+  .object({
+    label: z.string(),
+    ref: z.string().exactOptional(),
+  })
+  .meta({ id: "GenericEvidenceSource" }) satisfies z.ZodType<GenericEvidenceSource>;
+
+export const genericApprovalEvidenceSchema = z
+  .object({
+    kind: z.literal("generic"),
+    divergence_summary: z.string().exactOptional(),
+    fields: z.array(genericEvidenceFieldSchema),
+    sources: z.array(genericEvidenceSourceSchema).exactOptional(),
+  })
+  .meta({ id: "GenericApprovalEvidence" }) satisfies z.ZodType<GenericApprovalEvidence>;
+
 export const approvalItemEvidenceSchema = z
-  .discriminatedUnion("kind", [threeWayMatchEvidenceSchema, stockTurnoverEvidenceSchema])
+  .discriminatedUnion("kind", [
+    threeWayMatchEvidenceSchema,
+    stockTurnoverEvidenceSchema,
+    genericApprovalEvidenceSchema,
+  ])
   .meta({ id: "ApprovalItemEvidence" }) satisfies z.ZodType<ApprovalItemEvidence>;
 
 export const approvalBatchItemSchema = z

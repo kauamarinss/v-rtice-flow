@@ -20,8 +20,11 @@ import {
   type Approval,
   type ApprovalFilter,
   type ApproveMcpToolChangeRequest,
+  type AuditEvent,
+  type AuditEventFilter,
   type AuthenticatedSession,
   type BlockingDependency,
+  type CancelRunRequest,
   type CapacityRevisionRequest,
   type CompleteConnectionOAuthRequest,
   type ConfirmMfaEnrollmentRequest,
@@ -45,10 +48,12 @@ import {
   type DisableMfaRequest,
   type DiscoverMcpServerRequest,
   type DiscoverSsoRequest,
+  type EnabledPlatformModule,
   type EnvironmentVariable,
   type EscalateApprovalRequest,
   type ExternalOp,
   type FieldValidationError,
+  type FileRef,
   type FreezeWindowEntity,
   type GovernanceBlockRule,
   type IVerticeApiClient,
@@ -79,10 +84,15 @@ import {
   type PlatformOverviewMetrics,
   type QuarantineFilter,
   type QuarantineRecord,
+  type QuotaMetricKey,
   type ReconcileExternalOpRequest,
   type ReconcileRequest,
   type ResolveQuarantineRequest,
+  type RetryRunRequest,
+  type RotateWebhookSecretRequest,
+  type RotatedWebhookSecret,
   type RunDetail,
+  type RunEvent,
   type RunFilter,
   type RunSummary,
   type SaveAiFallbackPolicyRequest,
@@ -106,6 +116,7 @@ import {
   type UpdateMyProfileRequest,
   type UpdateOrganizationAdminRequest,
   type UpdateOrganizationEntitlementsRequest,
+  type UploadFileRequest,
   type UpsertAiProviderRequest,
   type UpsertCustomHttpOperationRequest,
   type UpsertDepartmentRequest,
@@ -122,6 +133,7 @@ import {
   type WorkflowFilter,
   type WorkflowGraph,
   type WorkflowSummary,
+  type WorkflowTriggers,
   type WorkflowVersionRecord,
   type WorkflowVersionSummary,
 } from "@/types/verticeApi";
@@ -169,6 +181,8 @@ interface HttpRequestOptions<T = unknown> {
   querySchema?: z.ZodType;
   /** Schema Zod opcional para validação em runtime do payload de requisição em DEV/test. */
   requestSchema?: z.ZodType;
+  /** Payload alternativo validado contra `requestSchema` quando `body` é `FormData` (multipart). */
+  requestValidationPayload?: unknown;
   /** Schema Zod opcional para validação em runtime da resposta JSON. */
   schema?: z.ZodType<T>;
 }
@@ -231,6 +245,8 @@ function mapStatusToErrorCode(status: number): ApiErrorCode {
   if (status === 404) return "NOT_FOUND";
   if (status === 408) return "TIMEOUT_ERROR";
   if (status === 409) return "INVALID_STATE";
+  if (status === 413) return "PAYLOAD_TOO_LARGE";
+  if (status === 415) return "UNSUPPORTED_MEDIA_TYPE";
   if (status === 422) return "VALIDATION_ERROR";
   if (status === 423) return "ACCOUNT_LOCKED";
   if (status === 429) return "RATE_LIMITED";
@@ -245,6 +261,8 @@ function defaultMessageForStatus(status: number): string {
   if (status === 404) return "Recurso não encontrado na organização ativa.";
   if (status === 408) return "A requisição excedeu o tempo limite. Tente novamente.";
   if (status === 409) return "A operação não pôde ser concluída no estado atual do recurso.";
+  if (status === 413) return "O arquivo ou payload excede o tamanho máximo permitido.";
+  if (status === 415) return "Tipo de arquivo ou formato de conteúdo não suportado.";
   if (status === 422) return "Alguns campos precisam de correção antes de continuar.";
   if (status === 423)
     return "Conta temporariamente bloqueada devido a múltiplas tentativas inválidas.";
@@ -337,9 +355,38 @@ const VALID_GOVERNANCE_RULES: ReadonlySet<GovernanceBlockRule> = new Set<Governa
   "freeze_window",
 ]);
 
+const VALID_QUOTA_KEYS: ReadonlySet<QuotaMetricKey> = new Set<QuotaMetricKey>([
+  "monthly_runs",
+  "active_flows",
+  "active_agents",
+  "monthly_ai_budget",
+]);
+
+const VALID_PLATFORM_MODULES: ReadonlySet<EnabledPlatformModule> = new Set<EnabledPlatformModule>([
+  "core_governance",
+  "enterprise_security_sso",
+  "freeze_windows_sod",
+  "on_prem_gateway",
+  "mcp_connectors",
+]);
+
 function parseGovernanceRule(raw: unknown): GovernanceBlockRule | undefined {
   if (typeof raw === "string" && VALID_GOVERNANCE_RULES.has(raw as GovernanceBlockRule)) {
     return raw as GovernanceBlockRule;
+  }
+  return undefined;
+}
+
+function parseQuotaKey(raw: unknown): QuotaMetricKey | undefined {
+  if (typeof raw === "string" && VALID_QUOTA_KEYS.has(raw as QuotaMetricKey)) {
+    return raw as QuotaMetricKey;
+  }
+  return undefined;
+}
+
+function parsePlatformModule(raw: unknown): EnabledPlatformModule | undefined {
+  if (typeof raw === "string" && VALID_PLATFORM_MODULES.has(raw as EnabledPlatformModule)) {
+    return raw as EnabledPlatformModule;
   }
   return undefined;
 }
@@ -368,6 +415,16 @@ function parseErrorDetails(raw: unknown): ApiErrorDetails | undefined {
     typeof rawFreezeWindowEndsAt === "string" && rawFreezeWindowEndsAt.trim()
       ? rawFreezeWindowEndsAt.trim()
       : undefined;
+  const quota = parseQuotaKey(raw["quota"]);
+  const rawLimit = raw["limit"];
+  const limit =
+    typeof rawLimit === "number" && Number.isInteger(rawLimit) && rawLimit >= 0
+      ? rawLimit
+      : undefined;
+  const rawUsed = raw["used"];
+  const used =
+    typeof rawUsed === "number" && Number.isInteger(rawUsed) && rawUsed >= 0 ? rawUsed : undefined;
+  const moduleName = parsePlatformModule(raw["module"]);
 
   if (
     blockingDependencies === undefined &&
@@ -375,7 +432,11 @@ function parseErrorDetails(raw: unknown): ApiErrorDetails | undefined {
     rule === undefined &&
     ceilingCents === undefined &&
     freezeWindowId === undefined &&
-    freezeWindowEndsAt === undefined
+    freezeWindowEndsAt === undefined &&
+    quota === undefined &&
+    limit === undefined &&
+    used === undefined &&
+    moduleName === undefined
   ) {
     return undefined;
   }
@@ -387,6 +448,10 @@ function parseErrorDetails(raw: unknown): ApiErrorDetails | undefined {
     ...(ceilingCents !== undefined ? { ceiling_cents: ceilingCents } : {}),
     ...(freezeWindowId !== undefined ? { freeze_window_id: freezeWindowId } : {}),
     ...(freezeWindowEndsAt !== undefined ? { freeze_window_ends_at: freezeWindowEndsAt } : {}),
+    ...(quota !== undefined ? { quota } : {}),
+    ...(limit !== undefined ? { limit } : {}),
+    ...(used !== undefined ? { used } : {}),
+    ...(moduleName !== undefined ? { module: moduleName } : {}),
   };
 }
 
@@ -558,7 +623,8 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       Accept: "application/json",
     };
 
-    if (options.body !== undefined) {
+    const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
+    if (options.body !== undefined && !isFormData) {
       headers["Content-Type"] = "application/json";
     }
 
@@ -619,7 +685,11 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       }
 
       if (options.requestSchema) {
-        const parsedRequest = options.requestSchema.safeParse(options.body);
+        const payloadToValidate =
+          options.requestValidationPayload !== undefined
+            ? options.requestValidationPayload
+            : options.body;
+        const parsedRequest = options.requestSchema.safeParse(payloadToValidate);
         if (!parsedRequest.success) {
           console.error("[HttpVerticeApiClient] Payload de requisição fora do contrato:", {
             method: options.method,
@@ -664,7 +734,9 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       credentials: "include",
       headers,
       signal: controller.signal,
-      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+      ...(options.body !== undefined
+        ? { body: isFormData ? (options.body as FormData) : JSON.stringify(options.body) }
+        : {}),
     };
 
     try {
@@ -1115,6 +1187,26 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
     });
   }
 
+  getWorkflowTriggers(id: string): Promise<WorkflowTriggers> {
+    return this.request<WorkflowTriggers>({
+      method: "GET",
+      path: `/workflows/${encodeSegment(id)}/triggers`,
+      schema: CONTRACT_ROUTES.getWorkflowTriggers.responseSchema,
+    });
+  }
+
+  rotateWebhookSecret(id: string, req: RotateWebhookSecretRequest): Promise<RotatedWebhookSecret> {
+    return this.request<RotatedWebhookSecret>({
+      method: "POST",
+      path: `/workflows/${encodeSegment(id)}/triggers/webhook/rotate-secret`,
+      enforceIdempotency: true,
+      idempotencyKey: req.idempotency_key,
+      body: req,
+      requestSchema: CONTRACT_ROUTES.rotateWebhookSecret.requestSchema,
+      schema: CONTRACT_ROUTES.rotateWebhookSecret.responseSchema,
+    });
+  }
+
   deleteWorkflow(workflowId: string): Promise<DeletionResult> {
     return this.request<DeletionResult>({
       method: "DELETE",
@@ -1159,6 +1251,56 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       body: req,
       requestSchema: CONTRACT_ROUTES.startRun.requestSchema,
       schema: CONTRACT_ROUTES.startRun.responseSchema,
+    });
+  }
+
+  cancelRun(id: string, req: CancelRunRequest): Promise<RunDetail> {
+    return this.request<RunDetail>({
+      method: "POST",
+      path: `/runs/${encodeSegment(id)}/cancel`,
+      enforceIdempotency: true,
+      idempotencyKey: req.idempotency_key,
+      body: req,
+      requestSchema: CONTRACT_ROUTES.cancelRun.requestSchema,
+      schema: CONTRACT_ROUTES.cancelRun.responseSchema,
+    });
+  }
+
+  retryRun(id: string, req: RetryRunRequest): Promise<RunDetail> {
+    return this.request<RunDetail>({
+      method: "POST",
+      path: `/runs/${encodeSegment(id)}/retry`,
+      enforceIdempotency: true,
+      idempotencyKey: req.idempotency_key,
+      body: req,
+      requestSchema: CONTRACT_ROUTES.retryRun.requestSchema,
+      schema: CONTRACT_ROUTES.retryRun.responseSchema,
+    });
+  }
+
+  listRunEvents(runId: string, page?: PageRequest): Promise<PaginatedResponse<RunEvent>> {
+    return this.request<PaginatedResponse<RunEvent>>({
+      method: "GET",
+      path: `/runs/${encodeSegment(runId)}/events`,
+      query: buildPageQuery(page),
+      querySchema: CONTRACT_ROUTES.listRunEvents.querySchema,
+      schema: CONTRACT_ROUTES.listRunEvents.responseSchema,
+    });
+  }
+
+  uploadFile(file: Blob, req: UploadFileRequest): Promise<FileRef> {
+    const formData = new FormData();
+    const fileName =
+      typeof File !== "undefined" && file instanceof File && file.name ? file.name : "upload.bin";
+    formData.append("file", file, fileName);
+    formData.append("purpose", req.purpose);
+    return this.request<FileRef>({
+      method: "POST",
+      path: "/files",
+      body: formData,
+      requestValidationPayload: req,
+      requestSchema: CONTRACT_ROUTES.uploadFile.requestSchema,
+      schema: CONTRACT_ROUTES.uploadFile.responseSchema,
     });
   }
 
@@ -1969,6 +2111,24 @@ export class HttpVerticeApiClient implements IVerticeApiClient {
       body: req,
       requestSchema: CONTRACT_ROUTES.saveOrgSecuritySettings.requestSchema,
       schema: CONTRACT_ROUTES.saveOrgSecuritySettings.responseSchema,
+    });
+  }
+
+  listAuditEvents(filter?: AuditEventFilter): Promise<PaginatedResponse<AuditEvent>> {
+    return this.request<PaginatedResponse<AuditEvent>>({
+      method: "GET",
+      path: "/audit-events",
+      query: {
+        ...buildPageQuery(filter),
+        from: filter?.from,
+        to: filter?.to,
+        actor_user_id: filter?.actor_user_id,
+        entity_type: filter?.entity_type,
+        entity_id: filter?.entity_id,
+        action: filter?.action,
+      },
+      querySchema: CONTRACT_ROUTES.listAuditEvents.querySchema,
+      schema: CONTRACT_ROUTES.listAuditEvents.responseSchema,
     });
   }
 

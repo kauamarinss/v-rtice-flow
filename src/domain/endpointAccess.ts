@@ -53,7 +53,7 @@ export const ENDPOINT_ACCESS = {
   updateNotificationPreferences: "authenticated",
   listOrganizations: "authenticated",
 
-  /* ── 5.2 Automações / Workflows (12) ───────────────────────────────────── */
+  /* ── 5.2 Automações / Workflows (14) ───────────────────────────────────── */
   listWorkflows: "workflows.view",
   getWorkflow: "workflows.view",
   createWorkflow: "workflows.edit",
@@ -65,12 +65,18 @@ export const ENDPOINT_ACCESS = {
   getWorkflowVersion: "workflows.view",
   restoreWorkflowVersion: "workflows.edit",
   testWorkflowNode: "workflows.view",
+  getWorkflowTriggers: "workflows.view",
+  rotateWebhookSecret: "workflows.publish",
   deleteWorkflow: "workflows.edit",
 
-  /* ── 5.3 Execuções, Aprovações, Quarentena & Reconciliação (15) ────────── */
+  /* ── 5.3 Execuções, Aprovações, Quarentena & Reconciliação (19) ────────── */
   listRuns: "runs.view",
   getRun: "runs.view",
   startRun: "workflows.view",
+  cancelRun: "runs.execute",
+  retryRun: "workflows.view",
+  listRunEvents: "runs.view",
+  uploadFile: "runs.execute",
   reconcileRun: "reconciliation.execute",
   getExternalOp: "runs.view",
   reconcileExternalOp: "reconciliation.execute",
@@ -142,6 +148,7 @@ export const ENDPOINT_ACCESS = {
   deleteFreezeWindow: "settings.manage",
   getOrgSecuritySettings: "authenticated",
   saveOrgSecuritySettings: "settings.manage",
+  listAuditEvents: "audit.view",
   listTemplates: "authenticated",
   installTemplate: "workflows.edit",
   listNotifications: "authenticated",
@@ -190,6 +197,7 @@ export const ENDPOINT_ACCESS = {
 export const ACCESS_REFINEMENTS: {
   readonly transitionWorkflowStatus: AccessRefinement;
   readonly startRun: AccessRefinement;
+  readonly retryRun: AccessRefinement;
 } & Partial<Record<ApiEndpointMethod, AccessRefinement>> = {
   transitionWorkflowStatus: {
     by: "target_status",
@@ -201,6 +209,14 @@ export const ACCESS_REFINEMENTS: {
     },
   },
   startRun: {
+    by: "mode",
+    rules: {
+      simulation: ["workflows.edit"],
+      shadow: ["runs.execute"],
+      production: ["runs.execute"],
+    },
+  },
+  retryRun: {
     by: "mode",
     rules: {
       simulation: ["workflows.edit"],

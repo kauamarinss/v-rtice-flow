@@ -225,6 +225,9 @@ export interface NotificationPreferences {
 
 /* ── Contratos de Equipe, Departamentos, RBAC, SoD, Freeze Windows & Segurança (LV-13) ── */
 
+export type QuotaMetricKey =
+  "monthly_runs" | "active_flows" | "active_agents" | "monthly_ai_budget";
+
 export type PermissionKey =
   | "inbox.view"
   | "approvals.decide"
@@ -239,6 +242,7 @@ export type PermissionKey =
   | "ai_providers.manage"
   | "agents.manage"
   | "team.manage"
+  | "audit.view"
   | "billing.view"
   | "settings.manage";
 
@@ -434,20 +438,22 @@ export interface OrganizationUsageSummary {
   organization_id: string;
   plan: OrganizationPlan;
   billing_cycle_label: string;
-  runs_used: number;
+  /** Execuções elegíveis (shadow + production) no mês civil atual no fuso da organização. */
+  runs_month: number;
   runs_limit: number;
   ai_tokens_used: number;
-  /** Gasto estimado de IA no ciclo em centavos inteiros exatos (zero float). */
-  ai_spend_cents: number;
+  /** Gasto estimado de IA no mês civil atual em centavos inteiros exatos (zero float). */
+  ai_cost_cents_month: number;
   /** Teto técnico mensal de IA em centavos inteiros exatos (zero float). */
   ai_budget_cents: number;
   active_members: number;
   members_limit: number;
-  active_workflows: number;
-  workflows_limit: number;
-  /** Quantidade de agentes ativos vs. limite habilitado em `entitlements`. */
-  active_agents?: number;
-  agents_limit?: number;
+  /** Quantidade de automações ativas (`shadow` ou `published`) vs. limite habilitado. */
+  active_flows: number;
+  flows_limit: number;
+  /** Quantidade de agentes ativos (não arquivados/excluídos) vs. limite habilitado. */
+  active_agents: number;
+  agents_limit: number;
   entitlements?: OrganizationEntitlements;
   capacity_revision_requests?: CapacityRevisionRequest[];
   by_department: DepartmentUsageBreakdown[];

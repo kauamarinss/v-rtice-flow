@@ -57,6 +57,7 @@ import type {
   PlatformAdminDetails,
   PlatformOverviewMetrics,
   PlatformRole,
+  QuotaMetricKey,
   SaveOrgSecuritySettingsRequest,
   SessionState,
   SessionUser,
@@ -288,6 +289,7 @@ export type {
   PlatformAdminDetails,
   PlatformOverviewMetrics,
   PlatformRole,
+  QuotaMetricKey,
   SaveAiFallbackPolicyRequest,
   SaveOrgSecuritySettingsRequest,
   SessionState,
@@ -494,6 +496,40 @@ export interface TransitionWorkflowStatusRequest {
   note?: string;
 }
 
+export type WebhookAuthMode = "hmac" | "token";
+
+export interface WorkflowWebhookTrigger {
+  url: string;
+  auth_mode: WebhookAuthMode;
+  secret_preview: string;
+  enabled: boolean;
+  last_received_at: IsoDateTime | null;
+}
+
+export interface WorkflowScheduleTrigger {
+  cron: string;
+  timezone: string;
+  enabled: boolean;
+  next_run_at: IsoDateTime | null;
+}
+
+export interface WorkflowTriggers {
+  webhook: WorkflowWebhookTrigger | null;
+  schedule: WorkflowScheduleTrigger | null;
+}
+
+export interface RotateWebhookSecretRequest {
+  idempotency_key: string;
+  auth_mode?: WebhookAuthMode;
+}
+
+export interface RotatedWebhookSecret {
+  url: string;
+  auth_mode: WebhookAuthMode;
+  secret: string;
+  secret_preview: string;
+}
+
 export type ValidationIssueCode =
   | "GRAPH_EMPTY"
   | "GRAPH_NO_TRIGGER"
@@ -600,11 +636,121 @@ export interface RunSummary {
   triggered_by_user_id: string | null;
   /** Origem do disparo da execução (LV-59). */
   trigger_kind: RunTriggerKind;
+  /** Identificador da execução original quando esta execução foi criada via `retryRun` (LV-63). */
+  retry_of_run_id: string | null;
+  /** Motivo auditado do cancelamento quando `status === "cancelled"` (LV-63). */
+  cancel_reason: string | null;
 }
 
 export interface RunDetail extends RunSummary {
   steps: RunStep[];
   idempotency_key: string;
+}
+
+export interface CancelRunRequest {
+  idempotency_key: string;
+  reason?: string;
+}
+
+export interface RetryRunRequest {
+  idempotency_key: string;
+  input?: Record<string, JsonValue>;
+  input_file_ids?: string[];
+}
+
+export type RunEventType =
+  | "run_started"
+  | "step_started"
+  | "step_succeeded"
+  | "step_failed"
+  | "step_skipped"
+  | "step_retry_scheduled"
+  | "step_would_execute"
+  | "approval_requested"
+  | "approval_decided"
+  | "approval_expired"
+  | "quarantine_opened"
+  | "quarantine_resolved"
+  | "external_op_uncertain"
+  | "external_op_reconciled"
+  | "budget_exceeded"
+  | "run_succeeded"
+  | "run_failed"
+  | "run_cancelled";
+
+export type RunEventActorKind = "user" | "system" | "trigger";
+
+export interface RunEventActor {
+  kind: RunEventActorKind;
+  user_id?: string;
+  name?: string;
+}
+
+export interface RunEvent {
+  id: string;
+  organization_id: string;
+  run_id: string;
+  seq: number;
+  at: IsoDateTime;
+  type: RunEventType;
+  node_id: string | null;
+  actor: RunEventActor;
+  data: Record<string, JsonValue>;
+}
+
+export type AuditEventActorKind = "user" | "system" | "platform_support";
+
+export interface AuditEventActor {
+  kind: AuditEventActorKind;
+  user_id?: string;
+  name?: string;
+  ip?: string;
+}
+
+export interface AuditEventChange {
+  field: string;
+  from?: JsonValue;
+  to?: JsonValue;
+}
+
+export interface AuditEvent {
+  id: string;
+  organization_id: string;
+  at: IsoDateTime;
+  actor: AuditEventActor;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  entity_label?: string;
+  request_id?: string;
+  summary: string;
+  changes?: AuditEventChange[];
+}
+
+export interface AuditEventFilter extends PageRequest {
+  from?: string;
+  to?: string;
+  actor_user_id?: string;
+  entity_type?: string;
+  entity_id?: string;
+  action?: string;
+}
+
+export type UploadFilePurpose = "run_input";
+
+export interface UploadFileRequest {
+  purpose: UploadFilePurpose;
+}
+
+export interface FileRef {
+  id: string;
+  organization_id: string;
+  name: string;
+  content_type: string;
+  size_bytes: number;
+  sha256: string;
+  created_at: IsoDateTime;
+  expires_at: IsoDateTime;
 }
 
 export interface ThreeWayMatchEvidence {
@@ -661,7 +807,28 @@ export interface StockTurnoverEvidence {
   };
 }
 
-export type ApprovalItemEvidence = ThreeWayMatchEvidence | StockTurnoverEvidence;
+export type GenericEvidenceFieldFormat = "text" | "money_cents" | "decimal" | "date" | "code";
+
+export interface GenericEvidenceField {
+  label: string;
+  value: string;
+  format?: GenericEvidenceFieldFormat;
+}
+
+export interface GenericEvidenceSource {
+  label: string;
+  ref?: string;
+}
+
+export interface GenericApprovalEvidence {
+  kind: "generic";
+  divergence_summary?: string;
+  fields: GenericEvidenceField[];
+  sources?: GenericEvidenceSource[];
+}
+
+export type ApprovalItemEvidence =
+  ThreeWayMatchEvidence | StockTurnoverEvidence | GenericApprovalEvidence;
 
 export interface ApprovalBatchItem {
   id: string;
@@ -737,6 +904,10 @@ export interface StartRunRequest {
   reference?: string;
   /** Grafo em rascunho opcional para simulação no editor (usado apenas em mode === 'simulation'). */
   draft_graph?: WorkflowGraph;
+  /** Payload inicial estruturado entregue sob `trigger` no motor de execução (LV-63). */
+  input?: Record<string, JsonValue>;
+  /** Identificadores de arquivos previamente enviados via `POST /api/v1/files` (LV-63). */
+  input_file_ids?: string[];
 }
 
 export interface ReconcileRequest {
@@ -823,6 +994,14 @@ export interface ApiErrorDetails {
   freeze_window_id?: string;
   /** Timestamp ISO-8601 UTC de término da janela quando `rule === "freeze_window"`. */
   freeze_window_ends_at?: IsoDateTime;
+  /** Métrica de cota excedida em `409 QUOTA_EXCEEDED` (LV-63). */
+  quota?: QuotaMetricKey;
+  /** Limite contratado da métrica em `409 QUOTA_EXCEEDED` (inteiro exato). */
+  limit?: number;
+  /** Uso atual apurado da métrica em `409 QUOTA_EXCEEDED` (inteiro exato). */
+  used?: number;
+  /** Módulo desabilitado em `403 MODULE_DISABLED` (LV-63). */
+  module?: EnabledPlatformModule;
 }
 
 export interface DeletionResult {
@@ -842,6 +1021,7 @@ export type ApiErrorCode =
   | "SSO_ASSERTION_INVALID"
   | "SSO_USER_NOT_PROVISIONED"
   | "FORBIDDEN"
+  | "MODULE_DISABLED"
   | "CSRF_TOKEN_INVALID"
   | "NOT_FOUND"
   | "REVISION_CONFLICT"
@@ -850,6 +1030,9 @@ export type ApiErrorCode =
   | "INVALID_STATE"
   | "DUPLICATE_RESOURCE"
   | "IDEMPOTENCY_KEY_REUSED"
+  | "QUOTA_EXCEEDED"
+  | "PAYLOAD_TOO_LARGE"
+  | "UNSUPPORTED_MEDIA_TYPE"
   | "VALIDATION_ERROR"
   | "RATE_LIMITED"
   | "INTERNAL_ERROR"
@@ -1137,12 +1320,18 @@ export interface IVerticeApiClient {
     nodeId: string,
     draftGraph: WorkflowGraph,
   ): Promise<NodeTestResult>;
+  getWorkflowTriggers(id: string): Promise<WorkflowTriggers>;
+  rotateWebhookSecret(id: string, req: RotateWebhookSecretRequest): Promise<RotatedWebhookSecret>;
   deleteWorkflow(workflowId: string): Promise<DeletionResult>;
 
   /* ── Execuções, Aprovações, Quarentena e Reconciliação ─────────────────── */
   listRuns(filter?: RunFilter): Promise<PaginatedResponse<RunSummary>>;
   getRun(id: string): Promise<RunDetail>;
   startRun(req: StartRunRequest): Promise<RunDetail>;
+  cancelRun(id: string, req: CancelRunRequest): Promise<RunDetail>;
+  retryRun(id: string, req: RetryRunRequest): Promise<RunDetail>;
+  listRunEvents(runId: string, page?: PageRequest): Promise<PaginatedResponse<RunEvent>>;
+  uploadFile(file: Blob, req: UploadFileRequest): Promise<FileRef>;
   reconcileRun(id: string, req: ReconcileRequest): Promise<RunDetail>;
   getExternalOp(idOrRunId: string): Promise<ExternalOp>;
   reconcileExternalOp(idOrRunId: string, req: ReconcileExternalOpRequest): Promise<ExternalOp>;
@@ -1241,6 +1430,7 @@ export interface IVerticeApiClient {
   deleteFreezeWindow(id: string): Promise<void>;
   getOrgSecuritySettings(): Promise<OrgSecuritySettings>;
   saveOrgSecuritySettings(req: SaveOrgSecuritySettingsRequest): Promise<OrgSecuritySettings>;
+  listAuditEvents(filter?: AuditEventFilter): Promise<PaginatedResponse<AuditEvent>>;
   listTemplates(kind?: TemplateKind, segment?: TemplateSegment): Promise<TemplateItem[]>;
   installTemplate(templateId: string): Promise<InstalledTemplateResult>;
   listNotifications(page?: PageRequest): Promise<PaginatedResponse<NotificationItem>>;

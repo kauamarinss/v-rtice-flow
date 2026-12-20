@@ -65,6 +65,7 @@ describe("LV-60 — Catálogo canônico de erros (src/domain/errorCatalog.ts)", 
 
     // 403
     expect(ERROR_STATUS.FORBIDDEN).toBe(403);
+    expect(ERROR_STATUS.MODULE_DISABLED).toBe(403);
     expect(ERROR_STATUS.CSRF_TOKEN_INVALID).toBe(403);
     expect(ERROR_STATUS.SSO_DOMAIN_NOT_ALLOWED).toBe(403);
     expect(ERROR_STATUS.SSO_USER_NOT_PROVISIONED).toBe(403);
@@ -79,8 +80,11 @@ describe("LV-60 — Catálogo canônico de erros (src/domain/errorCatalog.ts)", 
     expect(ERROR_STATUS.DUPLICATE_RESOURCE).toBe(409);
     expect(ERROR_STATUS.IDEMPOTENCY_KEY_REUSED).toBe(409);
     expect(ERROR_STATUS.GOVERNANCE_BLOCKED).toBe(409);
+    expect(ERROR_STATUS.QUOTA_EXCEEDED).toBe(409);
 
-    // 422 / 423 / 429 / 500 / 503
+    // 413 / 415 / 422 / 423 / 429 / 500 / 503
+    expect(ERROR_STATUS.PAYLOAD_TOO_LARGE).toBe(413);
+    expect(ERROR_STATUS.UNSUPPORTED_MEDIA_TYPE).toBe(415);
     expect(ERROR_STATUS.VALIDATION_ERROR).toBe(422);
     expect(ERROR_STATUS.ACCOUNT_LOCKED).toBe(423);
     expect(ERROR_STATUS.RATE_LIMITED).toBe(429);

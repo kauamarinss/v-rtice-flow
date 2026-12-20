@@ -213,8 +213,8 @@ export function BillingPage() {
     return {
       contract_label: "Operação Personalizada",
       monthly_run_limit: usage.runs_limit,
-      max_active_agents: usage.agents_limit ?? 10,
-      max_active_flows: usage.workflows_limit,
+      max_active_agents: usage.agents_limit,
+      max_active_flows: usage.flows_limit,
       ai_billing_mode: "byok",
       monthly_ai_budget_cents: usage.ai_budget_cents,
       enabled_modules: ["core_governance"],
@@ -352,40 +352,40 @@ export function BillingPage() {
               testId="billing-card-runs"
               title="Execuções no ciclo"
               icon={Activity}
-              usedLabel={nf.format(usage.runs_used)}
+              usedLabel={nf.format(usage.runs_month)}
               limitLabel={`${nf.format(usage.runs_limit)} execuções`}
               subLabel={`Ciclo ${usage.billing_cycle_label}`}
-              used={usage.runs_used}
+              used={usage.runs_month}
               limit={usage.runs_limit}
             />
             <QuotaProgressCard
               testId="billing-card-agents"
               title="Agentes de IA ativos"
               icon={Bot}
-              usedLabel={nf.format(usage.active_agents ?? 0)}
-              limitLabel={`${nf.format(usage.agents_limit ?? effectiveEntitlements.max_active_agents)} agentes`}
+              usedLabel={nf.format(usage.active_agents)}
+              limitLabel={`${nf.format(usage.agents_limit)} agentes`}
               subLabel="Especialistas e coordenadores"
-              used={usage.active_agents ?? 0}
-              limit={usage.agents_limit ?? effectiveEntitlements.max_active_agents}
+              used={usage.active_agents}
+              limit={usage.agents_limit}
             />
             <QuotaProgressCard
               testId="billing-card-workflows"
               title="Fluxos ativos"
               icon={Workflow}
-              usedLabel={nf.format(usage.active_workflows)}
-              limitLabel={`${nf.format(usage.workflows_limit)} fluxos`}
+              usedLabel={nf.format(usage.active_flows)}
+              limitLabel={`${nf.format(usage.flows_limit)} fluxos`}
               subLabel="Em Modo sombra ou Publicados"
-              used={usage.active_workflows}
-              limit={usage.workflows_limit}
+              used={usage.active_flows}
+              limit={usage.flows_limit}
             />
             <QuotaProgressCard
               testId="billing-card-ai-budget"
               title="Orçamento técnico de IA"
               icon={Cpu}
-              usedLabel={formatCentsBRL(usage.ai_spend_cents)}
+              usedLabel={formatCentsBRL(usage.ai_cost_cents_month)}
               limitLabel={formatCentsBRL(usage.ai_budget_cents)}
               subLabel={`${formatTokensCompact(usage.ai_tokens_used)} tokens · ${AI_BILLING_MODE_LABELS[effectiveEntitlements.ai_billing_mode]}`}
-              used={usage.ai_spend_cents}
+              used={usage.ai_cost_cents_month}
               limit={usage.ai_budget_cents}
             />
           </div>
@@ -405,7 +405,7 @@ export function BillingPage() {
                   </h2>
                 </div>
                 <span className="vt-num text-xs text-vt-muted-text">
-                  IA técnica: {formatCentsBRL(usage.ai_spend_cents)}
+                  IA técnica: {formatCentsBRL(usage.ai_cost_cents_month)}
                 </span>
               </div>
 

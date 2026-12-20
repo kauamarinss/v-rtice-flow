@@ -21,6 +21,7 @@ import {
   type UpsertRoleRequest,
   type UpsertTeamRequest,
 } from "@/types/verticeApi";
+import { evaluateSecuritySettingsModuleAccess } from "@/domain/modules";
 import { paginateItems } from "./pagination";
 import {
   ALL_PERMISSION_KEYS,
@@ -29,9 +30,15 @@ import {
   slugifyDepartment,
 } from "@/lib/team";
 import { decimalToCents } from "@/lib/format";
+import { recordAuditEvent } from "./audit";
 import { getOrganizationUsageOp } from "./notificationsAndBilling";
 import { clone, getActiveOrgId, scopeStoreForOrg, type MockStore } from "./store";
-import { DEFAULT_ORG_ID, PRISMA_ORG_ID, VANGUARDA_ORG_ID } from "./tenants";
+import {
+  DEFAULT_ORG_ID,
+  PRISMA_ORG_ID,
+  VANGUARDA_ORG_ID,
+  buildDefaultEntitlementsForOrg,
+} from "./tenants";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const VALID_PERMISSION_SET = new Set<string>(ALL_PERMISSION_KEYS);
@@ -1104,6 +1111,27 @@ export function saveOrgSecuritySettingsOp(
   req: SaveOrgSecuritySettingsRequest,
 ): OrgSecuritySettings {
   const orgId = getActiveOrgId(store);
+  const org = store.organizations.find((o) => o.id === orgId && o.deleted_at == null);
+  const entitlements = org ? (org.entitlements ?? buildDefaultEntitlementsForOrg(org)) : null;
+  const currentSettings = store.org_security_settings[orgId] ?? null;
+  if (entitlements) {
+    const moduleDecision = evaluateSecuritySettingsModuleAccess(
+      req,
+      currentSettings,
+      entitlements.enabled_modules,
+    );
+    if (!moduleDecision.allowed) {
+      throw new VerticeApiError(
+        moduleDecision.code,
+        moduleDecision.status,
+        moduleDecision.message,
+        [],
+        undefined,
+        { module: moduleDecision.module },
+      );
+    }
+  }
+
   if (
     !Number.isInteger(req.session_timeout_minutes) ||
     req.session_timeout_minutes < 15 ||
@@ -1143,6 +1171,42 @@ export function saveOrgSecuritySettingsOp(
     session_timeout_minutes: req.session_timeout_minutes,
   };
   store.org_security_settings[orgId] = next;
+  recordAuditEvent(store, {
+    action: "security.settings_updated",
+    entity_type: "organization_security",
+    entity_id: orgId,
+    entity_label: org?.name ?? orgId,
+    summary: "Políticas de segurança da organização atualizadas.",
+    changes: [
+      ...(currentSettings?.sod_enforced !== next.sod_enforced
+        ? [
+            {
+              field: "sod_enforced",
+              from: currentSettings?.sod_enforced ?? false,
+              to: next.sod_enforced,
+            },
+          ]
+        : []),
+      ...(currentSettings?.mfa_policy !== next.mfa_policy
+        ? [
+            {
+              field: "mfa_policy",
+              from: currentSettings?.mfa_policy ?? "admins_only",
+              to: next.mfa_policy,
+            },
+          ]
+        : []),
+      ...(currentSettings?.sso_enabled !== next.sso_enabled
+        ? [
+            {
+              field: "sso_enabled",
+              from: currentSettings?.sso_enabled ?? false,
+              to: next.sso_enabled,
+            },
+          ]
+        : []),
+    ],
+  });
   return clone(next);
 }
 
@@ -1168,11 +1232,11 @@ export function getMemberActivitySummaryOp(
 
   // Proporção exata de tokens em inteiros (BigInt) sem float
   const aiTokensUsed =
-    usage.ai_spend_cents > 0
+    usage.ai_cost_cents_month > 0
       ? Number(
           (BigInt(usage.ai_tokens_used) * BigInt(aiSpendCents) +
-            BigInt(usage.ai_spend_cents) / 2n) /
-            BigInt(usage.ai_spend_cents),
+            BigInt(usage.ai_cost_cents_month) / 2n) /
+            BigInt(usage.ai_cost_cents_month),
         )
       : 0;
 

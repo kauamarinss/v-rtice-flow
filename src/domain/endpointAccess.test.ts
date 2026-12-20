@@ -27,7 +27,7 @@ const HTTP_INTERNAL_METHODS = new Set([
 ]);
 
 describe("LV-50 (A04) — Matriz única de acesso por método (ENDPOINT_ACCESS)", () => {
-  it("cobre exatamente todos os 128 métodos de IVerticeApiClient em tempo de compilação e execução", () => {
+  it("cobre exatamente todos os 135 métodos de IVerticeApiClient em tempo de compilação e execução", () => {
     const httpMethods = Object.getOwnPropertyNames(HttpVerticeApiClient.prototype)
       .filter(
         (name) =>
@@ -46,9 +46,16 @@ describe("LV-50 (A04) — Matriz única de acesso por método (ENDPOINT_ACCESS)"
 
     expect(matrixKeys).toEqual(httpMethods);
     expect(matrixKeys).toEqual(mockClientMethods);
-    expect(matrixKeys).toHaveLength(128);
+    expect(matrixKeys).toHaveLength(135);
     expect(ENDPOINT_ACCESS.listWorkflowVersions).toBe("workflows.view");
     expect(ENDPOINT_ACCESS.getWorkflowVersion).toBe("workflows.view");
+    expect(ENDPOINT_ACCESS.getWorkflowTriggers).toBe("workflows.view");
+    expect(ENDPOINT_ACCESS.rotateWebhookSecret).toBe("workflows.publish");
+    expect(ENDPOINT_ACCESS.cancelRun).toBe("runs.execute");
+    expect(ENDPOINT_ACCESS.retryRun).toBe("workflows.view");
+    expect(ENDPOINT_ACCESS.listRunEvents).toBe("runs.view");
+    expect(ENDPOINT_ACCESS.uploadFile).toBe("runs.execute");
+    expect(ENDPOINT_ACCESS.listAuditEvents).toBe("audit.view");
     expect(ENDPOINT_ACCESS.listAgentVersions).toBe(ENDPOINT_ACCESS.getAgent);
     expect(ENDPOINT_ACCESS.renewSession).toBe("authenticated");
     expect(ENDPOINT_ACCESS.verifyMfaChallenge).toBe("public");
@@ -108,7 +115,9 @@ describe("LV-50 (A04) — Matriz única de acesso por método (ENDPOINT_ACCESS)"
   it("LV-58 — aplica acesso base workflows.view e tabela completa de requiredPermissionsFor e ACCESS_REFINEMENTS", () => {
     expect(ENDPOINT_ACCESS.transitionWorkflowStatus).toBe("workflows.view");
     expect(ENDPOINT_ACCESS.startRun).toBe("workflows.view");
+    expect(ENDPOINT_ACCESS.retryRun).toBe("workflows.view");
     expect(Object.keys(ACCESS_REFINEMENTS).sort()).toEqual([
+      "retryRun",
       "startRun",
       "transitionWorkflowStatus",
     ]);
@@ -127,10 +136,13 @@ describe("LV-50 (A04) — Matriz única de acesso por método (ENDPOINT_ACCESS)"
       requiredPermissionsFor("transitionWorkflowStatus", { target_status: "archived" }),
     ).toEqual(["workflows.edit"]);
 
-    // Tabela completa de startRun (por mode)
+    // Tabela completa de startRun e retryRun (por mode)
     expect(requiredPermissionsFor("startRun", { mode: "simulation" })).toEqual(["workflows.edit"]);
     expect(requiredPermissionsFor("startRun", { mode: "shadow" })).toEqual(["runs.execute"]);
     expect(requiredPermissionsFor("startRun", { mode: "production" })).toEqual(["runs.execute"]);
+    expect(requiredPermissionsFor("retryRun", { mode: "simulation" })).toEqual(["workflows.edit"]);
+    expect(requiredPermissionsFor("retryRun", { mode: "shadow" })).toEqual(["runs.execute"]);
+    expect(requiredPermissionsFor("retryRun", { mode: "production" })).toEqual(["runs.execute"]);
 
     // Fail-closed quando discriminador está ausente ou desconhecido
     expect([...requiredPermissionsFor("transitionWorkflowStatus")].sort()).toEqual([

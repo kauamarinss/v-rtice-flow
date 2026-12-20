@@ -35,6 +35,7 @@ export const ERROR_STATUS: Readonly<Record<ApiErrorCode, number>> = {
   SSO_ASSERTION_INVALID: 401,
 
   FORBIDDEN: 403,
+  MODULE_DISABLED: 403,
   CSRF_TOKEN_INVALID: 403,
   SSO_DOMAIN_NOT_ALLOWED: 403,
   SSO_USER_NOT_PROVISIONED: 403,
@@ -47,6 +48,11 @@ export const ERROR_STATUS: Readonly<Record<ApiErrorCode, number>> = {
   DUPLICATE_RESOURCE: 409,
   IDEMPOTENCY_KEY_REUSED: 409,
   GOVERNANCE_BLOCKED: 409,
+  QUOTA_EXCEEDED: 409,
+
+  PAYLOAD_TOO_LARGE: 413,
+
+  UNSUPPORTED_MEDIA_TYPE: 415,
 
   VALIDATION_ERROR: 422,
 
@@ -71,6 +77,7 @@ export const ERROR_DEFAULT_MESSAGES: Readonly<Record<ApiErrorCode, string>> = {
   SSO_ASSERTION_INVALID: "Asserção ou token de autenticação SSO inválido ou expirado.",
 
   FORBIDDEN: "Você não tem permissão para executar esta operação.",
+  MODULE_DISABLED: "Este módulo não está habilitado no plano atual da organização.",
   CSRF_TOKEN_INVALID: "Token de segurança CSRF inválido ou expirado.",
   SSO_DOMAIN_NOT_ALLOWED: "Domínio de e-mail não autorizado para login via SSO nesta organização.",
   SSO_USER_NOT_PROVISIONED: "Usuário não provisionado ou desativado nesta organização.",
@@ -83,6 +90,11 @@ export const ERROR_DEFAULT_MESSAGES: Readonly<Record<ApiErrorCode, string>> = {
   DUPLICATE_RESOURCE: "Já existe um registro com este identificador na organização.",
   IDEMPOTENCY_KEY_REUSED: "Chave de idempotência já utilizada com payload diferente.",
   GOVERNANCE_BLOCKED: "Operação bloqueada por política de governança da organização.",
+  QUOTA_EXCEEDED: "Limite contratado da organização atingido. Solicite ampliação de capacidade.",
+
+  PAYLOAD_TOO_LARGE: "O arquivo ou payload excede o tamanho máximo permitido.",
+
+  UNSUPPORTED_MEDIA_TYPE: "Tipo de arquivo ou formato de conteúdo não suportado.",
 
   VALIDATION_ERROR: "Alguns campos precisam de correção antes de continuar.",
 

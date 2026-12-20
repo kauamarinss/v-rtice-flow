@@ -31,6 +31,11 @@
       "default_message": "Você não tem permissão para executar esta operação.",
       "scope": "server"
     },
+    "MODULE_DISABLED": {
+      "status": 403,
+      "default_message": "Este módulo não está habilitado no plano atual da organização.",
+      "scope": "server"
+    },
     "CSRF_TOKEN_INVALID": {
       "status": 403,
       "default_message": "Token de segurança CSRF inválido ou expirado.",
@@ -79,6 +84,21 @@
     "GOVERNANCE_BLOCKED": {
       "status": 409,
       "default_message": "Operação bloqueada por política de governança da organização.",
+      "scope": "server"
+    },
+    "QUOTA_EXCEEDED": {
+      "status": 409,
+      "default_message": "Limite contratado da organização atingido. Solicite ampliação de capacidade.",
+      "scope": "server"
+    },
+    "PAYLOAD_TOO_LARGE": {
+      "status": 413,
+      "default_message": "O arquivo ou payload excede o tamanho máximo permitido.",
+      "scope": "server"
+    },
+    "UNSUPPORTED_MEDIA_TYPE": {
+      "status": 415,
+      "default_message": "Tipo de arquivo ou formato de conteúdo não suportado.",
       "scope": "server"
     },
     "VALIDATION_ERROR": {

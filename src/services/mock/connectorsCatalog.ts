@@ -2060,3 +2060,20 @@ export const CONNECTOR_CATALOG: readonly ConnectorDefinition[] = RAW_CONNECTOR_C
     capabilities: connector.capabilities.map(enrichCatalogCapability),
   }),
 );
+
+export function buildConnectorsCatalogFixture() {
+  return {
+    schema_version: "1.0.0" as const,
+    connectors: CONNECTOR_CATALOG.map((connector) => ({
+      slug: connector.slug,
+      name: connector.name,
+      short_description: connector.short_description,
+      category: connector.category,
+      availability: connector.availability,
+      auth_type: connector.auth_type,
+      scopes: [...connector.scopes],
+      config_fields: connector.config_fields.map((field) => ({ ...field })),
+      capabilities: connector.capabilities.map((cap) => ({ ...cap })),
+    })),
+  };
+}

@@ -7,6 +7,7 @@ import type {
   AiProviderConfig,
   AiProviderStatus,
   Approval,
+  AuditEvent,
   CapacityRevisionRequest,
   ConnectionStatus,
   ConnectionUsageLog,
@@ -18,6 +19,7 @@ import type {
   EnvironmentVariable,
   ExternalOp,
   FreezeWindowEntity,
+  JsonValue,
   McpDomainAllowlistRule,
   NotificationPreferences,
   OrgSecuritySettings,
@@ -25,10 +27,12 @@ import type {
   OrganizationSummary,
   QuarantineRecord,
   RunDetail,
+  RunEvent,
   SessionUser,
   SupportTicket,
   TeamEntity,
   UserProfile,
+  WebhookAuthMode,
   WorkflowDetail,
   WorkflowVersionRecord,
 } from "@/types/verticeApi";
@@ -77,6 +81,17 @@ export interface MockPendingMfaEnrollment {
   secret_preview: string;
   otpauth_uri: string;
   expires_at: string;
+}
+
+export interface MockWebhookTriggerState {
+  auth_mode: WebhookAuthMode;
+  secret_preview: string;
+  last_received_at: string | null;
+}
+
+export interface MockRunInputState {
+  input?: Record<string, JsonValue>;
+  input_file_ids?: string[];
 }
 
 export interface MockIdempotencyRecord {
@@ -148,6 +163,14 @@ export interface MockStore {
   support_tickets: SupportTicket[];
   /** Trilha de ações administrativas realizadas no Painel Executivo Vértice (LV-15). */
   admin_audit_logs: AdminAuditLogEntry[];
+  /** Trilha de auditoria consultável por organização (`GET /audit-events` — LV-63). */
+  audit_events: AuditEvent[];
+  /** Estado de gatilhos webhook por `workflow.id` (LV-63). */
+  workflow_webhook_triggers: Record<string, MockWebhookTriggerState>;
+  /** Entrada e arquivos anexados por `run.id` para `retryRun` (LV-63). */
+  run_inputs: Record<string, MockRunInputState>;
+  /** Eventos adicionais gravados por `run.id` (ex.: cancelamento — LV-63). */
+  run_extra_events: Record<string, RunEvent[]>;
   /** Instante de referência dos dados demonstrativos (ISO). */
   reference_at: string;
   /** Eventos compactos por organização: [minutos desde epoch, departamento 0..3, desfecho 0=sucesso 1=falha 2=intervenção] */
@@ -625,6 +648,25 @@ function normalizeStoreLegacyValues(store: MockStore): { store: MockStore; chang
       run.trigger_kind = run.mode === "simulation" ? "manual" : "system";
       changed = true;
     }
+    if (run.retry_of_run_id === undefined) {
+      run.retry_of_run_id = null;
+      changed = true;
+    }
+    if (run.cancel_reason === undefined) {
+      run.cancel_reason = null;
+      changed = true;
+    }
+  }
+
+  for (const role of store.roles) {
+    if (!role || typeof role !== "object" || !role.is_system) continue;
+    if (
+      (role.base_role === "org_admin" || role.base_role === "manager") &&
+      !role.permissions.includes("audit.view")
+    ) {
+      role.permissions = [...role.permissions, "audit.view"];
+      changed = true;
+    }
   }
 
   for (const apr of store.approvals) {
@@ -695,7 +737,14 @@ export class MockStoreRepository {
             !parsed.agent_workflow_ids ||
             typeof parsed.agent_workflow_ids !== "object" ||
             !parsed.variable_workflow_ids ||
-            typeof parsed.variable_workflow_ids !== "object";
+            typeof parsed.variable_workflow_ids !== "object" ||
+            !Array.isArray(parsed.audit_events) ||
+            !parsed.workflow_webhook_triggers ||
+            typeof parsed.workflow_webhook_triggers !== "object" ||
+            !parsed.run_inputs ||
+            typeof parsed.run_inputs !== "object" ||
+            !parsed.run_extra_events ||
+            typeof parsed.run_extra_events !== "object";
 
           let hydrated: MockStore;
           if (needsHydration) {
@@ -786,6 +835,20 @@ export class MockStoreRepository {
               admin_audit_logs: Array.isArray(parsed.admin_audit_logs)
                 ? parsed.admin_audit_logs
                 : fresh.admin_audit_logs,
+              audit_events: Array.isArray(parsed.audit_events)
+                ? parsed.audit_events
+                : fresh.audit_events,
+              workflow_webhook_triggers:
+                parsed.workflow_webhook_triggers &&
+                typeof parsed.workflow_webhook_triggers === "object"
+                  ? parsed.workflow_webhook_triggers
+                  : {},
+              run_inputs:
+                parsed.run_inputs && typeof parsed.run_inputs === "object" ? parsed.run_inputs : {},
+              run_extra_events:
+                parsed.run_extra_events && typeof parsed.run_extra_events === "object"
+                  ? parsed.run_extra_events
+                  : {},
               idempotency_records:
                 parsed.idempotency_records && typeof parsed.idempotency_records === "object"
                   ? parsed.idempotency_records

@@ -11,19 +11,25 @@ import {
   type PageRequest,
   type PaginatedResponse,
   type PatchDraftRequest,
+  type RotateWebhookSecretRequest,
+  type RotatedWebhookSecret,
   type TransitionWorkflowStatusRequest,
   type ValidationReport,
+  type WebhookAuthMode,
   type WorkflowDetail,
   type WorkflowFilter,
   type WorkflowGraph,
   type WorkflowStatus,
   type WorkflowSummary,
+  type WorkflowTriggers,
   type WorkflowVersionRecord,
   type WorkflowVersionSummary,
 } from "@/types/verticeApi";
 import { evaluateWorkflowTransition } from "@/domain/governance";
 import { validateGraph, type CompileContext } from "@/domain/engine";
+import { countActiveFlows, evaluateActiveFlowsQuota } from "@/domain/quotas";
 import { computeWorkflowStatusCounts, filterWorkflows } from "@/domain/workflows";
+import { recordAuditEvent } from "./audit";
 import {
   buildAntiRuptureCurveAGraph,
   buildThreeWayMatchGraph,
@@ -32,6 +38,7 @@ import {
 import { CONNECTOR_CATALOG } from "./connectorsCatalog";
 import { paginateItems } from "./pagination";
 import { clone, getActiveOrgId, type MockStore } from "./store";
+import { buildDefaultEntitlementsForOrg } from "./tenants";
 
 const DEFAULT_OWNER_BY_DEPARTMENT: Record<string, string> = {
   financeiro_fiscal: "Controladoria — Contas a Pagar",
@@ -368,6 +375,13 @@ export function createWorkflowOp(store: MockStore, req: CreateWorkflowRequest): 
 
   ensureWorkflowVersions(store, created);
   store.workflows.unshift(created);
+  recordAuditEvent(store, {
+    action: "workflow.created",
+    entity_type: "workflow",
+    entity_id: created.id,
+    entity_label: `${created.code} · ${created.name}`,
+    summary: `Automação ${created.code} criada em rascunho.`,
+  });
   return clone(created);
 }
 
@@ -450,6 +464,13 @@ export function patchWorkflowDraftOp(
   wf.updated_at = new Date().toISOString();
   wf.last_edited_by_user_id = store.session.user.id;
   appendWorkflowVersion(store, wf, summarizePatchOps(req.ops));
+  recordAuditEvent(store, {
+    action: "workflow.updated",
+    entity_type: "workflow",
+    entity_id: wf.id,
+    entity_label: `${wf.code} · ${wf.name}`,
+    summary: `Rascunho atualizado para revisão r${wf.revision}.`,
+  });
   return clone(wf);
 }
 
@@ -499,6 +520,30 @@ export function transitionWorkflowStatusOp(
     );
   }
   if (req.target_status === "shadow" || req.target_status === "published") {
+    const org = store.organizations.find((o) => o.id === orgId && o.deleted_at == null);
+    const entitlements = org ? (org.entitlements ?? buildDefaultEntitlementsForOrg(org)) : null;
+    if (entitlements) {
+      const usedFlows = countActiveFlows(
+        store.workflows.filter((w) => w.organization_id === orgId),
+      );
+      const quotaDecision = evaluateActiveFlowsQuota({
+        used: usedFlows,
+        limit: entitlements.max_active_flows,
+        currentStatus: wf.status,
+        targetStatus: req.target_status,
+      });
+      if (!quotaDecision.allowed) {
+        throw new VerticeApiError(
+          quotaDecision.code,
+          quotaDecision.status,
+          quotaDecision.message,
+          [],
+          undefined,
+          quotaDecision.details,
+        );
+      }
+    }
+
     const issues = validateGraph(wf.graph, buildCompileContext(store, orgId, req.target_status));
     const errorIssues = issues.filter((issue) => issue.severity === "error");
     if (errorIssues.length > 0) {
@@ -516,6 +561,7 @@ export function transitionWorkflowStatusOp(
   }
 
   ensureWorkflowVersions(store, wf);
+  const previousStatus = wf.status;
   wf.status = req.target_status;
   wf.active_version = computeNextActiveVersion(wf.active_version, req.target_status);
   if (req.target_status === "published") {
@@ -531,6 +577,20 @@ export function transitionWorkflowStatusOp(
       ? `Estágio alterado para ${req.target_status}: ${req.note}`
       : `Estágio alterado para ${req.target_status}`,
   );
+  const auditAction =
+    req.target_status === "archived"
+      ? "workflow.archived"
+      : req.target_status === "published" || req.target_status === "shadow"
+        ? "workflow.published"
+        : "workflow.updated";
+  recordAuditEvent(store, {
+    action: auditAction,
+    entity_type: "workflow",
+    entity_id: wf.id,
+    entity_label: `${wf.code} · ${wf.name}`,
+    summary: `Estágio alterado de ${previousStatus} para ${req.target_status}.`,
+    changes: [{ field: "status", from: previousStatus, to: req.target_status }],
+  });
   return clone(wf);
 }
 
@@ -971,6 +1031,13 @@ export function deleteWorkflowOp(store: MockStore, workflowId: string): Deletion
     const now = new Date().toISOString();
     wf.deleted_at = now;
     wf.updated_at = now;
+    recordAuditEvent(store, {
+      action: "workflow.deleted",
+      entity_type: "workflow",
+      entity_id: wf.id,
+      entity_label: `${wf.code} · ${wf.name}`,
+      summary: `Automação ${wf.code} excluída (soft delete).`,
+    });
     return {
       id: wf.id,
       deletion_mode: "soft",
@@ -980,6 +1047,7 @@ export function deleteWorkflowOp(store: MockStore, workflowId: string): Deletion
 
   store.workflows.splice(idx, 1);
   delete store.workflow_versions[wf.id];
+  delete store.workflow_webhook_triggers[wf.id];
   for (const agent of store.agents) {
     if (agent.organization_id === orgId) {
       const refs = store.agent_workflow_ids[agent.id];
@@ -997,9 +1065,116 @@ export function deleteWorkflowOp(store: MockStore, workflowId: string): Deletion
     }
   }
 
+  recordAuditEvent(store, {
+    action: "workflow.deleted",
+    entity_type: "workflow",
+    entity_id: wf.id,
+    entity_label: `${wf.code} · ${wf.name}`,
+    summary: `Automação ${wf.code} excluída permanentemente.`,
+  });
+
   return {
     id: wf.id,
     deletion_mode: "hard",
     deleted_at: null,
+  };
+}
+
+function buildWebhookUrl(workflowId: string): string {
+  return `https://api.vertice.ai/api/v1/hooks/hk_${workflowId}`;
+}
+
+export function getWorkflowTriggersOp(store: MockStore, id: string): WorkflowTriggers {
+  const wf = findScopedWorkflow(store, id);
+  if (!wf) throw new VerticeApiError("NOT_FOUND", 404, `Fluxo ${id} não encontrado.`);
+
+  const isActive = wf.status === "shadow" || wf.status === "published";
+  const webhookNode = wf.graph.nodes.find((node) => node.subtype === "trigger_webhook");
+  const scheduleNode = wf.graph.nodes.find((node) => node.subtype === "trigger_schedule");
+
+  let webhook: WorkflowTriggers["webhook"] = null;
+  if (webhookNode) {
+    store.workflow_webhook_triggers ??= {};
+    const saved = store.workflow_webhook_triggers[wf.id];
+    const lastWebhookRun = store.runs.find(
+      (r) =>
+        r.organization_id === wf.organization_id &&
+        r.workflow_id === wf.id &&
+        r.trigger_kind === "webhook",
+    );
+    webhook = {
+      url: buildWebhookUrl(wf.id),
+      auth_mode: saved?.auth_mode ?? "hmac",
+      secret_preview: saved?.secret_preview ?? "whsec_••••9a4c",
+      enabled: isActive,
+      last_received_at: saved?.last_received_at ?? lastWebhookRun?.started_at ?? null,
+    };
+  }
+
+  let schedule: WorkflowTriggers["schedule"] = null;
+  if (scheduleNode) {
+    const rawCron = scheduleNode.config["cron_expression"];
+    const rawTz = scheduleNode.config["timezone"];
+    const cron = typeof rawCron === "string" && rawCron.trim() ? rawCron.trim() : "0 8 * * 1-5";
+    const timezone = typeof rawTz === "string" && rawTz.trim() ? rawTz.trim() : "America/Sao_Paulo";
+    schedule = {
+      cron,
+      timezone,
+      enabled: isActive,
+      next_run_at: isActive ? new Date(Date.now() + 3_600_000).toISOString() : null,
+    };
+  }
+
+  return { webhook, schedule };
+}
+
+export function rotateWebhookSecretOp(
+  store: MockStore,
+  id: string,
+  req: RotateWebhookSecretRequest,
+): RotatedWebhookSecret {
+  const wf = findScopedWorkflow(store, id);
+  if (!wf) throw new VerticeApiError("NOT_FOUND", 404, `Fluxo ${id} não encontrado.`);
+
+  const webhookNode = wf.graph.nodes.find((node) => node.subtype === "trigger_webhook");
+  if (!webhookNode) {
+    throw new VerticeApiError(
+      "INVALID_STATE",
+      409,
+      "Esta automação não possui um gatilho do tipo webhook configurado.",
+    );
+  }
+
+  store.workflow_webhook_triggers ??= {};
+  const existing = store.workflow_webhook_triggers[wf.id];
+  const authMode: WebhookAuthMode = req.auth_mode ?? existing?.auth_mode ?? "hmac";
+
+  const randomPart =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID().replace(/-/g, "")
+      : `${Date.now().toString(16)}${Math.random().toString(16).slice(2, 18)}`;
+  const secret = `whsec_${randomPart}`;
+  const secretPreview = `whsec_••••${secret.slice(-4)}`;
+
+  store.workflow_webhook_triggers[wf.id] = {
+    auth_mode: authMode,
+    secret_preview: secretPreview,
+    last_received_at: existing?.last_received_at ?? null,
+  };
+
+  recordAuditEvent(store, {
+    action: "workflow.webhook_secret_rotated",
+    entity_type: "workflow",
+    entity_id: wf.id,
+    entity_label: `${wf.code} · ${wf.name}`,
+    summary: `Segredo do gatilho webhook rotacionado (modo ${authMode}).`,
+    changes: [{ field: "webhook_auth_mode", from: existing?.auth_mode ?? "hmac", to: authMode }],
+  });
+
+  return {
+    url: buildWebhookUrl(wf.id),
+    auth_mode: authMode,
+    secret,
+    secret_preview: secretPreview,
   };
 }

@@ -24,6 +24,7 @@ import {
 import { buildSeedConnections, buildSeedMcpDomainRules, buildSeedVariables } from "./integrations";
 import { buildSeedAgents, buildSeedAiData } from "./ai";
 import { DEMO_MFA_RECOVERY_CODE } from "./demoCredentials";
+import { buildSeedAuditEvents } from "./audit";
 import { buildSeedTeamData } from "./team";
 
 const n = (
@@ -1121,6 +1122,8 @@ function createAtlasVarejoSeed(): {
       reference: "Ciclo Curva A · CD-01 · Braskem / Cromex / BASF",
       triggered_by_user_id: "mem_atlas_002",
       trigger_kind: "manual",
+      retry_of_run_id: null,
+      cancel_reason: null,
       idempotency_key: "idem_run_1043",
       steps: buildSeedSteps(
         auto02,
@@ -1202,6 +1205,8 @@ function createAtlasVarejoSeed(): {
       reference: "NFe 35261108…0412 · Atlas Embalagens",
       triggered_by_user_id: null,
       trigger_kind: "webhook",
+      retry_of_run_id: null,
+      cancel_reason: null,
       idempotency_key: "idem_run_1042",
       steps: buildSeedSteps(
         auto01,
@@ -1318,6 +1323,8 @@ function createAtlasVarejoSeed(): {
       reference: "NFe 35261108…0398 · Embalagens Vale",
       triggered_by_user_id: null,
       trigger_kind: "webhook",
+      retry_of_run_id: null,
+      cancel_reason: null,
       idempotency_key: "idem_run_1041",
       steps: buildSeedSteps(
         auto01,
@@ -1390,6 +1397,8 @@ function createAtlasVarejoSeed(): {
       reference: "NFe 35261108…0377 · Metalúrgica Paulista",
       triggered_by_user_id: null,
       trigger_kind: "webhook",
+      retry_of_run_id: null,
+      cancel_reason: null,
       idempotency_key: "idem_run_1040_sap_miro_0377",
       steps: buildSeedSteps(
         auto01,
@@ -1458,6 +1467,8 @@ function createAtlasVarejoSeed(): {
       reference: "Ciclo semanal 48 · Curva A",
       triggered_by_user_id: "mem_atlas_001",
       trigger_kind: "manual",
+      retry_of_run_id: null,
+      cancel_reason: null,
       idempotency_key: "idem_run_1039",
       steps: buildSeedSteps(
         auto02,
@@ -1498,6 +1509,8 @@ function createAtlasVarejoSeed(): {
       reference: "NFe 35261108…0351 · Distribuidora Horizonte",
       triggered_by_user_id: null,
       trigger_kind: "schedule",
+      retry_of_run_id: null,
+      cancel_reason: null,
       idempotency_key: "idem_run_1038",
       steps: buildSeedSteps(
         auto01,
@@ -1546,6 +1559,8 @@ function createAtlasVarejoSeed(): {
       reference: "NFe 35261108…0322 · Suprimentos Sul",
       triggered_by_user_id: null,
       trigger_kind: "webhook",
+      retry_of_run_id: null,
+      cancel_reason: null,
       idempotency_key: "idem_run_1037",
       steps: buildSeedSteps(
         auto01,
@@ -2249,6 +2264,8 @@ function createPrismaContabilSeed(): {
       reference: "Extrato Itaú · Cliente Indústria Alfa · 11/2026",
       triggered_by_user_id: "mem_prisma_002",
       trigger_kind: "manual",
+      retry_of_run_id: null,
+      cancel_reason: null,
       idempotency_key: "idem_run_prisma_202",
       steps: buildSeedSteps(
         cont02,
@@ -2289,6 +2306,8 @@ function createPrismaContabilSeed(): {
       reference: "Competência 11/2026 · Carteira Lucro Real (14 CNPJs)",
       triggered_by_user_id: null,
       trigger_kind: "schedule",
+      retry_of_run_id: null,
+      cancel_reason: null,
       idempotency_key: "idem_run_prisma_201",
       steps: buildSeedSteps(
         cont01,
@@ -2682,6 +2701,8 @@ function createVanguardaComercialSeed(): {
       reference: "Simulação Tabela Q4 · Contas Enterprise",
       triggered_by_user_id: "mem_vanguarda_001",
       trigger_kind: "manual",
+      retry_of_run_id: null,
+      cancel_reason: null,
       idempotency_key: "idem_run_vanguarda_302",
       steps: buildSeedSteps(
         com01,
@@ -2708,6 +2729,8 @@ function createVanguardaComercialSeed(): {
       reference: "Proposta #8841 · Rede Mercantil Centro",
       triggered_by_user_id: null,
       trigger_kind: "webhook",
+      retry_of_run_id: null,
+      cancel_reason: null,
       idempotency_key: "idem_run_vanguarda_301",
       steps: buildSeedSteps(
         com01,
@@ -2788,6 +2811,10 @@ export function createSeedStore(): MockStore {
     mcp_domain_rules: buildSeedMcpDomainRules(),
     support_tickets: buildSeedSupportTickets(),
     admin_audit_logs: buildSeedAdminAuditLogs(),
+    audit_events: buildSeedAuditEvents(),
+    workflow_webhook_triggers: {},
+    run_inputs: {},
+    run_extra_events: {},
     reference_at: DEMO_REFERENCE_AT,
     activity_by_org: {
       [DEFAULT_ORG_ID]: createActivity(DEMO_REFERENCE_AT, 20261129, 1),

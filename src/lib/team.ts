@@ -29,6 +29,7 @@ export const ALL_PERMISSION_KEYS: readonly PermissionKey[] = [
   "ai_providers.manage",
   "agents.manage",
   "team.manage",
+  "audit.view",
   "billing.view",
   "settings.manage",
 ];
@@ -114,6 +115,13 @@ export const PERMISSION_CATALOG: readonly PermissionMeta[] = [
     group: "Administração",
   },
   {
+    key: "audit.view",
+    label: "Consultar trilha de auditoria",
+    description:
+      "Inspecionar histórico auditável de alterações de governança, segurança, automações e execuções.",
+    group: "Administração",
+  },
+  {
     key: "billing.view",
     label: "Visualizar consumo e orçamento",
     description: "Consultar limites mensais, custos estimados de IA e faturamento.",
@@ -148,6 +156,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<PlatformRole, readonly PermissionK
     "runs.execute",
     "integrations.manage",
     "agents.manage",
+    "audit.view",
     "billing.view",
   ],
   operator: [

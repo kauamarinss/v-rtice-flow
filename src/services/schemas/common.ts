@@ -4,12 +4,14 @@ import type {
   ApiErrorDetails,
   BlockingDependency,
   DeletionResult,
+  EnabledPlatformModule,
   FieldValidationError,
   GovernanceBlockRule,
   JsonValue,
   PageRequest,
   PaginatedResponse,
   PlatformRole,
+  QuotaMetricKey,
 } from "@/types/verticeApi";
 
 export const intCentsSchema = z.number().int();
@@ -57,6 +59,20 @@ export const platformRoleSchema = z
   .enum(["super_admin", "org_admin", "manager", "operator"])
   .meta({ id: "PlatformRole" }) satisfies z.ZodType<PlatformRole>;
 
+export const enabledPlatformModuleSchema = z
+  .enum([
+    "core_governance",
+    "enterprise_security_sso",
+    "freeze_windows_sod",
+    "on_prem_gateway",
+    "mcp_connectors",
+  ])
+  .meta({ id: "EnabledPlatformModule" }) satisfies z.ZodType<EnabledPlatformModule>;
+
+export const quotaMetricKeySchema = z
+  .enum(["monthly_runs", "active_flows", "active_agents", "monthly_ai_budget"])
+  .meta({ id: "QuotaMetricKey" }) satisfies z.ZodType<QuotaMetricKey>;
+
 export const apiErrorCodeSchema = z
   .enum([
     "UNAUTHORIZED",
@@ -68,6 +84,7 @@ export const apiErrorCodeSchema = z
     "SSO_ASSERTION_INVALID",
     "SSO_USER_NOT_PROVISIONED",
     "FORBIDDEN",
+    "MODULE_DISABLED",
     "CSRF_TOKEN_INVALID",
     "NOT_FOUND",
     "REVISION_CONFLICT",
@@ -76,6 +93,9 @@ export const apiErrorCodeSchema = z
     "INVALID_STATE",
     "DUPLICATE_RESOURCE",
     "IDEMPOTENCY_KEY_REUSED",
+    "QUOTA_EXCEEDED",
+    "PAYLOAD_TOO_LARGE",
+    "UNSUPPORTED_MEDIA_TYPE",
     "VALIDATION_ERROR",
     "RATE_LIMITED",
     "INTERNAL_ERROR",
@@ -105,6 +125,10 @@ export const apiErrorDetailsSchema = z
     ceiling_cents: intCentsSchema.nonnegative().exactOptional(),
     freeze_window_id: z.string().exactOptional(),
     freeze_window_ends_at: isoDateTimeSchema.exactOptional(),
+    quota: quotaMetricKeySchema.exactOptional(),
+    limit: z.number().int().nonnegative().exactOptional(),
+    used: z.number().int().nonnegative().exactOptional(),
+    module: enabledPlatformModuleSchema.exactOptional(),
   })
   .meta({ id: "ApiErrorDetails" }) satisfies z.ZodType<ApiErrorDetails>;
 

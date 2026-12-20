@@ -11,19 +11,25 @@ import type {
   PaginatedResponse,
   PatchDraftRequest,
   PatchOp,
+  RotateWebhookSecretRequest,
+  RotatedWebhookSecret,
   TransitionWorkflowStatusRequest,
   ValidationIssue,
   ValidationIssueCode,
   ValidationReport,
   ValidationSource,
+  WebhookAuthMode,
   WorkflowCreationOrigin,
   WorkflowDetail,
   WorkflowFilter,
   WorkflowGraph,
+  WorkflowScheduleTrigger,
   WorkflowStatus,
   WorkflowSummary,
+  WorkflowTriggers,
   WorkflowVersionRecord,
   WorkflowVersionSummary,
+  WorkflowWebhookTrigger,
 } from "@/types/verticeApi";
 import { intCentsSchema, jsonRecordSchema, paginatedResponseSchema } from "./common";
 
@@ -314,3 +320,47 @@ export const nodeTestResultSchema = z
     simulation_notice: z.string(),
   })
   .meta({ id: "NodeTestResult" }) satisfies z.ZodType<NodeTestResult>;
+
+export const webhookAuthModeSchema = z
+  .enum(["hmac", "token"])
+  .meta({ id: "WebhookAuthMode" }) satisfies z.ZodType<WebhookAuthMode>;
+
+export const workflowWebhookTriggerSchema = z
+  .object({
+    url: z.string(),
+    auth_mode: webhookAuthModeSchema,
+    secret_preview: z.string(),
+    enabled: z.boolean(),
+    last_received_at: z.string().nullable(),
+  })
+  .meta({ id: "WorkflowWebhookTrigger" }) satisfies z.ZodType<WorkflowWebhookTrigger>;
+
+export const workflowScheduleTriggerSchema = z
+  .object({
+    cron: z.string(),
+    timezone: z.string(),
+    enabled: z.boolean(),
+    next_run_at: z.string().nullable(),
+  })
+  .meta({ id: "WorkflowScheduleTrigger" }) satisfies z.ZodType<WorkflowScheduleTrigger>;
+
+export const workflowTriggersSchema = z
+  .object({
+    webhook: workflowWebhookTriggerSchema.nullable(),
+    schedule: workflowScheduleTriggerSchema.nullable(),
+  })
+  .meta({ id: "WorkflowTriggers" }) satisfies z.ZodType<WorkflowTriggers>;
+
+export const rotateWebhookSecretRequestSchema = z.object({
+  idempotency_key: z.string(),
+  auth_mode: webhookAuthModeSchema.exactOptional(),
+}) satisfies z.ZodType<RotateWebhookSecretRequest>;
+
+export const rotatedWebhookSecretSchema = z
+  .object({
+    url: z.string(),
+    auth_mode: webhookAuthModeSchema,
+    secret: z.string(),
+    secret_preview: z.string(),
+  })
+  .meta({ id: "RotatedWebhookSecret" }) satisfies z.ZodType<RotatedWebhookSecret>;

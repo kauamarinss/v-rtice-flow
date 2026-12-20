@@ -121,7 +121,7 @@ describe("Paridade Cross-Domínio — Alçadas, Orçamento de IA, Badges e Pági
       const totalSpendSum = providers.reduce((acc, p) => acc + p.estimated_spend_cents, 0);
 
       expect(activeBudgetSum).toBe(usage.ai_budget_cents);
-      expect(totalSpendSum).toBe(usage.ai_spend_cents);
+      expect(totalSpendSum).toBe(usage.ai_cost_cents_month);
     }
 
     // Reset back to default Atlas org

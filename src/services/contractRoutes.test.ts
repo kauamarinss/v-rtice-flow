@@ -4,6 +4,7 @@ import {
   ENDPOINT_ACCESS,
   type ApiEndpointMethod,
 } from "@/domain/endpointAccess";
+import { MODULE_REQUIREMENTS } from "@/domain/modules";
 import { getApiClient, resetApiClientForTests } from "@/services/apiClient";
 import {
   CONTRACT_ROUTES,
@@ -54,7 +55,7 @@ describe("LV-55 (B10 / B09 parte A) — Tabela Única CONTRACT_ROUTES e Validaç
     resetApiClientForTests();
   });
 
-  it("registra exatamente 100% dos 128 métodos de IVerticeApiClient em sincronia com HttpVerticeApiClient e ENDPOINT_ACCESS", () => {
+  it("registra exatamente 100% dos 135 métodos de IVerticeApiClient em sincronia com HttpVerticeApiClient e ENDPOINT_ACCESS", () => {
     const adapterMethods = Object.getOwnPropertyNames(HttpVerticeApiClient.prototype)
       .filter(
         (name) =>
@@ -69,7 +70,7 @@ describe("LV-55 (B10 / B09 parte A) — Tabela Única CONTRACT_ROUTES e Validaç
 
     expect(routeMethods).toEqual(adapterMethods);
     expect(routeMethods).toEqual(accessMethods);
-    expect(routeMethods).toHaveLength(128);
+    expect(routeMethods).toHaveLength(135);
   });
 
   it("mantém paths bem-formados (iniciam com /, sem prefixo /api/v1 e sem barra final) em rotas principais e variantes", () => {
@@ -84,6 +85,7 @@ describe("LV-55 (B10 / B09 parte A) — Tabela Única CONTRACT_ROUTES e Validaç
       expect(route.accessRefinement, `${methodName}.accessRefinement`).toEqual(
         ACCESS_REFINEMENTS[methodName],
       );
+      expect(route.module, `${methodName}.module`).toBe(MODULE_REQUIREMENTS[methodName]);
 
       if (route.variants) {
         expect(route.variants.length, `${methodName}.variants`).toBeGreaterThan(0);
@@ -132,7 +134,7 @@ describe("LV-55 (B10 / B09 parte A) — Tabela Única CONTRACT_ROUTES e Validaç
     }
   });
 
-  it("garante que 100% dos 128 métodos possuem responseSchema não nulo (0 métodos sem schema) e 204 usam voidResponseSchema", () => {
+  it("garante que 100% dos 135 métodos possuem responseSchema não nulo (0 métodos sem schema) e 204 usam voidResponseSchema", () => {
     expect(PART_A_CONTRACT_METHODS).toHaveLength(57);
     expect(new Set(PART_A_CONTRACT_METHODS).size).toBe(57);
 
@@ -140,8 +142,9 @@ describe("LV-55 (B10 / B09 parte A) — Tabela Única CONTRACT_ROUTES e Validaç
     const withResponseSchema = entries.filter(([, route]) => route.responseSchema != null);
     const withoutResponseSchema = entries.filter(([, route]) => route.responseSchema == null);
 
-    expect(withResponseSchema).toHaveLength(128);
+    expect(withResponseSchema).toHaveLength(135);
     expect(withoutResponseSchema).toHaveLength(0);
+    expect(CONTRACT_ROUTES.uploadFile.requestKind).toBe("multipart");
 
     for (const [methodName, route] of entries) {
       if (route.successStatus === 204) {
@@ -154,7 +157,7 @@ describe("LV-55 (B10 / B09 parte A) — Tabela Única CONTRACT_ROUTES e Validaç
     }
   });
 
-  it("espelha exatamente os 8 endpoints idempotentes, 8 de controle otimista (If-Match) e 6 rotas 204", () => {
+  it("espelha exatamente os 11 endpoints idempotentes, 8 de controle otimista (If-Match) e 6 rotas 204", () => {
     const entries = Object.entries(CONTRACT_ROUTES) as Array<[ApiEndpointMethod, ContractRoute]>;
 
     const idempotentMethods = entries
@@ -164,12 +167,15 @@ describe("LV-55 (B10 / B09 parte A) — Tabela Única CONTRACT_ROUTES e Validaç
     expect(idempotentMethods).toEqual(
       [
         "approveMcpToolChange",
+        "cancelRun",
         "createMcpConnection",
         "createOrganization",
         "decideApproval",
         "reconcileExternalOp",
         "reconcileRun",
         "resolveQuarantine",
+        "retryRun",
+        "rotateWebhookSecret",
         "startRun",
       ].sort(),
     );

@@ -126,6 +126,8 @@ const SAMPLE_RUN_DETAIL = {
   reference: "Manual",
   triggered_by_user_id: "mem_atlas_001",
   trigger_kind: "manual" as const,
+  retry_of_run_id: null,
+  cancel_reason: null,
   idempotency_key: "idem-start-run-explicit-04",
   steps: [],
 };

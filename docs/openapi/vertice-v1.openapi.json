@@ -24,6 +24,7 @@
     "ai_providers.manage",
     "agents.manage",
     "team.manage",
+    "audit.view",
     "billing.view",
     "settings.manage"
   ],
@@ -3954,6 +3955,197 @@
         "x-vertice-doc-section": "5.3"
       }
     },
+    "/audit-events": {
+      "get": {
+        "operationId": "listAuditEvents",
+        "tags": [
+          "5.6 Equipe, Governança, Templates, Notificações & Cotas"
+        ],
+        "security": [
+          {
+            "vt_session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actor_user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": true,
+            "description": "Identificador da organização ativa nas rotas multi-tenant.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/AuditEvent"
+                      },
+                      "type": "array"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status_counts": {
+                      "additionalProperties": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permissão insuficiente ou token CSRF inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação de entrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro padronizado da API.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-vertice-access": "audit.view",
+        "x-vertice-org-header": true,
+        "x-vertice-idempotent": false,
+        "x-vertice-if-match": false,
+        "x-vertice-doc-section": "5.6"
+      }
+    },
     "/auth/invites/{token}": {
       "get": {
         "operationId": "resolveInviteToken",
@@ -7103,6 +7295,140 @@
         "x-vertice-doc-section": "5.3"
       }
     },
+    "/files": {
+      "post": {
+        "operationId": "uploadFile",
+        "tags": [
+          "5.3 Execuções, Aprovações, Quarentena & Reconciliação"
+        ],
+        "security": [
+          {
+            "vt_session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": true,
+            "description": "Identificador da organização ativa nas rotas multi-tenant.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Token anti-CSRF (double-submit cookie vt_csrf).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "purpose": {
+                    "$ref": "#/components/schemas/UploadFilePurpose"
+                  }
+                },
+                "required": [
+                  "file",
+                  "purpose"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileRef"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permissão insuficiente ou token CSRF inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Arquivo ou pacote excede o tamanho máximo permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tipo de arquivo ou mídia não suportado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação de entrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro padronizado da API.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-vertice-access": "runs.execute",
+        "x-vertice-org-header": true,
+        "x-vertice-idempotent": false,
+        "x-vertice-if-match": false,
+        "x-vertice-doc-section": "5.3"
+      }
+    },
     "/governance/freeze-windows": {
       "get": {
         "operationId": "listFreezeWindows",
@@ -7171,6 +7497,7 @@
           }
         },
         "x-vertice-access": "authenticated",
+        "x-vertice-module": "freeze_windows_sod",
         "x-vertice-org-header": true,
         "x-vertice-idempotent": false,
         "x-vertice-if-match": false,
@@ -7306,6 +7633,7 @@
           }
         },
         "x-vertice-access": "settings.manage",
+        "x-vertice-module": "freeze_windows_sod",
         "x-vertice-org-header": true,
         "x-vertice-idempotent": false,
         "x-vertice-if-match": false,
@@ -7406,6 +7734,7 @@
           }
         },
         "x-vertice-access": "settings.manage",
+        "x-vertice-module": "freeze_windows_sod",
         "x-vertice-org-header": true,
         "x-vertice-idempotent": false,
         "x-vertice-if-match": false,
@@ -7783,6 +8112,7 @@
           }
         },
         "x-vertice-access": "integrations.manage",
+        "x-vertice-module": "mcp_connectors",
         "x-vertice-org-header": true,
         "x-vertice-idempotent": true,
         "x-vertice-if-match": false,
@@ -7881,6 +8211,7 @@
           }
         },
         "x-vertice-access": "integrations.manage",
+        "x-vertice-module": "mcp_connectors",
         "x-vertice-org-header": true,
         "x-vertice-idempotent": false,
         "x-vertice-if-match": false,
@@ -7979,6 +8310,7 @@
           }
         },
         "x-vertice-access": "integrations.manage",
+        "x-vertice-module": "mcp_connectors",
         "x-vertice-org-header": true,
         "x-vertice-idempotent": false,
         "x-vertice-if-match": false,
@@ -8098,6 +8430,7 @@
           }
         },
         "x-vertice-access": "integrations.manage",
+        "x-vertice-module": "mcp_connectors",
         "x-vertice-org-header": true,
         "x-vertice-idempotent": false,
         "x-vertice-if-match": false,
@@ -8244,6 +8577,7 @@
           }
         },
         "x-vertice-access": "integrations.manage",
+        "x-vertice-module": "mcp_connectors",
         "x-vertice-org-header": true,
         "x-vertice-idempotent": true,
         "x-vertice-if-match": false,
@@ -8372,6 +8706,7 @@
           }
         },
         "x-vertice-access": "integrations.manage",
+        "x-vertice-module": "mcp_connectors",
         "x-vertice-org-header": true,
         "x-vertice-idempotent": false,
         "x-vertice-if-match": false,
@@ -11191,6 +11526,21 @@
                   "idempotency_key": {
                     "type": "string"
                   },
+                  "input": {
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/JsonValue"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "input_file_ids": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "mode": {
                     "$ref": "#/components/schemas/RunMode"
                   },
@@ -11383,6 +11733,147 @@
         "x-vertice-doc-section": "5.3"
       }
     },
+    "/runs/{id}/cancel": {
+      "post": {
+        "operationId": "cancelRun",
+        "tags": [
+          "5.3 Execuções, Aprovações, Quarentena & Reconciliação"
+        ],
+        "security": [
+          {
+            "vt_session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": true,
+            "description": "Identificador da organização ativa nas rotas multi-tenant.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Token anti-CSRF (double-submit cookie vt_csrf).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Chave de idempotência (16–128 caracteres em ^[A-Za-z0-9_\\-:.]+$), espelhando body.idempotency_key.",
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_\\-:.]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "idempotency_key": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "idempotency_key"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permissão insuficiente ou token CSRF inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito de revisão, idempotência, dependência ou estado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação de entrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro padronizado da API.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-vertice-access": "runs.execute",
+        "x-vertice-org-header": true,
+        "x-vertice-idempotent": true,
+        "x-vertice-if-match": false,
+        "x-vertice-doc-section": "5.3"
+      }
+    },
     "/runs/{id}/reconcile": {
       "post": {
         "operationId": "reconcileRun",
@@ -11527,6 +12018,324 @@
         "x-vertice-access": "reconciliation.execute",
         "x-vertice-org-header": true,
         "x-vertice-idempotent": true,
+        "x-vertice-if-match": false,
+        "x-vertice-doc-section": "5.3"
+      }
+    },
+    "/runs/{id}/retry": {
+      "post": {
+        "operationId": "retryRun",
+        "tags": [
+          "5.3 Execuções, Aprovações, Quarentena & Reconciliação"
+        ],
+        "security": [
+          {
+            "vt_session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": true,
+            "description": "Identificador da organização ativa nas rotas multi-tenant.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Token anti-CSRF (double-submit cookie vt_csrf).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Chave de idempotência (16–128 caracteres em ^[A-Za-z0-9_\\-:.]+$), espelhando body.idempotency_key.",
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_\\-:.]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "idempotency_key": {
+                    "type": "string"
+                  },
+                  "input": {
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/JsonValue"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "input_file_ids": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "idempotency_key"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permissão insuficiente ou token CSRF inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito de revisão, idempotência, dependência ou estado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação de entrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro padronizado da API.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-vertice-access": "workflows.view",
+        "x-vertice-access-refinement": {
+          "by": "mode",
+          "rules": {
+            "production": [
+              "runs.execute"
+            ],
+            "shadow": [
+              "runs.execute"
+            ],
+            "simulation": [
+              "workflows.edit"
+            ]
+          }
+        },
+        "x-vertice-org-header": true,
+        "x-vertice-idempotent": true,
+        "x-vertice-if-match": false,
+        "x-vertice-doc-section": "5.3"
+      }
+    },
+    "/runs/{runId}/events": {
+      "get": {
+        "operationId": "listRunEvents",
+        "tags": [
+          "5.3 Execuções, Aprovações, Quarentena & Reconciliação"
+        ],
+        "security": [
+          {
+            "vt_session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": true,
+            "description": "Identificador da organização ativa nas rotas multi-tenant.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/RunEvent"
+                      },
+                      "type": "array"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status_counts": {
+                      "additionalProperties": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permissão insuficiente ou token CSRF inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação de entrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro padronizado da API.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-vertice-access": "runs.view",
+        "x-vertice-org-header": true,
+        "x-vertice-idempotent": false,
         "x-vertice-if-match": false,
         "x-vertice-doc-section": "5.3"
       }
@@ -13436,6 +14245,236 @@
         "x-vertice-doc-section": "5.2"
       }
     },
+    "/workflows/{id}/triggers": {
+      "get": {
+        "operationId": "getWorkflowTriggers",
+        "tags": [
+          "5.2 Automações / Workflows"
+        ],
+        "security": [
+          {
+            "vt_session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": true,
+            "description": "Identificador da organização ativa nas rotas multi-tenant.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowTriggers"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permissão insuficiente ou token CSRF inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação de entrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro padronizado da API.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-vertice-access": "workflows.view",
+        "x-vertice-org-header": true,
+        "x-vertice-idempotent": false,
+        "x-vertice-if-match": false,
+        "x-vertice-doc-section": "5.2"
+      }
+    },
+    "/workflows/{id}/triggers/webhook/rotate-secret": {
+      "post": {
+        "operationId": "rotateWebhookSecret",
+        "tags": [
+          "5.2 Automações / Workflows"
+        ],
+        "security": [
+          {
+            "vt_session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": true,
+            "description": "Identificador da organização ativa nas rotas multi-tenant.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Token anti-CSRF (double-submit cookie vt_csrf).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Chave de idempotência (16–128 caracteres em ^[A-Za-z0-9_\\-:.]+$), espelhando body.idempotency_key.",
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_\\-:.]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "auth_mode": {
+                    "$ref": "#/components/schemas/WebhookAuthMode"
+                  },
+                  "idempotency_key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "idempotency_key"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotatedWebhookSecret"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permissão insuficiente ou token CSRF inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito de revisão, idempotência, dependência ou estado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erro de validação de entrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro padronizado da API.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-vertice-access": "workflows.publish",
+        "x-vertice-org-header": true,
+        "x-vertice-idempotent": true,
+        "x-vertice-if-match": false,
+        "x-vertice-doc-section": "5.2"
+      }
+    },
     "/workflows/{id}/validate": {
       "post": {
         "operationId": "validateWorkflow",
@@ -15022,6 +16061,7 @@
           "SSO_ASSERTION_INVALID",
           "SSO_USER_NOT_PROVISIONED",
           "FORBIDDEN",
+          "MODULE_DISABLED",
           "CSRF_TOKEN_INVALID",
           "NOT_FOUND",
           "REVISION_CONFLICT",
@@ -15030,6 +16070,9 @@
           "INVALID_STATE",
           "DUPLICATE_RESOURCE",
           "IDEMPOTENCY_KEY_REUSED",
+          "QUOTA_EXCEEDED",
+          "PAYLOAD_TOO_LARGE",
+          "UNSUPPORTED_MEDIA_TYPE",
           "VALIDATION_ERROR",
           "RATE_LIMITED",
           "INTERNAL_ERROR",
@@ -15060,6 +16103,17 @@
           "freeze_window_id": {
             "type": "string"
           },
+          "limit": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "module": {
+            "$ref": "#/components/schemas/EnabledPlatformModule"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/QuotaMetricKey"
+          },
           "retry_after_seconds": {
             "maximum": 9007199254740991,
             "minimum": 0,
@@ -15067,6 +16121,11 @@
           },
           "rule": {
             "$ref": "#/components/schemas/GovernanceBlockRule"
+          },
+          "used": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "type": "object"
@@ -15272,6 +16331,9 @@
           },
           {
             "$ref": "#/components/schemas/StockTurnoverEvidence"
+          },
+          {
+            "$ref": "#/components/schemas/GenericApprovalEvidence"
           }
         ]
       },
@@ -15284,6 +16346,105 @@
           "cancelled"
         ],
         "type": "string"
+      },
+      "AuditEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/AuditEventActor"
+          },
+          "at": {
+            "type": "string"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEventChange"
+            },
+            "type": "array"
+          },
+          "entity_id": {
+            "type": "string"
+          },
+          "entity_label": {
+            "type": "string"
+          },
+          "entity_type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "at",
+          "actor",
+          "action",
+          "entity_type",
+          "entity_id",
+          "summary"
+        ],
+        "type": "object"
+      },
+      "AuditEventActor": {
+        "additionalProperties": false,
+        "properties": {
+          "ip": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AuditEventActorKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "AuditEventActorKind": {
+        "enum": [
+          "user",
+          "system",
+          "platform_support"
+        ],
+        "type": "string"
+      },
+      "AuditEventChange": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "from": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "to": {
+            "$ref": "#/components/schemas/JsonValue"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "type": "object"
       },
       "AuthenticatedSession": {
         "additionalProperties": false,
@@ -16385,6 +17546,48 @@
         ],
         "type": "object"
       },
+      "FileRef": {
+        "additionalProperties": false,
+        "properties": {
+          "content_type": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "name",
+          "content_type",
+          "size_bytes",
+          "sha256",
+          "created_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
       "FreezeWindowEntity": {
         "additionalProperties": false,
         "properties": {
@@ -16438,6 +17641,79 @@
           "selected_departments"
         ],
         "type": "string"
+      },
+      "GenericApprovalEvidence": {
+        "additionalProperties": false,
+        "properties": {
+          "divergence_summary": {
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/GenericEvidenceField"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "const": "generic",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/GenericEvidenceSource"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "fields"
+        ],
+        "type": "object"
+      },
+      "GenericEvidenceField": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/GenericEvidenceFieldFormat"
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "type": "object"
+      },
+      "GenericEvidenceFieldFormat": {
+        "enum": [
+          "text",
+          "money_cents",
+          "decimal",
+          "date",
+          "code"
+        ],
+        "type": "string"
+      },
+      "GenericEvidenceSource": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "type": "object"
       },
       "GlobalReconciliationSummary": {
         "additionalProperties": false,
@@ -18345,12 +19621,12 @@
             "minimum": -9007199254740991,
             "type": "integer"
           },
-          "active_members": {
+          "active_flows": {
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
-          "active_workflows": {
+          "active_members": {
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -18365,7 +19641,7 @@
             "minimum": -9007199254740991,
             "type": "integer"
           },
-          "ai_spend_cents": {
+          "ai_cost_cents_month": {
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -18399,6 +19675,11 @@
           "entitlements": {
             "$ref": "#/components/schemas/OrganizationEntitlements"
           },
+          "flows_limit": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "invoices": {
             "items": {
               "$ref": "#/components/schemas/InvoiceRecord"
@@ -18421,12 +19702,7 @@
             "minimum": -9007199254740991,
             "type": "integer"
           },
-          "runs_used": {
-            "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
-            "type": "integer"
-          },
-          "workflows_limit": {
+          "runs_month": {
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -18436,15 +19712,17 @@
           "organization_id",
           "plan",
           "billing_cycle_label",
-          "runs_used",
+          "runs_month",
           "runs_limit",
           "ai_tokens_used",
-          "ai_spend_cents",
+          "ai_cost_cents_month",
           "ai_budget_cents",
           "active_members",
           "members_limit",
-          "active_workflows",
-          "workflows_limit",
+          "active_flows",
+          "flows_limit",
+          "active_agents",
+          "agents_limit",
           "by_department",
           "by_user",
           "invoices"
@@ -18706,6 +19984,7 @@
           "ai_providers.manage",
           "agents.manage",
           "team.manage",
+          "audit.view",
           "billing.view",
           "settings.manage"
         ],
@@ -18970,6 +20249,15 @@
         ],
         "type": "string"
       },
+      "QuotaMetricKey": {
+        "enum": [
+          "monthly_runs",
+          "active_flows",
+          "active_agents",
+          "monthly_ai_budget"
+        ],
+        "type": "string"
+      },
       "ReconcileAction": {
         "enum": [
           "verify_remote",
@@ -19032,10 +20320,40 @@
         ],
         "type": "object"
       },
+      "RotatedWebhookSecret": {
+        "additionalProperties": false,
+        "properties": {
+          "auth_mode": {
+            "$ref": "#/components/schemas/WebhookAuthMode"
+          },
+          "secret": {
+            "type": "string"
+          },
+          "secret_preview": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "auth_mode",
+          "secret",
+          "secret_preview"
+        ],
+        "type": "object"
+      },
       "RunDetail": {
         "additionalProperties": false,
         "properties": {
           "amount_decimal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cancel_reason": {
             "type": [
               "string",
               "null"
@@ -19094,6 +20412,12 @@
           "reference": {
             "type": "string"
           },
+          "retry_of_run_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "started_at": {
             "type": "string"
           },
@@ -19142,10 +20466,116 @@
           "reference",
           "triggered_by_user_id",
           "trigger_kind",
+          "retry_of_run_id",
+          "cancel_reason",
           "steps",
           "idempotency_key"
         ],
         "type": "object"
+      },
+      "RunEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "$ref": "#/components/schemas/RunEventActor"
+          },
+          "at": {
+            "type": "string"
+          },
+          "data": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "seq": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "type": {
+            "$ref": "#/components/schemas/RunEventType"
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "run_id",
+          "seq",
+          "at",
+          "type",
+          "node_id",
+          "actor",
+          "data"
+        ],
+        "type": "object"
+      },
+      "RunEventActor": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/RunEventActorKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "RunEventActorKind": {
+        "enum": [
+          "user",
+          "system",
+          "trigger"
+        ],
+        "type": "string"
+      },
+      "RunEventType": {
+        "enum": [
+          "run_started",
+          "step_started",
+          "step_succeeded",
+          "step_failed",
+          "step_skipped",
+          "step_retry_scheduled",
+          "step_would_execute",
+          "approval_requested",
+          "approval_decided",
+          "approval_expired",
+          "quarantine_opened",
+          "quarantine_resolved",
+          "external_op_uncertain",
+          "external_op_reconciled",
+          "budget_exceeded",
+          "run_succeeded",
+          "run_failed",
+          "run_cancelled"
+        ],
+        "type": "string"
       },
       "RunMode": {
         "enum": [
@@ -19305,6 +20735,12 @@
               "null"
             ]
           },
+          "cancel_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "duration_ms": {
             "anyOf": [
               {
@@ -19355,6 +20791,12 @@
           "reference": {
             "type": "string"
           },
+          "retry_of_run_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "started_at": {
             "type": "string"
           },
@@ -19396,7 +20838,9 @@
           "amount_decimal",
           "reference",
           "triggered_by_user_id",
-          "trigger_kind"
+          "trigger_kind",
+          "retry_of_run_id",
+          "cancel_reason"
         ],
         "type": "object"
       },
@@ -20041,6 +21485,12 @@
         ],
         "type": "string"
       },
+      "UploadFilePurpose": {
+        "enum": [
+          "run_input"
+        ],
+        "type": "string"
+      },
       "UserProfile": {
         "additionalProperties": false,
         "properties": {
@@ -20270,6 +21720,13 @@
         ],
         "type": "string"
       },
+      "WebhookAuthMode": {
+        "enum": [
+          "hmac",
+          "token"
+        ],
+        "type": "string"
+      },
       "WorkflowCreationOrigin": {
         "enum": [
           "blank_assistant",
@@ -20455,6 +21912,33 @@
         ],
         "type": "object"
       },
+      "WorkflowScheduleTrigger": {
+        "additionalProperties": false,
+        "properties": {
+          "cron": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "next_run_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cron",
+          "timezone",
+          "enabled",
+          "next_run_at"
+        ],
+        "type": "object"
+      },
       "WorkflowStatus": {
         "enum": [
           "draft_only",
@@ -20577,6 +22061,36 @@
         ],
         "type": "object"
       },
+      "WorkflowTriggers": {
+        "additionalProperties": false,
+        "properties": {
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowScheduleTrigger"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "webhook": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowWebhookTrigger"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "webhook",
+          "schedule"
+        ],
+        "type": "object"
+      },
       "WorkflowVersionRecord": {
         "additionalProperties": false,
         "properties": {
@@ -20630,6 +22144,37 @@
           "saved_at",
           "summary",
           "status"
+        ],
+        "type": "object"
+      },
+      "WorkflowWebhookTrigger": {
+        "additionalProperties": false,
+        "properties": {
+          "auth_mode": {
+            "$ref": "#/components/schemas/WebhookAuthMode"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "last_received_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "secret_preview": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "auth_mode",
+          "secret_preview",
+          "enabled",
+          "last_received_at"
         ],
         "type": "object"
       }

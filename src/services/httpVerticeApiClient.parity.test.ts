@@ -12,6 +12,7 @@ import {
   type AiKeyFormatValidationResult,
   type AiProviderConfig,
   type Approval,
+  type AuditEvent,
   type CapacityRevisionRequest,
   type ConnectionTestResult,
   type ConnectionUsageLog,
@@ -23,6 +24,7 @@ import {
   type DepartmentEntity,
   type EnvironmentVariable,
   type ExternalOp,
+  type FileRef,
   type FreezeWindowEntity,
   type InstalledTemplateResult,
   type InviteTokenResolution,
@@ -44,7 +46,9 @@ import {
   type PlatformAdminDetails,
   type PlatformOverviewMetrics,
   type QuarantineRecord,
+  type RotatedWebhookSecret,
   type RunDetail,
+  type RunEvent,
   type RunSummary,
   type SessionState,
   type SupportTicket,
@@ -55,6 +59,7 @@ import {
   type WorkflowDetail,
   type WorkflowGraph,
   type WorkflowSummary,
+  type WorkflowTriggers,
   type WorkflowVersionRecord,
   type WorkflowVersionSummary,
 } from "@/types/verticeApi";
@@ -272,6 +277,8 @@ const VALID_RUN_SUMMARY: RunSummary = {
   has_uncertain_external_op: false,
   triggered_by_user_id: null,
   trigger_kind: "webhook",
+  retry_of_run_id: null,
+  cancel_reason: null,
 };
 
 const VALID_RUN_DETAIL: RunDetail = {
@@ -295,6 +302,72 @@ const VALID_RUN_PAGE: PaginatedResponse<RunSummary> = {
   next_cursor: null,
   total: 1,
   status_counts: { all: 1, waiting_action: 1, reconciliation: 0, succeeded: 0, failed_other: 0 },
+};
+
+const VALID_RUN_EVENT: RunEvent = {
+  id: "revt_run_1042_0001",
+  organization_id: ORG_ID,
+  run_id: "run_1042",
+  seq: 1,
+  at: "2026-11-29T14:00:00Z",
+  type: "run_started",
+  node_id: null,
+  actor: { kind: "trigger", name: "webhook" },
+  data: { mode: "shadow", trigger_kind: "webhook" },
+};
+
+const VALID_RUN_EVENTS_PAGE: PaginatedResponse<RunEvent> = {
+  items: [VALID_RUN_EVENT],
+  next_cursor: null,
+  total: 1,
+};
+
+const VALID_WORKFLOW_TRIGGERS: WorkflowTriggers = {
+  webhook: {
+    url: "https://api.vertice.ai/api/v1/hooks/hk_wf_auto_01",
+    auth_mode: "hmac",
+    secret_preview: "whsec_••••9a4c",
+    enabled: true,
+    last_received_at: "2026-11-29T14:00:00Z",
+  },
+  schedule: null,
+};
+
+const VALID_ROTATED_WEBHOOK_SECRET: RotatedWebhookSecret = {
+  url: "https://api.vertice.ai/api/v1/hooks/hk_wf_auto_01",
+  auth_mode: "hmac",
+  secret: "whsec_new_secret_value_0123456789abcdef",
+  secret_preview: "whsec_••••cdef",
+};
+
+const VALID_FILE_REF: FileRef = {
+  id: "file_001",
+  organization_id: ORG_ID,
+  name: "lote-nfe.csv",
+  content_type: "text/csv",
+  size_bytes: 2048,
+  sha256: "a".repeat(64),
+  created_at: "2026-11-29T14:00:00Z",
+  expires_at: "2026-11-30T14:00:00Z",
+};
+
+const VALID_AUDIT_EVENT: AuditEvent = {
+  id: "aud_001",
+  organization_id: ORG_ID,
+  at: "2026-11-29T14:20:00Z",
+  actor: { kind: "user", user_id: "usr_admin", name: "Ricardo Almeida" },
+  action: "workflow.published",
+  entity_type: "workflow",
+  entity_id: "wf_auto_01",
+  entity_label: "AUTO-01",
+  summary: "Automação publicada em produção.",
+  changes: [{ field: "status", from: "shadow", to: "published" }],
+};
+
+const VALID_AUDIT_EVENTS_PAGE: PaginatedResponse<AuditEvent> = {
+  items: [VALID_AUDIT_EVENT],
+  next_cursor: null,
+  total: 1,
 };
 
 const VALID_EXTERNAL_OP: ExternalOp = {
@@ -480,15 +553,15 @@ const VALID_USAGE: OrganizationUsageSummary = {
   organization_id: ORG_ID,
   plan: "enterprise",
   billing_cycle_label: "01/11/2026 – 30/11/2026",
-  runs_used: 19_500,
+  runs_month: 19_500,
   runs_limit: 25_000,
   ai_tokens_used: 1_200_000,
-  ai_spend_cents: 420_000,
+  ai_cost_cents_month: 420_000,
   ai_budget_cents: 1_500_000,
   active_members: 12,
   members_limit: 50,
-  active_workflows: 4,
-  workflows_limit: 50,
+  active_flows: 4,
+  flows_limit: 50,
   active_agents: 3,
   agents_limit: 25,
   entitlements: VALID_ENTITLEMENTS,
@@ -1221,6 +1294,24 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
     mockResponse: () => jsonResponse(VALID_NODE_TEST_RESULT),
     expectedBody: { draft_graph: EMPTY_GRAPH },
   },
+  getWorkflowTriggers: {
+    invoke: (c) => c.getWorkflowTriggers("wf_auto_01"),
+    pathParams: { id: "wf_auto_01" },
+    mockResponse: () => jsonResponse(VALID_WORKFLOW_TRIGGERS),
+    expectedResponse: VALID_WORKFLOW_TRIGGERS,
+  },
+  rotateWebhookSecret: {
+    invoke: (c) =>
+      c.rotateWebhookSecret("wf_auto_01", {
+        idempotency_key: "idem-parity-rotate-wh-09",
+        auth_mode: "hmac",
+      }),
+    pathParams: { id: "wf_auto_01" },
+    mockResponse: () => jsonResponse(VALID_ROTATED_WEBHOOK_SECRET),
+    expectedIdempotencyKey: "idem-parity-rotate-wh-09",
+    expectedBody: { idempotency_key: "idem-parity-rotate-wh-09", auth_mode: "hmac" },
+    expectedResponse: VALID_ROTATED_WEBHOOK_SECRET,
+  },
   deleteWorkflow: {
     invoke: (c) => c.deleteWorkflow("wf_auto_02"),
     pathParams: { workflowId: "wf_auto_02" },
@@ -1274,6 +1365,62 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
       mode: "shadow",
       reference: "REF-1",
     },
+  },
+  cancelRun: {
+    invoke: (c) =>
+      c.cancelRun("run_1042", {
+        idempotency_key: "idem-parity-cancel-run-10",
+        reason: "Cancelado pelo operador",
+      }),
+    pathParams: { id: "run_1042" },
+    mockResponse: () =>
+      jsonResponse({
+        ...VALID_RUN_DETAIL,
+        status: "cancelled",
+        cancel_reason: "Cancelado pelo operador",
+      }),
+    expectedIdempotencyKey: "idem-parity-cancel-run-10",
+    expectedBody: {
+      idempotency_key: "idem-parity-cancel-run-10",
+      reason: "Cancelado pelo operador",
+    },
+  },
+  retryRun: {
+    invoke: (c) =>
+      c.retryRun("run_1042", {
+        idempotency_key: "idem-parity-retry-run-11",
+        input: { lote: "2026-11" },
+        input_file_ids: ["file_001"],
+      }),
+    pathParams: { id: "run_1042" },
+    mockResponse: () =>
+      jsonResponse({
+        ...VALID_RUN_DETAIL,
+        id: "run_1043",
+        retry_of_run_id: "run_1042",
+        trigger_kind: "retry",
+      }),
+    expectedIdempotencyKey: "idem-parity-retry-run-11",
+    expectedBody: {
+      idempotency_key: "idem-parity-retry-run-11",
+      input: { lote: "2026-11" },
+      input_file_ids: ["file_001"],
+    },
+  },
+  listRunEvents: {
+    invoke: (c) => c.listRunEvents("run_1042", { cursor: "e1", limit: 50 }),
+    pathParams: { runId: "run_1042" },
+    mockResponse: () => jsonResponse(VALID_RUN_EVENTS_PAGE),
+    expectedQuery: { cursor: "e1", limit: "50" },
+    expectedResponse: VALID_RUN_EVENTS_PAGE,
+  },
+  uploadFile: {
+    invoke: (c) =>
+      c.uploadFile(new File(["sku,qty\nSKU-1,10\n"], "lote-nfe.csv", { type: "text/csv" }), {
+        purpose: "run_input",
+      }),
+    mockResponse: () => jsonResponse(VALID_FILE_REF),
+    expectedResponse: VALID_FILE_REF,
   },
   reconcileRun: {
     invoke: (c) =>
@@ -1850,6 +1997,31 @@ const PARITY_FIXTURES: Record<ApiEndpointMethod, MethodParityFixture> = {
       }),
     mockResponse: () => jsonResponse(VALID_SECURITY),
   },
+  listAuditEvents: {
+    invoke: (c) =>
+      c.listAuditEvents({
+        cursor: "a1",
+        limit: 25,
+        action: "workflow.published",
+        entity_type: "workflow",
+        entity_id: "wf_auto_01",
+        actor_user_id: "usr_admin",
+        from: "2026-11-01",
+        to: "2026-11-30",
+      }),
+    mockResponse: () => jsonResponse(VALID_AUDIT_EVENTS_PAGE),
+    expectedQuery: {
+      cursor: "a1",
+      limit: "25",
+      action: "workflow.published",
+      entity_type: "workflow",
+      entity_id: "wf_auto_01",
+      actor_user_id: "usr_admin",
+      from: "2026-11-01",
+      to: "2026-11-30",
+    },
+    expectedResponse: VALID_AUDIT_EVENTS_PAGE,
+  },
   listTemplates: {
     invoke: (c) => c.listTemplates("workflow", "varejo"),
     mockResponse: () => jsonResponse([VALID_TEMPLATE]),
@@ -2113,7 +2285,7 @@ describe("LV-55 (B10) — Paridade 100% do HttpVerticeApiClient dirigida por CON
     vi.restoreAllMocks();
   });
 
-  it("cobre exatamente 100% dos 128 métodos de CONTRACT_ROUTES e todas as suas variantes", () => {
+  it("cobre exatamente 100% dos 135 métodos de CONTRACT_ROUTES e todas as suas variantes", () => {
     const nonApiMethods = new Set([
       "constructor",
       "setActiveOrganizationId",
@@ -2134,8 +2306,8 @@ describe("LV-55 (B10) — Paridade 100% do HttpVerticeApiClient dirigida por CON
     const coveredMethods = [...new Set(CONTRACT_PARITY_CASES.map((c) => c.methodName))].sort();
 
     expect(coveredMethods).toEqual(adapterMethods);
-    expect(coveredMethods).toHaveLength(128);
-    expect(CONTRACT_PARITY_CASES).toHaveLength(136);
+    expect(coveredMethods).toHaveLength(135);
+    expect(CONTRACT_PARITY_CASES).toHaveLength(143);
   });
 
   it.each(CONTRACT_PARITY_CASES)(
@@ -2225,6 +2397,95 @@ describe("LV-55 (B10) — Paridade 100% do HttpVerticeApiClient dirigida por CON
     expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({});
     expect(getHeader(fetchMock.mock.calls[1]?.[1], "If-Match")).toBeNull();
     expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual({});
+  });
+
+  it("LV-63 — uploadFile envia FormData multipart com file e purpose, sem Content-Type manual e com X-CSRF-Token", async () => {
+    document.cookie = "vt_csrf=csrf-upload-token-123; path=/";
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse(VALID_FILE_REF));
+    const client = new HttpVerticeApiClient({
+      baseUrl: "https://api.vertice.ai",
+      fetchImpl: fetchMock,
+      getOrganizationId: () => ORG_ID,
+    });
+
+    const csvFile = new File(["sku,qty\nSKU-01,10\n"], "lote-nfe.csv", { type: "text/csv" });
+    const uploaded = await client.uploadFile(csvFile, { purpose: "run_input" });
+
+    expect(uploaded).toEqual(VALID_FILE_REF);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [rawUrl, init] = fetchMock.mock.calls[0]!;
+    expect(new URL(String(rawUrl)).pathname).toBe("/api/v1/files");
+    expect(init?.method).toBe("POST");
+    expect(getHeader(init, "Content-Type")).toBeNull();
+    expect(getHeader(init, "X-CSRF-Token")).toBe("csrf-upload-token-123");
+    expect(getHeader(init, "X-Organization-Id")).toBe(ORG_ID);
+    expect(init?.body).toBeInstanceOf(FormData);
+    const fd = init?.body as FormData;
+    expect(fd.get("purpose")).toBe("run_input");
+    const sentFile = fd.get("file");
+    expect(sentFile).toBeInstanceOf(Blob);
+    document.cookie = "vt_csrf=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
+  });
+
+  it("LV-63 — normaliza 409 QUOTA_EXCEEDED, 403 MODULE_DISABLED, 413 PAYLOAD_TOO_LARGE e 415 UNSUPPORTED_MEDIA_TYPE com details", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            code: "QUOTA_EXCEEDED",
+            message: "Limite mensal de execuções atingido.",
+            details: { quota: "monthly_runs", limit: 3000, used: 3000 },
+          },
+          { status: 409 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            code: "MODULE_DISABLED",
+            message: "Módulo MCP desabilitado.",
+            details: { module: "mcp_connectors" },
+          },
+          { status: 403 },
+        ),
+      )
+      .mockResolvedValueOnce(new Response("", { status: 413 }))
+      .mockResolvedValueOnce(new Response("", { status: 415 }));
+
+    const client = new HttpVerticeApiClient({
+      baseUrl: "https://api.vertice.ai",
+      fetchImpl: fetchMock,
+      getOrganizationId: () => ORG_ID,
+    });
+
+    await expect(
+      client.startRun({
+        idempotency_key: "idem-quota-test-0001",
+        workflow_id: "wf_auto_01",
+        mode: "production",
+      }),
+    ).rejects.toMatchObject({
+      code: "QUOTA_EXCEEDED",
+      status: 409,
+      details: { quota: "monthly_runs", limit: 3000, used: 3000 },
+    });
+
+    await expect(client.listFreezeWindows()).rejects.toMatchObject({
+      code: "MODULE_DISABLED",
+      status: 403,
+      details: { module: "mcp_connectors" },
+    });
+
+    const csvFile = new File(["a,b\n1,2\n"], "big.csv", { type: "text/csv" });
+    await expect(client.uploadFile(csvFile, { purpose: "run_input" })).rejects.toMatchObject({
+      code: "PAYLOAD_TOO_LARGE",
+      status: 413,
+    });
+    await expect(client.uploadFile(csvFile, { purpose: "run_input" })).rejects.toMatchObject({
+      code: "UNSUPPORTED_MEDIA_TYPE",
+      status: 415,
+    });
   });
 
   it("sincroniza e limpa activeOrganizationId em setActiveOrganizationId, logout e sessão anônima", async () => {
@@ -2356,8 +2617,8 @@ describe("LV-34 & LV-55 (B09 parte A) — Validação Runtime com Zod v4 no Http
       .mockResolvedValueOnce(jsonResponse({ ...VALID_WORKFLOW_DETAIL, budget_cap_cents: 150.25 }))
       // 2. getApproval com suggested_total_cents em float
       .mockResolvedValueOnce(jsonResponse({ ...VALID_APPROVAL, suggested_total_cents: 42.5 }))
-      // 3. getOrganizationUsage com ai_spend_cents em float
-      .mockResolvedValueOnce(jsonResponse({ ...VALID_USAGE, ai_spend_cents: 19.99 }))
+      // 3. getOrganizationUsage com ai_cost_cents_month em float
+      .mockResolvedValueOnce(jsonResponse({ ...VALID_USAGE, ai_cost_cents_month: 19.99 }))
       // 4. getOperationsOverview com period inválido
       .mockResolvedValueOnce(jsonResponse({ ...VALID_OVERVIEW, period: "90d" }))
       // 5. getRun sem steps obrigatórios

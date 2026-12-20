@@ -6,6 +6,7 @@ import {
   ENDPOINT_ACCESS,
   type ApiEndpointMethod,
 } from "@/domain/endpointAccess";
+import { MODULE_REQUIREMENTS } from "@/domain/modules";
 import { ALL_PERMISSION_KEYS } from "@/lib/team";
 import { CONTRACT_ROUTES, type ContractRoute } from "@/services/contractRoutes";
 import {
@@ -101,7 +102,7 @@ describe("LV-57 — OpenAPI 3.1 gerado do contrato e extensões x-vertice", () =
     expect(serializeOpenApiDocument(buildOpenApiDocument())).toBe(generatedRaw);
   });
 
-  it("(b) declara exatamente 128 operationIds únicos alinhados a CONTRACT_ROUTES e metadados OpenAPI 3.1", () => {
+  it("(b) declara exatamente 135 operationIds únicos alinhados a CONTRACT_ROUTES e metadados OpenAPI 3.1", () => {
     expect(generatedDoc.openapi).toBe("3.1.0");
     expect(generatedDoc.jsonSchemaDialect).toBe("https://json-schema.org/draft/2020-12/schema");
     expect(generatedDoc.info).toEqual({
@@ -119,8 +120,8 @@ describe("LV-57 — OpenAPI 3.1 gerado do contrato e extensões x-vertice", () =
     const operations = listAllOperations(generatedDoc);
     const operationIds = operations.map((entry) => entry.operation.operationId);
 
-    expect(operations).toHaveLength(128);
-    expect(new Set(operationIds).size).toBe(128);
+    expect(operations).toHaveLength(135);
+    expect(new Set(operationIds).size).toBe(135);
     expect([...operationIds].sort()).toEqual(Object.keys(CONTRACT_ROUTES).sort());
   });
 
@@ -138,7 +139,7 @@ describe("LV-57 — OpenAPI 3.1 gerado do contrato e extensões x-vertice", () =
     }
   });
 
-  it("(d) espelha x-vertice-access = ENDPOINT_ACCESS, flags x-vertice-* e security/headers em todos os 128 métodos", () => {
+  it("(d) espelha x-vertice-access = ENDPOINT_ACCESS, x-vertice-module, flags x-vertice-* e security/headers em todos os 135 métodos", () => {
     const operations = listAllOperations(generatedDoc);
 
     for (const { operation } of operations) {
@@ -152,6 +153,9 @@ describe("LV-57 — OpenAPI 3.1 gerado do contrato e extensões x-vertice", () =
         operation["x-vertice-access-refinement"],
         `${methodName}.x-vertice-access-refinement`,
       ).toEqual(ACCESS_REFINEMENTS[methodName]);
+      expect(operation["x-vertice-module"], `${methodName}.x-vertice-module`).toBe(
+        MODULE_REQUIREMENTS[methodName],
+      );
       expect(operation["x-vertice-org-header"], `${methodName}.x-vertice-org-header`).toBe(
         route.orgHeader,
       );
@@ -220,6 +224,34 @@ describe("LV-57 — OpenAPI 3.1 gerado do contrato e extensões x-vertice", () =
     expect(adminOverviewOp?.["x-vertice-access"]).toBe("super_admin");
     expect(adminOverviewOp?.["x-vertice-org-header"]).toBe(false);
     expect(adminOverviewOp?.parameters).toBeUndefined();
+
+    // LV-63: upload multipart, x-vertice-module, audit-events, triggers, cancel/retry/events
+    const uploadOp = generatedDoc.paths["/files"]?.post;
+    expect(uploadOp?.operationId).toBe("uploadFile");
+    expect(uploadOp?.["x-vertice-access"]).toBe("runs.execute");
+    expect(uploadOp?.requestBody?.content["multipart/form-data"]).toBeDefined();
+    expect(uploadOp?.requestBody?.content["application/json"]).toBeUndefined();
+    expect(uploadOp?.responses["413"]).toBeDefined();
+    expect(uploadOp?.responses["415"]).toBeDefined();
+
+    expect(generatedDoc.paths["/mcp/discover"]?.post?.["x-vertice-module"]).toBe("mcp_connectors");
+    expect(generatedDoc.paths["/governance/freeze-windows"]?.get?.["x-vertice-module"]).toBe(
+      "freeze_windows_sod",
+    );
+    expect(generatedDoc.paths["/audit-events"]?.get?.["x-vertice-access"]).toBe("audit.view");
+    expect(generatedDoc.paths["/runs/{id}/cancel"]?.post?.["x-vertice-idempotent"]).toBe(true);
+    expect(generatedDoc.paths["/runs/{id}/retry"]?.post?.["x-vertice-access-refinement"]).toEqual(
+      startRunOp?.["x-vertice-access-refinement"],
+    );
+    expect(generatedDoc.paths["/runs/{runId}/events"]?.get?.operationId).toBe("listRunEvents");
+    expect(generatedDoc.paths["/workflows/{id}/triggers"]?.get?.operationId).toBe(
+      "getWorkflowTriggers",
+    );
+    expect(
+      generatedDoc.paths["/workflows/{id}/triggers/webhook/rotate-secret"]?.post?.[
+        "x-vertice-idempotent"
+      ],
+    ).toBe(true);
   });
 
   it("(e) mantém campos .exactOptional() fora de required em componentes e corpos de requisição", () => {
@@ -242,9 +274,11 @@ describe("LV-57 — OpenAPI 3.1 gerado do contrato e extensões x-vertice", () =
     expect(workflowRequired).not.toContain("deleted_at");
 
     const startRunBodySchema =
-      generatedDoc.paths["/runs"]?.post?.requestBody?.content["application/json"].schema;
+      generatedDoc.paths["/runs"]?.post?.requestBody?.content["application/json"]?.schema;
     expect(startRunBodySchema?.["required"]).toEqual(["idempotency_key", "workflow_id", "mode"]);
     expect(startRunBodySchema?.["required"]).not.toContain("draft_graph");
     expect(startRunBodySchema?.["required"]).not.toContain("reference");
+    expect(startRunBodySchema?.["required"]).not.toContain("input");
+    expect(startRunBodySchema?.["required"]).not.toContain("input_file_ids");
   });
 });
