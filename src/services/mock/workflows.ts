@@ -12,7 +12,6 @@ import {
   type PaginatedResponse,
   type PatchDraftRequest,
   type TransitionWorkflowStatusRequest,
-  type ValidationIssue,
   type ValidationReport,
   type WorkflowDetail,
   type WorkflowFilter,
@@ -23,6 +22,7 @@ import {
   type WorkflowVersionSummary,
 } from "@/types/verticeApi";
 import { evaluateWorkflowTransition } from "@/domain/governance";
+import { validateGraph, type CompileContext } from "@/domain/engine";
 import { computeWorkflowStatusCounts, filterWorkflows } from "@/domain/workflows";
 import {
   buildAntiRuptureCurveAGraph,
@@ -71,66 +71,25 @@ function deriveAssistantTitle(prompt: string): string {
   return capitalized.length > 64 ? `${capitalized.slice(0, 61).trimEnd()}…` : capitalized;
 }
 
-function runLocalStructuralCheck(graph: WorkflowGraph): ValidationIssue[] {
-  const issues: ValidationIssue[] = [];
-  if (graph.nodes.length === 0) {
-    issues.push({
-      severity: "warning",
-      code: "EMPTY_GRAPH",
-      message: "O rascunho ainda não possui etapas desenhadas.",
-    });
-    return issues;
-  }
+function buildCompileContext(
+  store: MockStore,
+  orgId: string,
+  targetStatus: WorkflowStatus,
+): CompileContext {
+  const allowedVarEnvs =
+    targetStatus === "published" || targetStatus === "shadow"
+      ? new Set(["all", "production", "shadow"])
+      : new Set(["all", "draft"]);
 
-  const ids = new Set(graph.nodes.map((x) => x.id));
-  for (const edge of graph.edges) {
-    if (!ids.has(edge.source) || !ids.has(edge.target)) {
-      issues.push({
-        severity: "error",
-        code: "DANGLING_EDGE",
-        message: `Conexão ${edge.id} aponta para etapa inexistente.`,
-      });
-    }
-  }
-
-  if (!graph.nodes.some((n) => n.kind === "source")) {
-    issues.push({
-      severity: "warning",
-      code: "MISSING_SOURCE",
-      message: "Nenhuma etapa de entrada (fonte) foi definida neste fluxo.",
-    });
-  }
-
-  if (!graph.nodes.some((n) => n.kind === "terminal")) {
-    issues.push({
-      severity: "warning",
-      code: "MISSING_TERMINAL",
-      message: "Nenhuma etapa terminal (desfecho) foi definida neste fluxo.",
-    });
-  }
-
-  for (const node of graph.nodes) {
-    const hasIn = graph.edges.some((x) => x.target === node.id);
-    const hasOut = graph.edges.some((x) => x.source === node.id);
-    if (node.kind !== "source" && !hasIn) {
-      issues.push({
-        severity: "error",
-        code: "UNREACHABLE_NODE",
-        message: `"${node.label}" não recebe nenhuma conexão.`,
-        node_id: node.id,
-      });
-    }
-    if (node.kind !== "terminal" && !hasOut) {
-      issues.push({
-        severity: "warning",
-        code: "DEAD_END",
-        message: `"${node.label}" não leva a nenhuma etapa.`,
-        node_id: node.id,
-      });
-    }
-  }
-
-  return issues;
+  return {
+    targetStatus,
+    connections: store.connections.filter((c) => c.organization_id === orgId),
+    agents: store.agents.filter((a) => a.organization_id === orgId && a.deleted_at == null),
+    aiProviders: store.ai_providers.filter((p) => p.organization_id === orgId),
+    variableKeys: store.environment_variables
+      .filter((v) => v.organization_id === orgId && allowedVarEnvs.has(v.environment))
+      .map((v) => v.key),
+  };
 }
 
 function computeNextActiveVersion(
@@ -540,45 +499,19 @@ export function transitionWorkflowStatusOp(
     );
   }
   if (req.target_status === "shadow" || req.target_status === "published") {
-    if (wf.graph.nodes.length === 0) {
-      throw new VerticeApiError(
-        "VALIDATION_ERROR",
-        422,
-        "Adicione ao menos uma etapa ao grafo antes de promover para Modo sombra ou Produção.",
-      );
-    }
-    const issues = runLocalStructuralCheck(wf.graph);
-    const firstError = issues.find((issue) => issue.severity === "error");
-    if (firstError) {
-      throw new VerticeApiError(
-        "VALIDATION_ERROR",
-        422,
-        `Corrija os erros estruturais antes de promover o fluxo: ${firstError.message}`,
-      );
-    }
-    if (req.target_status === "published") {
-      const draftFieldErrors: FieldValidationError[] = [];
-      for (const node of wf.graph.nodes) {
-        if (!node.connection_id) continue;
-        const conn = store.connections.find(
-          (c) => c.id === node.connection_id && c.organization_id === orgId,
-        );
-        if (conn && conn.environment === "draft") {
-          draftFieldErrors.push({
-            field: `nodes.${node.id}.connection_id`,
-            message: `Etapa "${node.label}" utiliza a conexão "${conn.account_label}" em ambiente Rascunho (draft). Mapeie para uma conexão de Produção antes de publicar.`,
-            code: "DRAFT_CONNECTION_FORBIDDEN",
-          });
-        }
-      }
-      if (draftFieldErrors.length > 0) {
-        throw new VerticeApiError(
-          "VALIDATION_ERROR",
-          422,
-          draftFieldErrors[0]!.message,
-          draftFieldErrors,
-        );
-      }
+    const issues = validateGraph(wf.graph, buildCompileContext(store, orgId, req.target_status));
+    const errorIssues = issues.filter((issue) => issue.severity === "error");
+    if (errorIssues.length > 0) {
+      const fieldErrors: FieldValidationError[] = errorIssues.map((issue) => ({
+        field: issue.node_id
+          ? issue.code === "CONNECTION_DRAFT_IN_PRODUCTION" || issue.code === "CONNECTION_REQUIRED"
+            ? `nodes.${issue.node_id}.connection_id`
+            : `nodes.${issue.node_id}`
+          : "graph",
+        message: issue.message,
+        code: issue.code,
+      }));
+      throw new VerticeApiError("VALIDATION_ERROR", 422, errorIssues[0]!.message, fieldErrors);
     }
   }
 
@@ -981,33 +914,16 @@ export function testWorkflowNodeDemoOp(
   };
 }
 
-/** Pré-checagem estrutural simulada no cliente — NÃO é o compilador do servidor. */
+/** Valida o grafo utilizando o compilador canônico do motor (`src/domain/engine/compiler.ts`). */
 export function validateWorkflowOp(
   store: MockStore,
   id: string,
   draftGraph?: WorkflowGraph,
 ): ValidationReport {
   const wf = getWorkflowOp(store, id);
+  const orgId = getActiveOrgId(store);
   const graphToCheck = draftGraph ?? wf.graph;
-  const issues = runLocalStructuralCheck(graphToCheck);
-
-  if (wf.status === "published") {
-    const orgId = getActiveOrgId(store);
-    for (const node of graphToCheck.nodes) {
-      if (!node.connection_id) continue;
-      const conn = store.connections.find(
-        (c) => c.id === node.connection_id && c.organization_id === orgId,
-      );
-      if (conn && conn.environment === "draft") {
-        issues.push({
-          severity: "error",
-          code: "DRAFT_CONNECTION_IN_PRODUCTION",
-          message: `"${node.label}" referencia a conexão "${conn.account_label}" em ambiente Rascunho (proibido em fluxos publicados).`,
-          node_id: node.id,
-        });
-      }
-    }
-  }
+  const issues = validateGraph(graphToCheck, buildCompileContext(store, orgId, wf.status));
 
   return {
     workflow_id: id,

@@ -13,6 +13,7 @@ import type {
   PatchOp,
   TransitionWorkflowStatusRequest,
   ValidationIssue,
+  ValidationIssueCode,
   ValidationReport,
   ValidationSource,
   WorkflowCreationOrigin,
@@ -252,10 +253,29 @@ export const validateWorkflowBodySchema = z.object({
   draft_graph: workflowGraphSchema.exactOptional(),
 }) satisfies z.ZodType<{ draft_graph?: WorkflowGraph }>;
 
+export const validationIssueCodeSchema = z
+  .enum([
+    "GRAPH_EMPTY",
+    "GRAPH_NO_TRIGGER",
+    "GRAPH_MULTIPLE_TRIGGERS",
+    "GRAPH_CYCLE",
+    "NODE_UNREACHABLE",
+    "EDGE_DANGLING",
+    "EDGE_CONDITION_INVALID",
+    "NODE_CONFIG_INVALID",
+    "EXPRESSION_INVALID",
+    "EXPRESSION_UNKNOWN_REF",
+    "NODE_NOT_EXECUTABLE",
+    "CONNECTION_REQUIRED",
+    "CONNECTION_DRAFT_IN_PRODUCTION",
+    "AGENT_REQUIRED",
+  ])
+  .meta({ id: "ValidationIssueCode" }) satisfies z.ZodType<ValidationIssueCode>;
+
 export const validationIssueSchema = z
   .object({
     severity: z.enum(["error", "warning"]),
-    code: z.string(),
+    code: validationIssueCodeSchema,
     message: z.string(),
     node_id: z.string().exactOptional(),
   })

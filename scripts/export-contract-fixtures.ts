@@ -3,6 +3,16 @@ import path from "node:path";
 import process from "node:process";
 import { buildErrorsFixture, serializeErrorsFixture } from "../src/domain/errorCatalog";
 import {
+  buildCompilerFixture,
+  buildEngineScenariosFixture,
+} from "../src/domain/engine/fixtures/compilerAndScenariosFixtures";
+import {
+  buildConditionsFixture,
+  buildExpressionsFixture,
+  serializeJsonFixture,
+} from "../src/domain/engine/fixtures/expressionsAndConditionsFixtures";
+import { buildNodeCatalogFixture } from "../src/domain/engine/fixtures/nodeCatalogFixture";
+import {
   buildGovernanceFixture,
   serializeGovernanceFixture,
 } from "../src/domain/governanceFixtures";
@@ -33,6 +43,26 @@ const CONTRACT_FIXTURE_EXPORTERS: readonly ContractFixtureExporter[] = [
   {
     filename: "errors.json",
     render: () => serializeErrorsFixture(buildErrorsFixture()),
+  },
+  {
+    filename: "expressions.json",
+    render: () => serializeJsonFixture(buildExpressionsFixture()),
+  },
+  {
+    filename: "conditions.json",
+    render: () => serializeJsonFixture(buildConditionsFixture()),
+  },
+  {
+    filename: "compiler.json",
+    render: () => serializeJsonFixture(buildCompilerFixture()),
+  },
+  {
+    filename: "engine-scenarios.json",
+    render: () => serializeJsonFixture(buildEngineScenariosFixture()),
+  },
+  {
+    filename: "node-catalog.json",
+    render: () => serializeJsonFixture(buildNodeCatalogFixture()),
   },
 ];
 

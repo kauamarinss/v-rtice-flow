@@ -535,7 +535,7 @@ describe("Editor /flows/:id (LV-05): transições de estágio, validação mock_
     expect(report.validation_source).toBe("server_compiler");
     expect(report.valid).toBe(false);
     expect(
-      report.issues.some((i) => i.code === "UNREACHABLE_NODE" && i.node_id === "orphan_det"),
+      report.issues.some((i) => i.code === "NODE_UNREACHABLE" && i.node_id === "orphan_det"),
     ).toBe(true);
   });
 
@@ -2176,7 +2176,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
       ).toBe(true);
     });
 
-    it("blocks publishing a workflow that uses a draft connection with 422 DRAFT_CONNECTION_FORBIDDEN", async () => {
+    it("blocks publishing a workflow that uses a draft connection with 422 CONNECTION_DRAFT_IN_PRODUCTION", async () => {
       const draftConn = await api.createConnection({
         connector_slug: "sap-s4hana",
         account_label: "SAP Sandbox Rascunho",
@@ -2202,7 +2202,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
         ],
       });
 
-      // Transition to published is blocked with 422 DRAFT_CONNECTION_FORBIDDEN
+      // Transition to published is blocked with 422 CONNECTION_DRAFT_IN_PRODUCTION
       try {
         await api.transitionWorkflowStatus(wf.id, {
           target_status: "published",
@@ -2214,12 +2214,12 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
         const apiErr = err as VerticeApiError;
         expect(apiErr.status).toBe(422);
         expect(apiErr.code).toBe("VALIDATION_ERROR");
-        expect(apiErr.fieldErrors?.some((fe) => fe.code === "DRAFT_CONNECTION_FORBIDDEN")).toBe(
+        expect(apiErr.fieldErrors?.some((fe) => fe.code === "CONNECTION_DRAFT_IN_PRODUCTION")).toBe(
           true,
         );
       }
 
-      // And validateWorkflow flags DRAFT_CONNECTION_IN_PRODUCTION on an already published workflow
+      // And validateWorkflow flags CONNECTION_DRAFT_IN_PRODUCTION on an already published workflow
       const allWfs = await api.listWorkflows({ limit: 50 });
       const publishedSummary = allWfs.items.find((item) => item.status === "published");
       expect(publishedSummary).toBeTruthy();
@@ -2231,7 +2231,7 @@ describe("Console Super Admin Multi-Tenant (Etapa 15 / PROMPT-LV-15)", () => {
         ),
       };
       const validation = await api.validateWorkflow(publishedWf.id, modifiedGraph);
-      expect(validation.issues.some((i) => i.code === "DRAFT_CONNECTION_IN_PRODUCTION")).toBe(true);
+      expect(validation.issues.some((i) => i.code === "CONNECTION_DRAFT_IN_PRODUCTION")).toBe(true);
     });
 
     it("manages operational entitlements and capacity revision requests without internal commercial pricing", async () => {

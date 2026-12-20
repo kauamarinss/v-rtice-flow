@@ -1,0 +1,4579 @@
+{
+  "schema_version": "1.0.0",
+  "cases": [
+    {
+      "id": "literal_plain_text",
+      "description": "Texto literal sem interpolação permanece inalterado.",
+      "input": {
+        "template": "Pagamento aprovado",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "Pagamento aprovado",
+        "warnings": []
+      }
+    },
+    {
+      "id": "literal_empty_string",
+      "description": "String vazia resolve como string vazia.",
+      "input": {
+        "template": "",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "",
+        "warnings": []
+      }
+    },
+    {
+      "id": "trigger_string_field",
+      "description": "Raiz trigger resolve campo string.",
+      "input": {
+        "template": "{{trigger.event_id}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "evt_001",
+        "warnings": []
+      }
+    },
+    {
+      "id": "trigger_number_preserved",
+      "description": "Referência única preserva tipo numérico inteiro.",
+      "input": {
+        "template": "{{trigger.total_cents}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": 4823075,
+        "warnings": []
+      }
+    },
+    {
+      "id": "trigger_bool_true_preserved",
+      "description": "Referência única preserva booleano true.",
+      "input": {
+        "template": "{{trigger.approved}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": true,
+        "warnings": []
+      }
+    },
+    {
+      "id": "trigger_bool_false_preserved",
+      "description": "Referência única preserva booleano false.",
+      "input": {
+        "template": "{{trigger.rejected}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": false,
+        "warnings": []
+      }
+    },
+    {
+      "id": "trigger_null_preserved",
+      "description": "Referência única a campo null preserva null sem aviso.",
+      "input": {
+        "template": "{{trigger.empty_field}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": null,
+        "warnings": []
+      }
+    },
+    {
+      "id": "trigger_nested_object_preserved",
+      "description": "Referência única a objeto preserva objeto JSON.",
+      "input": {
+        "template": "{{trigger.nested.issuer}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "cnpj": "42108911000180",
+          "name": "Fornecedor Alfa S/A"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "id": "trigger_nested_array_preserved",
+      "description": "Referência única a lista preserva array JSON.",
+      "input": {
+        "template": "{{trigger.nested.tags}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": [
+          "fiscal",
+          "prioritario",
+          "sp"
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "trigger_deep_property",
+      "description": "Acesso profundo encadeado com pontos.",
+      "input": {
+        "template": "{{trigger.nested.issuer.cnpj}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "42108911000180",
+        "warnings": []
+      }
+    },
+    {
+      "id": "array_index_first",
+      "description": "Acesso por índice [0] em lista de strings.",
+      "input": {
+        "template": "{{trigger.nested.tags[0]}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "fiscal",
+        "warnings": []
+      }
+    },
+    {
+      "id": "array_index_object_prop",
+      "description": "Acesso a propriedade dentro de item de lista.",
+      "input": {
+        "template": "{{trigger.items[1].sku}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "SKU-002",
+        "warnings": []
+      }
+    },
+    {
+      "id": "array_nested_2d_index",
+      "description": "Acesso a índice bidimensional [1][0].",
+      "input": {
+        "template": "{{trigger.nested.matrix[1][0]}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": 30,
+        "warnings": []
+      }
+    },
+    {
+      "id": "whitespace_ignored_inside_braces",
+      "description": "Espaços e tabs internos às chaves são ignorados.",
+      "input": {
+        "template": "{{   src_nfe_xml.total_cents   }}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": 4823075,
+        "warnings": []
+      }
+    },
+    {
+      "id": "node_output_string",
+      "description": "Raiz pelo id do nó resolve propriedade string.",
+      "input": {
+        "template": "{{src_nfe_xml.invoice_number}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "080412",
+        "warnings": []
+      }
+    },
+    {
+      "id": "node_output_nested",
+      "description": "Raiz pelo id do nó com propriedade aninhada.",
+      "input": {
+        "template": "{{src_nfe_xml.metadata.uf}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "SP",
+        "warnings": []
+      }
+    },
+    {
+      "id": "node_output_zero_preserved",
+      "description": "Valor numérico zero preserva tipo number 0.",
+      "input": {
+        "template": "{{step_2.score}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": 0,
+        "warnings": []
+      }
+    },
+    {
+      "id": "vars_public_string",
+      "description": "Raiz vars resolve variável não secreta.",
+      "input": {
+        "template": "{{vars.EMAIL_CONTROLADORIA}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "controladoria@atlasvarejo.com.br",
+        "warnings": []
+      }
+    },
+    {
+      "id": "vars_public_number",
+      "description": "Raiz vars preserva número em variável pública.",
+      "input": {
+        "template": "{{vars.TETO_PADRAO_CENTS}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": 500000,
+        "warnings": []
+      }
+    },
+    {
+      "id": "run_id_meta",
+      "description": "Raiz run expõe run.id.",
+      "input": {
+        "template": "{{run.id}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "run_1099",
+        "warnings": []
+      }
+    },
+    {
+      "id": "run_mode_meta",
+      "description": "Raiz run expõe run.mode.",
+      "input": {
+        "template": "{{run.mode}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "production",
+        "warnings": []
+      }
+    },
+    {
+      "id": "run_started_at_meta",
+      "description": "Raiz run expõe run.started_at.",
+      "input": {
+        "template": "{{run.started_at}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "2026-12-01T12:00:00.000Z",
+        "warnings": []
+      }
+    },
+    {
+      "id": "mixed_single_var_in_text",
+      "description": "Texto misto com uma referência converte resultado em string.",
+      "input": {
+        "template": "NFe {{src_nfe_xml.invoice_number}} (total {{src_nfe_xml.total_cents}})",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "NFe 080412 (total 4823075)",
+        "warnings": []
+      }
+    },
+    {
+      "id": "mixed_null_becomes_empty_string",
+      "description": "Em interpolação mista, valor null vira string vazia.",
+      "input": {
+        "template": "Obs:[{{trigger.empty_field}}]",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "Obs:[]",
+        "warnings": []
+      }
+    },
+    {
+      "id": "mixed_missing_ref_becomes_empty_with_warning",
+      "description": "Em interpolação mista, referência ausente vira string vazia com aviso.",
+      "input": {
+        "template": "Ref={{trigger.nao_existe}}!",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "Ref=!",
+        "warnings": [
+          {
+            "code": "MISSING_REFERENCE",
+            "path": "trigger.nao_existe",
+            "message": "Referência \"trigger.nao_existe\" não encontrada no contexto da execução."
+          }
+        ]
+      }
+    },
+    {
+      "id": "mixed_adjacent_interpolations",
+      "description": "Duas interpolações adjacentes produzem string concatenada.",
+      "input": {
+        "template": "{{src_nfe_xml.metadata.uf}}-{{src_nfe_xml.invoice_number}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "SP-080412",
+        "warnings": []
+      }
+    },
+    {
+      "id": "mixed_boolean_and_number",
+      "description": "Interpolação mista serializa booleano e número.",
+      "input": {
+        "template": "ok={{trigger.approved}},score={{step_2.score}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "ok=true,score=0",
+        "warnings": []
+      }
+    },
+    {
+      "id": "mixed_leading_space_forces_string",
+      "description": "Espaço literal fora das chaves transforma em interpolação string.",
+      "input": {
+        "template": " {{src_nfe_xml.total_cents}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": " 4823075",
+        "warnings": []
+      }
+    },
+    {
+      "id": "mixed_object_serializes_json",
+      "description": "Interpolação mista de objeto serializa como JSON.",
+      "input": {
+        "template": "meta={{src_nfe_xml.metadata}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "meta={\"series\":\"1\",\"uf\":\"SP\"}",
+        "warnings": []
+      }
+    },
+    {
+      "id": "missing_property_resolves_null_with_warning",
+      "description": "Propriedade inexistente resolve como null com aviso MISSING_REFERENCE.",
+      "input": {
+        "template": "{{src_nfe_xml.campo_inexistente}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": null,
+        "warnings": [
+          {
+            "code": "MISSING_REFERENCE",
+            "path": "src_nfe_xml.campo_inexistente",
+            "message": "Referência \"src_nfe_xml.campo_inexistente\" não encontrada no contexto da execução."
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing_node_root_resolves_null_with_warning",
+      "description": "Nó inexistente no contexto resolve como null com aviso.",
+      "input": {
+        "template": "{{no_inexistente.campo}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": null,
+        "warnings": [
+          {
+            "code": "MISSING_REFERENCE",
+            "path": "no_inexistente.campo",
+            "message": "Referência \"no_inexistente.campo\" não encontrada no contexto da execução."
+          }
+        ]
+      }
+    },
+    {
+      "id": "array_index_out_of_bounds_null_with_warning",
+      "description": "Índice fora dos limites do array resolve como null com aviso.",
+      "input": {
+        "template": "{{trigger.items[9].sku}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": null,
+        "warnings": [
+          {
+            "code": "MISSING_REFERENCE",
+            "path": "trigger.items[9].sku",
+            "message": "Referência \"trigger.items[9].sku\" não encontrada no contexto da execução."
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing_required_halt_run_fails",
+      "description": "Referência ausente em campo obrigatório com halt_run retorna erro.",
+      "input": {
+        "template": "{{trigger.campo_obrigatorio}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        },
+        "options": {
+          "required": true,
+          "failureMode": "halt_run"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "EXPRESSION_MISSING_REQUIRED",
+        "message": "Campo obrigatório não resolvido: \"trigger.campo_obrigatorio\".",
+        "warnings": [
+          {
+            "code": "MISSING_REFERENCE",
+            "path": "trigger.campo_obrigatorio",
+            "message": "Referência \"trigger.campo_obrigatorio\" não encontrada no contexto da execução."
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing_required_quarantine_returns_null_warning",
+      "description": "Referência ausente em campo obrigatório com quarantine resolve null + aviso.",
+      "input": {
+        "template": "{{trigger.campo_obrigatorio}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        },
+        "options": {
+          "required": true,
+          "failureMode": "quarantine"
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": null,
+        "warnings": [
+          {
+            "code": "MISSING_REFERENCE",
+            "path": "trigger.campo_obrigatorio",
+            "message": "Referência \"trigger.campo_obrigatorio\" não encontrada no contexto da execução."
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing_mixed_required_halt_run_fails",
+      "description": "Referência ausente em interpolação mista obrigatória com halt_run retorna erro.",
+      "input": {
+        "template": "Doc {{trigger.nao_existe}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        },
+        "options": {
+          "required": true,
+          "failureMode": "halt_run"
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "EXPRESSION_MISSING_REQUIRED",
+        "message": "Campo obrigatório não resolvido: \"trigger.nao_existe\".",
+        "warnings": [
+          {
+            "code": "MISSING_REFERENCE",
+            "path": "trigger.nao_existe",
+            "message": "Referência \"trigger.nao_existe\" não encontrada no contexto da execução."
+          }
+        ]
+      }
+    },
+    {
+      "id": "secret_var_masked_by_default",
+      "description": "Variável secreta fora de campo de credencial é mascarada como ••••.",
+      "input": {
+        "template": "{{vars.ERP_API_TOKEN}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "••••",
+        "warnings": [
+          {
+            "code": "SECRET_MASKED",
+            "path": "vars.ERP_API_TOKEN",
+            "message": "Variável secreta \"vars.ERP_API_TOKEN\" mascarada fora de campo de credencial."
+          }
+        ]
+      }
+    },
+    {
+      "id": "secret_var_masked_in_mixed_text",
+      "description": "Variável secreta em texto misto é mascarada como ••••.",
+      "input": {
+        "template": "Bearer {{vars.ERP_API_TOKEN}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "Bearer ••••",
+        "warnings": [
+          {
+            "code": "SECRET_MASKED",
+            "path": "vars.ERP_API_TOKEN",
+            "message": "Variável secreta \"vars.ERP_API_TOKEN\" mascarada fora de campo de credencial."
+          }
+        ]
+      }
+    },
+    {
+      "id": "secret_var_allowed_in_credential_field",
+      "description": "Variável secreta em campo de credencial (allowSecrets=true) resolve o valor real.",
+      "input": {
+        "template": "{{vars.ERP_API_TOKEN}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        },
+        "options": {
+          "allowSecrets": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": "sk_live_secret_987654",
+        "warnings": []
+      }
+    },
+    {
+      "id": "vars_root_masks_only_secret_keys",
+      "description": "Referência direta à raiz vars mascara chaves secretas e mantém públicas.",
+      "input": {
+        "template": "{{vars}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "value": {
+          "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+          "TETO_PADRAO_CENTS": 500000,
+          "ERP_API_TOKEN": "••••",
+          "WEBHOOK_SECRET": "••••"
+        },
+        "warnings": [
+          {
+            "code": "SECRET_MASKED",
+            "path": "vars",
+            "message": "Variável secreta \"vars\" mascarada fora de campo de credencial."
+          }
+        ]
+      }
+    },
+    {
+      "id": "syntax_empty_braces",
+      "description": "Chaves vazias {{}} são inválidas.",
+      "input": {
+        "template": "{{}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "EXPRESSION_INVALID",
+        "message": "Expressão vazia dentro de '{{ }}'.",
+        "warnings": []
+      }
+    },
+    {
+      "id": "syntax_whitespace_only_braces",
+      "description": "Chaves com apenas espaços são inválidas.",
+      "input": {
+        "template": "{{   }}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "EXPRESSION_INVALID",
+        "message": "Expressão vazia dentro de '{{ }}'.",
+        "warnings": []
+      }
+    },
+    {
+      "id": "syntax_unclosed_braces",
+      "description": "Abertura {{ sem fechamento }} é inválida.",
+      "input": {
+        "template": "Valor {{trigger.total_cents",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "EXPRESSION_INVALID",
+        "message": "Expressão \"{{\" não fechada com \"}}\".",
+        "warnings": []
+      }
+    },
+    {
+      "id": "syntax_stray_closing_braces",
+      "description": "Fechamento }} sem abertura {{ é inválido.",
+      "input": {
+        "template": "Valor trigger.total_cents}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "EXPRESSION_INVALID",
+        "message": "Delimitador de fechamento \"}}\" encontrado sem abertura \"{{\" correspondente.",
+        "warnings": []
+      }
+    },
+    {
+      "id": "syntax_nested_braces",
+      "description": "Chaves aninhadas {{ {{ a }} }} são inválidas.",
+      "input": {
+        "template": "{{ {{trigger.event_id}} }}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "EXPRESSION_INVALID",
+        "message": "Delimitador \"{{\" aninhado não é permitido dentro de uma referência.",
+        "warnings": []
+      }
+    },
+    {
+      "id": "syntax_function_call_forbidden",
+      "description": "Chamada de função não é permitida.",
+      "input": {
+        "template": "{{trigger.event_id.toUpperCase()}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "EXPRESSION_INVALID",
+        "message": "Caractere inesperado \"(\" em \"trigger.event_id.toUpperCase()\". Funções, operadores e espaços internos no caminho não são permitidos.",
+        "warnings": []
+      }
+    },
+    {
+      "id": "syntax_arithmetic_forbidden",
+      "description": "Operação aritmética não é permitida.",
+      "input": {
+        "template": "{{trigger.total_cents + 100}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "EXPRESSION_INVALID",
+        "message": "Caractere inesperado \" \" em \"trigger.total_cents + 100\". Funções, operadores e espaços internos no caminho não são permitidos.",
+        "warnings": []
+      }
+    },
+    {
+      "id": "syntax_negative_index_forbidden",
+      "description": "Índice negativo [-1] não é permitido.",
+      "input": {
+        "template": "{{trigger.items[-1]}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "EXPRESSION_INVALID",
+        "message": "Índice de lista inválido em \"trigger.items[-1]\" (use inteiros não negativos, ex.: [0]).",
+        "warnings": []
+      }
+    },
+    {
+      "id": "syntax_non_numeric_index_forbidden",
+      "description": "Índice textual ['a'] não é permitido.",
+      "input": {
+        "template": "{{trigger.items['sku']}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "EXPRESSION_INVALID",
+        "message": "Índice de lista inválido em \"trigger.items['sku']\" (use inteiros não negativos, ex.: [0]).",
+        "warnings": []
+      }
+    },
+    {
+      "id": "syntax_double_dot_forbidden",
+      "description": "Ponto duplo a..b é inválido.",
+      "input": {
+        "template": "{{trigger..event_id}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "EXPRESSION_INVALID",
+        "message": "Propriedade inválida após '.' em \"trigger..event_id\".",
+        "warnings": []
+      }
+    },
+    {
+      "id": "security_proto_forbidden",
+      "description": "Acesso a __proto__ é proibido.",
+      "input": {
+        "template": "{{trigger.__proto__}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "EXPRESSION_INVALID",
+        "message": "Acesso à chave protegida \"__proto__\" não é permitido.",
+        "warnings": []
+      }
+    },
+    {
+      "id": "security_constructor_forbidden",
+      "description": "Acesso a constructor é proibido.",
+      "input": {
+        "template": "{{trigger.constructor}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "EXPRESSION_INVALID",
+        "message": "Acesso à chave protegida \"constructor\" não é permitido.",
+        "warnings": []
+      }
+    },
+    {
+      "id": "security_prototype_forbidden",
+      "description": "Acesso a prototype é proibido.",
+      "input": {
+        "template": "{{src_nfe_xml.prototype.x}}",
+        "context": {
+          "trigger": {
+            "event_id": "evt_001",
+            "total_cents": 4823075,
+            "approved": true,
+            "rejected": false,
+            "empty_field": null,
+            "nested": {
+              "issuer": {
+                "cnpj": "42108911000180",
+                "name": "Fornecedor Alfa S/A"
+              },
+              "tags": [
+                "fiscal",
+                "prioritario",
+                "sp"
+              ],
+              "matrix": [
+                [
+                  10,
+                  20
+                ],
+                [
+                  30,
+                  40
+                ]
+              ]
+            },
+            "items": [
+              {
+                "sku": "SKU-001",
+                "qty": 10,
+                "price_cents": 12500
+              },
+              {
+                "sku": "SKU-002",
+                "qty": 5,
+                "price_cents": 25000
+              }
+            ]
+          },
+          "nodes": {
+            "src_nfe_xml": {
+              "invoice_number": "080412",
+              "total_cents": 4823075,
+              "billed_qty": 120,
+              "has_divergence": true,
+              "metadata": {
+                "series": "1",
+                "uf": "SP"
+              }
+            },
+            "step_2": {
+              "category": "divergencia_preco",
+              "score": 0,
+              "notes": ""
+            }
+          },
+          "vars": {
+            "EMAIL_CONTROLADORIA": "controladoria@atlasvarejo.com.br",
+            "TETO_PADRAO_CENTS": 500000,
+            "ERP_API_TOKEN": "sk_live_secret_987654",
+            "WEBHOOK_SECRET": "whsec_top_secret_abc"
+          },
+          "secretVarKeys": [
+            "ERP_API_TOKEN",
+            "WEBHOOK_SECRET"
+          ],
+          "run": {
+            "id": "run_1099",
+            "mode": "production",
+            "started_at": "2026-12-01T12:00:00.000Z"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "EXPRESSION_INVALID",
+        "message": "Acesso à chave protegida \"prototype\" não é permitido.",
+        "warnings": []
+      }
+    }
+  ]
+}

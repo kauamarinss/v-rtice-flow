@@ -1,0 +1,2841 @@
+{
+  "schema_version": "1.0.0",
+  "total_subtypes": 37,
+  "executable_v1_count": 26,
+  "non_executable_v1_count": 11,
+  "executable_subtypes_v1": [
+    "trigger_manual",
+    "trigger_schedule",
+    "trigger_webhook",
+    "logic_if_else",
+    "logic_switch",
+    "logic_and_or",
+    "logic_filter",
+    "logic_wait",
+    "logic_branch",
+    "logic_error_handler",
+    "data_map",
+    "data_filter",
+    "data_format_convert",
+    "data_json",
+    "data_variable",
+    "action_connector",
+    "action_http",
+    "ai_classify",
+    "ai_extract",
+    "ai_analyze",
+    "ai_summarize",
+    "ai_generate",
+    "ai_agent_ref",
+    "gov_approval",
+    "gov_quarantine",
+    "gov_terminal"
+  ],
+  "non_executable_subtypes_v1": [
+    "trigger_new_record",
+    "trigger_data_change",
+    "trigger_email",
+    "trigger_external_event",
+    "trigger_subworkflow",
+    "logic_loop",
+    "data_query",
+    "data_transform",
+    "data_join",
+    "action_mcp_tool",
+    "ai_orchestrate"
+  ],
+  "nodes": [
+    {
+      "subtype": "trigger_manual",
+      "category": "trigger",
+      "kind": "source",
+      "label": "Disparo manual",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "trigger_mode": {
+            "type": "string",
+            "const": "manual"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "triggered_by",
+          "label": "Operador",
+          "type": "string",
+          "example": "mariana.costa@atlasvarejo.com.br"
+        },
+        {
+          "key": "reference_id",
+          "label": "Referência informada",
+          "type": "string",
+          "example": "LOTE-2026-119"
+        },
+        {
+          "key": "triggered_at",
+          "label": "Data/hora",
+          "type": "string",
+          "example": "2026-11-29T14:00:00Z"
+        }
+      ]
+    },
+    {
+      "subtype": "trigger_schedule",
+      "category": "trigger",
+      "kind": "source",
+      "label": "Agendamento (Cron)",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "cron_expression": {
+            "type": "string",
+            "minLength": 9
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "cron_expression"
+        ],
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "scheduled_at",
+          "label": "Horário agendado",
+          "type": "string",
+          "example": "2026-11-30T08:00:00-03:00"
+        },
+        {
+          "key": "cron_expression",
+          "label": "Expressão Cron",
+          "type": "string",
+          "example": "0 8 * * 1-5"
+        },
+        {
+          "key": "window_id",
+          "label": "ID da janela",
+          "type": "string",
+          "example": "WIN-20261130-0800"
+        }
+      ]
+    },
+    {
+      "subtype": "trigger_webhook",
+      "category": "trigger",
+      "kind": "source",
+      "label": "Webhook HTTP",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "http_method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT"
+            ]
+          },
+          "webhook_url_demo": {
+            "type": "string"
+          },
+          "signature_header": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "event_id",
+          "label": "ID do evento",
+          "type": "string",
+          "example": "evt_948102"
+        },
+        {
+          "key": "event_type",
+          "label": "Tipo do evento",
+          "type": "string",
+          "example": "invoice.received"
+        },
+        {
+          "key": "payload_json",
+          "label": "Corpo JSON",
+          "type": "object",
+          "example": "{\"document_id\":\"DOC-412\",\"total_cents\":4823075}"
+        }
+      ]
+    },
+    {
+      "subtype": "trigger_new_record",
+      "category": "trigger",
+      "kind": "source",
+      "label": "Novo registro em sistema",
+      "executable_v1": false,
+      "default_timeout_seconds": 30,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 2,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "record_id",
+          "label": "ID do registro",
+          "type": "string",
+          "example": "ROW-142"
+        },
+        {
+          "key": "entity_name",
+          "label": "Entidade",
+          "type": "string",
+          "example": "Pedidos_Entrada"
+        },
+        {
+          "key": "customer_name",
+          "label": "Cliente / Fornecedor",
+          "type": "string",
+          "example": "Distribuidora Sul Ltda."
+        },
+        {
+          "key": "amount_cents",
+          "label": "Valor (centavos)",
+          "type": "number",
+          "example": "1845000"
+        }
+      ],
+      "non_executable_reason": "Polling/CDC por conector planejado para v2."
+    },
+    {
+      "subtype": "trigger_data_change",
+      "category": "trigger",
+      "kind": "source",
+      "label": "Alteração de dados",
+      "executable_v1": false,
+      "default_timeout_seconds": 30,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 2,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "record_id",
+          "label": "ID do registro",
+          "type": "string",
+          "example": "DEAL-8812"
+        },
+        {
+          "key": "field_changed",
+          "label": "Campo alterado",
+          "type": "string",
+          "example": "dealstage"
+        },
+        {
+          "key": "previous_value",
+          "label": "Valor anterior",
+          "type": "string",
+          "example": "em_analise"
+        },
+        {
+          "key": "new_value",
+          "label": "Novo valor",
+          "type": "string",
+          "example": "proposta_enviada"
+        }
+      ],
+      "non_executable_reason": "Captura de alteração de campo em sistema externo planejada para v2."
+    },
+    {
+      "subtype": "trigger_email",
+      "category": "trigger",
+      "kind": "source",
+      "label": "E-mail recebido",
+      "executable_v1": false,
+      "default_timeout_seconds": 30,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 2,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "message_id",
+          "label": "ID da mensagem",
+          "type": "string",
+          "example": "msg_194a8f2c"
+        },
+        {
+          "key": "from_email",
+          "label": "Remetente",
+          "type": "string",
+          "example": "faturamento@fornecedor.com.br"
+        },
+        {
+          "key": "subject",
+          "label": "Assunto",
+          "type": "string",
+          "example": "NFe 080.412 + Boleto"
+        },
+        {
+          "key": "attachment_name",
+          "label": "Anexo principal",
+          "type": "string",
+          "example": "NFe_080412.xml"
+        }
+      ],
+      "non_executable_reason": "Ingestão IMAP/Webhook de caixa postal planejada para v2."
+    },
+    {
+      "subtype": "trigger_external_event",
+      "category": "trigger",
+      "kind": "source",
+      "label": "Evento de sistema externo",
+      "executable_v1": false,
+      "default_timeout_seconds": 30,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 2,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "topic",
+          "label": "Tópico do evento",
+          "type": "string",
+          "example": "erp.document.posted"
+        },
+        {
+          "key": "external_id",
+          "label": "ID externo",
+          "type": "string",
+          "example": "SAP-510004921"
+        },
+        {
+          "key": "emitted_at",
+          "label": "Emitido em",
+          "type": "string",
+          "example": "2026-11-29T13:10:00Z"
+        }
+      ],
+      "non_executable_reason": "Barramento assíncrono de eventos externos planejado para v2."
+    },
+    {
+      "subtype": "trigger_subworkflow",
+      "category": "trigger",
+      "kind": "source",
+      "label": "Chamado por outro fluxo",
+      "executable_v1": false,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "caller_workflow_code",
+          "label": "Fluxo chamador",
+          "type": "string",
+          "example": "AUTO-01"
+        },
+        {
+          "key": "caller_run_id",
+          "label": "Execução origem",
+          "type": "string",
+          "example": "run_1042"
+        },
+        {
+          "key": "input_reference",
+          "label": "Referência repassada",
+          "type": "string",
+          "example": "NFe-080412"
+        }
+      ],
+      "non_executable_reason": "Composição recursiva de sub-fluxos planejada para v2."
+    },
+    {
+      "subtype": "logic_if_else",
+      "category": "logic",
+      "kind": "decision",
+      "label": "Condição Se / Senão",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [
+        "true_branch",
+        "false_branch"
+      ],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "logic_combinator": {
+            "type": "string",
+            "enum": [
+              "AND",
+              "OR"
+            ]
+          },
+          "logic_conditions_json": {
+            "type": "string",
+            "minLength": 2
+          }
+        },
+        "required": [
+          "logic_conditions_json"
+        ],
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "condition_passed",
+          "label": "Resultado booleano",
+          "type": "boolean",
+          "example": "true"
+        },
+        {
+          "key": "matched_branch",
+          "label": "Ramo escolhido",
+          "type": "string",
+          "example": "true_branch"
+        }
+      ]
+    },
+    {
+      "subtype": "logic_switch",
+      "category": "logic",
+      "kind": "decision",
+      "label": "Roteador Switch (Casos)",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [
+        "default"
+      ],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "switch_field": {
+            "type": "string",
+            "minLength": 1
+          },
+          "switch_cases_json": {
+            "type": "string",
+            "minLength": 2
+          }
+        },
+        "required": [
+          "switch_field",
+          "switch_cases_json"
+        ],
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "matched_case",
+          "label": "Caso selecionado",
+          "type": "string",
+          "example": "alto_risco"
+        },
+        {
+          "key": "evaluated_value",
+          "label": "Valor avaliado",
+          "type": "string",
+          "example": "alto_risco"
+        }
+      ]
+    },
+    {
+      "subtype": "logic_and_or",
+      "category": "logic",
+      "kind": "decision",
+      "label": "Regra composta AND / OR",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [
+        "true_branch",
+        "false_branch"
+      ],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "logic_combinator": {
+            "type": "string",
+            "enum": [
+              "AND",
+              "OR"
+            ]
+          },
+          "logic_conditions_json": {
+            "type": "string",
+            "minLength": 2
+          }
+        },
+        "required": [
+          "logic_conditions_json"
+        ],
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "all_rules_passed",
+          "label": "Regras atendidas",
+          "type": "boolean",
+          "example": "true"
+        },
+        {
+          "key": "passed_count",
+          "label": "Condições verdadeiras",
+          "type": "number",
+          "example": "2"
+        }
+      ]
+    },
+    {
+      "subtype": "logic_filter",
+      "category": "logic",
+      "kind": "decision",
+      "label": "Filtro de passagem",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [
+        "passed",
+        "filtered_out"
+      ],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "logic_combinator": {
+            "type": "string",
+            "enum": [
+              "AND",
+              "OR"
+            ]
+          },
+          "logic_conditions_json": {
+            "type": "string",
+            "minLength": 2
+          }
+        },
+        "required": [
+          "logic_conditions_json"
+        ],
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "passed",
+          "label": "Passou no filtro",
+          "type": "boolean",
+          "example": "true"
+        }
+      ]
+    },
+    {
+      "subtype": "logic_loop",
+      "category": "logic",
+      "kind": "deterministic",
+      "label": "Repetição / Loop em lote",
+      "executable_v1": false,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "iterations_executed",
+          "label": "Iterações executadas",
+          "type": "number",
+          "example": "12"
+        },
+        {
+          "key": "current_item_index",
+          "label": "Índice atual",
+          "type": "number",
+          "example": "0"
+        }
+      ],
+      "non_executable_reason": "Iteração em lote com subgrafo isolado planejada para v2."
+    },
+    {
+      "subtype": "logic_wait",
+      "category": "logic",
+      "kind": "deterministic",
+      "label": "Aguardar janela / tempo",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "wait_duration": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "wait_unit": {
+            "type": "string",
+            "enum": [
+              "segundos",
+              "minutos",
+              "horas",
+              "dias"
+            ]
+          }
+        },
+        "required": [
+          "wait_duration",
+          "wait_unit"
+        ],
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "resumed_at",
+          "label": "Retomado em",
+          "type": "string",
+          "example": "2026-11-29T14:15:00Z"
+        },
+        {
+          "key": "waited_seconds",
+          "label": "Segundos aguardados",
+          "type": "number",
+          "example": "900"
+        }
+      ]
+    },
+    {
+      "subtype": "logic_branch",
+      "category": "logic",
+      "kind": "decision",
+      "label": "Ramificação paralela",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "branch_strategy": {
+            "type": "string",
+            "const": "parallel_all"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "branches_started",
+          "label": "Ramos iniciados",
+          "type": "number",
+          "example": "2"
+        }
+      ]
+    },
+    {
+      "subtype": "logic_error_handler",
+      "category": "logic",
+      "kind": "deterministic",
+      "label": "Tratador de erros / fallback",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [
+        "normal",
+        "error",
+        "quarantined"
+      ],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "max_retries": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "fallback_action": {
+            "type": "string",
+            "enum": [
+              "quarantine_and_notify",
+              "continue_with_fallback",
+              "halt_run"
+            ]
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "error_caught",
+          "label": "Erro capturado",
+          "type": "boolean",
+          "example": "false"
+        },
+        {
+          "key": "recovery_path",
+          "label": "Rota de recuperação",
+          "type": "string",
+          "example": "normal"
+        }
+      ]
+    },
+    {
+      "subtype": "data_query",
+      "category": "data",
+      "kind": "deterministic",
+      "label": "Consultar registros",
+      "executable_v1": false,
+      "default_timeout_seconds": 30,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 2,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "records_found",
+          "label": "Total retornado",
+          "type": "number",
+          "example": "4"
+        },
+        {
+          "key": "first_record_id",
+          "label": "Primeiro ID",
+          "type": "string",
+          "example": "CLI-00941"
+        }
+      ],
+      "non_executable_reason": "Consultas SQL/ERP parametrizadas fora da v1 (use action_connector na v1)."
+    },
+    {
+      "subtype": "data_transform",
+      "category": "data",
+      "kind": "deterministic",
+      "label": "Transformar campos",
+      "executable_v1": false,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "normalized_document",
+          "label": "Documento normalizado",
+          "type": "string",
+          "example": "42108911000180"
+        },
+        {
+          "key": "amount_cents",
+          "label": "Valor normalizado (centavos)",
+          "type": "number",
+          "example": "4823075"
+        }
+      ],
+      "non_executable_reason": "A config no catálogo (normalize_currency_cents) não define mapeamento declarativo explícito; não é exprimível de forma unívoca como data_map na v1."
+    },
+    {
+      "subtype": "data_map",
+      "category": "data",
+      "kind": "deterministic",
+      "label": "Mapear estrutura",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "strict_schema": {
+            "type": "boolean"
+          },
+          "mappings_json": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "mapped_payload",
+          "label": "Objeto mapeado",
+          "type": "object",
+          "example": "{\"external_ref\":\"PO-4500081920\",\"total_cents\":4823075}"
+        }
+      ]
+    },
+    {
+      "subtype": "data_filter",
+      "category": "data",
+      "kind": "deterministic",
+      "label": "Filtrar lista de itens",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "source_expression": {
+            "type": "string"
+          },
+          "logic_combinator": {
+            "type": "string",
+            "enum": [
+              "AND",
+              "OR"
+            ]
+          },
+          "logic_conditions_json": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "valid_items_count",
+          "label": "Itens válidos",
+          "type": "number",
+          "example": "18"
+        },
+        {
+          "key": "filtered_out_count",
+          "label": "Itens descartados/isolados",
+          "type": "number",
+          "example": "2"
+        }
+      ]
+    },
+    {
+      "subtype": "data_join",
+      "category": "data",
+      "kind": "deterministic",
+      "label": "Cruzar / Unir fontes",
+      "executable_v1": false,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "matched_rows",
+          "label": "Linhas conciliadas",
+          "type": "number",
+          "example": "15"
+        },
+        {
+          "key": "unmatched_rows",
+          "label": "Linhas divergentes",
+          "type": "number",
+          "example": "1"
+        }
+      ],
+      "non_executable_reason": "Junção relacional multi-fonte por chave composta planejada para v2."
+    },
+    {
+      "subtype": "data_format_convert",
+      "category": "data",
+      "kind": "deterministic",
+      "label": "Converter formato (XML/CSV/PDF)",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "source_format": {
+            "type": "string",
+            "enum": [
+              "csv",
+              "json",
+              "xml",
+              "xml_nfe"
+            ]
+          },
+          "target_format": {
+            "type": "string",
+            "enum": [
+              "json",
+              "csv"
+            ]
+          },
+          "source_expression": {
+            "type": "string"
+          },
+          "delimiter": {
+            "type": "string",
+            "enum": [
+              ",",
+              ";"
+            ]
+          }
+        },
+        "required": [
+          "source_format",
+          "target_format"
+        ],
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "converted_format",
+          "label": "Formato final",
+          "type": "string",
+          "example": "json"
+        },
+        {
+          "key": "items_extracted",
+          "label": "Itens extraídos",
+          "type": "number",
+          "example": "6"
+        }
+      ]
+    },
+    {
+      "subtype": "data_json",
+      "category": "data",
+      "kind": "deterministic",
+      "label": "Manipular JSON",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "json_path": {
+            "type": "string"
+          },
+          "source_expression": {
+            "type": "string"
+          },
+          "template_json": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "json_result",
+          "label": "Resultado JSON",
+          "type": "object",
+          "example": "{\"ok\":true,\"count\":3}"
+        }
+      ]
+    },
+    {
+      "subtype": "data_variable",
+      "category": "data",
+      "kind": "deterministic",
+      "label": "Definir variável local",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "variable_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "variable_expression": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "variable_name",
+          "variable_expression"
+        ],
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "variable_name",
+          "label": "Nome da variável",
+          "type": "string",
+          "example": "referencia_lote"
+        },
+        {
+          "key": "variable_value",
+          "label": "Valor atribuído",
+          "type": "string",
+          "example": "LOTE-2026-119"
+        }
+      ]
+    },
+    {
+      "subtype": "action_connector",
+      "category": "action",
+      "kind": "action",
+      "label": "Ação em conector corporativo",
+      "executable_v1": true,
+      "default_timeout_seconds": 30,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "idempotent": {
+            "type": "boolean"
+          },
+          "writes_external": {
+            "type": "boolean"
+          },
+          "params_json": {
+            "type": "string"
+          },
+          "auth_secret_ref": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "remote_status",
+          "label": "Status remoto",
+          "type": "string",
+          "example": "ok"
+        },
+        {
+          "key": "remote_ref",
+          "label": "Referência externa",
+          "type": "string",
+          "example": "EXT-2026-7721"
+        }
+      ]
+    },
+    {
+      "subtype": "action_mcp_tool",
+      "category": "action",
+      "kind": "action",
+      "label": "Ferramenta MCP",
+      "executable_v1": false,
+      "default_timeout_seconds": 30,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "mcp_status",
+          "label": "Status MCP",
+          "type": "string",
+          "example": "ok"
+        },
+        {
+          "key": "result_json",
+          "label": "Resultado da ferramenta",
+          "type": "object",
+          "example": "{\"ok\":true}"
+        }
+      ],
+      "non_executable_reason": "Execução remota em Servidores MCP governados planejada para v2."
+    },
+    {
+      "subtype": "action_http",
+      "category": "action",
+      "kind": "action",
+      "label": "Requisição HTTP / API REST",
+      "executable_v1": true,
+      "default_timeout_seconds": 30,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "http_method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ]
+          },
+          "http_url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "headers_json": {
+            "type": "string"
+          },
+          "body_json": {
+            "type": "string"
+          },
+          "auth_secret_ref": {
+            "type": "string"
+          },
+          "idempotent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "http_method",
+          "http_url"
+        ],
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "status_code",
+          "label": "Código HTTP",
+          "type": "number",
+          "example": "200"
+        },
+        {
+          "key": "response_body",
+          "label": "Corpo da resposta",
+          "type": "object",
+          "example": "{\"accepted\":true,\"id\":\"req_801\"}"
+        }
+      ]
+    },
+    {
+      "subtype": "ai_classify",
+      "category": "ai",
+      "kind": "ai_agent",
+      "label": "Classificar com IA",
+      "executable_v1": true,
+      "default_timeout_seconds": 120,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 2,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "ai_prompt": {
+            "type": "string"
+          },
+          "temperature_tenths": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "max_tokens": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000
+          },
+          "output_schema_json": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "category",
+          "label": "Categoria atribuída",
+          "type": "string",
+          "example": "divergencia_preco"
+        },
+        {
+          "key": "confidence_pct",
+          "label": "Confiança (%)",
+          "type": "number",
+          "example": "96"
+        }
+      ]
+    },
+    {
+      "subtype": "ai_extract",
+      "category": "ai",
+      "kind": "ai_agent",
+      "label": "Extrair dados com IA",
+      "executable_v1": true,
+      "default_timeout_seconds": 120,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 2,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "ai_prompt": {
+            "type": "string"
+          },
+          "temperature_tenths": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "max_tokens": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000
+          },
+          "output_schema_json": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "extracted_entity",
+          "label": "Entidade extraída",
+          "type": "string",
+          "example": "Fornecedor Alfa S/A"
+        },
+        {
+          "key": "extracted_amount_cents",
+          "label": "Valor extraído (centavos)",
+          "type": "number",
+          "example": "1287340"
+        }
+      ]
+    },
+    {
+      "subtype": "ai_analyze",
+      "category": "ai",
+      "kind": "ai_agent",
+      "label": "Analisar divergência / risco (IA)",
+      "executable_v1": true,
+      "default_timeout_seconds": 120,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 2,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "ai_prompt": {
+            "type": "string"
+          },
+          "temperature_tenths": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "max_tokens": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000
+          },
+          "output_schema_json": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "risk_level",
+          "label": "Nível de risco",
+          "type": "string",
+          "example": "medio"
+        },
+        {
+          "key": "analysis_summary",
+          "label": "Resumo analítico",
+          "type": "string",
+          "example": "Variação unitária de +1,8% acima da tolerância contratual."
+        }
+      ]
+    },
+    {
+      "subtype": "ai_summarize",
+      "category": "ai",
+      "kind": "ai_agent",
+      "label": "Resumir documento / histórico (IA)",
+      "executable_v1": true,
+      "default_timeout_seconds": 120,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 2,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "ai_prompt": {
+            "type": "string"
+          },
+          "temperature_tenths": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "max_tokens": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000
+          },
+          "output_schema_json": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "executive_summary",
+          "label": "Resumo executivo",
+          "type": "string",
+          "example": "Cliente ativo há 18 meses, sem atrasos recentes; desconto solicitado dentro da política."
+        }
+      ]
+    },
+    {
+      "subtype": "ai_generate",
+      "category": "ai",
+      "kind": "ai_agent",
+      "label": "Gerar parecer / mensagem (IA)",
+      "executable_v1": true,
+      "default_timeout_seconds": 120,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 2,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "ai_prompt": {
+            "type": "string"
+          },
+          "temperature_tenths": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "max_tokens": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000
+          },
+          "output_schema_json": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "generated_text",
+          "label": "Texto gerado",
+          "type": "string",
+          "example": "Prezado fornecedor, identificamos divergência na NFe 080.412…"
+        }
+      ]
+    },
+    {
+      "subtype": "ai_orchestrate",
+      "category": "ai",
+      "kind": "ai_agent",
+      "label": "Orquestrar multi-agente (IA)",
+      "executable_v1": false,
+      "default_timeout_seconds": 120,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 2,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "consolidated_decision",
+          "label": "Recomendação consolidada",
+          "type": "string",
+          "example": "aprovar_com_ressalva"
+        },
+        {
+          "key": "delegated_agents_count",
+          "label": "Especialistas consultados",
+          "type": "number",
+          "example": "2"
+        }
+      ],
+      "non_executable_reason": "Orquestração multi-agente dinâmica com sub-delegação planejada para v2."
+    },
+    {
+      "subtype": "gov_approval",
+      "category": "governance",
+      "kind": "approval",
+      "label": "Aprovação humana (Alçada)",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [
+        "approved",
+        "rejected",
+        "expired"
+      ],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "sla_hours": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 720
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approval_ceiling_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "decision",
+          "label": "Decisão",
+          "type": "string",
+          "example": "approved"
+        },
+        {
+          "key": "approved_total_cents",
+          "label": "Total aprovado (centavos)",
+          "type": "number",
+          "example": "1500000"
+        },
+        {
+          "key": "decided_by",
+          "label": "Aprovador",
+          "type": "string",
+          "example": "Diretoria Financeira"
+        }
+      ]
+    },
+    {
+      "subtype": "gov_quarantine",
+      "category": "governance",
+      "kind": "deterministic",
+      "label": "Quarentena de exceções",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [
+        "quarantined"
+      ],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "reason_expression": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "valid_rows_forwarded",
+          "label": "Linhas válidas liberadas",
+          "type": "number",
+          "example": "48"
+        },
+        {
+          "key": "quarantined_rows_count",
+          "label": "Linhas isoladas",
+          "type": "number",
+          "example": "2"
+        }
+      ]
+    },
+    {
+      "subtype": "gov_terminal",
+      "category": "governance",
+      "kind": "terminal",
+      "label": "Desfecho terminal auditável",
+      "executable_v1": true,
+      "default_timeout_seconds": 10,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 0,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "final_outcome": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "final_outcome",
+          "label": "Desfecho",
+          "type": "string",
+          "example": "completed"
+        }
+      ]
+    },
+    {
+      "subtype": "ai_agent_ref",
+      "category": "ai",
+      "kind": "ai_agent",
+      "label": "Agente cadastrado (/agents)",
+      "executable_v1": true,
+      "default_timeout_seconds": 120,
+      "max_timeout_seconds": 300,
+      "default_retry_max_attempts": 2,
+      "output_ports": [],
+      "config_json_schema": {
+        "type": "object",
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "step_key": {
+            "type": "string"
+          },
+          "failure_mode": {
+            "type": "string",
+            "enum": [
+              "halt_run",
+              "quarantine",
+              "retry_once",
+              "escalate"
+            ]
+          },
+          "quarantine_port": {
+            "type": "boolean"
+          },
+          "retry_max_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "retry_backoff_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
+          "ai_prompt": {
+            "type": "string"
+          },
+          "temperature_tenths": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "max_tokens": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32000
+          },
+          "output_schema_json": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "default_output_schema": [
+        {
+          "key": "classification",
+          "label": "Classificação IA",
+          "type": "string",
+          "example": "divergencia_quantidade"
+        },
+        {
+          "key": "confidence_pct",
+          "label": "Confiança (%)",
+          "type": "number",
+          "example": "94"
+        },
+        {
+          "key": "recommendation",
+          "label": "Recomendação",
+          "type": "string",
+          "example": "Encaminhar para aprovação humana"
+        }
+      ]
+    }
+  ]
+}

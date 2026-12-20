@@ -35,7 +35,16 @@ const n = (
   description?: string,
   config: GraphNode["config"] = {},
   binding?: Partial<
-    Pick<GraphNode, "connection_id" | "connector_slug" | "capability_key" | "agent_id">
+    Pick<
+      GraphNode,
+      | "category"
+      | "subtype"
+      | "connection_id"
+      | "connector_slug"
+      | "capability_key"
+      | "agent_id"
+      | "provider_id"
+    >
   >,
 ): GraphNode => ({
   id,
@@ -105,6 +114,8 @@ export function buildThreeWayMatchGraph(): WorkflowGraph {
           quarantine_port: true,
         },
         {
+          category: "trigger",
+          subtype: "trigger_webhook",
           connection_id: "conn_atlas_sefaz_01",
           connector_slug: "custom-rest-api",
           capability_key: "parse_nfe",
@@ -120,9 +131,12 @@ export function buildThreeWayMatchGraph(): WorkflowGraph {
         {
           step_key: "fetch_po",
           connector: "SAP S/4HANA · MM (Pedido)",
+          writes_external: false,
           failure_mode: "retry_once",
         },
         {
+          category: "action",
+          subtype: "action_connector",
           connection_id: "conn_atlas_sap_01",
           connector_slug: "sap-s4hana",
           capability_key: "fetch_po",
@@ -138,9 +152,12 @@ export function buildThreeWayMatchGraph(): WorkflowGraph {
         {
           step_key: "fetch_receipt",
           connector: "WMS · Conferência de Doca",
+          writes_external: false,
           failure_mode: "retry_once",
         },
         {
+          category: "action",
+          subtype: "action_connector",
           connection_id: "conn_atlas_wms_01",
           connector_slug: "erp-wms-generico",
           capability_key: "fetch_receipt",
@@ -158,6 +175,10 @@ export function buildThreeWayMatchGraph(): WorkflowGraph {
           failure_mode: "quarantine",
           quarantine_port: true,
         },
+        {
+          category: "data",
+          subtype: "data_map",
+        },
       ),
       n(
         "match_engine",
@@ -173,6 +194,10 @@ export function buildThreeWayMatchGraph(): WorkflowGraph {
           failure_mode: "quarantine",
           quarantine_port: true,
         },
+        {
+          category: "data",
+          subtype: "data_map",
+        },
       ),
       n(
         "decision_match",
@@ -183,7 +208,16 @@ export function buildThreeWayMatchGraph(): WorkflowGraph {
         "Avalia se todos os itens estão dentro da tolerância contratual.",
         {
           connector: "Regra Determinística",
+          switch_field: "{{match_engine.match_status}}",
+          switch_cases_json: JSON.stringify([
+            { match: "sem_divergencia", label: "Sem divergência" },
+            { match: "com_divergencia", label: "Com divergência" },
+          ]),
           failure_mode: "halt_run",
+        },
+        {
+          category: "logic",
+          subtype: "logic_switch",
         },
       ),
       n(
@@ -198,6 +232,8 @@ export function buildThreeWayMatchGraph(): WorkflowGraph {
           failure_mode: "escalate",
         },
         {
+          category: "ai",
+          subtype: "ai_analyze",
           agent_id: "agt_atlas_01",
         },
       ),
@@ -214,6 +250,10 @@ export function buildThreeWayMatchGraph(): WorkflowGraph {
           connector: "Alçada Compras / Contas a Pagar",
           failure_mode: "escalate",
         },
+        {
+          category: "governance",
+          subtype: "gov_approval",
+        },
       ),
       n(
         "t_clean_match",
@@ -227,6 +267,8 @@ export function buildThreeWayMatchGraph(): WorkflowGraph {
           failure_mode: "halt_run",
         },
         {
+          category: "governance",
+          subtype: "gov_terminal",
           connection_id: "conn_atlas_sap_01",
           connector_slug: "sap-s4hana",
           capability_key: "post_miro_invoice",
@@ -244,6 +286,8 @@ export function buildThreeWayMatchGraph(): WorkflowGraph {
           failure_mode: "halt_run",
         },
         {
+          category: "governance",
+          subtype: "gov_terminal",
           connection_id: "conn_atlas_sap_01",
           connector_slug: "sap-s4hana",
           capability_key: "post_miro_invoice",
@@ -260,6 +304,10 @@ export function buildThreeWayMatchGraph(): WorkflowGraph {
           connector: "Portal Fornecedores · Glosa",
           failure_mode: "halt_run",
         },
+        {
+          category: "governance",
+          subtype: "gov_terminal",
+        },
       ),
       n(
         "t_sla_escalation",
@@ -273,6 +321,8 @@ export function buildThreeWayMatchGraph(): WorkflowGraph {
           failure_mode: "escalate",
         },
         {
+          category: "governance",
+          subtype: "gov_terminal",
           connection_id: "conn_atlas_slack_01",
           connector_slug: "slack",
           capability_key: "slack_post_message",
@@ -280,6 +330,8 @@ export function buildThreeWayMatchGraph(): WorkflowGraph {
       ),
     ],
     edges: [
+      e("src_nfe_xml", "src_po_erp"),
+      e("src_nfe_xml", "src_dock_wms"),
       e("src_nfe_xml", "normalize"),
       e("src_po_erp", "normalize"),
       e("src_dock_wms", "normalize"),
@@ -307,9 +359,13 @@ export function buildAntiRuptureCurveAGraph(): WorkflowGraph {
         "Saldo livre, trânsito e estoque de segurança por CD.",
         {
           connector: "WMS · Posição de Estoque",
+          cron_expression: "0 7 * * 1-5",
+          timezone: "America/Sao_Paulo",
           failure_mode: "retry_once",
         },
         {
+          category: "trigger",
+          subtype: "trigger_schedule",
           connection_id: "conn_atlas_wms_01",
           connector_slug: "erp-wms-generico",
           capability_key: "fetch_stock_position",
@@ -324,9 +380,12 @@ export function buildAntiRuptureCurveAGraph(): WorkflowGraph {
         "Consumo diário médio e sazonalidade dos últimos 90d.",
         {
           connector: "SAP S/4HANA · Faturamento & Giro",
+          writes_external: false,
           failure_mode: "retry_once",
         },
         {
+          category: "action",
+          subtype: "action_connector",
           connection_id: "conn_atlas_sap_01",
           connector_slug: "sap-s4hana",
           capability_key: "fetch_po",
@@ -344,6 +403,10 @@ export function buildAntiRuptureCurveAGraph(): WorkflowGraph {
           failure_mode: "quarantine",
           quarantine_port: true,
         },
+        {
+          category: "data",
+          subtype: "data_filter",
+        },
       ),
       n(
         "ai_forecast",
@@ -357,6 +420,8 @@ export function buildAntiRuptureCurveAGraph(): WorkflowGraph {
           failure_mode: "escalate",
         },
         {
+          category: "ai",
+          subtype: "ai_analyze",
           agent_id: "agt_atlas_02",
         },
       ),
@@ -372,6 +437,10 @@ export function buildAntiRuptureCurveAGraph(): WorkflowGraph {
           failure_mode: "quarantine",
           quarantine_port: true,
         },
+        {
+          category: "data",
+          subtype: "data_map",
+        },
       ),
       n(
         "budget_lock",
@@ -383,7 +452,16 @@ export function buildAntiRuptureCurveAGraph(): WorkflowGraph {
         {
           budget_cap_cents: 25_000_000,
           connector: "Trava Orçamentária",
+          switch_field: "{{build_po.budget_status}}",
+          switch_cases_json: JSON.stringify([
+            { match: "dentro_do_teto", label: "Dentro do teto" },
+            { match: "acima_do_teto", label: "Acima do teto" },
+          ]),
           failure_mode: "halt_run",
+        },
+        {
+          category: "logic",
+          subtype: "logic_switch",
         },
       ),
       n(
@@ -399,6 +477,10 @@ export function buildAntiRuptureCurveAGraph(): WorkflowGraph {
           connector: "Alçada Gerência de Compras",
           failure_mode: "escalate",
         },
+        {
+          category: "governance",
+          subtype: "gov_approval",
+        },
       ),
       n(
         "act_send_po",
@@ -412,6 +494,8 @@ export function buildAntiRuptureCurveAGraph(): WorkflowGraph {
           failure_mode: "halt_run",
         },
         {
+          category: "action",
+          subtype: "action_connector",
           connection_id: "conn_atlas_sap_01",
           connector_slug: "sap-s4hana",
           capability_key: "create_purchase_order",
@@ -428,6 +512,10 @@ export function buildAntiRuptureCurveAGraph(): WorkflowGraph {
           connector: "SAP S/4HANA · Compras",
           failure_mode: "halt_run",
         },
+        {
+          category: "governance",
+          subtype: "gov_terminal",
+        },
       ),
       n(
         "t_blocked",
@@ -440,9 +528,14 @@ export function buildAntiRuptureCurveAGraph(): WorkflowGraph {
           connector: "Governança Orçamentária",
           failure_mode: "halt_run",
         },
+        {
+          category: "governance",
+          subtype: "gov_terminal",
+        },
       ),
     ],
     edges: [
+      e("src_stock", "src_sales"),
       e("src_stock", "abc_filter"),
       e("src_sales", "abc_filter"),
       e("abc_filter", "ai_forecast"),
@@ -672,6 +765,8 @@ function createAtlasVarejoSeed(): {
             quarantine_port: true,
           },
           {
+            category: "trigger",
+            subtype: "trigger_webhook",
             connection_id: "conn_atlas_sefaz_01",
             connector_slug: "custom-rest-api",
             capability_key: "parse_nfe",
@@ -686,9 +781,12 @@ function createAtlasVarejoSeed(): {
           "Tabela contratual de frete peso e pedágios mantida pela auditoria logística.",
           {
             connector: "Google Sheets · Auditoria Fiscal",
+            writes_external: false,
             failure_mode: "retry_once",
           },
           {
+            category: "action",
+            subtype: "action_connector",
             connection_id: "conn_atlas_sheets_01",
             connector_slug: "google-sheets",
             capability_key: "sheets_lookup_rows",
@@ -706,6 +804,10 @@ function createAtlasVarejoSeed(): {
             failure_mode: "quarantine",
             quarantine_port: true,
           },
+          {
+            category: "data",
+            subtype: "data_map",
+          },
         ),
         n(
           "decision_tariff",
@@ -716,7 +818,16 @@ function createAtlasVarejoSeed(): {
           "Compara valor cobrado contra tabela homologada.",
           {
             connector: "Regra Determinística",
+            switch_field: "{{calc_freight.tariff_status}}",
+            switch_cases_json: JSON.stringify([
+              { match: "conforme", label: "Conforme" },
+              { match: "divergente", label: "Divergente" },
+            ]),
             failure_mode: "halt_run",
+          },
+          {
+            category: "logic",
+            subtype: "logic_switch",
           },
         ),
         n(
@@ -729,6 +840,10 @@ function createAtlasVarejoSeed(): {
           {
             connector: "Agente Logístico Vértice (IA)",
             failure_mode: "escalate",
+          },
+          {
+            category: "ai",
+            subtype: "ai_analyze",
           },
         ),
         n(
@@ -744,6 +859,10 @@ function createAtlasVarejoSeed(): {
             connector: "Alçada Logística",
             failure_mode: "escalate",
           },
+          {
+            category: "governance",
+            subtype: "gov_approval",
+          },
         ),
         n(
           "act_post_cte",
@@ -757,6 +876,8 @@ function createAtlasVarejoSeed(): {
             failure_mode: "halt_run",
           },
           {
+            category: "action",
+            subtype: "action_connector",
             connection_id: "conn_atlas_sap_01",
             connector_slug: "sap-s4hana",
             capability_key: "post_miro_invoice",
@@ -773,6 +894,10 @@ function createAtlasVarejoSeed(): {
             connector: "SAP S/4HANA · FI",
             failure_mode: "halt_run",
           },
+          {
+            category: "governance",
+            subtype: "gov_terminal",
+          },
         ),
         n(
           "t_cte_contested",
@@ -785,9 +910,14 @@ function createAtlasVarejoSeed(): {
             connector: "Portal Transportadoras",
             failure_mode: "halt_run",
           },
+          {
+            category: "governance",
+            subtype: "gov_terminal",
+          },
         ),
       ],
       edges: [
+        e("src_cte", "src_tms"),
         e("src_cte", "calc_freight"),
         e("src_tms", "calc_freight"),
         e("calc_freight", "decision_tariff"),

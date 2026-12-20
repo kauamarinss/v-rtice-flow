@@ -344,6 +344,7 @@ export type RunStatus =
   | "failed"
   | "cancelled"
   | "expired";
+export type StepStatus = RunStatus | "skipped";
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "expired" | "cancelled";
 export type ReconcileAction =
   "verify_remote" | "mark_already_committed" | "authorize_single_retry" | "abort";
@@ -493,9 +494,25 @@ export interface TransitionWorkflowStatusRequest {
   note?: string;
 }
 
+export type ValidationIssueCode =
+  | "GRAPH_EMPTY"
+  | "GRAPH_NO_TRIGGER"
+  | "GRAPH_MULTIPLE_TRIGGERS"
+  | "GRAPH_CYCLE"
+  | "NODE_UNREACHABLE"
+  | "EDGE_DANGLING"
+  | "EDGE_CONDITION_INVALID"
+  | "NODE_CONFIG_INVALID"
+  | "EXPRESSION_INVALID"
+  | "EXPRESSION_UNKNOWN_REF"
+  | "NODE_NOT_EXECUTABLE"
+  | "CONNECTION_REQUIRED"
+  | "CONNECTION_DRAFT_IN_PRODUCTION"
+  | "AGENT_REQUIRED";
+
 export interface ValidationIssue {
   severity: "error" | "warning";
-  code: string;
+  code: ValidationIssueCode;
   message: string;
   node_id?: string;
 }
@@ -528,7 +545,15 @@ export interface RunStep {
   node_id: string;
   label: string;
   node_kind?: NodeKind;
-  status: RunStatus;
+  /** Subtipo do catálogo de nós (ex.: `logic_if_else`, `action_http`, `gov_approval`). */
+  subtype?: string;
+  status: StepStatus;
+  /** Número da tentativa executada (1-based inteiro). */
+  attempt?: number;
+  /** Código de erro estruturado quando a etapa falha (ex.: `BUDGET_EXCEEDED`). */
+  error_code?: string;
+  /** Mensagem diagnóstica da falha da etapa. */
+  error_message?: string;
   started_at: IsoDateTime | null;
   finished_at: IsoDateTime | null;
   /** Duração exata da etapa em milissegundos inteiros (sem float). */

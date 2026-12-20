@@ -585,7 +585,7 @@ describe("Caracterização — Editor de Fluxo Híbrido (src/routes/flows.$id.ts
       checked_at: "2026-11-29T14:00:00Z",
       issues: [
         {
-          code: "MISSING_CONN",
+          code: "CONNECTION_REQUIRED",
           severity: "error",
           message: "Etapa sem conexão validada",
           node_id: "normalize",

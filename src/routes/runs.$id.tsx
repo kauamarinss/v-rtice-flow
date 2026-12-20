@@ -788,7 +788,7 @@ export function RunDetailPage({ runId }: { runId: string }) {
                                 {step.label}
                               </span>
                             </div>
-                            <StatusBadge kind="run" value={step.status} />
+                            <StatusBadge kind="step" value={step.status} />
                           </div>
 
                           {/* Selos de diferenciação: Determinístico vs. Agente de IA vs. Aprovação vs. Porta quarantined */}
@@ -874,7 +874,7 @@ export function RunDetailPage({ runId }: { runId: string }) {
                   {selectedStep ? selectedStep.label : "Selecione uma etapa"}
                 </h2>
               </div>
-              {selectedStep && <StatusBadge kind="run" value={selectedStep.status} />}
+              {selectedStep && <StatusBadge kind="step" value={selectedStep.status} />}
             </div>
 
             {!selectedStep ? (

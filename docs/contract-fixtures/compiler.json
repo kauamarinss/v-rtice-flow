@@ -1,0 +1,1783 @@
+{
+  "schema_version": "1.0.0",
+  "cases": [
+    {
+      "id": "graph_empty",
+      "description": "Grafo sem nós emite GRAPH_EMPTY.",
+      "input": {
+        "graph": {
+          "nodes": [],
+          "edges": []
+        },
+        "context": {}
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "GRAPH_EMPTY",
+            "severity": "error"
+          }
+        ]
+      }
+    },
+    {
+      "id": "graph_no_trigger",
+      "description": "Grafo sem nó da categoria trigger emite GRAPH_NO_TRIGGER.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "map_1",
+              "kind": "deterministic",
+              "label": "map_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "data",
+              "subtype": "data_map"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "map_1__end_1",
+              "source": "map_1",
+              "target": "end_1"
+            }
+          ]
+        },
+        "context": {}
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "GRAPH_NO_TRIGGER",
+            "severity": "error"
+          },
+          {
+            "code": "NODE_UNREACHABLE",
+            "severity": "error",
+            "node_id": "map_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "graph_multiple_triggers",
+      "description": "Dois gatilhos emitem GRAPH_MULTIPLE_TRIGGERS.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "trg_2",
+              "kind": "source",
+              "label": "trg_2",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_webhook"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__end_1",
+              "source": "trg_1",
+              "target": "end_1"
+            },
+            {
+              "id": "trg_2__end_1",
+              "source": "trg_2",
+              "target": "end_1"
+            }
+          ]
+        },
+        "context": {}
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "GRAPH_MULTIPLE_TRIGGERS",
+            "severity": "error",
+            "node_id": "trg_2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "graph_cycle_direct",
+      "description": "Ciclo entre dois nós emite GRAPH_CYCLE.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "map_a",
+              "kind": "deterministic",
+              "label": "map_a",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "data",
+              "subtype": "data_map"
+            },
+            {
+              "id": "map_b",
+              "kind": "deterministic",
+              "label": "map_b",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "data",
+              "subtype": "data_map"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__map_a",
+              "source": "trg_1",
+              "target": "map_a"
+            },
+            {
+              "id": "map_a__map_b",
+              "source": "map_a",
+              "target": "map_b"
+            },
+            {
+              "id": "map_b__map_a",
+              "source": "map_b",
+              "target": "map_a"
+            }
+          ]
+        },
+        "context": {}
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "GRAPH_CYCLE",
+            "severity": "error",
+            "node_id": "map_a"
+          }
+        ]
+      }
+    },
+    {
+      "id": "node_unreachable_orphan",
+      "description": "Nó desconectado do gatilho emite NODE_UNREACHABLE.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            },
+            {
+              "id": "orphan_1",
+              "kind": "deterministic",
+              "label": "orphan_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "data",
+              "subtype": "data_map"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__end_1",
+              "source": "trg_1",
+              "target": "end_1"
+            }
+          ]
+        },
+        "context": {}
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "NODE_UNREACHABLE",
+            "severity": "error",
+            "node_id": "orphan_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "edge_dangling_target",
+      "description": "Aresta apontando para nó inexistente emite EDGE_DANGLING.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__ghost_node",
+              "source": "trg_1",
+              "target": "ghost_node"
+            }
+          ]
+        },
+        "context": {}
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "EDGE_DANGLING",
+            "severity": "error"
+          }
+        ]
+      }
+    },
+    {
+      "id": "edge_condition_invalid_if_else",
+      "description": "Condição 'sim' em logic_if_else emite EDGE_CONDITION_INVALID.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "if_1",
+              "kind": "decision",
+              "label": "if_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "logic_combinator": "AND",
+                "logic_conditions_json": "[{\"field\":\"{{trigger.total_cents}}\",\"operator\":\">\",\"value\":\"100\"}]"
+              },
+              "category": "logic",
+              "subtype": "logic_if_else"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__if_1",
+              "source": "trg_1",
+              "target": "if_1"
+            },
+            {
+              "id": "if_1__end_1__sim",
+              "source": "if_1",
+              "target": "end_1",
+              "condition": "sim"
+            }
+          ]
+        },
+        "context": {}
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "EDGE_CONDITION_INVALID",
+            "severity": "error",
+            "node_id": "if_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "edge_condition_invalid_switch",
+      "description": "Condição fora de switch_cases_json (e != default) emite EDGE_CONDITION_INVALID.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "sw_1",
+              "kind": "decision",
+              "label": "sw_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "switch_field": "{{trigger.uf}}",
+                "switch_cases_json": "[{\"match\":\"SP\",\"label\":\"São Paulo\"}]"
+              },
+              "category": "logic",
+              "subtype": "logic_switch"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__sw_1",
+              "source": "trg_1",
+              "target": "sw_1"
+            },
+            {
+              "id": "sw_1__end_1__RJ",
+              "source": "sw_1",
+              "target": "end_1",
+              "condition": "RJ"
+            }
+          ]
+        },
+        "context": {}
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "EDGE_CONDITION_INVALID",
+            "severity": "error",
+            "node_id": "sw_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "edge_from_terminal_invalid",
+      "description": "Aresta saindo de gov_terminal emite EDGE_CONDITION_INVALID.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            },
+            {
+              "id": "end_2",
+              "kind": "terminal",
+              "label": "end_2",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__end_1",
+              "source": "trg_1",
+              "target": "end_1"
+            },
+            {
+              "id": "end_1__end_2",
+              "source": "end_1",
+              "target": "end_2"
+            }
+          ]
+        },
+        "context": {}
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "EDGE_CONDITION_INVALID",
+            "severity": "error",
+            "node_id": "end_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "node_config_invalid_json",
+      "description": "JSON malformado em logic_conditions_json emite NODE_CONFIG_INVALID.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "if_1",
+              "kind": "decision",
+              "label": "if_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "logic_conditions_json": "{invalido"
+              },
+              "category": "logic",
+              "subtype": "logic_if_else"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__if_1",
+              "source": "trg_1",
+              "target": "if_1"
+            },
+            {
+              "id": "if_1__end_1__true_branch",
+              "source": "if_1",
+              "target": "end_1",
+              "condition": "true_branch"
+            }
+          ]
+        },
+        "context": {}
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "NODE_CONFIG_INVALID",
+            "severity": "error",
+            "node_id": "if_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "node_config_invalid_format_convert",
+      "description": "Conversão xml → csv não suportada na v1 emite NODE_CONFIG_INVALID.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "conv_1",
+              "kind": "deterministic",
+              "label": "conv_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "source_format": "xml",
+                "target_format": "csv"
+              },
+              "category": "data",
+              "subtype": "data_format_convert"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__conv_1",
+              "source": "trg_1",
+              "target": "conv_1"
+            },
+            {
+              "id": "conv_1__end_1",
+              "source": "conv_1",
+              "target": "end_1"
+            }
+          ]
+        },
+        "context": {}
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "NODE_CONFIG_INVALID",
+            "severity": "error",
+            "node_id": "conv_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "node_config_invalid_http_url",
+      "description": "URL sem http/https em action_http emite NODE_CONFIG_INVALID.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "http_1",
+              "kind": "action",
+              "label": "http_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "http_method": "POST",
+                "http_url": "ftp://servidor.interno/arquivo"
+              },
+              "category": "action",
+              "subtype": "action_http"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__http_1",
+              "source": "trg_1",
+              "target": "http_1"
+            },
+            {
+              "id": "http_1__end_1",
+              "source": "http_1",
+              "target": "end_1"
+            }
+          ]
+        },
+        "context": {}
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "NODE_CONFIG_INVALID",
+            "severity": "error",
+            "node_id": "http_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "expression_invalid_syntax",
+      "description": "Chamada de função em expressão emite EXPRESSION_INVALID.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "var_1",
+              "kind": "deterministic",
+              "label": "var_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "variable_name": "upper_id",
+                "variable_expression": "{{trigger.id.toUpperCase()}}"
+              },
+              "category": "data",
+              "subtype": "data_variable"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__var_1",
+              "source": "trg_1",
+              "target": "var_1"
+            },
+            {
+              "id": "var_1__end_1",
+              "source": "var_1",
+              "target": "end_1"
+            }
+          ]
+        },
+        "context": {}
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "EXPRESSION_INVALID",
+            "severity": "error",
+            "node_id": "var_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "expression_unknown_ref_missing_node",
+      "description": "Referência a etapa inexistente emite EXPRESSION_UNKNOWN_REF.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "var_1",
+              "kind": "deterministic",
+              "label": "var_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "variable_name": "total",
+                "variable_expression": "{{etapa_que_nao_existe.valor}}"
+              },
+              "category": "data",
+              "subtype": "data_variable"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__var_1",
+              "source": "trg_1",
+              "target": "var_1"
+            },
+            {
+              "id": "var_1__end_1",
+              "source": "var_1",
+              "target": "end_1"
+            }
+          ]
+        },
+        "context": {}
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "EXPRESSION_UNKNOWN_REF",
+            "severity": "error",
+            "node_id": "var_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "expression_unknown_ref_future_node",
+      "description": "Referência a nó posterior no DAG emite EXPRESSION_UNKNOWN_REF.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "var_1",
+              "kind": "deterministic",
+              "label": "var_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "variable_name": "futuro",
+                "variable_expression": "{{map_2.mapped_payload}}"
+              },
+              "category": "data",
+              "subtype": "data_variable"
+            },
+            {
+              "id": "map_2",
+              "kind": "deterministic",
+              "label": "map_2",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "data",
+              "subtype": "data_map"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__var_1",
+              "source": "trg_1",
+              "target": "var_1"
+            },
+            {
+              "id": "var_1__map_2",
+              "source": "var_1",
+              "target": "map_2"
+            },
+            {
+              "id": "map_2__end_1",
+              "source": "map_2",
+              "target": "end_1"
+            }
+          ]
+        },
+        "context": {}
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "EXPRESSION_UNKNOWN_REF",
+            "severity": "error",
+            "node_id": "var_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "node_not_executable_warning_in_draft",
+      "description": "Subtipo fora da v1 (data_transform) gera warning em draft_only mantendo valid=true.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "tr_1",
+              "kind": "deterministic",
+              "label": "tr_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "normalize_currency_cents": true
+              },
+              "category": "data",
+              "subtype": "data_transform"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__tr_1",
+              "source": "trg_1",
+              "target": "tr_1"
+            },
+            {
+              "id": "tr_1__end_1",
+              "source": "tr_1",
+              "target": "end_1"
+            }
+          ]
+        },
+        "context": {
+          "targetStatus": "draft_only"
+        }
+      },
+      "expected": {
+        "valid": true,
+        "issues": [
+          {
+            "code": "NODE_NOT_EXECUTABLE",
+            "severity": "warning",
+            "node_id": "tr_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "node_not_executable_error_in_shadow",
+      "description": "Subtipo fora da v1 (logic_loop) gera error em shadow impedindo promoção.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "loop_1",
+              "kind": "deterministic",
+              "label": "loop_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "loop_collection_expr": "{{trigger.items}}",
+                "max_iterations": 50
+              },
+              "category": "logic",
+              "subtype": "logic_loop"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__loop_1",
+              "source": "trg_1",
+              "target": "loop_1"
+            },
+            {
+              "id": "loop_1__end_1",
+              "source": "loop_1",
+              "target": "end_1"
+            }
+          ]
+        },
+        "context": {
+          "targetStatus": "shadow"
+        }
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "NODE_NOT_EXECUTABLE",
+            "severity": "error",
+            "node_id": "loop_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "connection_required_missing",
+      "description": "action_connector sem connection_id emite CONNECTION_REQUIRED.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "act_1",
+              "kind": "action",
+              "label": "act_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "action",
+              "subtype": "action_connector"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__act_1",
+              "source": "trg_1",
+              "target": "act_1"
+            },
+            {
+              "id": "act_1__end_1",
+              "source": "act_1",
+              "target": "end_1"
+            }
+          ]
+        },
+        "context": {}
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "CONNECTION_REQUIRED",
+            "severity": "error",
+            "node_id": "act_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "connection_required_disabled",
+      "description": "action_connector com conexão desativada emite CONNECTION_REQUIRED.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "act_1",
+              "kind": "action",
+              "label": "act_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "action",
+              "subtype": "action_connector",
+              "connection_id": "conn_sap_disabled"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__act_1",
+              "source": "trg_1",
+              "target": "act_1"
+            },
+            {
+              "id": "act_1__end_1",
+              "source": "act_1",
+              "target": "end_1"
+            }
+          ]
+        },
+        "context": {
+          "targetStatus": "shadow",
+          "connections": [
+            {
+              "id": "conn_sap_disabled",
+              "environment": "production",
+              "status": "disabled",
+              "account_label": "SAP Desativado"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "CONNECTION_REQUIRED",
+            "severity": "error",
+            "node_id": "act_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "connection_draft_in_production_blocked",
+      "description": "Conexão em ambiente draft em fluxo published emite CONNECTION_DRAFT_IN_PRODUCTION.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "act_1",
+              "kind": "action",
+              "label": "act_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "action",
+              "subtype": "action_connector",
+              "connection_id": "conn_sap_draft"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__act_1",
+              "source": "trg_1",
+              "target": "act_1"
+            },
+            {
+              "id": "act_1__end_1",
+              "source": "act_1",
+              "target": "end_1"
+            }
+          ]
+        },
+        "context": {
+          "targetStatus": "published",
+          "connections": [
+            {
+              "id": "conn_sap_draft",
+              "environment": "draft",
+              "status": "active",
+              "account_label": "SAP Sandbox Rascunho"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "CONNECTION_DRAFT_IN_PRODUCTION",
+            "severity": "error",
+            "node_id": "act_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "agent_required_missing_ref",
+      "description": "ai_agent_ref sem agent_id emite AGENT_REQUIRED.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "ai_1",
+              "kind": "ai_agent",
+              "label": "ai_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "ai_prompt": "Analise."
+              },
+              "category": "ai",
+              "subtype": "ai_agent_ref"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__ai_1",
+              "source": "trg_1",
+              "target": "ai_1"
+            },
+            {
+              "id": "ai_1__end_1",
+              "source": "ai_1",
+              "target": "end_1"
+            }
+          ]
+        },
+        "context": {
+          "targetStatus": "published",
+          "agents": [
+            {
+              "id": "agt_fiscal_01",
+              "status": "active"
+            }
+          ],
+          "aiProviders": [
+            {
+              "id": "prov_openai_01",
+              "status": "active"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "AGENT_REQUIRED",
+            "severity": "error",
+            "node_id": "ai_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "agent_required_archived_agent",
+      "description": "Nó de IA vinculado a agente arquivado emite AGENT_REQUIRED.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "ai_1",
+              "kind": "ai_agent",
+              "label": "ai_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "ai_prompt": "Analise."
+              },
+              "category": "ai",
+              "subtype": "ai_analyze",
+              "agent_id": "agt_old_01"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__ai_1",
+              "source": "trg_1",
+              "target": "ai_1"
+            },
+            {
+              "id": "ai_1__end_1",
+              "source": "ai_1",
+              "target": "end_1"
+            }
+          ]
+        },
+        "context": {
+          "targetStatus": "published",
+          "agents": [
+            {
+              "id": "agt_old_01",
+              "status": "archived"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "valid": false,
+        "issues": [
+          {
+            "code": "AGENT_REQUIRED",
+            "severity": "error",
+            "node_id": "ai_1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "valid_production_hybrid_graph",
+      "description": "Grafo híbrido completo com gatilho, lógica, IA, aprovação, ação de produção e terminais é válido.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "http_method": "POST"
+              },
+              "category": "trigger",
+              "subtype": "trigger_webhook"
+            },
+            {
+              "id": "if_1",
+              "kind": "decision",
+              "label": "if_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "logic_combinator": "AND",
+                "logic_conditions_json": "[{\"field\":\"{{trigger.total_cents}}\",\"operator\":\">\",\"value\":\"500000\"}]"
+              },
+              "category": "logic",
+              "subtype": "logic_if_else"
+            },
+            {
+              "id": "ai_1",
+              "kind": "ai_agent",
+              "label": "ai_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "ai_prompt": "Analisar divergência"
+              },
+              "category": "ai",
+              "subtype": "ai_analyze",
+              "agent_id": "agt_fiscal_01"
+            },
+            {
+              "id": "apr_1",
+              "kind": "approval",
+              "label": "apr_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "sla_hours": 24,
+                "approval_ceiling_cents": 5000000
+              },
+              "category": "governance",
+              "subtype": "gov_approval"
+            },
+            {
+              "id": "act_1",
+              "kind": "action",
+              "label": "act_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "action",
+              "subtype": "action_connector",
+              "connection_id": "conn_sap_prod"
+            },
+            {
+              "id": "end_ok",
+              "kind": "terminal",
+              "label": "end_ok",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            },
+            {
+              "id": "end_rej",
+              "kind": "terminal",
+              "label": "end_rej",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__if_1",
+              "source": "trg_1",
+              "target": "if_1"
+            },
+            {
+              "id": "if_1__ai_1__true_branch",
+              "source": "if_1",
+              "target": "ai_1",
+              "condition": "true_branch"
+            },
+            {
+              "id": "if_1__act_1__false_branch",
+              "source": "if_1",
+              "target": "act_1",
+              "condition": "false_branch"
+            },
+            {
+              "id": "ai_1__apr_1",
+              "source": "ai_1",
+              "target": "apr_1"
+            },
+            {
+              "id": "apr_1__act_1__approved",
+              "source": "apr_1",
+              "target": "act_1",
+              "condition": "approved"
+            },
+            {
+              "id": "apr_1__end_rej__rejected",
+              "source": "apr_1",
+              "target": "end_rej",
+              "condition": "rejected"
+            },
+            {
+              "id": "act_1__end_ok",
+              "source": "act_1",
+              "target": "end_ok"
+            }
+          ]
+        },
+        "context": {
+          "targetStatus": "published",
+          "connections": [
+            {
+              "id": "conn_sap_prod",
+              "environment": "production",
+              "status": "active",
+              "account_label": "SAP Produção"
+            }
+          ],
+          "agents": [
+            {
+              "id": "agt_fiscal_01",
+              "status": "active"
+            }
+          ],
+          "aiProviders": [
+            {
+              "id": "prov_openai_01",
+              "status": "active"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "valid": true,
+        "issues": []
+      }
+    },
+    {
+      "id": "expression_unknown_var_warning",
+      "description": "Referência a vars.CHAVE ausente de variableKeys gera warning EXPRESSION_UNKNOWN_REF mantendo valid=true.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg_1",
+              "kind": "source",
+              "label": "trg_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "var_1",
+              "kind": "deterministic",
+              "label": "var_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "variable_name": "destino",
+                "variable_expression": "{{vars.EMAIL_INEXISTENTE}}"
+              },
+              "category": "data",
+              "subtype": "data_variable"
+            },
+            {
+              "id": "end_1",
+              "kind": "terminal",
+              "label": "end_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg_1__var_1",
+              "source": "trg_1",
+              "target": "var_1"
+            },
+            {
+              "id": "var_1__end_1",
+              "source": "var_1",
+              "target": "end_1"
+            }
+          ]
+        },
+        "context": {
+          "targetStatus": "published",
+          "variableKeys": [
+            "EMAIL_CONTROLADORIA"
+          ]
+        }
+      },
+      "expected": {
+        "valid": true,
+        "issues": [
+          {
+            "code": "EXPRESSION_UNKNOWN_REF",
+            "severity": "warning",
+            "node_id": "var_1"
+          }
+        ]
+      }
+    }
+  ]
+}

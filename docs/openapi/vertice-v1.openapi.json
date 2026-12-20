@@ -19195,6 +19195,11 @@
       "RunStep": {
         "additionalProperties": false,
         "properties": {
+          "attempt": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
           "audit_notes": {
             "items": {
               "$ref": "#/components/schemas/StepAuditNote"
@@ -19212,6 +19217,12 @@
                 "type": "null"
               }
             ]
+          },
+          "error_code": {
+            "type": "string"
+          },
+          "error_message": {
+            "type": "string"
           },
           "finished_at": {
             "type": [
@@ -19270,7 +19281,10 @@
             ]
           },
           "status": {
-            "$ref": "#/components/schemas/RunStatus"
+            "$ref": "#/components/schemas/StepStatus"
+          },
+          "subtype": {
+            "type": "string"
           }
         },
         "required": [
@@ -19580,6 +19594,20 @@
           "summary"
         ],
         "type": "object"
+      },
+      "StepStatus": {
+        "enum": [
+          "queued",
+          "running",
+          "waiting_approval",
+          "requires_reconciliation",
+          "succeeded",
+          "failed",
+          "cancelled",
+          "expired",
+          "skipped"
+        ],
+        "type": "string"
       },
       "StockTurnoverEvidence": {
         "additionalProperties": false,
@@ -20037,7 +20065,7 @@
         "additionalProperties": false,
         "properties": {
           "code": {
-            "type": "string"
+            "$ref": "#/components/schemas/ValidationIssueCode"
           },
           "message": {
             "type": "string"
@@ -20059,6 +20087,25 @@
           "message"
         ],
         "type": "object"
+      },
+      "ValidationIssueCode": {
+        "enum": [
+          "GRAPH_EMPTY",
+          "GRAPH_NO_TRIGGER",
+          "GRAPH_MULTIPLE_TRIGGERS",
+          "GRAPH_CYCLE",
+          "NODE_UNREACHABLE",
+          "EDGE_DANGLING",
+          "EDGE_CONDITION_INVALID",
+          "NODE_CONFIG_INVALID",
+          "EXPRESSION_INVALID",
+          "EXPRESSION_UNKNOWN_REF",
+          "NODE_NOT_EXECUTABLE",
+          "CONNECTION_REQUIRED",
+          "CONNECTION_DRAFT_IN_PRODUCTION",
+          "AGENT_REQUIRED"
+        ],
+        "type": "string"
       },
       "ValidationReport": {
         "additionalProperties": false,

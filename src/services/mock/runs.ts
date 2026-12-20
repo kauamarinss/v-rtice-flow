@@ -13,11 +13,10 @@ import {
   type ResolveQuarantineRequest,
   type RunDetail,
   type RunFilter,
-  type RunStep,
   type RunSummary,
   type StartRunRequest,
-  type WorkflowGraph,
 } from "@/types/verticeApi";
+import { simulate } from "@/domain/engine";
 import { evaluateApprovalDecision, resolveApprovalCeilingCents } from "@/domain/governance";
 import {
   computeApprovalStatusCounts,
@@ -51,137 +50,22 @@ function nextRunId(store: MockStore): string {
   return `run_${maxId + 1}`;
 }
 
-function traceSimulatedPath(
-  graph: WorkflowGraph,
-  startedAt: string,
-  workflowCode: string,
-  runId: string,
-): { steps: RunStep[]; totalDurationMs: number; aiStepCount: number } {
-  if (graph.nodes.length === 0) return { steps: [], totalDurationMs: 0, aiStepCount: 0 };
-  const nodeMap = new Map(graph.nodes.map((n) => [n.id, n]));
-  const sources = graph.nodes.filter((n) => n.kind === "source");
-  const startNodes = sources.length > 0 ? sources : [graph.nodes[0]!];
-
-  const visited = new Set<string>();
-  const orderedIds: string[] = [];
-
-  for (const src of startNodes) {
-    if (!visited.has(src.id)) {
-      visited.add(src.id);
-      orderedIds.push(src.id);
-    }
+function collectSimulationVars(
+  store: MockStore,
+  orgId: string,
+): {
+  vars: Record<string, string>;
+  secretVarKeys: string[];
+} {
+  const vars: Record<string, string> = {};
+  const secretVarKeys: string[] = [];
+  for (const v of store.environment_variables) {
+    if (v.organization_id !== orgId) continue;
+    if (v.environment !== "all" && v.environment !== "draft") continue;
+    vars[v.key] = v.value_preview;
+    if (v.is_secret) secretVarKeys.push(v.key);
   }
-
-  let currentId: string | undefined = startNodes[0]?.id;
-  let guard = 0;
-  while (currentId && guard < graph.nodes.length + 4) {
-    guard += 1;
-    const outgoing = graph.edges.filter(
-      (edge) => edge.source === currentId && nodeMap.has(edge.target),
-    );
-    if (outgoing.length === 0) break;
-
-    const currentNode = nodeMap.get(currentId);
-    let chosen = outgoing[0]!;
-
-    if (currentNode?.kind === "decision") {
-      const aiBranch = outgoing.find((ed) => nodeMap.get(ed.target)?.kind === "ai_agent");
-      const approvalBranch = outgoing.find((ed) => nodeMap.get(ed.target)?.kind === "approval");
-      chosen = aiBranch ?? approvalBranch ?? outgoing[0]!;
-    } else if (currentNode?.kind === "approval") {
-      const approvedBranch = outgoing.find((ed) => ed.condition === "approved");
-      chosen = approvedBranch ?? outgoing[0]!;
-    }
-
-    if (visited.has(chosen.target)) break;
-    visited.add(chosen.target);
-    orderedIds.push(chosen.target);
-    currentId = chosen.target;
-
-    if (nodeMap.get(currentId)?.kind === "terminal") break;
-  }
-
-  const baseMs = Date.parse(startedAt);
-  let cursorMs = 0;
-  let aiStepCount = 0;
-
-  const durationByKind: Record<WorkflowGraph["nodes"][number]["kind"], number> = {
-    source: 340,
-    deterministic: 210,
-    ai_agent: 1_480,
-    decision: 45,
-    approval: 180,
-    action: 260,
-    terminal: 120,
-  };
-
-  const steps: RunStep[] = orderedIds.map((nodeId, idx) => {
-    const node = nodeMap.get(nodeId)!;
-    if (node.kind === "ai_agent") aiStepCount += 1;
-    const stepDuration = durationByKind[node.kind] + idx * 25;
-    const stepStartedAt = new Date(baseMs + cursorMs).toISOString();
-    const stepFinishedAt = new Date(baseMs + cursorMs + stepDuration).toISOString();
-    cursorMs += stepDuration + 60;
-
-    const stepKey =
-      typeof node.config["step_key"] === "string" ? ` (${node.config["step_key"]})` : "";
-    const hasQuarantinePort =
-      node.config["failure_mode"] === "quarantine" || node.config["quarantine_port"] === true;
-    const quarantineTag = hasQuarantinePort ? " · 0 linhas retidas na Quarentena" : "";
-    const connector =
-      typeof node.config["connector"] === "string" ? node.config["connector"] : "Motor Vértice";
-    const summaryByKind: Record<typeof node.kind, string> = {
-      source: `Leitura demonstrativa concluída${stepKey}${quarantineTag} (simulação local)`,
-      deterministic: `Regra determinística avaliada${quarantineTag} (simulação local)`,
-      ai_agent: "Parecer estruturado gerado em modo demonstrativo — sem chamada a LLM externo",
-      decision: "Ramificação avaliada sobre massa demonstrativa (simulação local)",
-      approval: "Prévia de alçada validada em modo simulação — sem escrita externa",
-      action: "Efeito externo bloqueado fisicamente pelo modo simulation (simulação local)",
-      terminal: "Desfecho alcançado em simulação local sem impacto em produção",
-    };
-
-    const stepIdemKey =
-      node.kind === "approval" || node.kind === "action" || node.kind === "terminal"
-        ? `idem_${runId}_${node.id}`
-        : null;
-
-    return {
-      node_id: node.id,
-      label: node.label,
-      node_kind: node.kind,
-      status: "succeeded",
-      started_at: stepStartedAt,
-      finished_at: stepFinishedAt,
-      duration_ms: stepDuration,
-      output_summary: summaryByKind[node.kind],
-      quarantine_port: hasQuarantinePort,
-      ...(hasQuarantinePort ? { quarantined_rows_count: 0 } : {}),
-      ...(stepIdemKey ? { idempotency_key: stepIdemKey } : {}),
-      input_payload: {
-        workflow_code: workflowCode,
-        node_id: node.id,
-        node_kind: node.kind,
-        connector,
-        mode: "simulation",
-      },
-      output_payload: {
-        status: "succeeded",
-        external_write_executed: false,
-        quarantined_rows: 0,
-        mock_prototype: true,
-      },
-      audit_notes: [
-        {
-          at: stepFinishedAt,
-          kind: "system",
-          actor: "Simulador Local Vértice",
-          summary: "Etapa percorrida em Modo Protótipo (Mocks Locais) sem efeitos externos.",
-        },
-      ],
-    };
-  });
-
-  return { steps, totalDurationMs: cursorMs, aiStepCount };
+  return { vars, secretVarKeys };
 }
 
 function deriveRunGovernanceFields(
@@ -297,10 +181,19 @@ export function startRunOp(store: MockStore, req: StartRunRequest): RunDetail {
 
   const now = new Date().toISOString();
   const id = nextRunId(store);
-  const traced =
+  const simVars = collectSimulationVars(store, orgId);
+  const simulated =
     req.mode === "simulation"
-      ? traceSimulatedPath(graphForRun, now, wf.code, id)
-      : { steps: [], totalDurationMs: 0, aiStepCount: 0 };
+      ? simulate(graphForRun, {
+          runId: id,
+          workflowCode: wf.code,
+          mode: "simulation",
+          startedAt: now,
+          vars: simVars.vars,
+          secretVarKeys: simVars.secretVarKeys,
+          budgetCapCents: wf.budget_cap_cents,
+        })
+      : null;
   const simAmountCents =
     req.mode === "simulation"
       ? wf.budget_cap_cents !== null
@@ -308,8 +201,8 @@ export function startRunOp(store: MockStore, req: StartRunRequest): RunDetail {
         : 1_287_340
       : null;
   const finishedAt =
-    req.mode === "simulation"
-      ? new Date(Date.parse(now) + traced.totalDurationMs).toISOString()
+    simulated !== null
+      ? new Date(Date.parse(now) + simulated.total_duration_ms).toISOString()
       : null;
 
   const run: RunDetail = {
@@ -322,11 +215,11 @@ export function startRunOp(store: MockStore, req: StartRunRequest): RunDetail {
       ? `${wf.active_version} · r${wf.revision}`
       : `r${wf.revision} · rascunho`,
     mode: req.mode,
-    status: req.mode === "simulation" ? "succeeded" : "queued",
+    status: simulated !== null ? simulated.status : "queued",
     started_at: now,
     finished_at: finishedAt,
-    duration_ms: req.mode === "simulation" ? traced.totalDurationMs : null,
-    estimated_ai_cost_cents: traced.aiStepCount * 38,
+    duration_ms: simulated !== null ? simulated.total_duration_ms : null,
+    estimated_ai_cost_cents: simulated !== null ? simulated.total_ai_cost_cents : 0,
     amount_decimal: simAmountCents !== null ? centsToDecimal(simAmountCents) : null,
     reference:
       req.reference?.trim() ||
@@ -336,7 +229,7 @@ export function startRunOp(store: MockStore, req: StartRunRequest): RunDetail {
     triggered_by_user_id: store.session.user.id,
     trigger_kind: "manual",
     idempotency_key: req.idempotency_key,
-    steps: traced.steps,
+    steps: simulated !== null ? simulated.steps : [],
   };
   store.runs.unshift(run);
   return {

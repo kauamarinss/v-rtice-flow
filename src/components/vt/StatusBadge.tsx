@@ -13,6 +13,7 @@ import {
   PencilLine,
   Rocket,
   Scale,
+  SkipForward,
   Sparkles,
   TimerOff,
   Unplug,
@@ -29,6 +30,7 @@ import type {
   OrganizationStatus,
   RunMode,
   RunStatus,
+  StepStatus,
   SupportTicketSeverity,
   SupportTicketStatus,
   VariableEnvironment,
@@ -71,6 +73,11 @@ const RUN_STATUS: Record<RunStatus, Spec> = {
   failed: { label: "Falhou", icon: XCircle, tone: "danger" },
   cancelled: { label: "Cancelado", icon: Ban, tone: "draft" },
   expired: { label: "Expirado", icon: TimerOff, tone: "danger" },
+};
+
+const STEP_STATUS: Record<StepStatus, Spec> = {
+  ...RUN_STATUS,
+  skipped: { label: "Ignorado", icon: SkipForward, tone: "draft" },
 };
 
 const RUN_MODE: Record<RunMode, Spec> = {
@@ -143,6 +150,7 @@ const TICKET_SEVERITY: Record<SupportTicketSeverity, Spec> = {
 type Props =
   | { kind: "workflow"; value: WorkflowStatus; className?: string }
   | { kind: "run"; value: RunStatus; className?: string }
+  | { kind: "step"; value: StepStatus; className?: string }
   | { kind: "mode"; value: RunMode; className?: string }
   | { kind: "connector_availability"; value: ConnectorAvailability; className?: string }
   | { kind: "connection_status"; value: ConnectionStatus; className?: string }
@@ -160,25 +168,27 @@ export function StatusBadge(props: Props) {
       ? WORKFLOW_STATUS[props.value]
       : props.kind === "run"
         ? RUN_STATUS[props.value]
-        : props.kind === "mode"
-          ? RUN_MODE[props.value]
-          : props.kind === "connector_availability"
-            ? CONNECTOR_AVAILABILITY[props.value]
-            : props.kind === "connection_status"
-              ? CONNECTION_STATUS[props.value]
-              : props.kind === "connection_environment"
-                ? CONNECTION_ENVIRONMENT[props.value]
-                : props.kind === "ai_provider_status"
-                  ? AI_PROVIDER_STATUS[props.value]
-                  : props.kind === "variable_environment"
-                    ? VARIABLE_ENVIRONMENT[props.value]
-                    : props.kind === "agent_status"
-                      ? AGENT_STATUS[props.value]
-                      : props.kind === "organization_status"
-                        ? ORGANIZATION_STATUS[props.value]
-                        : props.kind === "ticket_status"
-                          ? TICKET_STATUS[props.value]
-                          : TICKET_SEVERITY[props.value];
+        : props.kind === "step"
+          ? STEP_STATUS[props.value]
+          : props.kind === "mode"
+            ? RUN_MODE[props.value]
+            : props.kind === "connector_availability"
+              ? CONNECTOR_AVAILABILITY[props.value]
+              : props.kind === "connection_status"
+                ? CONNECTION_STATUS[props.value]
+                : props.kind === "connection_environment"
+                  ? CONNECTION_ENVIRONMENT[props.value]
+                  : props.kind === "ai_provider_status"
+                    ? AI_PROVIDER_STATUS[props.value]
+                    : props.kind === "variable_environment"
+                      ? VARIABLE_ENVIRONMENT[props.value]
+                      : props.kind === "agent_status"
+                        ? AGENT_STATUS[props.value]
+                        : props.kind === "organization_status"
+                          ? ORGANIZATION_STATUS[props.value]
+                          : props.kind === "ticket_status"
+                            ? TICKET_STATUS[props.value]
+                            : TICKET_SEVERITY[props.value];
   const Icon = spec.icon;
   return (
     <span

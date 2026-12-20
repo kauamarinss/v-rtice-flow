@@ -1,0 +1,2275 @@
+{
+  "schema_version": "1.0.0",
+  "cases": [
+    {
+      "id": "equals_int_and_string_exact",
+      "description": "equals compara número inteiro com string numérica.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.amount_cents}}",
+            "operator": "equals",
+            "value": "500000"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.amount_cents}}",
+            "operator": "equals",
+            "left": 500000,
+            "right": "500000",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "equals_alias_double_eq",
+      "description": "Alias do inspetor == equivale a equals.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.amount_cents}}",
+            "operator": "==",
+            "value": "500000"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.amount_cents}}",
+            "operator": "equals",
+            "left": 500000,
+            "right": "500000",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "equals_decimal_trailing_zeros",
+      "description": "Strings decimais equivalentes (48230.75 == 48230.7500) são iguais.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.decimal_str}}",
+            "operator": "equals",
+            "value": "{{trigger.threshold_str}}"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.decimal_str}}",
+            "operator": "equals",
+            "left": "48230.75",
+            "right": "48230.7500",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "equals_text_case_sensitive_match",
+      "description": "Comparação de texto diferencia maiúsculas/minúsculas (match exato).",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.status}}",
+            "operator": "equals",
+            "value": "Aprovado"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.status}}",
+            "operator": "equals",
+            "left": "Aprovado",
+            "right": "Aprovado",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "equals_text_case_sensitive_mismatch",
+      "description": "Comparação de texto falha quando caixa difere (Aprovado != aprovado).",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.status}}",
+            "operator": "equals",
+            "value": "aprovado"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": false,
+        "passed_count": 0,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.status}}",
+            "operator": "equals",
+            "left": "Aprovado",
+            "right": "aprovado",
+            "passed": false
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "not_equals_alias",
+      "description": "Alias != retorna true para textos com caixa diferente.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.status}}",
+            "operator": "!=",
+            "value": "aprovado"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.status}}",
+            "operator": "not_equals",
+            "left": "Aprovado",
+            "right": "aprovado",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "equals_boolean_true_literal",
+      "description": "equals compara boolean true com literal 'true'.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.is_active}}",
+            "operator": "equals",
+            "value": "true"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.is_active}}",
+            "operator": "equals",
+            "left": true,
+            "right": "true",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "not_equals_boolean_false",
+      "description": "not_equals compara boolean false com literal 'true'.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.is_blocked}}",
+            "operator": "not_equals",
+            "value": "true"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.is_blocked}}",
+            "operator": "not_equals",
+            "left": false,
+            "right": "true",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "equals_null_literal",
+      "description": "equals compara valor null com literal 'null'.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.optional_note}}",
+            "operator": "equals",
+            "value": "null"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.optional_note}}",
+            "operator": "equals",
+            "left": null,
+            "right": "null",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "not_equals_null_non_null",
+      "description": "not_equals de string não nula contra 'null' retorna true.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.status}}",
+            "operator": "not_equals",
+            "value": "null"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.status}}",
+            "operator": "not_equals",
+            "left": "Aprovado",
+            "right": "null",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "gt_high_precision_decimal_false",
+      "description": "Precisão arbitrária: 999999999999999999.01 > .02 é false (sem perda de float).",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.big_decimal_a}}",
+            "operator": "gt",
+            "value": "{{trigger.big_decimal_b}}"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": false,
+        "passed_count": 0,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.big_decimal_a}}",
+            "operator": "gt",
+            "left": "999999999999999999.01",
+            "right": "999999999999999999.02",
+            "passed": false
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "lt_high_precision_decimal_true",
+      "description": "Precisão arbitrária: 999999999999999999.01 < .02 é true.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.big_decimal_a}}",
+            "operator": "<",
+            "value": "{{trigger.big_decimal_b}}"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.big_decimal_a}}",
+            "operator": "lt",
+            "left": "999999999999999999.01",
+            "right": "999999999999999999.02",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "gte_boundary_equal",
+      "description": "gte na fronteira exata (500000 >= 500000) é true.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.amount_cents}}",
+            "operator": ">=",
+            "value": "{{trigger.limit_cents}}"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.amount_cents}}",
+            "operator": "gte",
+            "left": 500000,
+            "right": 500000,
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "gt_boundary_equal_false",
+      "description": "gt na fronteira exata (500000 > 500000) é false.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.amount_cents}}",
+            "operator": ">",
+            "value": "{{trigger.limit_cents}}"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": false,
+        "passed_count": 0,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.amount_cents}}",
+            "operator": "gt",
+            "left": 500000,
+            "right": 500000,
+            "passed": false
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "lte_negative_decimals",
+      "description": "lte com decimais negativos (-10.50 <= -2.0) é true.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.negative_val}}",
+            "operator": "<=",
+            "value": "-2.0"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.negative_val}}",
+            "operator": "lte",
+            "left": "-10.50",
+            "right": "-2.0",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "gt_non_numeric_returns_false",
+      "description": "Comparação numérica com texto não numérico retorna false (sem NaN).",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.status}}",
+            "operator": "gt",
+            "value": "100"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": false,
+        "passed_count": 0,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.status}}",
+            "operator": "gt",
+            "left": "Aprovado",
+            "right": "100",
+            "passed": false
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "lt_null_returns_false",
+      "description": "Comparação numérica com null retorna false.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.optional_note}}",
+            "operator": "lt",
+            "value": "100"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": false,
+        "passed_count": 0,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.optional_note}}",
+            "operator": "lt",
+            "left": null,
+            "right": "100",
+            "passed": false
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "contains_string_case_insensitive",
+      "description": "contains em string é case-insensitive.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.description}}",
+            "operator": "contains",
+            "value": "preço unitário"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.description}}",
+            "operator": "contains",
+            "left": "Divergência de Preço Unitário na NFe 080412",
+            "right": "preço unitário",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "contains_alias_ptbr",
+      "description": "Alias 'contém' do inspetor funciona igual a contains.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.description}}",
+            "operator": "contém",
+            "value": "NFE 080412"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.description}}",
+            "operator": "contains",
+            "left": "Divergência de Preço Unitário na NFe 080412",
+            "right": "NFE 080412",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "not_contains_string_true",
+      "description": "not_contains retorna true quando substring não existe.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.description}}",
+            "operator": "not_contains",
+            "value": "cancelada"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.description}}",
+            "operator": "not_contains",
+            "left": "Divergência de Preço Unitário na NFe 080412",
+            "right": "cancelada",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "contains_array_member",
+      "description": "contains em array verifica pertencimento de elemento.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.tags}}",
+            "operator": "contains",
+            "value": "urgente"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.tags}}",
+            "operator": "contains",
+            "left": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "right": "urgente",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "not_contains_array_absent",
+      "description": "not_contains em array retorna true para elemento ausente.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.tags}}",
+            "operator": "not_contains",
+            "value": "arquivado"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.tags}}",
+            "operator": "not_contains",
+            "left": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "right": "arquivado",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "in_comma_separated_list_match",
+      "description": "Operador in aceita lista separada por vírgula com espaços.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.uf}}",
+            "operator": "in",
+            "value": "RJ, SP, MG"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.uf}}",
+            "operator": "in",
+            "left": "SP",
+            "right": "RJ, SP, MG",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "in_comma_separated_list_miss",
+      "description": "Operador in retorna false quando valor não consta na lista.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.uf}}",
+            "operator": "in",
+            "value": "BA, PE, CE"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": false,
+        "passed_count": 0,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.uf}}",
+            "operator": "in",
+            "left": "SP",
+            "right": "BA, PE, CE",
+            "passed": false
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "in_dynamic_array_expression",
+      "description": "Operador in aceita array dinâmico via {{...}} no lado direito.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.uf}}",
+            "operator": "in",
+            "value": "{{trigger.allowed_ufs}}"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.uf}}",
+            "operator": "in",
+            "left": "SP",
+            "right": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "is_empty_null_true",
+      "description": "is_empty retorna true para null.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.optional_note}}",
+            "operator": "is_empty",
+            "value": ""
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.optional_note}}",
+            "operator": "is_empty",
+            "left": null,
+            "right": null,
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "is_empty_alias_vazio_blank_str",
+      "description": "Alias 'vazio' retorna true para string só com espaços.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.blank_str}}",
+            "operator": "vazio",
+            "value": ""
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.blank_str}}",
+            "operator": "is_empty",
+            "left": "   ",
+            "right": null,
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "is_empty_array_and_object",
+      "description": "is_empty retorna true para [] e {}.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.empty_list}}",
+            "operator": "is_empty",
+            "value": ""
+          },
+          {
+            "field": "{{trigger.empty_obj}}",
+            "operator": "is_empty",
+            "value": ""
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 2,
+        "total_count": 2,
+        "details": [
+          {
+            "field": "{{trigger.empty_list}}",
+            "operator": "is_empty",
+            "left": [],
+            "right": null,
+            "passed": true
+          },
+          {
+            "field": "{{trigger.empty_obj}}",
+            "operator": "is_empty",
+            "left": {},
+            "right": null,
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "is_empty_zero_is_false",
+      "description": "Número 0 NÃO é considerado vazio.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.zero_num}}",
+            "operator": "is_empty",
+            "value": ""
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": false,
+        "passed_count": 0,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.zero_num}}",
+            "operator": "is_empty",
+            "left": 0,
+            "right": null,
+            "passed": false
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "is_not_empty_false_bool_is_true",
+      "description": "Booleano false NÃO é considerado vazio (is_not_empty = true).",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.is_blocked}}",
+            "operator": "is_not_empty",
+            "value": ""
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.is_blocked}}",
+            "operator": "is_not_empty",
+            "left": false,
+            "right": null,
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "is_not_empty_empty_str_false",
+      "description": "is_not_empty retorna false para string vazia.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.empty_str}}",
+            "operator": "is_not_empty",
+            "value": ""
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": false,
+        "passed_count": 0,
+        "total_count": 1,
+        "details": [
+          {
+            "field": "{{trigger.empty_str}}",
+            "operator": "is_not_empty",
+            "left": "",
+            "right": null,
+            "passed": false
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "combinator_and_partial_fail",
+      "description": "AND falha quando 1 das 2 condições é falsa.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.uf}}",
+            "operator": "equals",
+            "value": "SP"
+          },
+          {
+            "field": "{{trigger.amount_cents}}",
+            "operator": "gt",
+            "value": "900000"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": false,
+        "passed_count": 1,
+        "total_count": 2,
+        "details": [
+          {
+            "field": "{{trigger.uf}}",
+            "operator": "equals",
+            "left": "SP",
+            "right": "SP",
+            "passed": true
+          },
+          {
+            "field": "{{trigger.amount_cents}}",
+            "operator": "gt",
+            "left": 500000,
+            "right": "900000",
+            "passed": false
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "combinator_or_one_passes",
+      "description": "OR passa quando ao menos 1 condição é verdadeira.",
+      "input": {
+        "combinator": "OR",
+        "rules": [
+          {
+            "field": "{{trigger.uf}}",
+            "operator": "equals",
+            "value": "RJ"
+          },
+          {
+            "field": "{{trigger.amount_cents}}",
+            "operator": "gte",
+            "value": "500000"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": true,
+        "passed_count": 1,
+        "total_count": 2,
+        "details": [
+          {
+            "field": "{{trigger.uf}}",
+            "operator": "equals",
+            "left": "SP",
+            "right": "RJ",
+            "passed": false
+          },
+          {
+            "field": "{{trigger.amount_cents}}",
+            "operator": "gte",
+            "left": 500000,
+            "right": "500000",
+            "passed": true
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "combinator_or_all_fail",
+      "description": "OR falha quando todas as condições são falsas.",
+      "input": {
+        "combinator": "OR",
+        "rules": [
+          {
+            "field": "{{trigger.uf}}",
+            "operator": "equals",
+            "value": "AM"
+          },
+          {
+            "field": "{{trigger.is_blocked}}",
+            "operator": "equals",
+            "value": "true"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "passed": false,
+        "passed_count": 0,
+        "total_count": 2,
+        "details": [
+          {
+            "field": "{{trigger.uf}}",
+            "operator": "equals",
+            "left": "SP",
+            "right": "AM",
+            "passed": false
+          },
+          {
+            "field": "{{trigger.is_blocked}}",
+            "operator": "equals",
+            "left": false,
+            "right": "true",
+            "passed": false
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "id": "invalid_operator_error",
+      "description": "Operador desconhecido retorna CONDITION_INVALID_OPERATOR.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.uf}}",
+            "operator": "regex_match",
+            "value": "^SP$"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "CONDITION_INVALID_OPERATOR",
+        "message": "Operador de condição não suportado: \"regex_match\"."
+      }
+    },
+    {
+      "id": "invalid_expression_in_rhs_error",
+      "description": "Expressão sintaticamente inválida no lado direito retorna EXPRESSION_INVALID.",
+      "input": {
+        "combinator": "AND",
+        "rules": [
+          {
+            "field": "{{trigger.uf}}",
+            "operator": "equals",
+            "value": "{{trigger.bad()}}"
+          }
+        ],
+        "context": {
+          "trigger": {
+            "amount_cents": 500000,
+            "decimal_str": "48230.75",
+            "big_decimal_a": "999999999999999999.01",
+            "big_decimal_b": "999999999999999999.02",
+            "negative_val": "-10.50",
+            "status": "Aprovado",
+            "description": "Divergência de Preço Unitário na NFe 080412",
+            "uf": "SP",
+            "tags": [
+              "fiscal",
+              "urgente",
+              "nfe"
+            ],
+            "allowed_ufs": [
+              "SP",
+              "RJ",
+              "MG"
+            ],
+            "is_active": true,
+            "is_blocked": false,
+            "optional_note": null,
+            "empty_str": "",
+            "blank_str": "   ",
+            "empty_list": [],
+            "empty_obj": {},
+            "zero_num": 0,
+            "limit_cents": 500000,
+            "threshold_str": "48230.7500"
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "error_code": "EXPRESSION_INVALID",
+        "message": "Caractere inesperado \"(\" em \"trigger.bad()\". Funções, operadores e espaços internos no caminho não são permitidos."
+      }
+    }
+  ]
+}

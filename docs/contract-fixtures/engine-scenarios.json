@@ -1,0 +1,2060 @@
+{
+  "schema_version": "1.0.0",
+  "cases": [
+    {
+      "id": "linear_variable_and_map",
+      "description": "Fluxo linear: trigger → data_variable → data_map → gov_terminal preserva tipos e interpola.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg",
+              "kind": "source",
+              "label": "trg",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "set_var",
+              "kind": "deterministic",
+              "label": "set_var",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "variable_name": "ref_formatada",
+                "variable_expression": "DOC-{{trigger.invoice_number}}"
+              },
+              "category": "data",
+              "subtype": "data_variable"
+            },
+            {
+              "id": "map_out",
+              "kind": "deterministic",
+              "label": "map_out",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "mappings_json": "{\"reference\":\"{{vars.ref_formatada}}\",\"total_cents\":\"{{trigger.total_cents}}\",\"run_mode\":\"{{run.mode}}\"}"
+              },
+              "category": "data",
+              "subtype": "data_map"
+            },
+            {
+              "id": "done",
+              "kind": "terminal",
+              "label": "done",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "final_outcome": "mapped"
+              },
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg__set_var",
+              "source": "trg",
+              "target": "set_var"
+            },
+            {
+              "id": "set_var__map_out",
+              "source": "set_var",
+              "target": "map_out"
+            },
+            {
+              "id": "map_out__done",
+              "source": "map_out",
+              "target": "done"
+            }
+          ]
+        },
+        "simulation": {
+          "mode": "simulation",
+          "triggerPayload": {
+            "invoice_number": "080412",
+            "total_cents": 4823075
+          }
+        }
+      },
+      "expected": {
+        "status": "succeeded",
+        "node_statuses": {
+          "trg": "succeeded",
+          "set_var": "succeeded",
+          "map_out": "succeeded",
+          "done": "succeeded"
+        },
+        "taken_ports": {
+          "trg": null,
+          "set_var": null,
+          "map_out": null,
+          "done": null
+        },
+        "outputs": {
+          "trg": {
+            "remote_status": "ok",
+            "remote_ref": "SIM-TRG",
+            "invoice_number": "080412",
+            "total_cents": 4823075
+          },
+          "set_var": {
+            "variable_name": "ref_formatada",
+            "variable_value": "DOC-080412"
+          },
+          "map_out": {
+            "mapped_payload": {
+              "reference": "DOC-080412",
+              "total_cents": 4823075,
+              "run_mode": "simulation"
+            },
+            "reference": "DOC-080412",
+            "total_cents": 4823075,
+            "run_mode": "simulation"
+          },
+          "done": {
+            "final_outcome": "mapped",
+            "terminal_node_id": "done"
+          }
+        },
+        "event_kinds": [],
+        "total_ai_cost_cents": 0
+      }
+    },
+    {
+      "id": "if_else_true_skips_false_branch",
+      "description": "logic_if_else verdadeiro ativa true_branch e marca false_branch como skipped.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg",
+              "kind": "source",
+              "label": "trg",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "cond",
+              "kind": "decision",
+              "label": "cond",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "logic_combinator": "AND",
+                "logic_conditions_json": "[{\"field\":\"{{trigger.total_cents}}\",\"operator\":\">\",\"value\":\"500000\"}]"
+              },
+              "category": "logic",
+              "subtype": "logic_if_else"
+            },
+            {
+              "id": "end_high",
+              "kind": "terminal",
+              "label": "end_high",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "final_outcome": "high_value"
+              },
+              "category": "governance",
+              "subtype": "gov_terminal"
+            },
+            {
+              "id": "end_low",
+              "kind": "terminal",
+              "label": "end_low",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "final_outcome": "standard"
+              },
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg__cond",
+              "source": "trg",
+              "target": "cond"
+            },
+            {
+              "id": "cond__end_high__true_branch",
+              "source": "cond",
+              "target": "end_high",
+              "condition": "true_branch"
+            },
+            {
+              "id": "cond__end_low__false_branch",
+              "source": "cond",
+              "target": "end_low",
+              "condition": "false_branch"
+            }
+          ]
+        },
+        "simulation": {
+          "mode": "simulation",
+          "triggerPayload": {
+            "total_cents": 750000
+          }
+        }
+      },
+      "expected": {
+        "status": "succeeded",
+        "node_statuses": {
+          "trg": "succeeded",
+          "cond": "succeeded",
+          "end_high": "succeeded",
+          "end_low": "skipped"
+        },
+        "taken_ports": {
+          "trg": null,
+          "cond": "true_branch",
+          "end_high": null,
+          "end_low": null
+        },
+        "outputs": {
+          "trg": {
+            "remote_status": "ok",
+            "remote_ref": "SIM-TRG",
+            "total_cents": 750000
+          },
+          "cond": {
+            "condition_passed": true,
+            "matched_branch": "true_branch"
+          },
+          "end_high": {
+            "final_outcome": "high_value",
+            "terminal_node_id": "end_high"
+          }
+        },
+        "event_kinds": [],
+        "total_ai_cost_cents": 0
+      }
+    },
+    {
+      "id": "if_else_false_skips_true_branch",
+      "description": "logic_if_else falso ativa false_branch e marca true_branch como skipped.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg",
+              "kind": "source",
+              "label": "trg",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "cond",
+              "kind": "decision",
+              "label": "cond",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "logic_combinator": "AND",
+                "logic_conditions_json": "[{\"field\":\"{{trigger.total_cents}}\",\"operator\":\">\",\"value\":\"500000\"}]"
+              },
+              "category": "logic",
+              "subtype": "logic_if_else"
+            },
+            {
+              "id": "end_high",
+              "kind": "terminal",
+              "label": "end_high",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "final_outcome": "high_value"
+              },
+              "category": "governance",
+              "subtype": "gov_terminal"
+            },
+            {
+              "id": "end_low",
+              "kind": "terminal",
+              "label": "end_low",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "final_outcome": "standard"
+              },
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg__cond",
+              "source": "trg",
+              "target": "cond"
+            },
+            {
+              "id": "cond__end_high__true_branch",
+              "source": "cond",
+              "target": "end_high",
+              "condition": "true_branch"
+            },
+            {
+              "id": "cond__end_low__false_branch",
+              "source": "cond",
+              "target": "end_low",
+              "condition": "false_branch"
+            }
+          ]
+        },
+        "simulation": {
+          "mode": "simulation",
+          "triggerPayload": {
+            "total_cents": 250000
+          }
+        }
+      },
+      "expected": {
+        "status": "succeeded",
+        "node_statuses": {
+          "trg": "succeeded",
+          "cond": "succeeded",
+          "end_high": "skipped",
+          "end_low": "succeeded"
+        },
+        "taken_ports": {
+          "trg": null,
+          "cond": "false_branch",
+          "end_high": null,
+          "end_low": null
+        },
+        "outputs": {
+          "trg": {
+            "remote_status": "ok",
+            "remote_ref": "SIM-TRG",
+            "total_cents": 250000
+          },
+          "cond": {
+            "condition_passed": false,
+            "matched_branch": "false_branch"
+          },
+          "end_low": {
+            "final_outcome": "standard",
+            "terminal_node_id": "end_low"
+          }
+        },
+        "event_kinds": [],
+        "total_ai_cost_cents": 0
+      }
+    },
+    {
+      "id": "switch_matches_explicit_case",
+      "description": "logic_switch casa caso 'alto' e marca casos 'medio' e 'default' como skipped.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg",
+              "kind": "source",
+              "label": "trg",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_webhook"
+            },
+            {
+              "id": "sw",
+              "kind": "decision",
+              "label": "sw",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "switch_field": "{{trigger.risk_tier}}",
+                "switch_cases_json": "[{\"match\":\"alto\",\"label\":\"Risco alto\"},{\"match\":\"medio\",\"label\":\"Risco médio\"}]"
+              },
+              "category": "logic",
+              "subtype": "logic_switch"
+            },
+            {
+              "id": "end_alto",
+              "kind": "terminal",
+              "label": "end_alto",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "final_outcome": "escalated"
+              },
+              "category": "governance",
+              "subtype": "gov_terminal"
+            },
+            {
+              "id": "end_medio",
+              "kind": "terminal",
+              "label": "end_medio",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "final_outcome": "reviewed"
+              },
+              "category": "governance",
+              "subtype": "gov_terminal"
+            },
+            {
+              "id": "end_default",
+              "kind": "terminal",
+              "label": "end_default",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "final_outcome": "auto_cleared"
+              },
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg__sw",
+              "source": "trg",
+              "target": "sw"
+            },
+            {
+              "id": "sw__end_alto__alto",
+              "source": "sw",
+              "target": "end_alto",
+              "condition": "alto"
+            },
+            {
+              "id": "sw__end_medio__medio",
+              "source": "sw",
+              "target": "end_medio",
+              "condition": "medio"
+            },
+            {
+              "id": "sw__end_default__default",
+              "source": "sw",
+              "target": "end_default",
+              "condition": "default"
+            }
+          ]
+        },
+        "simulation": {
+          "mode": "simulation",
+          "triggerPayload": {
+            "risk_tier": "alto"
+          }
+        }
+      },
+      "expected": {
+        "status": "succeeded",
+        "node_statuses": {
+          "trg": "succeeded",
+          "sw": "succeeded",
+          "end_alto": "succeeded",
+          "end_medio": "skipped",
+          "end_default": "skipped"
+        },
+        "taken_ports": {
+          "trg": null,
+          "sw": "alto",
+          "end_alto": null,
+          "end_medio": null,
+          "end_default": null
+        },
+        "outputs": {
+          "trg": {
+            "remote_status": "ok",
+            "remote_ref": "SIM-TRG",
+            "risk_tier": "alto"
+          },
+          "sw": {
+            "matched_case": "alto",
+            "evaluated_value": "alto"
+          },
+          "end_alto": {
+            "final_outcome": "escalated",
+            "terminal_node_id": "end_alto"
+          }
+        },
+        "event_kinds": [],
+        "total_ai_cost_cents": 0
+      }
+    },
+    {
+      "id": "switch_falls_back_to_default",
+      "description": "logic_switch sem correspondência cai na porta default.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg",
+              "kind": "source",
+              "label": "trg",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_webhook"
+            },
+            {
+              "id": "sw",
+              "kind": "decision",
+              "label": "sw",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "switch_field": "{{trigger.risk_tier}}",
+                "switch_cases_json": "[{\"match\":\"alto\",\"label\":\"Risco alto\"},{\"match\":\"medio\",\"label\":\"Risco médio\"}]"
+              },
+              "category": "logic",
+              "subtype": "logic_switch"
+            },
+            {
+              "id": "end_alto",
+              "kind": "terminal",
+              "label": "end_alto",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "final_outcome": "escalated"
+              },
+              "category": "governance",
+              "subtype": "gov_terminal"
+            },
+            {
+              "id": "end_medio",
+              "kind": "terminal",
+              "label": "end_medio",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "final_outcome": "reviewed"
+              },
+              "category": "governance",
+              "subtype": "gov_terminal"
+            },
+            {
+              "id": "end_default",
+              "kind": "terminal",
+              "label": "end_default",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "final_outcome": "auto_cleared"
+              },
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg__sw",
+              "source": "trg",
+              "target": "sw"
+            },
+            {
+              "id": "sw__end_alto__alto",
+              "source": "sw",
+              "target": "end_alto",
+              "condition": "alto"
+            },
+            {
+              "id": "sw__end_medio__medio",
+              "source": "sw",
+              "target": "end_medio",
+              "condition": "medio"
+            },
+            {
+              "id": "sw__end_default__default",
+              "source": "sw",
+              "target": "end_default",
+              "condition": "default"
+            }
+          ]
+        },
+        "simulation": {
+          "mode": "simulation",
+          "triggerPayload": {
+            "risk_tier": "baixo"
+          }
+        }
+      },
+      "expected": {
+        "status": "succeeded",
+        "node_statuses": {
+          "trg": "succeeded",
+          "sw": "succeeded",
+          "end_alto": "skipped",
+          "end_medio": "skipped",
+          "end_default": "succeeded"
+        },
+        "taken_ports": {
+          "trg": null,
+          "sw": "default",
+          "end_alto": null,
+          "end_medio": null,
+          "end_default": null
+        },
+        "outputs": {
+          "trg": {
+            "remote_status": "ok",
+            "remote_ref": "SIM-TRG",
+            "risk_tier": "baixo"
+          },
+          "sw": {
+            "matched_case": "default",
+            "evaluated_value": "baixo"
+          },
+          "end_default": {
+            "final_outcome": "auto_cleared",
+            "terminal_node_id": "end_default"
+          }
+        },
+        "event_kinds": [],
+        "total_ai_cost_cents": 0
+      }
+    },
+    {
+      "id": "branch_merge_executes_when_one_incoming_active",
+      "description": "Nó de convergência após if/else executa quando todas as arestas de entrada estão resolvidas (1 ativa + 1 inativa).",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg",
+              "kind": "source",
+              "label": "trg",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "cond",
+              "kind": "decision",
+              "label": "cond",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "logic_combinator": "OR",
+                "logic_conditions_json": "[{\"field\":\"{{trigger.uf}}\",\"operator\":\"==\",\"value\":\"SP\"},{\"field\":\"{{trigger.priority}}\",\"operator\":\"==\",\"value\":\"alta\"}]"
+              },
+              "category": "logic",
+              "subtype": "logic_and_or"
+            },
+            {
+              "id": "fast_track",
+              "kind": "deterministic",
+              "label": "fast_track",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "variable_name": "rota",
+                "variable_expression": "rapida"
+              },
+              "category": "data",
+              "subtype": "data_variable"
+            },
+            {
+              "id": "std_track",
+              "kind": "deterministic",
+              "label": "std_track",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "variable_name": "rota",
+                "variable_expression": "padrao"
+              },
+              "category": "data",
+              "subtype": "data_variable"
+            },
+            {
+              "id": "merge_map",
+              "kind": "deterministic",
+              "label": "merge_map",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "mappings_json": "{\"rota_final\":\"{{vars.rota}}\"}"
+              },
+              "category": "data",
+              "subtype": "data_map"
+            },
+            {
+              "id": "done",
+              "kind": "terminal",
+              "label": "done",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg__cond",
+              "source": "trg",
+              "target": "cond"
+            },
+            {
+              "id": "cond__fast_track__true_branch",
+              "source": "cond",
+              "target": "fast_track",
+              "condition": "true_branch"
+            },
+            {
+              "id": "cond__std_track__false_branch",
+              "source": "cond",
+              "target": "std_track",
+              "condition": "false_branch"
+            },
+            {
+              "id": "fast_track__merge_map",
+              "source": "fast_track",
+              "target": "merge_map"
+            },
+            {
+              "id": "std_track__merge_map",
+              "source": "std_track",
+              "target": "merge_map"
+            },
+            {
+              "id": "merge_map__done",
+              "source": "merge_map",
+              "target": "done"
+            }
+          ]
+        },
+        "simulation": {
+          "mode": "simulation",
+          "triggerPayload": {
+            "uf": "RJ",
+            "priority": "alta"
+          }
+        }
+      },
+      "expected": {
+        "status": "succeeded",
+        "node_statuses": {
+          "trg": "succeeded",
+          "cond": "succeeded",
+          "fast_track": "succeeded",
+          "std_track": "skipped",
+          "merge_map": "succeeded",
+          "done": "succeeded"
+        },
+        "taken_ports": {
+          "trg": null,
+          "cond": "true_branch",
+          "fast_track": null,
+          "std_track": null,
+          "merge_map": null,
+          "done": null
+        },
+        "outputs": {
+          "trg": {
+            "remote_status": "ok",
+            "remote_ref": "SIM-TRG",
+            "uf": "RJ",
+            "priority": "alta"
+          },
+          "cond": {
+            "all_rules_passed": true,
+            "passed_count": 1,
+            "matched_branch": "true_branch"
+          },
+          "fast_track": {
+            "variable_name": "rota",
+            "variable_value": "rapida"
+          },
+          "merge_map": {
+            "mapped_payload": {
+              "rota_final": "rapida"
+            },
+            "rota_final": "rapida"
+          },
+          "done": {
+            "final_outcome": "completed",
+            "terminal_node_id": "done"
+          }
+        },
+        "event_kinds": [],
+        "total_ai_cost_cents": 0
+      }
+    },
+    {
+      "id": "logic_filter_blocks_unmatched_record",
+      "description": "logic_filter falso suprime aresta incondicional e segue apenas por filtered_out.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg",
+              "kind": "source",
+              "label": "trg",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "flt",
+              "kind": "decision",
+              "label": "flt",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "logic_combinator": "AND",
+                "logic_conditions_json": "[{\"field\":\"{{trigger.active}}\",\"operator\":\"equals\",\"value\":\"true\"}]"
+              },
+              "category": "logic",
+              "subtype": "logic_filter"
+            },
+            {
+              "id": "proceed",
+              "kind": "terminal",
+              "label": "proceed",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "final_outcome": "processed"
+              },
+              "category": "governance",
+              "subtype": "gov_terminal"
+            },
+            {
+              "id": "discard",
+              "kind": "terminal",
+              "label": "discard",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "final_outcome": "filtered_out"
+              },
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg__flt",
+              "source": "trg",
+              "target": "flt"
+            },
+            {
+              "id": "flt__proceed",
+              "source": "flt",
+              "target": "proceed"
+            },
+            {
+              "id": "flt__discard__filtered_out",
+              "source": "flt",
+              "target": "discard",
+              "condition": "filtered_out"
+            }
+          ]
+        },
+        "simulation": {
+          "mode": "simulation",
+          "triggerPayload": {
+            "active": false
+          }
+        }
+      },
+      "expected": {
+        "status": "succeeded",
+        "node_statuses": {
+          "trg": "succeeded",
+          "flt": "succeeded",
+          "proceed": "skipped",
+          "discard": "succeeded"
+        },
+        "taken_ports": {
+          "trg": null,
+          "flt": "filtered_out",
+          "proceed": null,
+          "discard": null
+        },
+        "outputs": {
+          "trg": {
+            "remote_status": "ok",
+            "remote_ref": "SIM-TRG",
+            "active": false
+          },
+          "flt": {
+            "passed": false,
+            "matched_branch": "filtered_out"
+          },
+          "discard": {
+            "final_outcome": "filtered_out",
+            "terminal_node_id": "discard"
+          }
+        },
+        "event_kinds": [],
+        "total_ai_cost_cents": 0
+      }
+    },
+    {
+      "id": "parallel_branch_and_wait_join",
+      "description": "logic_branch dispara duas trilhas paralelas que convergem em data_json.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg",
+              "kind": "source",
+              "label": "trg",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "cron_expression": "0 8 * * 1-5"
+              },
+              "category": "trigger",
+              "subtype": "trigger_schedule"
+            },
+            {
+              "id": "br",
+              "kind": "decision",
+              "label": "br",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "branch_strategy": "parallel_all"
+              },
+              "category": "logic",
+              "subtype": "logic_branch"
+            },
+            {
+              "id": "wait_a",
+              "kind": "deterministic",
+              "label": "wait_a",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "wait_duration": 5,
+                "wait_unit": "minutos"
+              },
+              "category": "logic",
+              "subtype": "logic_wait"
+            },
+            {
+              "id": "var_b",
+              "kind": "deterministic",
+              "label": "var_b",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "variable_name": "tag",
+                "variable_expression": "ok"
+              },
+              "category": "data",
+              "subtype": "data_variable"
+            },
+            {
+              "id": "join_json",
+              "kind": "deterministic",
+              "label": "join_json",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "template_json": "{\"waited_seconds\":\"{{wait_a.waited_seconds}}\",\"tag\":\"{{vars.tag}}\"}"
+              },
+              "category": "data",
+              "subtype": "data_json"
+            },
+            {
+              "id": "done",
+              "kind": "terminal",
+              "label": "done",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg__br",
+              "source": "trg",
+              "target": "br"
+            },
+            {
+              "id": "br__wait_a",
+              "source": "br",
+              "target": "wait_a"
+            },
+            {
+              "id": "br__var_b",
+              "source": "br",
+              "target": "var_b"
+            },
+            {
+              "id": "wait_a__join_json",
+              "source": "wait_a",
+              "target": "join_json"
+            },
+            {
+              "id": "var_b__join_json",
+              "source": "var_b",
+              "target": "join_json"
+            },
+            {
+              "id": "join_json__done",
+              "source": "join_json",
+              "target": "done"
+            }
+          ]
+        },
+        "simulation": {
+          "mode": "simulation"
+        }
+      },
+      "expected": {
+        "status": "succeeded",
+        "node_statuses": {
+          "trg": "succeeded",
+          "br": "succeeded",
+          "wait_a": "succeeded",
+          "var_b": "succeeded",
+          "join_json": "succeeded",
+          "done": "succeeded"
+        },
+        "taken_ports": {
+          "trg": null,
+          "br": null,
+          "wait_a": null,
+          "var_b": null,
+          "join_json": null,
+          "done": null
+        },
+        "outputs": {
+          "trg": {
+            "remote_status": "ok",
+            "remote_ref": "SIM-TRG"
+          },
+          "br": {
+            "branches_started": 2
+          },
+          "wait_a": {
+            "resumed_at": "2026-12-01T12:05:00.210Z",
+            "waited_seconds": 300
+          },
+          "var_b": {
+            "variable_name": "tag",
+            "variable_value": "ok"
+          },
+          "join_json": {
+            "json_result": {
+              "waited_seconds": 300,
+              "tag": "ok"
+            }
+          },
+          "done": {
+            "final_outcome": "completed",
+            "terminal_node_id": "done"
+          }
+        },
+        "event_kinds": [],
+        "total_ai_cost_cents": 0
+      }
+    },
+    {
+      "id": "data_filter_and_json_to_csv",
+      "description": "data_filter filtra itens acima de 10000 centavos e data_format_convert converte lista para CSV.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg",
+              "kind": "source",
+              "label": "trg",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "flt",
+              "kind": "deterministic",
+              "label": "flt",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "source_expression": "{{trigger.items}}",
+                "logic_combinator": "AND",
+                "logic_conditions_json": "[{\"field\":\"{{item.total_cents}}\",\"operator\":\">=\",\"value\":\"10000\"}]"
+              },
+              "category": "data",
+              "subtype": "data_filter"
+            },
+            {
+              "id": "to_csv",
+              "kind": "deterministic",
+              "label": "to_csv",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "source_format": "json",
+                "target_format": "csv",
+                "source_expression": "{{flt.valid_items}}",
+                "delimiter": ";"
+              },
+              "category": "data",
+              "subtype": "data_format_convert"
+            },
+            {
+              "id": "done",
+              "kind": "terminal",
+              "label": "done",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg__flt",
+              "source": "trg",
+              "target": "flt"
+            },
+            {
+              "id": "flt__to_csv",
+              "source": "flt",
+              "target": "to_csv"
+            },
+            {
+              "id": "to_csv__done",
+              "source": "to_csv",
+              "target": "done"
+            }
+          ]
+        },
+        "simulation": {
+          "mode": "simulation",
+          "triggerPayload": {
+            "items": [
+              {
+                "sku": "A1",
+                "total_cents": 15000
+              },
+              {
+                "sku": "B2",
+                "total_cents": 4500
+              },
+              {
+                "sku": "C3",
+                "total_cents": 22000
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "status": "succeeded",
+        "node_statuses": {
+          "trg": "succeeded",
+          "flt": "succeeded",
+          "to_csv": "succeeded",
+          "done": "succeeded"
+        },
+        "taken_ports": {
+          "trg": null,
+          "flt": null,
+          "to_csv": null,
+          "done": null
+        },
+        "outputs": {
+          "trg": {
+            "remote_status": "ok",
+            "remote_ref": "SIM-TRG",
+            "items": [
+              {
+                "sku": "A1",
+                "total_cents": 15000
+              },
+              {
+                "sku": "B2",
+                "total_cents": 4500
+              },
+              {
+                "sku": "C3",
+                "total_cents": 22000
+              }
+            ]
+          },
+          "flt": {
+            "valid_items": [
+              {
+                "sku": "A1",
+                "total_cents": 15000
+              },
+              {
+                "sku": "C3",
+                "total_cents": 22000
+              }
+            ],
+            "filtered_out_items": [
+              {
+                "sku": "B2",
+                "total_cents": 4500
+              }
+            ],
+            "valid_items_count": 2,
+            "filtered_out_count": 1
+          },
+          "to_csv": {
+            "converted_format": "csv",
+            "items_extracted": 2,
+            "data": "sku;total_cents\nA1;15000\nC3;22000"
+          },
+          "done": {
+            "final_outcome": "completed",
+            "terminal_node_id": "done"
+          }
+        },
+        "event_kinds": [],
+        "total_ai_cost_cents": 0
+      }
+    },
+    {
+      "id": "csv_to_json_and_json_extract",
+      "description": "Converte CSV de entrada em JSON e extrai primeiro SKU via data_json.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg",
+              "kind": "source",
+              "label": "trg",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "from_csv",
+              "kind": "deterministic",
+              "label": "from_csv",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "source_format": "csv",
+                "target_format": "json",
+                "source_expression": "{{trigger.csv_body}}",
+                "delimiter": ","
+              },
+              "category": "data",
+              "subtype": "data_format_convert"
+            },
+            {
+              "id": "pick_first",
+              "kind": "deterministic",
+              "label": "pick_first",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "source_expression": "{{from_csv}}",
+                "json_path": "$.data[0].sku"
+              },
+              "category": "data",
+              "subtype": "data_json"
+            },
+            {
+              "id": "done",
+              "kind": "terminal",
+              "label": "done",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg__from_csv",
+              "source": "trg",
+              "target": "from_csv"
+            },
+            {
+              "id": "from_csv__pick_first",
+              "source": "from_csv",
+              "target": "pick_first"
+            },
+            {
+              "id": "pick_first__done",
+              "source": "pick_first",
+              "target": "done"
+            }
+          ]
+        },
+        "simulation": {
+          "mode": "simulation",
+          "triggerPayload": {
+            "csv_body": "sku,qty\nSKU-10,5\nSKU-20,12"
+          }
+        }
+      },
+      "expected": {
+        "status": "succeeded",
+        "node_statuses": {
+          "trg": "succeeded",
+          "from_csv": "succeeded",
+          "pick_first": "succeeded",
+          "done": "succeeded"
+        },
+        "taken_ports": {
+          "trg": null,
+          "from_csv": null,
+          "pick_first": null,
+          "done": null
+        },
+        "outputs": {
+          "trg": {
+            "remote_status": "ok",
+            "remote_ref": "SIM-TRG",
+            "csv_body": "sku,qty\nSKU-10,5\nSKU-20,12"
+          },
+          "from_csv": {
+            "converted_format": "json",
+            "items_extracted": 2,
+            "data": [
+              {
+                "sku": "SKU-10",
+                "qty": "5"
+              },
+              {
+                "sku": "SKU-20",
+                "qty": "12"
+              }
+            ]
+          },
+          "pick_first": {
+            "json_result": "SKU-10"
+          },
+          "done": {
+            "final_outcome": "completed",
+            "terminal_node_id": "done"
+          }
+        },
+        "event_kinds": [],
+        "total_ai_cost_cents": 0
+      }
+    },
+    {
+      "id": "nfe_xml_to_json_and_threshold_decision",
+      "description": "Converte XML de NF-e para JSON com total_cents exato (135550) e roteia por logic_if_else.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg",
+              "kind": "source",
+              "label": "trg",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_webhook"
+            },
+            {
+              "id": "parse_nfe",
+              "kind": "deterministic",
+              "label": "parse_nfe",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "source_format": "xml_nfe",
+                "target_format": "json",
+                "source_expression": "{{trigger.xml_content}}"
+              },
+              "category": "data",
+              "subtype": "data_format_convert"
+            },
+            {
+              "id": "check_total",
+              "kind": "decision",
+              "label": "check_total",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "logic_combinator": "AND",
+                "logic_conditions_json": "[{\"field\":\"{{parse_nfe.total_cents}}\",\"operator\":\">\",\"value\":\"100000\"}]"
+              },
+              "category": "logic",
+              "subtype": "logic_if_else"
+            },
+            {
+              "id": "end_review",
+              "kind": "terminal",
+              "label": "end_review",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "final_outcome": "review_required"
+              },
+              "category": "governance",
+              "subtype": "gov_terminal"
+            },
+            {
+              "id": "end_auto",
+              "kind": "terminal",
+              "label": "end_auto",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "final_outcome": "auto_approved"
+              },
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg__parse_nfe",
+              "source": "trg",
+              "target": "parse_nfe"
+            },
+            {
+              "id": "parse_nfe__check_total",
+              "source": "parse_nfe",
+              "target": "check_total"
+            },
+            {
+              "id": "check_total__end_review__true_branch",
+              "source": "check_total",
+              "target": "end_review",
+              "condition": "true_branch"
+            },
+            {
+              "id": "check_total__end_auto__false_branch",
+              "source": "check_total",
+              "target": "end_auto",
+              "condition": "false_branch"
+            }
+          ]
+        },
+        "simulation": {
+          "mode": "simulation",
+          "triggerPayload": {
+            "xml_content": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<nfeProc>\n  <NFe>\n    <infNFe Id=\"NFe35261142108911000180550010000804121445109281\">\n      <ide><nNF>080412</nNF><serie>1</serie><dhEmi>2026-11-29T10:15:00-03:00</dhEmi></ide>\n      <emit><CNPJ>42108911000180</CNPJ><xNome>Fornecedor Alfa S/A</xNome></emit>\n      <dest><CNPJ>11222333000181</CNPJ><xNome>Atlas Varejo Ltda</xNome></dest>\n      <det nItem=\"1\">\n        <prod>\n          <cProd>SKU-4410</cProd>\n          <xProd>Cabo Industrial 10mm</xProd>\n          <NCM>85444900</NCM>\n          <qCom>10.0000</qCom>\n          <vUnCom>125.50</vUnCom>\n          <vProd>1255.00</vProd>\n        </prod>\n      </det>\n      <det nItem=\"2\">\n        <prod>\n          <cProd>SKU-4420</cProd>\n          <xProd>Conector Blindado</xProd>\n          <NCM>85369090</NCM>\n          <qCom>2.0000</qCom>\n          <vUnCom>50.25</vUnCom>\n          <vProd>100.50</vProd>\n        </prod>\n      </det>\n      <total><ICMSTot><vNF>1355.50</vNF></ICMSTot></total>\n    </infNFe>\n  </NFe>\n</nfeProc>"
+          }
+        }
+      },
+      "expected": {
+        "status": "succeeded",
+        "node_statuses": {
+          "trg": "succeeded",
+          "parse_nfe": "succeeded",
+          "check_total": "succeeded",
+          "end_review": "succeeded",
+          "end_auto": "skipped"
+        },
+        "taken_ports": {
+          "trg": null,
+          "parse_nfe": null,
+          "check_total": "true_branch",
+          "end_review": null,
+          "end_auto": null
+        },
+        "outputs": {
+          "trg": {
+            "remote_status": "ok",
+            "remote_ref": "SIM-TRG",
+            "xml_content": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<nfeProc>\n  <NFe>\n    <infNFe Id=\"NFe35261142108911000180550010000804121445109281\">\n      <ide><nNF>080412</nNF><serie>1</serie><dhEmi>2026-11-29T10:15:00-03:00</dhEmi></ide>\n      <emit><CNPJ>42108911000180</CNPJ><xNome>Fornecedor Alfa S/A</xNome></emit>\n      <dest><CNPJ>11222333000181</CNPJ><xNome>Atlas Varejo Ltda</xNome></dest>\n      <det nItem=\"1\">\n        <prod>\n          <cProd>SKU-4410</cProd>\n          <xProd>Cabo Industrial 10mm</xProd>\n          <NCM>85444900</NCM>\n          <qCom>10.0000</qCom>\n          <vUnCom>125.50</vUnCom>\n          <vProd>1255.00</vProd>\n        </prod>\n      </det>\n      <det nItem=\"2\">\n        <prod>\n          <cProd>SKU-4420</cProd>\n          <xProd>Conector Blindado</xProd>\n          <NCM>85369090</NCM>\n          <qCom>2.0000</qCom>\n          <vUnCom>50.25</vUnCom>\n          <vProd>100.50</vProd>\n        </prod>\n      </det>\n      <total><ICMSTot><vNF>1355.50</vNF></ICMSTot></total>\n    </infNFe>\n  </NFe>\n</nfeProc>"
+          },
+          "parse_nfe": {
+            "converted_format": "json",
+            "items_extracted": 2,
+            "data": {
+              "access_key": "35261142108911000180550010000804121445109281",
+              "invoice_number": "080412",
+              "series": "1",
+              "issued_at": "2026-11-29T10:15:00-03:00",
+              "issuer_cnpj": "42108911000180",
+              "issuer_name": "Fornecedor Alfa S/A",
+              "recipient_cnpj": "11222333000181",
+              "recipient_name": "Atlas Varejo Ltda",
+              "total_cents": 135550,
+              "items": [
+                {
+                  "sku": "SKU-4410",
+                  "description": "Cabo Industrial 10mm",
+                  "ncm": "85444900",
+                  "qty_decimal": "10.0000",
+                  "unit_price_cents": 12550,
+                  "total_cents": 125500
+                },
+                {
+                  "sku": "SKU-4420",
+                  "description": "Conector Blindado",
+                  "ncm": "85369090",
+                  "qty_decimal": "2.0000",
+                  "unit_price_cents": 5025,
+                  "total_cents": 10050
+                }
+              ]
+            },
+            "access_key": "35261142108911000180550010000804121445109281",
+            "invoice_number": "080412",
+            "series": "1",
+            "issued_at": "2026-11-29T10:15:00-03:00",
+            "issuer_cnpj": "42108911000180",
+            "issuer_name": "Fornecedor Alfa S/A",
+            "recipient_cnpj": "11222333000181",
+            "recipient_name": "Atlas Varejo Ltda",
+            "total_cents": 135550,
+            "items": [
+              {
+                "sku": "SKU-4410",
+                "description": "Cabo Industrial 10mm",
+                "ncm": "85444900",
+                "qty_decimal": "10.0000",
+                "unit_price_cents": 12550,
+                "total_cents": 125500
+              },
+              {
+                "sku": "SKU-4420",
+                "description": "Conector Blindado",
+                "ncm": "85369090",
+                "qty_decimal": "2.0000",
+                "unit_price_cents": 5025,
+                "total_cents": 10050
+              }
+            ]
+          },
+          "check_total": {
+            "condition_passed": true,
+            "matched_branch": "true_branch"
+          },
+          "end_review": {
+            "final_outcome": "review_required",
+            "terminal_node_id": "end_review"
+          }
+        },
+        "event_kinds": [],
+        "total_ai_cost_cents": 0
+      }
+    },
+    {
+      "id": "shadow_mode_auto_approval_and_would_execute",
+      "description": "Em shadow, gov_approval registra shadow_auto → approved e escrita externa registra would_execute sem gravar.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg",
+              "kind": "source",
+              "label": "trg",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_webhook"
+            },
+            {
+              "id": "apr",
+              "kind": "approval",
+              "label": "apr",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "sla_hours": 24,
+                "approval_ceiling_cents": 500000
+              },
+              "category": "governance",
+              "subtype": "gov_approval"
+            },
+            {
+              "id": "post_erp",
+              "kind": "action",
+              "label": "post_erp",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "http_method": "POST",
+                "http_url": "https://erp.empresa.interno/v1/faturas"
+              },
+              "category": "action",
+              "subtype": "action_http"
+            },
+            {
+              "id": "end_ok",
+              "kind": "terminal",
+              "label": "end_ok",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "final_outcome": "shadow_ok"
+              },
+              "category": "governance",
+              "subtype": "gov_terminal"
+            },
+            {
+              "id": "end_rej",
+              "kind": "terminal",
+              "label": "end_rej",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "final_outcome": "rejected"
+              },
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg__apr",
+              "source": "trg",
+              "target": "apr"
+            },
+            {
+              "id": "apr__post_erp__approved",
+              "source": "apr",
+              "target": "post_erp",
+              "condition": "approved"
+            },
+            {
+              "id": "apr__end_rej__rejected",
+              "source": "apr",
+              "target": "end_rej",
+              "condition": "rejected"
+            },
+            {
+              "id": "post_erp__end_ok",
+              "source": "post_erp",
+              "target": "end_ok"
+            }
+          ]
+        },
+        "simulation": {
+          "mode": "shadow",
+          "triggerPayload": {
+            "invoice_id": "NF-900"
+          }
+        }
+      },
+      "expected": {
+        "status": "succeeded",
+        "node_statuses": {
+          "trg": "succeeded",
+          "apr": "succeeded",
+          "post_erp": "succeeded",
+          "end_rej": "skipped",
+          "end_ok": "succeeded"
+        },
+        "taken_ports": {
+          "trg": null,
+          "apr": "approved",
+          "post_erp": null,
+          "end_rej": null,
+          "end_ok": null
+        },
+        "outputs": {
+          "trg": {
+            "remote_status": "ok",
+            "remote_ref": "SIM-TRG",
+            "invoice_id": "NF-900"
+          },
+          "apr": {
+            "decision": "approved",
+            "approved_total_cents": 500000,
+            "decided_by": "shadow_auto",
+            "shadow_auto": true
+          },
+          "post_erp": {
+            "status_code": 200,
+            "response_body": {
+              "accepted": true,
+              "simulated": true
+            },
+            "would_execute": true,
+            "external_write_executed": false
+          },
+          "end_ok": {
+            "final_outcome": "shadow_ok",
+            "terminal_node_id": "end_ok"
+          }
+        },
+        "event_kinds": [
+          "shadow_auto",
+          "would_execute"
+        ],
+        "total_ai_cost_cents": 0
+      }
+    },
+    {
+      "id": "ai_budget_exceeded_fails_run",
+      "description": "Quando o custo acumulado de IA ultrapassa budget_cap_cents, etapa falha com BUDGET_EXCEEDED e run vira failed.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg",
+              "kind": "source",
+              "label": "trg",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "ai_1",
+              "kind": "ai_agent",
+              "label": "ai_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "ai_prompt": "Classificar"
+              },
+              "category": "ai",
+              "subtype": "ai_classify",
+              "agent_id": "agt_1"
+            },
+            {
+              "id": "ai_2",
+              "kind": "ai_agent",
+              "label": "ai_2",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "ai_prompt": "Resumir"
+              },
+              "category": "ai",
+              "subtype": "ai_summarize",
+              "agent_id": "agt_1"
+            },
+            {
+              "id": "done",
+              "kind": "terminal",
+              "label": "done",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg__ai_1",
+              "source": "trg",
+              "target": "ai_1"
+            },
+            {
+              "id": "ai_1__ai_2",
+              "source": "ai_1",
+              "target": "ai_2"
+            },
+            {
+              "id": "ai_2__done",
+              "source": "ai_2",
+              "target": "done"
+            }
+          ]
+        },
+        "simulation": {
+          "mode": "simulation",
+          "budgetCapCents": 50,
+          "aiStepCostCents": 35
+        }
+      },
+      "expected": {
+        "status": "failed",
+        "node_statuses": {
+          "trg": "succeeded",
+          "ai_1": "succeeded",
+          "ai_2": "failed"
+        },
+        "taken_ports": {
+          "trg": null,
+          "ai_1": null,
+          "ai_2": null
+        },
+        "outputs": {
+          "trg": {
+            "remote_status": "ok",
+            "remote_ref": "SIM-TRG"
+          },
+          "ai_1": {
+            "classification": "divergencia_quantidade",
+            "confidence_pct": 94,
+            "recommendation": "Encaminhar para aprovação humana"
+          }
+        },
+        "event_kinds": [
+          "budget_exceeded"
+        ],
+        "total_ai_cost_cents": 35,
+        "error_code": "BUDGET_EXCEEDED"
+      }
+    },
+    {
+      "id": "production_uncertain_external_op_and_secret_masking",
+      "description": "Falha incerta em escrita de produção leva para requires_reconciliation sem retry cego e mascara segredos.",
+      "input": {
+        "graph": {
+          "nodes": [
+            {
+              "id": "trg",
+              "kind": "source",
+              "label": "trg",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "trigger",
+              "subtype": "trigger_manual"
+            },
+            {
+              "id": "map_1",
+              "kind": "deterministic",
+              "label": "map_1",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "mappings_json": "{\"leaked_attempt\":\"{{vars.API_SECRET}}\",\"public_tag\":\"{{vars.ENV_TAG}}\"}"
+              },
+              "category": "data",
+              "subtype": "data_map"
+            },
+            {
+              "id": "act_write",
+              "kind": "action",
+              "label": "act_write",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {
+                "writes_external": true
+              },
+              "category": "action",
+              "subtype": "action_connector",
+              "connection_id": "conn_sap_prod"
+            },
+            {
+              "id": "done",
+              "kind": "terminal",
+              "label": "done",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "config": {},
+              "category": "governance",
+              "subtype": "gov_terminal"
+            }
+          ],
+          "edges": [
+            {
+              "id": "trg__map_1",
+              "source": "trg",
+              "target": "map_1"
+            },
+            {
+              "id": "map_1__act_write",
+              "source": "map_1",
+              "target": "act_write"
+            },
+            {
+              "id": "act_write__done",
+              "source": "act_write",
+              "target": "done"
+            }
+          ]
+        },
+        "simulation": {
+          "mode": "production",
+          "vars": {
+            "API_SECRET": "super_secret_token_123",
+            "ENV_TAG": "prod-br"
+          },
+          "secretVarKeys": [
+            "API_SECRET"
+          ],
+          "injectedFailures": {
+            "act_write": {
+              "error_code": "REMOTE_TIMEOUT_UNCERTAIN",
+              "error_message": "Timeout após envio ao SAP S/4HANA; efeito remoto incerto.",
+              "uncertain": true
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "requires_reconciliation",
+        "node_statuses": {
+          "trg": "succeeded",
+          "map_1": "succeeded",
+          "act_write": "requires_reconciliation"
+        },
+        "taken_ports": {
+          "trg": null,
+          "map_1": null,
+          "act_write": null
+        },
+        "outputs": {
+          "trg": {
+            "remote_status": "ok",
+            "remote_ref": "SIM-TRG"
+          },
+          "map_1": {
+            "mapped_payload": {
+              "leaked_attempt": "••••",
+              "public_tag": "prod-br"
+            },
+            "leaked_attempt": "••••",
+            "public_tag": "prod-br"
+          }
+        },
+        "event_kinds": [
+          "warning",
+          "uncertain_external_op"
+        ],
+        "total_ai_cost_cents": 0,
+        "error_code": "REMOTE_TIMEOUT_UNCERTAIN"
+      }
+    }
+  ]
+}

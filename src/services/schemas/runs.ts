@@ -38,6 +38,7 @@ import type {
   StartRunRequest,
   StepAuditKind,
   StepAuditNote,
+  StepStatus,
   StockTurnoverEvidence,
   ThreeWayMatchEvidence,
 } from "@/types/verticeApi";
@@ -69,6 +70,20 @@ export const runStatusSchema = z
     "expired",
   ])
   .meta({ id: "RunStatus" }) satisfies z.ZodType<RunStatus>;
+
+export const stepStatusSchema = z
+  .enum([
+    "queued",
+    "running",
+    "waiting_approval",
+    "requires_reconciliation",
+    "succeeded",
+    "failed",
+    "cancelled",
+    "expired",
+    "skipped",
+  ])
+  .meta({ id: "StepStatus" }) satisfies z.ZodType<StepStatus>;
 
 export const runStatusGroupSchema = z
   .enum(["waiting_action", "reconciliation", "failed_other"])
@@ -121,7 +136,11 @@ export const runStepSchema = z
     node_id: z.string(),
     label: z.string(),
     node_kind: nodeKindSchema.exactOptional(),
-    status: runStatusSchema,
+    subtype: z.string().exactOptional(),
+    status: stepStatusSchema,
+    attempt: z.number().int().min(1).exactOptional(),
+    error_code: z.string().exactOptional(),
+    error_message: z.string().exactOptional(),
     started_at: z.string().nullable(),
     finished_at: z.string().nullable(),
     duration_ms: z.number().int().nullable().exactOptional(),

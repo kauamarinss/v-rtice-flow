@@ -79,6 +79,7 @@ export {
   testWorkflowNodeBodySchema,
   transitionWorkflowStatusRequestSchema,
   validateWorkflowBodySchema,
+  validationIssueCodeSchema,
   validationIssueSchema,
   validationReportSchema,
   validationSourceSchema,
@@ -132,6 +133,7 @@ export {
   startRunRequestSchema,
   stepAuditKindSchema,
   stepAuditNoteSchema,
+  stepStatusSchema,
   stockTurnoverEvidenceSchema,
   threeWayMatchEvidenceSchema,
 } from "./runs";
